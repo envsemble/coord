@@ -11,6 +11,7 @@ import { IconEditNote } from '@envsemble/envui/icons/EditNote';
 import { IconPause } from '@envsemble/envui/icons/Pause';
 import { IconPending } from '@envsemble/envui/icons/Pending';
 import { IconPersonAlert } from '@envsemble/envui/icons/PersonAlert';
+import { IconRadioButtonUnchecked } from '@envsemble/envui/icons/RadioButtonUnchecked';
 import { IconPlayArrow } from '@envsemble/envui/icons/PlayArrow';
 import { IconTaskAlt } from '@envsemble/envui/icons/TaskAlt';
 import logoOnDark from '../../assets/coord-horizontal-on-dark.svg';
@@ -202,11 +203,11 @@ function Home({ linked }: { linked: Linked }) {
 }
 
 /** One download: what it downloads, and what the file is (and its size, once known) under it. */
-function DownloadButton({ platform, build, loading, primary, size = 'lg', tabbable = true }: {
-  platform: Platform; build: Build | null; loading: boolean; primary: boolean; size?: 'sm' | 'lg'; tabbable?: boolean;
+function DownloadButton({ platform, build, loading, primary, size = 'lg', tabbable = true, onStart }: {
+  platform: Platform; build: Build | null; loading: boolean; primary: boolean; size?: 'sm' | 'lg'; tabbable?: boolean; onStart?(): void;
 }) {
   const file = build?.downloads[platform];
-  return <Button size={size} variant={primary ? 'primary' : 'secondary'} className="download" tabIndex={tabbable ? undefined : -1}
+  return <Button size={size} variant={primary ? 'primary' : 'secondary'} className="download" tabIndex={tabbable ? undefined : -1} onClick={onStart}
     // Without a build to offer (GitHub did not answer), the button leads to the releases page.
     href={file?.url ?? releasesPage} pending={loading}
     start={platform === 'windows' ? <WindowsLogo /> : <LinuxLogo />}>
@@ -225,6 +226,7 @@ function DownloadButton({ platform, build, loading, primary, size = 'lg', tabbab
  */
 function Downloads({ builds, channel, onChannel, compact = false }: { builds: Builds; channel: Channel; onChannel(channel: Channel): void; compact?: boolean }) {
   const build = typeof builds === 'object' ? builds[channel] : null;
+  const [started, setStarted] = useState<Platform | null>(null);
   const platforms: Platform[] = visitor === 'linux' ? ['linux', 'windows'] : ['windows', 'linux'];
   return <div className="get">
     {!desktop && <div className="elsewhere">
@@ -232,8 +234,14 @@ function Downloads({ builds, channel, onChannel, compact = false }: { builds: Bu
       <CopyButton value={location.origin} variant="primary" size="lg" className="elsewhere-copy">Copy link</CopyButton>
     </div>}
     <div className="downloads">
-      {platforms.map((platform, index) => <DownloadButton key={platform} platform={platform} build={build} loading={builds === 'loading'} primary={desktop && index === 0} />)}
+      {platforms.map((platform, index) => <DownloadButton key={platform} platform={platform} build={build} loading={builds === 'loading'} primary={desktop && index === 0} onStart={() => setStarted(platform)} />)}
     </div>
+    {/* Once a download starts: what the system will ask, and the next step. */}
+    {started && <Text variant="body-sm" role="status" render={<p />} className="started">
+      {started === 'windows'
+        ? <>The installer isn't code-signed yet, so Windows asks first: choose <strong>More info</strong>, then <strong>Run anyway</strong>. Then open Coord and press <strong>Connect</strong> beside your agent.</>
+        : <>Make the AppImage executable (<code>chmod +x</code>) and run it. Then press <strong>Connect</strong> beside your agent.</>}
+    </Text>}
     {compact ? <Text variant="caption" emphasis="muted" render={<p />} className="note">
       {build && <span>{channel === 'stable' ? 'Stable' : 'Nightly'} {build.version}</span>}
       <span>Free and open source</span>
@@ -253,7 +261,7 @@ function Downloads({ builds, channel, onChannel, compact = false }: { builds: Bu
 
 /**
  * What Coord does: one plan through its life, a tab for each stage as the app's badge says it (drafted
- * and grilled, accepted, its steps worked through, back to you), and two more views beside them. Each
+ * and grilled, accepted and ready, its steps worked through, back to you), and two more views beside them. Each
  * shows its screenshot, in the page's theme and with the chosen channel's title bar (Coord Stable or
  * Coord Nightly), under that channel's sky; a phone gets the app at a phone's width. The stages are real
  * states of one plan of the e2e fixture's Northwind project, moved along with Coord's own command.
@@ -263,8 +271,8 @@ const stages: Feature[] = [
   { key: 'stage-draft', label: 'Draft', badge: <Badge start={<IconEditNote />}>Draft</Badge>, gloss: 'you agree',
     text: <>Your agent drafts the plan and grills you until every decision is settled</>,
     alt: 'A draft plan, Order fulfilment model, at Settle the design: one of four planning steps done.' },
-  { key: 'stage-accepted', label: 'Accepted', badge: <Badge tone="success" start={<IconTaskAlt />}>Accepted</Badge>, gloss: 'nothing built yet',
-    text: <>Nothing is built until you accept the plan</>,
+  { key: 'stage-accepted', label: 'Ready', badge: <Badge start={<IconRadioButtonUnchecked />}>Ready</Badge>, gloss: 'accepted, not built',
+    text: <>Nothing is built until you accept the plan; then it's ready</>,
     alt: 'The same plan, accepted: its four planning steps done.' },
   { key: 'stage-working', label: 'Working', badge: <Badge tone="success" start={<IconPending />}>Working</Badge>, gloss: 'agent builds',
     text: <>Coord tracks each step as your agent builds it</>,
@@ -351,7 +359,7 @@ function Features({ channel }: { channel: Channel }) {
 
 /** How to start, in three steps, each true of the app today. */
 const steps: { title: string; text: ReactNode }[] = [
-  { title: 'Download and install', text: 'The Windows installer or the Linux AppImage. No account, and your plans stay on your computer. The installer is not code-signed yet, so Windows asks first: choose More info, then Run anyway.' },
+  { title: 'Download and install', text: 'The Windows installer or the Linux AppImage. No account, and your plans stay on your computer.' },
   { title: 'Connect your agent', text: 'Coord finds Claude Code and Codex on your computer and installs its plugin into them when you press Connect.' },
   { title: 'Plan, then build', text: <>Start a session in your repository. Your agent drafts the plan with you; once it's <Badge tone="success" start={<IconTaskAlt />}>Accepted</Badge>, Coord tracks the steps and tells you when it's your turn.</> },
 ];

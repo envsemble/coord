@@ -56,7 +56,7 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
   align-items: center;
   inline-size: min(100% - 2 * var(--site-gutter), var(--site-width));
   margin-inline: auto;
-  padding-block: var(--env-space-8) var(--env-space-8);
+  padding-block: var(--env-space-7) var(--env-space-8);
 }
 
 /* Everything above the downloads, centred: one box as wide as its longest line. */
@@ -98,6 +98,18 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
 .download-detail { font-size: var(--env-font-size-caption); opacity: 0.8; }
 .get-facts { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--env-space-2) var(--env-space-4); }
 
+/* After a download starts: what the system asks, and the next step. */
+.started {
+  max-inline-size: 34rem;
+  margin: 0;
+  padding: var(--env-space-3) var(--env-space-4);
+  border-radius: var(--env-radius-lg);
+  background: var(--env-color-bg-muted);
+  text-align: center;
+  text-wrap: balance;
+}
+.started strong { font-weight: var(--env-font-weight-semibold); }
+
 /* One quiet line; each part keeps the dot after it, so a narrow line breaks only after a dot. */
 .note { display: flex; flex-wrap: wrap; justify-content: center; margin: 0; font-variant-numeric: tabular-nums; }
 .note > * { white-space: nowrap; }
@@ -105,7 +117,7 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
 .nowrap { white-space: nowrap; }
 
 /* What Coord does: the features as tabs, the shown one's line, and its screenshot under the channel's sky. */
-.features { inline-size: 100%; margin-block-start: var(--env-space-7); }
+.features { inline-size: 100%; margin-block-start: var(--env-space-6); }
 .story { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--env-space-3) var(--env-space-6); }
 .story-stages { display: flex; align-items: stretch; gap: var(--env-space-1); padding: var(--env-space-1); border-radius: var(--env-radius-xl); background: var(--env-color-bg-muted); }
 .story-views { display: flex; align-items: center; gap: var(--env-space-1); }
@@ -128,10 +140,9 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
   cursor: pointer;
   isolation: isolate;
 }
-.stage-tab .env-badge { font-size: var(--env-font-size-body); padding-block: var(--env-space-1); opacity: 0.6; transition: opacity 300ms ease; }
-.stage-tab:hover .env-badge, .stage-tab[aria-selected='true'] .env-badge { opacity: 1; }
+.stage-tab .env-badge { font-size: var(--env-font-size-body); padding-block: var(--env-space-1); }
 .stage-tab[aria-selected='true'] { background: var(--env-color-bg-raised); color: var(--env-color-fg-default); box-shadow: var(--env-popup-shadow); cursor: default; }
-.stage-gloss { font-size: var(--env-font-size-caption); white-space: nowrap; }
+.stage-gloss { font-size: var(--env-font-size-body-sm); white-space: nowrap; }
 .view-tab {
   padding: var(--env-space-2) var(--env-space-3);
   border: 0;
@@ -158,7 +169,7 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
 .feature-fill[data-paused] { animation: none; transform: scaleX(0); }
 @keyframes feature-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
-.feature-captions { display: grid; align-items: center; margin-block-start: var(--env-space-4); text-align: center; }
+.feature-captions { display: grid; align-items: center; margin-block-start: var(--env-space-3); text-align: center; }
 .feature-captions > p {
   grid-area: 1 / 1;
   margin: 0;
@@ -179,9 +190,9 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
 @property --sky-haze { syntax: '<color>'; inherits: true; initial-value: transparent; }
 /* stylelint-disable color-no-hex, declaration-property-value-disallowed-list -- the skies' own colours, as the app's title bar has them */
 .home[data-channel='stable'] {
-  --sky-1: light-dark(rgb(255 166 61 / 0.55), rgb(181 112 26 / 0.55));
-  --sky-2: light-dark(rgb(255 210 138 / 0.4), rgb(107 58 18 / 0.45));
-  --sky-haze: light-dark(rgb(255 192 154 / 0.45), rgb(122 58 26 / 0.4));
+  --sky-1: light-dark(rgb(255 166 61 / 0.55), rgb(214 130 22 / 0.5));
+  --sky-2: light-dark(rgb(255 210 138 / 0.4), rgb(170 82 14 / 0.42));
+  --sky-haze: light-dark(rgb(255 192 154 / 0.45), rgb(196 96 40 / 0.36));
 }
 .home[data-channel='nightly'] {
   --sky-1: light-dark(rgb(134 214 189 / 0.55), rgb(13 90 87 / 0.6));
@@ -190,7 +201,7 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
 }
 /* stylelint-enable color-no-hex, declaration-property-value-disallowed-list */
 .home { transition: --sky-1 700ms ease, --sky-2 700ms ease, --sky-haze 700ms ease; }
-.feature-stage { position: relative; margin-block-start: var(--env-space-5); }
+.feature-stage { position: relative; margin-block-start: var(--env-space-4); }
 .feature-sky {
   position: absolute;
   inset: -3% -8% 10%;
@@ -205,7 +216,7 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
   position: relative;
   display: grid;
   overflow: clip;
-  aspect-ratio: 2424 / 1512;
+  aspect-ratio: 2424 / 1150;
   border-radius: var(--env-radius-xl);
   background: var(--env-color-bg-page);
   box-shadow: var(--env-popup-shadow);
@@ -316,8 +327,8 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
   .downloads { flex-direction: column; inline-size: 100%; }
   .download { inline-size: 100%; }
   .features, .steps, .closing { margin-block-start: var(--env-space-8); }
-  .story-stages { max-inline-size: 100%; overflow-x: auto; scrollbar-width: none; }
-  .stage-gloss, .stage-arrow { display: none; }
+  .story-stages { display: grid; grid-template-columns: 1fr 1fr; inline-size: 100%; }
+  .stage-arrow { display: none; }
   .elsewhere-copy { inline-size: 100%; }
   .feature-shot { aspect-ratio: 1304 / 1452; border-radius: var(--env-radius-lg); }
   .feature-captions > p { font-size: 1.0625rem; line-height: 1.7; }
