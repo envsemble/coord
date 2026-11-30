@@ -85,7 +85,7 @@ export function OtherComputers({ current }: { current: ComputerRef }) {
   }, [computers]);
   const paired = computers?.filter(computer => computer.hostId !== null) ?? null;
   return <>
-    <Card background="default" className="other-computers" headingLevel={3} title="Other computers" description={paired?.length ? 'Computers this one connects to, to work on their projects from here.' : undefined}
+    <Card background="default" className="other-computers" headingLevel={3} title="Other computers" description={paired?.length ? <Text variant="body-sm" emphasis="muted" render={<span />}>Computers this one connects to, to work on their projects from here.</Text> : undefined}
       render={<section id="settings-other-computers" aria-label="Other computers" />}
       headerEnd={<Button size="sm" variant="secondary" className="other-computers-connect" start={<AddIcon />} onClick={() => setConnecting(true)}>Connect to another computer…</Button>}>
     <Column gap={3}>
@@ -100,7 +100,7 @@ export function OtherComputers({ current }: { current: ComputerRef }) {
           label={<span className="row-title"><span className="row-link-title">{computer.name}</span>{status && <Badge tone={computer.status === 'connecting' ? 'neutral' : 'warning'}>{status}</Badge>}{here && <Badge tone="primary">This window</Badge>}</span>}
           description={computer.detail ?? describe(computer)}
           end={<span className="row-actions">
-            <Tooltip content="Open in a new window"><IconButton variant="text" icon={<NewWindowIcon />} aria-label={'Open ' + computer.name + ' in a new window'} disabled={!usable} onClick={() => switchTo(computer, current, true, setError)} /></Tooltip>
+            <Tooltip content="Open in a new window"><IconButton variant="ghost" icon={<NewWindowIcon />} aria-label={'Open ' + computer.name + ' in a new window'} disabled={!usable} onClick={() => switchTo(computer, current, true, setError)} /></Tooltip>
             <ConfirmButton variant="text" disabled={pending} confirmLabel={'Forget ' + computer.name} onConfirm={() => forget(computer)}>Forget</ConfirmButton>
           </span>} />;
       })}</List.Root>}

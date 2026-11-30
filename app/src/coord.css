@@ -788,9 +788,10 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .settings-description, .settings-body-text { max-inline-size: 65ch; margin: 0; }
 :is(.settings-dialog, .pair-dialog, .connect-dialog) :is(p, .env-text, .env-dialog-description, .env-card-description) { text-wrap: pretty; }
 /* The network's select runs to the card's edge, with the warning above it. */
+.access-control { inline-size: 100%; }
 .access-control .access-address { inline-size: 100%; }
-/* The theme: three tiles, each a picture of the window filling it and its name under it; the one
-   chosen is ringed in the text's colour. The picture is drawn from the tokens of the theme it stands
+/* The theme: three tiles, each a picture of the window filling it and its name under it; the
+   picture chosen is ringed in blue. The picture is drawn from the tokens of the theme it stands
    for: a side panel of pills, a page of lines with a floating panel, and a field with its button. */
 .theme-choice { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--env-space-4); }
 .theme-tile { display: grid; gap: var(--env-space-2); justify-items: stretch; text-align: center; }
@@ -816,6 +817,8 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .theme-preview-progress { flex: 0 0 30%; overflow: hidden; block-size: 0.25rem; border-radius: var(--env-radius-full); background: var(--env-color-bg-neutral-muted); }
 .theme-preview-progress > span { display: block; block-size: 100%; background: var(--env-color-bg-primary-emphasis); }
 /* Updates: the version and where its update stands, its action at the end; the channel under it. */
+.update-channel { display: grid; gap: var(--env-space-2); }
+.update-channel-select { inline-size: min(100%, 16rem); }
 .updates-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--env-space-3); }
 .updates-failure { color: var(--env-color-fg-danger); }
 /* The update button: while it downloads, its percentage, at one width as the number grows. */
@@ -845,6 +848,7 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .agent-cards { margin: 0; padding: 0; list-style: none; }
 .agent-card[data-found='false'] :is(.agent-name, .agent-status) { opacity: 0.55; }
 .agent-card .agent-detail { padding-inline-start: 0; }
+.agent-card .agent-actions { align-self: center; }
 .agent-detail { display: flex; flex-wrap: wrap; align-items: center; gap: var(--env-space-1) var(--env-space-3); padding-inline-start: calc(1.5rem + var(--env-space-3)); }
 .agent-status { display: inline-flex; align-items: center; gap: var(--env-space-2); }
 .agent-progress { display: inline-flex; align-items: center; gap: var(--env-space-2); color: var(--env-color-fg-muted); }

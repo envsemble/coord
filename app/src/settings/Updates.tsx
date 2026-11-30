@@ -3,7 +3,7 @@
 // is on offer, downloading or ready. Main checks on its own; downloading and restarting are the
 // person's clicks.
 import { useEffect, useId, useState, type MouseEvent, type ReactElement, type ReactNode } from 'react';
-import { Button, Column, HoverCard, Link, Radio, RadioGroup, RelativeTime, Spinner, Surface, Text } from '@envsemble/envui';
+import { Button, Column, HoverCard, Link, RelativeTime, Select, Spinner, Surface, Text } from '@envsemble/envui';
 import type { UpdateChange, UpdateChannel, UpdateState, UpdateStatus } from '../types';
 import { api } from '../api';
 import { relativeDate } from '../ui/format';
@@ -145,12 +145,13 @@ export function UpdatesSection() {
   const off = state.status.kind === 'off';
   return <>
     <UpdateStatus state={state} />
-    {!off && <RadioGroup id="settings-update-channel" label="Channel" className="update-channel" value={state.channel}
-      onValueChange={value => { void api.setUpdateChannel(value as UpdateChannel).catch(() => {}); }}
-      description={leavingNightly ? 'This is a nightly build: Coord moves to stable with the next stable release newer than it, never back to an older one.'
-        : 'Coord checks for a newer build of its channel when it starts and every few hours. It never downloads or installs one until you ask.'}>
-      {channels.map(channel => <Radio key={channel.value} value={channel.value} label={channel.label} description={channel.description} />)}
-    </RadioGroup>}
+    {!off && <div id="settings-update-channel" className="update-channel">
+      <Select label="Channel" className="filled-field update-channel-select" size="sm" value={state.channel}
+        onValueChange={value => { if (value) void api.setUpdateChannel(value as UpdateChannel).catch(() => {}); }}
+        items={channels.map(channel => ({ value: channel.value, label: channel.label }))} />
+      <Text variant="caption" emphasis="muted">{leavingNightly ? 'This is a nightly build: Coord moves to stable with the next stable release newer than it, never back to an older one.'
+        : (channels.find(channel => channel.value === state.channel) ?? channels[0]!).description + ' Coord checks for a newer build when it starts and every few hours, and never installs one until you ask.'}</Text>
+    </div>}
   </>;
 }
 

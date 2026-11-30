@@ -3,8 +3,8 @@
 // page shown beside it under its name with the dialog's close button. The pages: General, the app's
 // theme and its version, release channel and update; Agents, the agents on this computer that Coord
 // connects (Claude Code and Codex); and Computers, the devices that can reach the window's computer
-// (remote access) and the other computers this one connects to. The side panel's foot gives the
-// version. A search at the top of the side panel (/ takes the keyboard to it) shows the sections of
+// (remote access) and the other computers this one connects to. The side panel's foot offers an
+// update on its way. A search at the top of the side panel (/ takes the keyboard to it) shows the sections of
 // every page that match what is typed, each under the name of its page, in place of the page.
 // The side panel marks the page shown with envUI's neutral selected fill; where the dialog is narrow,
 // the pages are a segmented control above the page. In a window on another computer, Agents and

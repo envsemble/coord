@@ -6,7 +6,7 @@
 // whole computer; the pairing link may also grant it Manage access, so it can pair and revoke devices
 // itself. In a window on another computer, the section manages that computer's pairings, when this
 // app was granted Manage access there; only Coord on that computer changes how it is reached.
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Alert, Badge, Button, Card, Code, Column, ConfirmButton, DescriptionList, Dialog, Disclosure, Graphic, List, Select, Spinner, Switch, Text, TextField } from '@envsemble/envui';
 import type { AccessSettings, AccessState, ComputerRef, PairedDevice, PairingLinkView } from '../types';
 import { api } from '../api';
@@ -27,6 +27,7 @@ export function RemoteAccess({ computer }: { computer: ComputerRef }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [refused, setRefused] = useState('');
+  const [portError, setPortError] = useState('');
 
   const refreshDevices = () => { api.devices(computer.hostId).then(setDevices).catch(() => setDevices([])); };
   useEffect(() => {
@@ -66,17 +67,18 @@ export function RemoteAccess({ computer }: { computer: ComputerRef }) {
   // The port as committed (Enter, or leaving the field); one out of range stays in the field to correct.
   const savePort = (text: string) => {
     const value = Number(text);
+    setPortError('');
     if (!settings || value === settings.network.port) return;
     // A change already applying takes this one too late: the field keeps it, for Enter to try again.
     if (busy) return false;
-    if (!Number.isInteger(value) || value < 1024 || value > 65535) { setError('Choose a port from 1024 to 65535.'); return false; }
+    if (!Number.isInteger(value) || value < 1024 || value > 65535) { setPortError('Choose a port from 1024 to 65535.'); return false; }
     void apply(next => ({ ...next, network: { ...next.network, port: value } }));
   };
 
   const title = here ? 'Remote access' : 'Remote access to ' + computer.name;
   const description = here ? 'Work on this computer’s projects from your other devices, such as your laptop.'
     : `Pair your devices with ${computer.name}, and revoke the ones that should no longer reach it. Only Coord on ${computer.name} changes how it is reached.`;
-  if (refused || !state) return <Card background="default" headingLevel={3} title={title} description={description} render={<section id="settings-remote-access" aria-label={title} />}>
+  if (refused || !state) return <Card background="default" headingLevel={3} title={title} description={<Small>{description}</Small>} render={<section id="settings-remote-access" aria-label={title} />}>
     {refused ? <Alert tone="warning" announce>{refused}</Alert> : error ? <Alert tone="danger" announce>{error}</Alert> : <Spinner label="Loading remote access" />}
   </Card>;
   // Listening on this computer's own address reaches no other device: on, but for this computer only.
@@ -93,7 +95,7 @@ export function RemoteAccess({ computer }: { computer: ComputerRef }) {
     {state.problem ? <Alert tone="danger" announce>{state.problem}</Alert>
       : state.managedBy && <Alert tone="warning">Remote access on this computer is managed by {state.managedBy}. Quit it, and Coord takes over here within a few seconds.</Alert>}
 
-    <Card background="default" className="access-panel" headingLevel={3} title={title} description={description}
+    <Card background="default" className="access-panel" headingLevel={3} title={title} description={<Small>{description}</Small>}
       headerEnd={here && <Switch aria-label="Allow remote access" checked={settings!.network.enabled} disabled={busy || managed}
         onCheckedChange={enabled => void apply(next => ({ ...next, network: { ...next.network, enabled, address: next.network.address ?? address } }))} />}>
       <Column gap={5}>
@@ -112,7 +114,7 @@ export function RemoteAccess({ computer }: { computer: ComputerRef }) {
           <DescriptionList.Item label="Port">
             <Column gap={2}>
               <TextField variant="ghost" className="access-port filled-field" size="sm" aria-label="Port" inputMode="numeric" value={port} disabled={busy || managed}
-                onValueChange={value => setPort(value.replace(/[^0-9]/g, '').slice(0, 5))} onValueCommitted={savePort} />
+                onValueChange={value => setPort(value.replace(/[^0-9]/g, '').slice(0, 5))} onValueCommitted={savePort} error={portError || undefined} />
               <Text variant="caption" emphasis="muted">From 1024 to 65535.</Text>
             </Column>
           </DescriptionList.Item>
@@ -121,7 +123,7 @@ export function RemoteAccess({ computer }: { computer: ComputerRef }) {
     </Card>
 
     <Card background="default" className="access-devices" headingLevel={4} title="Paired devices"
-      description={devices?.length ? (here ? 'The devices that can use this computer. Pair only your own.' : `The devices that can use ${computer.name}.`) : undefined}
+      description={devices?.length ? <Small>{here ? 'The devices that can use this computer. Pair only your own.' : `The devices that can use ${computer.name}.`}</Small> : undefined}
       render={<section id="settings-paired-devices" aria-label="Paired devices" />}
       headerEnd={<Button id="settings-pair-device" size="sm" variant="secondary" start={<AddIcon />} disabled={!listening || managed} onClick={() => setPairing(true)}>Pair a device…</Button>}>
       {devices === null ? <Spinner label="Loading paired devices" /> : devices.length ? <List.Root className="device-list" aria-label="Paired devices">{devices.map(device => <List.Item key={device.deviceId}
@@ -185,10 +187,10 @@ function PairDialog({ computer, listening, network, devices, useReachable, onClo
     description={network === 'loopback' ? 'Treat this link like a password.'
       : 'On the other device, open Coord’s Settings › Computers, choose Connect to another computer… and paste this link. Treat it like a password.'}
     closeLabel="Done" actionsStart={<Button variant="text" tone="danger" onClick={() => void revoke()}>Revoke link</Button>}
-    actions={link.url && <CopyButton text={link.url} label="Copy link" variant="primary" />}>
+    actions={<>{link.url && <CopyButton text={link.url} label="Copy link" variant={network === 'loopback' && useReachable ? 'secondary' : 'primary'} />}
+      {network === 'loopback' && useReachable && <Button variant="primary" onClick={() => { useReachable.run(); void revoke(); }}>Use {useReachable.label}</Button>}</>}>
     <Column gap={4}>
-      {network === 'loopback' && <Alert tone="warning" actionsPlacement="end"
-        actions={useReachable && <Button size="sm" variant="secondary" onClick={() => { useReachable.run(); void revoke(); }}>Use {useReachable.label}</Button>}>This link works only on this computer.</Alert>}
+      {network === 'loopback' && <Alert tone="warning">This link works only on this computer.{useReachable ? ` Use ${useReachable.label} to make one other devices can use.` : ''}</Alert>}
       <Text variant="body-sm" render={<p className="pairing-grant" />}>{link.label ? <strong>{link.label}</strong> : 'The device'} can use {here ? 'this computer' : computer.name}{link.manageAccess ? ' and manage its access' : ''}.</Text>
       {link.url && <TextField variant="ghost" label="Pairing link" className="pairing-link filled-field" value={link.url} readOnly spellCheck={false}
         description={<>Waiting for the device · expires in <Text variant="body-sm" tabularNumbers render={<span />}>{Math.floor(remaining / 60000)}:{String(Math.floor(remaining / 1000) % 60).padStart(2, '0')}</Text> · works once</>} />}
@@ -218,4 +220,9 @@ function PairDialog({ computer, listening, network, devices, useReachable, onClo
       {error && <Alert tone="danger" announce>{error}</Alert>}
     </form>
   </Dialog>;
+}
+
+/** A card's description, in the size of the page's other sentences. */
+function Small({ children }: { children: ReactNode }) {
+  return <Text variant="body-sm" emphasis="muted" render={<span />}>{children}</Text>;
 }

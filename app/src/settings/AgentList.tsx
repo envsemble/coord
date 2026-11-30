@@ -7,7 +7,7 @@
 // installed (or trusted) meanwhile shows as it is. A connected agent's row says whether it runs Coord,
 // and in Settings each row's More menu shows the commands that connect it by hand.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Alert, Badge, Button, Card, Checkbox, Code, Dialog, Grid, IconButton, List, Menu, Spinner } from '@envsemble/envui';
+import { Alert, Badge, Button, Card, Checkbox, Code, Dialog, Grid, IconButton, List, Menu, Spinner, Text } from '@envsemble/envui';
 import { agentIds, agentNames } from '../../shared/contract';
 import type { AgentFolder, AgentId, AgentState } from '../types';
 import { api, CoordError } from '../api';
@@ -108,8 +108,8 @@ export function AgentWarnings({ agents, action }: { agents: readonly AgentState[
 
 /** What each agent is, in a line, for its card while it is not connected. */
 const agentAbout: Record<AgentId, string> = {
-  claude: 'Anthropic’s coding agent, in your terminal and editor.',
-  codex: 'OpenAI’s coding agent, in your terminal and editor.',
+  claude: 'Anthropic’s coding agent.',
+  codex: 'OpenAI’s coding agent.',
 };
 
 /** Open an agent's install page in the browser. */
@@ -165,7 +165,7 @@ export function AgentCards({ agents: state }: { agents: Agents }) {
         <Card background="default" className="agent-card" data-agent={agent.id} data-found={agent.found} aria-busy={now.running ? true : undefined}
           title={<span className="agent-name"><AgentLogo agent={agent.id} />{agentNames[agent.id]}</span>}
           description={!now.running && (agent.connected || !agent.found ? <span className="agent-status" data-connected={agent.connected}><Badge tone={agent.connected ? 'success' : 'neutral'}>{agent.connected ? 'Connected' : 'Not found on this computer'}</Badge>{agent.connected && agent.version && <span className="muted">plugin {agent.version}</span>}</span>
-            : agentAbout[agent.id])}
+            : <Text variant="body-sm" emphasis="muted" render={<span />}>{agentAbout[agent.id]}</Text>)}
           headerEnd={<span className="row-actions agent-actions">{action(agent, now, mode, state)}<MoreMenu agent={agent} activity={now} mode={mode} state={state} onByHand={folder ? () => setByHand(agent.id) : null} /></span>}>
           {(now.running || now.failed || state.refused(agent.id) || agent.program || (agent.connected && agent.check)) && <AgentDetail agent={agent} activity={now} state={state} status={false} />}
         </Card>

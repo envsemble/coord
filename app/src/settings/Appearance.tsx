@@ -35,7 +35,7 @@ export function ThemeChoice() {
     tiles[(at + (event.key === 'ArrowRight' ? 1 : tiles.length - 1)) % tiles.length]?.focus();
   };
   return <div ref={group} role="group" aria-label="Theme" className="theme-choice" onKeyDown={move}>
-    {themePreferences.map(value => <Card key={value} background="default" padding={2} className="theme-tile" data-theme-option={value}
+    {themePreferences.map(value => <Card key={value} background="muted" padding={2} className="theme-tile" data-theme-option={value}
       aria-pressed={preference === value} onClick={() => choose(value)}>
       <span className="theme-preview" aria-hidden="true">{value === 'system' ? <><Window scheme="light" /><Window scheme="dark" /></> : <Window scheme={value} />}</span>
       <span className="theme-tile-name">{labels[value]}</span>
