@@ -155,7 +155,7 @@ function Home({ linked }: { linked: Linked }) {
       </Text>
     </div>
     <SegmentedControl className="channels" aria-label="Release channel" items={channels} value={channel} onValueChange={value => setChannel(value as Channel)} />
-    <div className="downloads" data-channel={channel}>
+    <div className="downloads">
       {platforms.map((platform, index) => <Button key={platform} size="lg" variant={index === 0 ? 'primary' : 'secondary'} className="download"
         // Without a build to offer (GitHub did not answer), the button leads to the releases page.
         href={build?.downloads[platform]?.url ?? releasesPage} pending={builds === 'loading'}

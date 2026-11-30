@@ -89,22 +89,6 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
 /* A download is envUI's large Button, which grows to its content: what it downloads, and what the file is under it. */
 .download { min-inline-size: 15rem; padding-block: var(--env-space-2); }
 .download-text { display: flex; flex-direction: column; align-items: start; text-align: start; }
-/* Nightly's buttons carry the Nightly sky the app's title bar has, green into indigo, from their end. */
-.download { position: relative; overflow: hidden; isolation: isolate; }
-.download::after {
-  content: '';
-  position: absolute;
-  z-index: calc(var(--env-z-base) - 1);
-  inset: 0;
-  /* stylelint-disable-next-line color-no-hex, declaration-property-value-disallowed-list -- Nightly's own sky, as the app's title bar has it */
-  background: linear-gradient(270deg, light-dark(rgb(134 214 189 / 0.55), rgb(13 90 87 / 0.7)), light-dark(rgb(180 192 255 / 0.4), rgb(22 36 87 / 0.5)) 45%, transparent 85%);
-  opacity: 0;
-  transition: opacity 400ms ease;
-  pointer-events: none;
-}
-.downloads[data-channel='nightly'] .download::after { opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .download::after { transition: none; } }
-@media (forced-colors: active) { .download::after { display: none; } }
 .download-label { font-weight: var(--env-font-weight-semibold); }
 .download-detail { font-size: var(--env-font-size-caption); opacity: 0.8; }
 
