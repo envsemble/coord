@@ -7,7 +7,7 @@
 // itself. In a window on another computer, the section manages that computer's pairings, when this
 // app was granted Manage access there; only Coord on that computer changes how it is reached.
 import { useEffect, useState } from 'react';
-import { Alert, Badge, Button, Card, Checkbox, Code, Column, ConfirmButton, DescriptionList, Dialog, Disclosure, Graphic, List, Select, Spinner, Switch, Text, TextField } from '@envsemble/envui';
+import { Alert, Badge, Button, Card, Code, Column, ConfirmButton, DescriptionList, Dialog, Disclosure, Graphic, List, Select, Spinner, Switch, Text, TextField } from '@envsemble/envui';
 import type { AccessSettings, AccessState, ComputerRef, PairedDevice, PairingLinkView } from '../types';
 import { api } from '../api';
 import { absoluteDate, relativeDate } from '../ui/format';
@@ -127,7 +127,7 @@ export function RemoteAccess({ computer }: { computer: ComputerRef }) {
       {devices === null ? <Spinner label="Loading paired devices" /> : devices.length ? <List.Root className="device-list" aria-label="Paired devices">{devices.map(device => <List.Item key={device.deviceId}
         label={<span className="row-title"><strong>{device.name}</strong>{device.scopes.includes('access:manage') && <Badge tone="neutral">Manage access</Badge>}{device.connected && <Badge tone="success">Connected</Badge>}</span>}
         description={`${platforms[device.platform] ?? device.platform} · paired ${absoluteDate(device.pairedAt)}${device.lastSeenAt && !device.connected ? ' · last seen ' + relativeDate(device.lastSeenAt) : ''}`}
-        end={<ConfirmButton variant="outline" confirmLabel="Revoke access" disabled={managed} onConfirm={() => void revokeDevice(device.deviceId)}>Revoke…</ConfirmButton>} />)}
+        end={<ConfirmButton variant="text" confirmLabel="Revoke access" disabled={managed} onConfirm={() => void revokeDevice(device.deviceId)}>Revoke…</ConfirmButton>} />)}
       </List.Root> : <Text variant="body-sm" emphasis="muted" className="settings-body-text">{!listening ? (here
         ? settings!.network.enabled ? 'None yet. This computer is not listening yet (its status is above); devices can pair once it listens.' : 'None yet. Turn on remote access above to pair one.'
         : `None yet. Remote access is off on ${computer.name}: devices can pair once Coord there turns it on.`)
@@ -211,8 +211,8 @@ function PairDialog({ computer, listening, network, devices, useReachable, onClo
       <fieldset className="pairing-permissions">
         <legend className="field-legend">Permissions</legend>
         <Text variant="body-sm" emphasis="muted">Every paired device can work on {here ? 'this computer' : computer.name}’s projects and create new ones.</Text>
-        <Checkbox label="Manage access" description="Create pairing links, and list and revoke paired devices."
-          checked={manageAccess} disabled={busy} onCheckedChange={value => setManageAccess(value === true)} />
+        <Switch label="Manage access" description="Create pairing links, and list and revoke paired devices."
+          checked={manageAccess} disabled={busy} onCheckedChange={setManageAccess} />
       </fieldset>
       {network === 'lan' && <Alert tone="warning">This link works over a local network, where the connection is not encrypted. Someone on that network who captures the device’s traffic could use {here ? 'this computer' : computer.name} as that device until you revoke it. Prefer Tailscale.</Alert>}
       {error && <Alert tone="danger" announce>{error}</Alert>}

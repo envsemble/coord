@@ -50,7 +50,7 @@ export function SettingsDialog({ section, computer, go, onClose }: { section: Se
   const pages: PageSpec[] = [
     { id: 'general', label: 'General', sections: [
       { id: 'appearance', title: 'Theme', description: 'How Coord looks, in every window.', keywords: 'appearance light dark system mode colour color look', content: <ThemeChoice /> },
-      { id: 'updates', title: 'Updates', description: 'The version of Coord running here.', keywords: 'version channel stable nightly download restart release check', aside: scope, content: <UpdatesSection /> },
+      { id: 'updates', title: 'Updates', keywords: 'version channel stable nightly download restart release check', aside: scope, content: <UpdatesSection /> },
     ] },
     { id: 'agents', label: 'Agents', sections: [
       { id: 'agents', title: 'Agents', form: 'lead', keywords: 'claude code codex plugin connect disconnect install hooks program', description: 'Connecting an agent installs Coord’s plugin in it, so its sessions plan with Coord and report their work here.', aside: scope, content: <AgentsSection computer={computer} /> },

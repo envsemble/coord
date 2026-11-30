@@ -23,7 +23,7 @@ export function ConnectDialog({ onClose }: { onClose(): void }) {
   };
   const close = (open: boolean) => { if (!open && !busy) onClose(); };
   if (paired) return <Paired computer={paired} onClose={onClose} />;
-  return <Dialog open onOpenChange={close} pending={busy} className="connect-dialog" title="Connect to another Coord"
+  return <Dialog open onOpenChange={close} pending={busy} className="connect-dialog" title="Connect to another computer"
     description={<>On the other computer, open <strong>Settings › Computers</strong> (<strong>File › Settings…</strong>), turn remote access on and create a pairing link. Paste the link here, or type its address and code. The link works once, for five minutes.</>}
     closeLabel="Cancel" actions={<Button variant="primary" type="submit" form="connect-form" pending={busy} disabled={!link.trim() || (needsCode && !code.trim())}>Connect</Button>}>
     <form id="connect-form" className="dialog-form" onSubmit={event => { event.preventDefault(); void connect(); }}>
@@ -39,7 +39,7 @@ export function ConnectDialog({ onClose }: { onClose(): void }) {
 function Paired({ computer, onClose }: { computer: Computer; onClose(): void }) {
   const [error, setError] = useState('');
   const show = () => { api.switchComputer(computer.hostId, false).then(onClose, failure => setError((failure as Error).message)); };
-  return <Dialog open onOpenChange={open => { if (!open) onClose(); }} className="connect-dialog" title="Connect to another Coord"
+  return <Dialog open onOpenChange={open => { if (!open) onClose(); }} className="connect-dialog" title="Connect to another computer"
     actions={<Button variant="primary" start={<ComputerIcon />} onClick={show}>Show {computer.name}</Button>}>
     <Text>This computer is paired with <strong>{computer.name}</strong>. Choose <strong>{computer.name}</strong> in the computer menu at the top of a window to work on its projects{computer.manageAccess ? '; you can also pair and revoke its devices' : ''}.</Text>
     {error && <Alert tone="danger" announce>{error}</Alert>}

@@ -108,7 +108,7 @@ test('another Coord pairs with a one-time link and works on that computer\'s pro
   const viewer = reading.window;
   await noProjects(viewer);
   await (await computerSettings(viewer)).others.getByRole('button', { name: 'Connect to another computer…' }).click();
-  const connect = viewer.getByRole('dialog', { name: 'Connect to another Coord' });
+  const connect = viewer.getByRole('dialog', { name: 'Connect to another computer' });
   await connect.getByLabel('Pairing link or address').fill(link);
   await connect.getByRole('button', { name: 'Connect', exact: true }).click();
   await expect(connect.getByText(/This computer is paired with/)).toBeVisible();

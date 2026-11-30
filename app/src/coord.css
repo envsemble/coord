@@ -747,7 +747,7 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .import-diagrams li { display: flex; align-items: center; gap: var(--env-space-2); }
 .access-status { color: var(--env-color-fg-muted); font-size: var(--env-font-size-body-sm); }
 .access-status[data-state='on'] { color: var(--env-color-fg-success); }
-.access-status[data-state='local'] { color: var(--env-color-fg-muted); }
+.env-alert .access-status { color: inherit; }
 .access-status[data-state='error'] { color: var(--env-color-fg-danger); }
 /* Remote access: the switch beside what it allows and where the computer listens; the network and
    port under it; the paired devices below the panel, with Pair a device… beside their heading. */
@@ -765,13 +765,15 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 /* Settings: a large dialog, its pages in a side panel on the recessed fill at the left, the page
    shown beside it under its trail and close button, scrolling on its own. Where the dialog is narrow,
    the pages are a segmented control above the page. */
-.settings-dialog { --env-dialog-width-lg: 60rem; padding: 0; overflow: hidden; border: 0; }
+.settings-dialog { --env-dialog-width-lg: 60rem; padding: 0; overflow: hidden; }
+/* Settings' dialogs have no edge: their shadow sets them apart (envUI's edge is a transparent border the fill shows through). */
+:is(.settings-dialog, .pair-dialog, .connect-dialog, .agent-by-hand) { border: 0; }
 /* Fields in Settings and its dialogs look as the title bar's search does: a fill, no edge. */
 .settings-search, .filled-field { --env-text-field-container: var(--env-color-bg-neutral-muted); --env-select-container: var(--env-color-bg-neutral-muted); --env-select-outline: transparent; }
 .settings-layout { display: grid; block-size: min(40rem, calc(100vh - 6rem)); }
 .settings-layout[data-beside] { grid-template-columns: 12.5rem minmax(0, 1fr); }
 .settings-side { --env-navigation-drawer-width: 100%; display: grid; min-inline-size: 0; min-block-size: 0; }
-.settings-search { inline-size: 100%; }
+.settings-search { inline-size: 100%; margin-block-end: var(--env-space-3); }
 .settings-main { display: flex; flex-direction: column; min-inline-size: 0; min-block-size: 0; background: var(--env-color-bg-page); }
 .settings-side-update { justify-self: start; }
 .settings-header { display: flex; flex: none; align-items: center; justify-content: space-between; gap: var(--env-space-3); min-block-size: var(--env-control-height); padding: var(--env-space-4) var(--env-space-4) var(--env-space-3) var(--env-space-7); }
@@ -784,8 +786,8 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .settings-scope { display: inline-flex; align-items: center; gap: var(--env-space-2); color: var(--env-color-fg-muted); font-size: var(--env-font-size-body-sm); }
 .settings-scope svg { inline-size: 1.125rem; block-size: 1.125rem; }
 .settings-description, .settings-body-text { max-inline-size: 65ch; margin: 0; }
-/* The network's controls share one right edge. */
-.access-control { inline-size: min(100%, 30rem); }
+:is(.settings-dialog, .pair-dialog, .connect-dialog) :is(p, .env-text, .env-dialog-description, .env-card-description) { text-wrap: pretty; }
+/* The network's select runs to the card's edge, with the warning above it. */
 .access-control .access-address { inline-size: 100%; }
 /* The theme: three tiles, each a picture of the window filling it and its name under it; the one
    chosen is ringed in the text's colour. The picture is drawn from the tokens of the theme it stands
@@ -800,6 +802,7 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .theme-preview-window { display: flex; flex: 1; flex-direction: column; min-inline-size: 0; background: var(--env-color-bg-page); }
 /* System: the dark window over the light one, from the middle on. */
 .theme-tile[data-theme-option='system'] .theme-preview-window { position: absolute; inset: 0; }
+.theme-tile[data-theme-option='system'] .theme-preview-window:first-child { clip-path: inset(0 50% 0 0); }
 .theme-tile[data-theme-option='system'] .theme-preview-window:last-child { clip-path: inset(0 0 0 50%); }
 .theme-preview-bar { display: flex; flex: none; align-items: center; gap: 4%; block-size: 16%; padding-inline: 5%; background: var(--env-color-bg-default); }
 .theme-preview-bar > span { inline-size: 11%; block-size: 26%; border-radius: var(--env-radius-full); background: var(--env-color-bg-neutral-muted); }
