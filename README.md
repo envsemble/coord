@@ -15,14 +15,14 @@ Coord is a desktop app and a plugin for Claude Code and Codex that keeps your ag
 ## How it works
 
 - **The planning folder.** Each project has one in `~/.coord/planning`: a work item is a folder with `plan.md`, a ledger of its steps and state, and whatever else the work needs (diagrams, pages, references).
-- **The plugin.** Skills teach your agent to plan before it codes and to keep the plan true: `coord`, `coord-grill` and `coord-implement`, with `full-send`, `full-stop`, `council`, `opus-loop` and `babysit-pr` for delivery. Tools change the planning state; hooks check every planning edit and measure each session's time, tokens, models and subagents.
+- **The plugin.** Skills teach your agent to plan before it codes and to keep the plan true while it builds: `coord`, `coord-grill` (agree on the plan) and `coord-implement` (build the accepted plan). Delivery skills take a change to the end: `full-send` until it is merged, `full-stop` until its pull request is ready for you, with `council`, `opus-loop` and `babysit-pr` for review and CI. Tools change the planning state; hooks check every planning edit and measure each session's time, tokens, models and subagents.
 - **The app.** The hub, each plan with its steps and sessions, diagrams, statistics and the pages agents make, read from the same folder and updated as agents write to it.
 
 No account, no service and no API key. Nothing leaves your computer unless you pair another device of yours.
 
 ## Ways to use it
 
-- **Run several projects at once.** Hand each one off with "full send" and work from the hub's Your turn list, which says what each plan needs from you.
+- **Run several projects at once.** Accept a plan and hand it off with "coord implement" (add "full send" to have it merged too), then work from the hub's Your turn list, which says what each plan needs from you.
 - **Get second opinions.** "Council" has three reviewers (Claude Opus, or the models you name) look at a change or a decision side by side; "opus loop" reviews a change in rounds before its pull request.
 - **Hill-climb a design.** Have models judge rounds against apps you admire, with each round's screenshots on a page you look through.
 - **Compare models on your own work.** Each plan's statistics show agent time and tokens by model and effort, and a timeline of every subagent.

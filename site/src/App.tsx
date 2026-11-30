@@ -180,7 +180,7 @@ function Home({ linked }: { linked: Linked }) {
  * keeps, across the screenshot's width (site.css). The screenshots are the current app's, at 2x.
  */
 const screenshots: { key: string; prompt: string; label: string; text: ReactNode; focus: string; alt: string }[] = [
-  { key: 'hub', prompt: "Full send: build the settings dialog. I'll check back later.", label: 'Coord tells you when it is your turn', focus: '0%',
+  { key: 'hub', prompt: "Coord implement the settings dialog. I'll check back later.", label: 'Coord tells you when it is your turn', focus: '0%',
     text: <>Coord tells you when it's <Badge tone="warning" start={<IconPersonAlert />}>Your turn</Badge></>,
     alt: "Coord's and envUI's own plans in the hub, each with its project's avatar: Your turn first, each saying what to do next, with a work item's parts nested under it." },
   { key: 'plan', prompt: 'Grill me until we agree on the release channels', label: 'The plan goes Draft to Accepted', focus: '38%',
