@@ -227,11 +227,11 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
 .view-shot { position: relative; }
 .view-shot::before { content: ''; position: absolute; z-index: calc(var(--env-z-base) + 1); inset: 0 0 auto; block-size: 16%; background: linear-gradient(var(--env-color-bg-page), transparent); pointer-events: none; }
 /* The diagram's new classes and the list of changes beside them; the statistics' four figures, whole. */
-.view-diagram .env-graphic-image { object-position: 0 40%; transform: scale(1.6); transform-origin: 100% 44%; }
+.view-diagram .view-shot { aspect-ratio: 2.5 / 1; }
+.view-diagram .env-graphic-image { object-position: 0 40%; transform: scale(1.6); transform-origin: 100% 34%; }
 /* The figures alone: the phone-width capture's panel of four, its edges inside the frame. */
-.view-statistics .view-shot { aspect-ratio: 2.12 / 1; }
-.view-statistics .view-shot::before { display: none; }
-.view-statistics .env-graphic-image { object-position: 0 55.5%; }
+.view-statistics .view-shot { aspect-ratio: 1.85 / 1; }
+.view-statistics .env-graphic-image { object-position: 0 57%; }
 @media (width < 40rem) { .view-diagram .env-graphic-image { object-position: 0 78%; transform: none; } .view-diagram .view-shot { aspect-ratio: 16 / 10; } }
 
 /* The closing block under the channel's sky too, so the page ends as it opens. */
@@ -250,6 +250,8 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
 /* What changed at a stage, marked for a moment as it arrives: placed where the capture measured it,
    on a layer the shape of the whole app window, from the frame's top. */
 .feature-marks { --mark: var(--env-color-fg-muted);
+}
+[data-env-theme='light'] .feature-marks { --mark: color-mix(in oklab, var(--env-color-fg-muted) 65%, transparent);
 }
 [data-env-theme='dark'] .feature-marks { --mark: color-mix(in oklab, var(--env-color-fg-muted) 70%, transparent);
 }
