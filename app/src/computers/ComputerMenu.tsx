@@ -1,5 +1,5 @@
 // Choosing where to work: the computer menu in the title bar (this computer and the paired ones, and
-// Computer settings…), and Settings' list of the other computers behind it. Choosing in the menu shows
+// Remote access…), and Settings' list of the other computers behind it. Choosing in the menu shows
 // that computer's projects in this window; the list also opens a computer in a new window, pairs with
 // another computer and forgets computers.
 import { useEffect, useRef, useState } from 'react';
@@ -50,12 +50,12 @@ export function ComputerMenu({ current, onError, onSettings }: { current: Comput
           end={<span className="computer-menu-where">{describe(computer)}</span>} onClick={() => switchTo(computer, current, false, onError)}>{computer.name}</Menu.Item>;
       })}
     <Menu.Separator />
-    <Menu.Item start={<SettingsIcon />} onClick={onSettings}>Computer settings…</Menu.Item>
+    <Menu.Item start={<SettingsIcon />} onClick={onSettings}>Remote access…</Menu.Item>
   </Menu.Root>;
 }
 
 /**
- * Settings › Computers › Other computers: the computers this one is paired with, each opened in a new
+ * Settings › Remote access › Other computers: the computers this one is paired with, each opened in a new
  * window or forgotten, and Connect to another computer… to pair with one more.
  */
 export function OtherComputers({ current }: { current: ComputerRef }) {

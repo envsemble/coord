@@ -180,7 +180,7 @@ function MoreMenu({ agent, activity, mode, state, onByHand }: { agent: AgentStat
     agent.program ? <Menu.Item key="clear" onClick={() => state.clearProgram(agent.id)}>Forget the chosen program</Menu.Item>
       : !agent.found && <Menu.Item key="choose" onClick={() => state.chooseProgram(agent.id)}>Choose program…</Menu.Item>,
     !agent.found && <Menu.Item key="check" onClick={state.check}>Check again</Menu.Item>,
-    mode.kind === 'manage' && agent.found && onByHand && <Menu.Item key="by-hand" onClick={onByHand}>Connect by hand…</Menu.Item>,
+    mode.kind === 'manage' && agent.found && onByHand && <Menu.Item key="by-hand" onClick={onByHand}>Set up manually…</Menu.Item>,
   ].filter(Boolean);
   if (!items.length) return null;
   return <Menu.Root aria-label={'More for ' + name} align="end"

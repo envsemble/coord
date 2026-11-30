@@ -79,7 +79,7 @@ export function RemoteAccess({ computer, part }: { computer: ComputerRef; part: 
     void apply(next => ({ ...next, network: { ...next.network, port: value } }));
   };
 
-  const title = here ? 'Remote access' : 'Remote access to ' + computer.name;
+  const title = here ? 'Allow connections' : 'Connections to ' + computer.name;
   const description = here ? 'Use this computer’s projects from your other devices.'
     : `Only Coord on ${computer.name} changes how it is reached.`;
   if (refused || !state) return part === 'devices' ? null : <Card background="default" headingLevel={3} title={title} description={<Small>{description}</Small>} render={<section id="settings-remote-access" aria-label={title} />}>
@@ -130,7 +130,7 @@ export function RemoteAccess({ computer, part }: { computer: ComputerRef; part: 
       render={<section id="settings-paired-devices" aria-label="Paired devices" />}
       headerEnd={<Button id="settings-pair-device" size="sm" variant="secondary" start={<AddIcon />} disabled={!listening || managed} onClick={() => setPairing(true)}>Pair a device…</Button>}>
       {devices === null ? <Spinner label="Loading paired devices" /> : devices.length ? <List.Root className="device-list" aria-label="Paired devices">{devices.map(device => <List.Item key={device.deviceId}
-        label={<span className="row-title"><strong>{device.name}</strong>{device.scopes.includes('access:manage') && <Badge tone="neutral">Manage access</Badge>}{device.connected && <Badge tone="success">Connected</Badge>}</span>}
+        label={<span className="row-title"><strong>{device.name}</strong>{device.scopes.includes('access:manage') && <Badge tone="neutral">Can manage devices</Badge>}{device.connected && <Badge tone="success">Connected</Badge>}</span>}
         description={`${platforms[device.platform] ?? device.platform} · paired ${absoluteDate(device.pairedAt)}${device.lastSeenAt && !device.connected ? ' · last seen ' + relativeDate(device.lastSeenAt) : ''}`}
         end={<ConfirmButton variant="text" confirmLabel="Revoke access" disabled={managed} onConfirm={() => void revokeDevice(device.deviceId)}>Revoke…</ConfirmButton>} />)}
       </List.Root> : <Text variant="body-sm" emphasis="muted" className="settings-body-text">{!listening ? (here
@@ -216,7 +216,7 @@ function PairDialog({ computer, listening, network, devices, useReachable, onClo
       <TextField variant="ghost" className="filled-field" label="Device name (optional)" value={label} maxLength={80} onValueChange={setLabel} placeholder="e.g. Work laptop" spellCheck={false} autoComplete="off" disabled={busy} />
       <fieldset className="pairing-permissions">
 
-        <Switch label="Manage access" description="It can pair and revoke devices too."
+        <Switch label="Can pair and revoke devices"
           checked={manageAccess} disabled={busy} onCheckedChange={setManageAccess} />
       </fieldset>
       {network === 'lan' && <Alert tone="warning">Not encrypted on a local network: prefer Tailscale.</Alert>}

@@ -427,21 +427,21 @@ test('one row at the top: the logo, back and forward, Plans and Settings, the co
   await expectHub(window);
   await expect(titleButton(window, 'Plans')).toHaveAttribute('aria-current', 'page');
   // Settings opens a dialog over the hub at General, with the theme; Escape closes it, and the hub
-  // is still there. Computer settings… opens it at Computers.
+  // is still there. Remote access… opens it at Remote access.
   const settings = window.getByRole('dialog', { name: 'Settings' });
   await titleButton(window, 'Settings').click();
   const settingsTab = settings.getByRole('navigation', { name: 'Settings' }).locator('[aria-current="page"]');
-  await expect(settingsTab).toHaveText('General');
+  await expect(settingsTab).toHaveText('Appearance');
   await expect(settings.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'System' })).toHaveAttribute('aria-pressed', 'true');
   await window.keyboard.press('Escape');
   await expect(settings).toHaveCount(0);
   await expectHub(window);
   await bar.getByRole('button', { name: /^Computer:/ }).click();
   const computerMenu = window.getByRole('menu', { name: /^Computer/ });
-  await expect(computerMenu.getByRole('menuitem')).toHaveText([/This computer/, 'Computer settings…']);
-  await computerMenu.getByRole('menuitem', { name: 'Computer settings…' }).click();
-  await expect(settingsTab).toHaveText('Computers');
-  await expect(settings.getByRole('heading', { name: 'Remote access' })).toBeVisible();
+  await expect(computerMenu.getByRole('menuitem')).toHaveText([/This computer/, 'Remote access…']);
+  await computerMenu.getByRole('menuitem', { name: 'Remote access…' }).click();
+  await expect(settingsTab).toHaveText('Remote access');
+  await expect(settings.getByRole('heading', { name: 'Allow connections' })).toBeVisible();
   await expect(computerMenu).toHaveCount(0);
   await settings.getByRole('button', { name: 'Close settings' }).click();
   await expect(settings).toHaveCount(0);
@@ -450,7 +450,7 @@ test('one row at the top: the logo, back and forward, Plans and Settings, the co
   await searchPopup(window).getByRole('combobox').fill('pair a device');
   await expect(searchPopup(window).getByRole('option').first()).toContainText('Pair a device…');
   await searchPopup(window).getByRole('combobox').press('Enter');
-  await expect(settingsTab).toHaveText('Computers');
+  await expect(settingsTab).toHaveText('Remote access');
   await window.keyboard.press('Escape');
   await expectHub(window);
   // Main's application menu keeps the shortcuts (and is the menu bar on macOS), with Plans and Statistics in View.

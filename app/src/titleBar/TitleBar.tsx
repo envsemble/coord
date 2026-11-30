@@ -45,7 +45,7 @@ const historyKeys = (platform: string) => platform === 'darwin'
 
 /**
  * The title bar's commands: Plans (the hub with every plan) and Settings, each a plain button. About
- * Coord and the logs are in Settings › General; the rest of the app's commands are on the page or
+ * Coord and the logs are in Settings › About & updates; the rest of the app's commands are on the page or
  * behind their shortcuts.
  */
 export function AppMenus({ menus, onError }: { menus: WindowMenus; onError(message: string): void }) {

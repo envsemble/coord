@@ -1,4 +1,4 @@
-// Connect to another computer…, in Settings › Computers: pair with another computer's Coord from its pairing link (or its
+// Connect to another computer…, in Settings › Remote access: pair with another computer's Coord from its pairing link (or its
 // address and code). That computer is then one of the computers this app works on: its projects
 // show in a window that chooses it in the computer menu.
 import { useState } from 'react';

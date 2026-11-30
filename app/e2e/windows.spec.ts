@@ -145,13 +145,13 @@ test('a home without projects opens on the hub, which makes one; About Coord, fr
   const version = await app.evaluate(({ app: electronApp }) => electronApp.getVersion());
   await titleButton(window, 'Settings').click();
   const settings = window.getByRole('dialog', { name: 'Settings' });
-  await settings.getByRole('navigation', { name: 'Settings' }).getByText('About', { exact: true }).click();
-  await expect(settings.getByRole('region', { name: 'Updates' })).toContainText('Coord ' + version);
-  const about = settings.getByRole('region', { name: 'Details' });
+  await settings.getByRole('navigation', { name: 'Settings' }).getByText('About & updates', { exact: true }).click();
+  const about = settings.getByRole('region', { name: 'About Coord' });
+  await expect(about).toContainText('Coord ' + version);
   await expect(about.locator('dt')).toHaveText(['Electron', 'Chromium', 'Node.js', 'System', 'Coord home']);
   await expect(about.locator('dd').last()).toHaveText(launched.dataDirectory);
   // The details, without the home's path.
-  await about.getByRole('button', { name: 'Copy details' }).click();
+  await about.getByRole('button', { name: 'Copy system info' }).click();
   await expect(about.getByRole('button', { name: 'Copied' })).toBeVisible();
   const copied = await app.evaluate(({ clipboard }) => clipboard.readText());
   expect(copied.split('\n')[0]).toBe('Coord ' + version);
@@ -167,7 +167,7 @@ test('a home without projects opens on the hub, which makes one; About Coord, fr
     dialog.showMessageBox = (async () => { throw new Error('A system dialog opened.'); }) as typeof dialog.showMessageBox;
     Menu.getApplicationMenu()!.items.find(entry => entry.label === '&Help')!.submenu!.items.find(item => item.label === '&About Coord')!.click();
   });
-  await expect(settings.getByRole('region', { name: 'Updates' })).toContainText('Coord ' + version);
+  await expect(about).toContainText('Coord ' + version);
   await window.keyboard.press('Escape');
   await expect(settings).toHaveCount(0);
 });

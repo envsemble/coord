@@ -1,6 +1,6 @@
 // Settings › About: what the Help menu held. The versions Coord runs on and its home, with the logs a
 // step away and the details a bug report needs copied in one; Coord's mark, version and updates are
-// UpdatesSection's, in the card above.
+// UpdatesSection's, at the top of the same card.
 import { useEffect, useState } from 'react';
 import { Button, DescriptionList } from '@envsemble/envui';
 import type { AboutInfo } from '../../shared/contract';
@@ -27,7 +27,7 @@ export function AboutActions({ about, onError }: { about: AboutInfo | null; onEr
   const details = about ? ['Coord ' + about.version, ...versionsOf(about).map(([name, value]) => name + ' ' + value)].join('\n') : '';
   return <span className="row-actions">
     <Button size="sm" variant="secondary" start={<FolderOpenIcon />} onClick={openLogs}>Open logs</Button>
-    {about && <CopyButton text={details} label="Copy details" size="sm" />}
+    {about && <CopyButton text={details} label="Copy system info" size="sm" />}
   </span>;
 }
 

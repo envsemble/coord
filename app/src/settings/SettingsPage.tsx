@@ -1,8 +1,8 @@
 // Settings, a large dialog over whatever the window shows (the title bar's Settings, Ctrl+, Computer
 // settings…, a setting found from the search): its pages in a side panel on a fill of its own, and the
-// page shown beside it under its name with the dialog's close button. The pages: General, the app's
-// theme; About, Coord's mark, its version, release channel and update, what it runs on and its logs; Agents, the agents on this computer that Coord
-// connects (Claude Code and Codex); and Computers, the devices that can reach the window's computer
+// page shown beside it under its name with the dialog's close button. The pages: Appearance, the app's
+// theme; About & updates, Coord's mark, its version, release channel and update, what it runs on and its logs; Agents, the agents on this computer that Coord
+// connects (Claude Code and Codex); and Remote access, the devices that can reach the window's computer
 // (remote access) and the other computers this one connects to. The side panel's foot offers an
 // update on its way. A search at the top of the side panel (/ takes the keyboard to it) shows the sections of
 // every page that match what is typed, each under the name of its page, in place of the page.
@@ -50,21 +50,22 @@ export function SettingsDialog({ section, computer, go, onClose, onError }: { se
   // What is this computer's, said only where the window shows another computer, where it matters.
   const scope = elsewhere ? thisComputer : undefined;
   const pages: PageSpec[] = [
-    { id: 'general', label: 'General', sections: [
+    { id: 'general', label: 'Appearance', sections: [
       { id: 'appearance', title: 'Theme', keywords: 'appearance light dark system mode colour color look', content: <ThemeChoice /> },
     ] },
     { id: 'agents', label: 'Agents', description: 'Connect an agent so its sessions plan with Coord.', aside: scope, sections: [
       { id: 'agents', title: 'Agents', form: 'bare', keywords: 'claude code codex plugin connect disconnect install hooks program', description: 'Connecting an agent installs Coord’s plugin in it, so its sessions plan with Coord and report their work here.', aside: scope, content: <AgentsSection computer={computer} /> },
     ] },
-    { id: 'computers', label: 'Computers', sections: [
+    { id: 'computers', label: 'Remote access', sections: [
       { id: 'remote-access', title: 'Remote access', form: 'bare', keywords: 'allow remote network tailscale address port listen on off local', content: <RemoteAccess key={computer.hostId ?? 'local'} computer={computer} part="network" /> },
       { id: 'paired-devices', title: 'Paired devices', form: 'bare', keywords: 'pair pairing link qr code laptop phone revoke paired devices manage access', content: <RemoteAccess key={(computer.hostId ?? 'local') + ':devices'} computer={computer} part="devices" /> },
       { id: 'other-computers', title: 'Other computers', form: 'bare', keywords: 'connect to another computer coord paired forget window', content: <OtherComputers current={computer} /> },
     ] },
-    { id: 'updates', label: 'About', aside: scope, sections: [
-      { id: 'updates', title: 'Updates', form: 'bare', keywords: 'about coord version updates channel stable nightly download restart release check help',
-        content: <Card background="default" render={<section id="settings-updates" aria-label="Updates" />}><UpdatesSection mark /></Card> },
-      { id: 'about', title: 'Details', keywords: 'about logs log electron chromium node system home folder details bug report help', aside: <AboutActions about={about} onError={onError} />, content: <AboutFacts about={about} /> },
+    { id: 'updates', label: 'About & updates', aside: scope, sections: [
+      { id: 'updates', title: 'About Coord', form: 'bare', keywords: 'about coord version updates channel stable nightly download restart release check logs log electron chromium node system home folder details bug report help',
+        content: <Card background="default" actions={<AboutActions about={about} onError={onError} />} render={<section id="settings-updates" aria-label="About Coord" />}>
+          <Column gap={6}><UpdatesSection mark /><AboutFacts about={about} /></Column>
+        </Card> },
     ] },
   ];
   const shown = pages.find(page => page.id === section) ?? pages[0]!;

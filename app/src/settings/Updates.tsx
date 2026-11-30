@@ -147,7 +147,7 @@ export function UpdatesSection({ mark = false }: { mark?: boolean }) {
   return <>
     <UpdateStatus state={state} mark={mark} />
     {!off && <div id="settings-update-channel" className="update-channel">
-      <Select label="Channel" className="filled-field update-channel-select" size="sm" value={state.channel}
+      <Select label="Update channel" className="filled-field update-channel-select" size="sm" value={state.channel}
         onValueChange={value => { if (value) void api.setUpdateChannel(value as UpdateChannel).catch(() => {}); }}
         items={channels.map(channel => ({ value: channel.value, label: channel.label }))} />
       <Text variant="caption" emphasis="muted">{leavingNightly ? 'Moves to stable with the next stable release.'

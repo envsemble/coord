@@ -10,7 +10,7 @@ Remote access is off by default. It works while Coord (or `coord serve`) runs on
 
 ## Turn it on
 
-On the computer whose projects you want to reach, open **Settings › Computers** (**Settings** in the title bar, or **Computer settings…** in the computer menu, the computer's name in the title bar). **Devices that can reach** the computer holds remote access:
+On the computer whose projects you want to reach, open **Settings › Remote access** (**Settings** in the title bar, or **Remote access…** in the computer menu, the computer's name in the title bar). **Allow connections** turns remote access on:
 
 1. **Allow paired devices to connect to this computer** turns the network listener on or off. The change applies at once. Turning it on, or moving it to another address, asks first when it does not follow your click or key press, for example with a screen reader.
 2. **Reach this computer via** picks the address the host listens on:
@@ -42,14 +42,14 @@ On Windows, the first time the host listens on a network address, Windows Defend
 
 ## Connect from another device
 
-On the other device, choose **Connect to another computer…** in **Settings › Computers**, and paste the pairing link. If you only have the address and the code, type the address (`http://100.64.1.2:7346`) and Coord asks for the code. Then **Show** that computer: the window's hub lists its plans.
+On the other device, choose **Connect to another computer…** in **Settings › Remote access**, and paste the pairing link. If you only have the address and the code, type the address (`http://100.64.1.2:7346`) and Coord asks for the code. Then **Show** that computer: the window's hub lists its plans.
 
 ## Work on another computer
 
 Each window says where it works: the **computer menu** (the computer's name in the title bar, after back and forward, Plans, Settings and Help) and the plans its hub lists.
 
-- **The computer menu** lists this computer and every computer this one is paired with, to switch between them. Computers that do not answer are marked **Offline**. Choosing a computer works on it in this window: the hub lists its plans. **Computer settings…** opens **Settings › Computers**.
-- **Other computers**, in **Settings › Computers**, lists the computers this one is paired with. **↗** opens a computer in a new window. **Forget** forgets a paired computer here; press it again to confirm. Windows showing it close; if this window showed it, it shows this computer instead. To cut its access on that computer too, revoke the device there. **Connect to another computer…** pairs with one more.
+- **The computer menu** lists this computer and every computer this one is paired with, to switch between them. Computers that do not answer are marked **Offline**. Choosing a computer works on it in this window: the hub lists its plans. **Remote access…** opens **Settings › Remote access**.
+- **Other computers**, in **Settings › Remote access**, lists the computers this one is paired with. **↗** opens a computer in a new window. **Forget** forgets a paired computer here; press it again to confirm. Windows showing it close; if this window showed it, it shows this computer instead. To cut its access on that computer too, revoke the device there. **Connect to another computer…** pairs with one more.
 - **The projects** are the planning folders in that computer's Coord home, on the **Projects** page as this computer's are. **New project** there creates one on that computer, and **Rename…** changes a project's name in its `planning.json` there, for every device; choosing the folders a project covers, which are paths on that computer, stays with Coord there. The order of the projects and whether one is archived are this device's own.
 
 A window on another computer shows the computer's name in its title (`desk — Coord`). The hub, plans, ledgers, statistics, diagrams and search work as they do locally; only **Show in Folder** is not offered.
@@ -65,7 +65,7 @@ What each device shows stays its own: its windows, the places they show, scrolli
 
 ### Managing access from another device
 
-A device paired with **Manage access** can manage that computer's pairings from its own windows. In a window on that computer, **Devices that can reach** that computer, in **Settings › Computers**, creates pairing links (with the same label and Manage access choice) and lists and revokes devices. It also shows how that computer is reached: its addresses and whether it listens. The settings for how the computer is reached stay with Coord on that computer, or with `coord serve` there.
+A device paired with **Manage access** can manage that computer's pairings from its own windows. In a window on that computer, **Devices that can reach** that computer, in **Settings › Remote access**, creates pairing links (with the same label and Manage access choice) and lists and revokes devices. It also shows how that computer is reached: its addresses and whether it listens. The settings for how the computer is reached stay with Coord on that computer, or with `coord serve` there.
 
 ## Without the desktop app: coord serve
 

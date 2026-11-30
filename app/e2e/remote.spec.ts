@@ -35,9 +35,9 @@ async function computerMenu(page: Page, item: string) {
   await page.getByRole('button', { name: /^Computer:/ }).click();
   await page.getByRole('menu', { name: /^Computer/ }).getByRole('menuitem', { name: item, exact: true }).click();
 }
-/** Settings › Computers, from the computer menu's Computer settings…: the other computers, and remote access to the window's computer. */
+/** Settings › Remote access, from the computer menu's Remote access…: the other computers, and remote access to the window's computer. */
 async function computerSettings(page: Page) {
-  await computerMenu(page, 'Computer settings…');
+  await computerMenu(page, 'Remote access…');
   await expect(page.getByRole('heading', { name: 'Other computers' })).toBeVisible();
   return { others: page.getByRole('region', { name: 'Other computers' }), access: page.getByRole('dialog', { name: 'Settings' }) };
 }
@@ -90,9 +90,9 @@ test('another Coord pairs with a one-time link and works on that computer\'s pro
   await computerSettings(sharing.window);
   const { access, port } = await listen(owner);
   const pairing = await pairDialog(owner, access);
-  await expect(pairing.getByLabel('Manage access')).not.toBeChecked();
+  await expect(pairing.getByLabel('Can pair and revoke devices')).not.toBeChecked();
   await pairing.getByLabel('Device name (optional)').fill('Reading laptop');
-  await pairing.getByLabel('Manage access').check();
+  await pairing.getByLabel('Can pair and revoke devices').check();
   await pairing.getByRole('button', { name: 'Create pairing link' }).click();
   await pairing.getByText('Show QR code').click();
   await expect(pairing.getByRole('img', { name: 'QR code of the pairing link' })).toBeVisible();
@@ -182,10 +182,10 @@ test('another Coord pairs with a one-time link and works on that computer\'s pro
   await viewer.bringToFront();
   await computerSettings(viewer);
   const remoteAccess = viewer.getByRole('dialog', { name: 'Settings' });
-  await expect(remoteAccess.getByRole('heading', { name: `Remote access to ${name}` })).toBeVisible();
+  await expect(remoteAccess.getByRole('heading', { name: `Connections to ${name}` })).toBeVisible();
   await expect(accessStatus(remoteAccess)).toHaveText(`127.0.0.1:${port}`);
   await expect(remoteAccess.getByRole('switch', { name: 'Allow remote access' })).toHaveCount(0);
-  await expect(remoteAccess.locator('.device-list li')).toContainText('Manage access');
+  await expect(remoteAccess.locator('.device-list li')).toContainText('Can manage devices');
   const remotePairing = await pairDialog(viewer, remoteAccess);
   await remotePairing.getByRole('button', { name: 'Create pairing link' }).click();
   await expect(remotePairing.getByLabel('Pairing link', { exact: true })).toBeVisible();
