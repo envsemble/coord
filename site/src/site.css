@@ -102,8 +102,8 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
 .screenshot {
   display: grid;
   overflow: clip;
-  aspect-ratio: 2584 / 1612;
-  border-radius: var(--env-radius-xl);
+  /* The window as Windows draws it, its own corners: no rounding added. */
+  aspect-ratio: 2558 / 1600;
   background: var(--env-color-bg-page);
   box-shadow: var(--env-popup-shadow);
 }
@@ -210,6 +210,6 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
   .downloads { flex-direction: column; inline-size: 100%; }
   .download { inline-size: 100%; }
   .screenshots { margin-block-start: var(--env-space-7); }
-  .screenshot { aspect-ratio: 4 / 5; border-radius: var(--env-radius-lg); }
+  .screenshot { aspect-ratio: 4 / 5; }
   .screenshot-captions > p { font-size: 1.0625rem; line-height: 1.7; }
 }
