@@ -239,4 +239,8 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
   .screenshot-dot, .screenshot-dot[aria-current] { opacity: calc(0.45 + 0.55 * var(--open, 0)); transition: none; }
   .screenshot-bar, .screenshot-dot[aria-current] .screenshot-bar { inline-size: calc(1rem + 1rem * var(--open, 0)); transition: none; }
   .screenshot-captions > p { font-size: 1.0625rem; line-height: 1.7; }
+  /* A swipe changes the caption halfway: the old one goes at once and the new one fades in, so two
+     captions never show over each other. */
+  .screenshot-captions > p { transition-duration: 0s; }
+  .screenshot-captions > p[data-shown] { transition-duration: 150ms; }
 }
