@@ -173,6 +173,12 @@ function Home({ linked }: { linked: Linked }) {
   // The header's download shows once the page's own are out of view.
   const [offscreen, setOffscreen] = useState(false);
   const [started, setStarted] = useState<Platform | null>(null);
+  // The floating note says its piece, then gets out of the way.
+  useEffect(() => {
+    if (!started) return;
+    const timer = setTimeout(() => setStarted(null), 15000);
+    return () => clearTimeout(timer);
+  }, [started]);
   useEffect(() => {
     const blocks = [...document.querySelectorAll('.get')];
     const seen = new Set<Element>();
@@ -306,7 +312,7 @@ const featureTime = 5000;
 /**
  * The plan's stages in turn, five seconds each: the shown tab fills with its time, and the screenshot
  * fades into the next (and into the other channel's when the switch changes). The tour goes through
- * the stages and round again. Picking a tab stops it; pointing at the features holds it, and
+ * the stages and round again. Picking a tab or focusing it stops it; pointing at the features holds it, and
  * with reduced motion it starts stopped. The screenshots stay in the page, stacked, so a change is a
  * fade, not a load; the other channel's come a few seconds after the page, for the switch.
  */
@@ -341,7 +347,8 @@ function Features({ channel }: { channel: Channel }) {
   </button>;
   return <section className="features" aria-label="What Coord does" aria-roledescription="carousel"
     onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)}
-    onFocus={() => setHeld(true)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setHeld(false); }}>
+    // Keyboard focus coming in stops the tour, as a carousel's should; Play starts it again.
+    onFocus={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPlaying(false); }}>
     <div className="story">
       <div className="story-stages" role="tablist" aria-label="A plan in Coord" onKeyDown={keys}>
         {stages.map((item, index) => <Fragment key={item.key}>
