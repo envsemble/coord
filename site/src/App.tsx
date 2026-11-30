@@ -189,9 +189,12 @@ const screenshots: { key: string; label: string; text: ReactNode; focus: string;
   { key: 'diagram', label: 'Captures your code and database as a class diagram', focus: '55%',
     text: <>Captures your code and database as a <Badge tone="accent" start={<IconAccountTree />}>class diagram</Badge></>,
     alt: 'A proposal against captured TypeScript code: its new and changed classes marked on the diagram, and the list of changes beside it.' },
-  { key: 'statistics', label: "Counts every model's agent time and tokens", focus: '38%',
-    text: <>Counts every model's agent time and tokens</>,
-    alt: "A project's statistics for three months: agent time, plans completed, the work over time by model, and each model's agent time, share and tokens." },
+  { key: 'statistics', label: 'Shows every agent and subagent at work, over time', focus: '30%',
+    text: <>Shows every agent and subagent at work, over time</>,
+    alt: "One of Coord's own plans, its statistics: agent time, tokens, and a timeline with a lane for the session and for each subagent, Claude Opus and Claude Fable reviewers taking turns." },
+  { key: 'research', label: 'Lays out research as a page you can browse', focus: '30%',
+    text: <>Lays out research as a page you can browse</>,
+    alt: "A page an agent made for envUI's landing page: reference sites grouped by their idea, each with its screenshot, score and what to take from it." },
 ];
 const screenshotTime = 6000;
 
