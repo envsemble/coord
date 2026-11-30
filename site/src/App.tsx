@@ -257,14 +257,24 @@ function Screenshots({ channel }: { channel: Channel }) {
     if (target.current === null) setShown(Math.round(place));
     else if (Math.abs(place - target.current) < 0.01) target.current = null;
   };
-  const touched = () => { target.current = null; setPlaying(false); };
+  // Only a sideways swipe takes over from the tour; a touch, or scrolling the page past it, leaves it playing.
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  const swiping = () => { target.current = null; setPlaying(false); };
   const slides = (item: typeof screenshots[number], index: number) => channels.map(({ value }) => {
     const visible = (phone || index === shown) && value === channel;
     return <Graphic key={value + '-' + item.key} src={shotOf(item.key, value)} alt={item.alt} size="fill" fit="cover"
       style={{ '--focus': item.focus } as CSSProperties} data-shown={visible ? '' : undefined} aria-hidden={visible && (phone ? index === shown : true) ? undefined : true} />;
   });
   return <section className="screenshots" aria-label="What Coord does" aria-roledescription="carousel">
-    {phone ? <div className="screenshot-slider" ref={slider} onScroll={scrolled} onPointerDown={touched} onTouchStart={touched}>
+    {phone ? <div className="screenshot-slider" ref={slider} onScroll={scrolled}
+      onTouchStart={event => { touch.current = { x: event.touches[0]!.clientX, y: event.touches[0]!.clientY }; }}
+      onTouchMove={event => {
+        const start = touch.current, now = event.touches[0]!;
+        if (!start) return;
+        const x = Math.abs(now.clientX - start.x), y = Math.abs(now.clientY - start.y);
+        if (x > 8 && x > y) { touch.current = null; swiping(); } else if (y > 8) touch.current = null;
+      }}
+      onWheel={event => { if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) swiping(); }}>
       {screenshots.map((item, index) => <div key={item.key} className="screenshot screenshot-slide">{slides(item, index)}</div>)}
     </div> : <div className="screenshot">
       {/* Both channels' screenshots stay in the page too, so switching Stable and Nightly fades as well. */}
