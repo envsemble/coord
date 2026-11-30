@@ -350,6 +350,7 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
 }
 .floating-get[data-shown] { opacity: 1; transform: none; pointer-events: auto; }
 .floating-get .download { min-inline-size: 0; padding-block: 0; }
+.floating-started { position: absolute; inset-block-end: calc(100% + var(--env-space-2)); inset-inline-end: 0; inline-size: min(26rem, calc(100vw - 2 * var(--env-space-5))); text-align: start; box-shadow: var(--env-popup-shadow); }
 @media (prefers-reduced-motion: reduce) { .floating-get { transition: none; } }
 
 /* The footer, as envUI's site has it, on the page's own fill: Coord by envsemble, and the site's other pages. */

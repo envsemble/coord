@@ -3,7 +3,7 @@
 // Windows and one for Linux, with a Stable or Nightly switch (the newest build of each, read from GitHub
 // Releases in the visitor's browser by releases.ts); what Coord does, a feature at a time with its
 // screenshot; how to start; and the downloads again.
-import { Fragment, useEffect, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
 import { Badge, Button, Card, CopyButton, Graphic, Icon, IconButton, Link, Row, SegmentedControl, Text, ThemeToggle, useTheme } from '@envsemble/envui';
 import { IconAccountTree } from '@envsemble/envui/icons/AccountTree';
 import { IconBarChart } from '@envsemble/envui/icons/BarChart';
@@ -155,11 +155,12 @@ function useBuilds(): Builds {
 
 /** Whether a media query matches now, following it as it changes. */
 function useMedia(query: string) {
-  return useSyncExternalStore(change => {
+  const subscribe = useCallback((change: () => void) => {
     const media = matchMedia(query);
     media.addEventListener('change', change);
     return () => media.removeEventListener('change', change);
-  }, () => matchMedia(query).matches);
+  }, [query]);
+  return useSyncExternalStore(subscribe, () => matchMedia(query).matches);
 }
 
 const visitor = visitorPlatform({ userAgent: navigator.userAgent, platform: navigator.platform });
@@ -171,6 +172,7 @@ function Home({ linked }: { linked: Linked }) {
   const [channel, setChannel] = useState<Channel>('stable');
   // The header's download shows once the page's own are out of view.
   const [offscreen, setOffscreen] = useState(false);
+  const [started, setStarted] = useState<Platform | null>(null);
   useEffect(() => {
     const blocks = [...document.querySelectorAll('.get')];
     const seen = new Set<Element>();
@@ -204,9 +206,17 @@ function Home({ linked }: { linked: Linked }) {
       <Downloads builds={builds} channel={channel} onChannel={setChannel} compact />
     </section>
     {desktop && <div className="floating-get" data-shown={offscreen ? '' : undefined} aria-hidden={offscreen ? undefined : true}>
-      <DownloadButton platform={visitor as Platform} build={typeof builds === 'object' ? builds[channel] : null} loading={builds === 'loading'} primary size="sm" tabbable={offscreen} />
+      <DownloadButton platform={visitor as Platform} build={typeof builds === 'object' ? builds[channel] : null} loading={builds === 'loading'} primary size="sm" tabbable={offscreen} onStart={() => setStarted(visitor as Platform)} />
+      {started && <Text variant="body-sm" role="status" render={<p />} className="started floating-started">{startedNote(started)}</Text>}
     </div>}
   </main>;
+}
+
+/** What the system asks once a download starts, and the next step. */
+function startedNote(platform: Platform) {
+  return platform === 'windows'
+    ? <>The installer isn't code-signed yet, so Windows asks first: choose <strong>More info</strong>, then <strong>Run anyway</strong>. Then open Coord and press <strong>Connect</strong> beside your agent.</>
+    : <>Make the AppImage executable (<code>chmod +x</code>) and run it. Then press <strong>Connect</strong> beside your agent.</>;
 }
 
 /** One download: what it downloads, and what the file is (and its size, once known) under it. */
@@ -242,7 +252,7 @@ function Downloads({ builds, channel, onChannel, compact = false }: { builds: Bu
     </div>
       : !desktop && <div className="elsewhere">
       <Text variant="body-sm" emphasis="muted" render={<span />}>Coord runs on Windows and Linux. Open this page on your computer:</Text>
-      <CopyButton value={location.origin} variant="primary" size="lg" className="elsewhere-copy">Copy link</CopyButton>
+      <CopyButton value={() => location.href} variant="primary" size="lg" className="elsewhere-copy">Copy link</CopyButton>
     </div>}
     {desktop ? <div className="downloads">
       {platforms.map((platform, index) => <DownloadButton key={platform} platform={platform} build={build} loading={builds === 'loading'} primary={index === 0} onStart={() => setStarted(platform)} />)}
@@ -250,11 +260,7 @@ function Downloads({ builds, channel, onChannel, compact = false }: { builds: Bu
       <span>Or download it here: <Link href={build?.downloads.windows?.url ?? releasesPage}>Windows</Link> · <Link href={build?.downloads.linux?.url ?? releasesPage}>Linux</Link></span>
     </Text>}
     {/* Once a download starts: what the system will ask, and the next step. */}
-    {started && <Text variant="body-sm" role="status" render={<p />} className="started">
-      {started === 'windows'
-        ? <>The installer isn't code-signed yet, so Windows asks first: choose <strong>More info</strong>, then <strong>Run anyway</strong>. Then open Coord and press <strong>Connect</strong> beside your agent.</>
-        : <>Make the AppImage executable (<code>chmod +x</code>) and run it. Then press <strong>Connect</strong> beside your agent.</>}
-    </Text>}
+    {started && <Text variant="body-sm" role="status" render={<p />} className="started">{startedNote(started)}</Text>}
     {compact ? <Text variant="caption" emphasis="muted" render={<p />} className="note">
       {build && <span><Link href={build.page}>{channel === 'stable' ? 'Stable' : 'Nightly'} {build.version}</Link>{build.publishedAt && ', ' + shortDate(build.publishedAt)}</span>}
       <span>Free and open source</span>
@@ -263,7 +269,7 @@ function Downloads({ builds, channel, onChannel, compact = false }: { builds: Bu
       {desktop && <SegmentedControl size="sm" aria-label="Release channel" items={channels} value={channel} onValueChange={value => onChannel(value as Channel)} />}
       {/* One quiet line; each part keeps the dot after it, so a narrow line breaks only after a dot. */}
       <Text variant="caption" emphasis="muted" render={<p />} className="note">
-        {build ? <span><Link href={build.page}>Version {build.version}</Link></span> : channel === 'nightly' && builds !== 'loading' ? <span>No nightly build yet</span> : null}
+        {build ? <span><Link href={build.page}>Version {build.version}</Link></span> : channel === 'nightly' && typeof builds === 'object' ? <span>No nightly build yet</span> : null}
         <span>No account</span>
         <span>Works with Claude Code and Codex</span>
         <span><Link href={sourcePage + '/blob/main/LICENSE'}>MIT licensed</Link></span>
@@ -293,7 +299,6 @@ const stages: Feature[] = [
     text: <>Then every plan that needs you, Your turn first, each saying what to decide</>,
     alt: 'Every plan: Your turn first, the same plan on top asking whether a failed delivery is retried or refunded, and one more plan waiting on an outside approval.' },
 ];
-const features = stages;
 /** Each stage's marks in its badge's tone. */
 const markTones: Record<string, string> = { 'stage-draft': 'neutral', 'stage-accepted': 'neutral', 'stage-working': 'success', 'stage-turn': 'warning' };
 const featureTime = 5000;
@@ -301,7 +306,7 @@ const featureTime = 5000;
 /**
  * The plan's stages in turn, five seconds each: the shown tab fills with its time, and the screenshot
  * fades into the next (and into the other channel's when the switch changes). The tour goes through
- * the stages and stops on Your turn. Picking a tab stops it; pointing at the features holds it, and
+ * the stages and round again. Picking a tab stops it; pointing at the features holds it, and
  * with reduced motion it starts stopped. The screenshots stay in the page, stacked, so a change is a
  * fade, not a load; the other channel's come a few seconds after the page, for the switch.
  */
@@ -315,7 +320,7 @@ function Features({ channel }: { channel: Channel }) {
   const both = useSoon();
   useEffect(() => {
     if (!moving) return;
-    const timer = setTimeout(() => setShown(index => index + 1 < stages.length ? index + 1 : 0), featureTime);
+    const timer = setTimeout(() => setShown(index => (index + 1) % stages.length), featureTime);
     return () => clearTimeout(timer);
   }, [shown, moving]);
   const pick = (index: number) => { setShown(index); setPlaying(false); };
@@ -323,7 +328,7 @@ function Features({ channel }: { channel: Channel }) {
     const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
     if (!step) return;
     event.preventDefault();
-    const next = (shown + step + features.length) % features.length;
+    const next = (shown + step + stages.length) % stages.length;
     pick(next);
     event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
   };
@@ -335,7 +340,8 @@ function Features({ channel }: { channel: Channel }) {
     {item.gloss && <span className="stage-gloss">{item.gloss}</span>}
   </button>;
   return <section className="features" aria-label="What Coord does" aria-roledescription="carousel"
-    onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)}>
+    onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)}
+    onFocus={() => setHeld(true)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setHeld(false); }}>
     <div className="story">
       <div className="story-stages" role="tablist" aria-label="A plan in Coord" onKeyDown={keys}>
         {stages.map((item, index) => <Fragment key={item.key}>
@@ -346,19 +352,19 @@ function Features({ channel }: { channel: Channel }) {
       <IconButton variant="ghost" size="md" className="story-play" aria-label={playing ? 'Pause the tour' : 'Play the tour'} icon={playing ? <IconPause /> : <IconPlayArrow />} onClick={() => setPlaying(value => !value)} />
     </div>
     <div className="feature-captions" aria-live={moving ? 'off' : 'polite'}>
-      {features.map((item, index) => <Text key={item.key} render={<p />} data-shown={index === shown ? '' : undefined} aria-hidden={index === shown ? undefined : true}>{item.text}</Text>)}
+      {stages.map((item, index) => <Text key={item.key} render={<p />} data-shown={index === shown ? '' : undefined} aria-hidden={index === shown ? undefined : true}>{item.text}</Text>)}
     </div>
     <div className="feature-stage">
       <div className="feature-sky" aria-hidden="true" />
-      <div className="feature-shot" id="feature-shot" role="tabpanel" aria-labelledby={'feature-' + features[shown]!.key}>
-        {channels.filter(({ value }) => both || value === channel).flatMap(({ value }) => features.map((item, index) => {
+      <div className="feature-shot" id="feature-shot" role="tabpanel" aria-labelledby={'feature-' + stages[shown]!.key}>
+        {channels.filter(({ value }) => both || value === channel).flatMap(({ value }) => stages.map((item, index) => {
           const visible = index === shown && value === channel;
           return <Graphic key={value + '-' + item.key} src={shotOf(phone ? item.key + '-phone' : item.key, value, dark)} alt={item.alt} size="fill" fit="cover"
             data-shown={visible ? '' : undefined} aria-hidden={visible ? undefined : true} />;
         }))}
         {/* What changed at this stage, marked for a moment as it arrives (desktop; not with reduced motion). */}
-        {!phone && <div className="feature-marks" key={features[shown]!.key} data-tone={markTones[features[shown]!.key]} aria-hidden="true">
-          {((stageBoxes as Record<string, { x: number; y: number; w: number; h: number }[]>)[features[shown]!.key] ?? []).map((box, index) =>
+        {!phone && <div className="feature-marks" key={stages[shown]!.key} data-tone={markTones[stages[shown]!.key]} aria-hidden="true">
+          {((stageBoxes as Record<string, { x: number; y: number; w: number; h: number }[]>)[stages[shown]!.key] ?? []).map((box, index) =>
             <span key={index} className="feature-mark" style={{ left: box.x * 100 + '%', top: box.y * 100 + '%', width: box.w * 100 + '%', height: box.h * 100 + '%' }} />)}
         </div>}
       </div>
