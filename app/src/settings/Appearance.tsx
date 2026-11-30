@@ -44,18 +44,15 @@ export function ThemeChoice() {
 }
 
 /**
- * A small picture of Coord's window in one scheme: a side panel of pills, a page of lines with a
- * floating panel of coloured dots, and a field at the bottom with its button.
+ * A small picture of Coord's window in one scheme: the title bar with its tabs and search, over a
+ * page with its heading and plans, each with its progress.
  */
 function Window({ scheme }: { scheme: ColorScheme }) {
   return <Theme theme={scheme} className="theme-preview-window" render={<span />}>
-    <span className="theme-preview-side"><span className="is-wide" /><span /><span /><span /></span>
+    <span className="theme-preview-bar"><span className="theme-preview-logo" /><span className="is-tab" /><span /><span /><span className="theme-preview-search" /></span>
     <span className="theme-preview-page">
       <span className="theme-preview-title" />
-      <span className="theme-preview-line" />
-      <span className="theme-preview-line is-short" />
-      <span className="theme-preview-panel"><span data-dot="1" /><span data-dot="2" /><span data-dot="3" /></span>
-      <span className="theme-preview-field"><span className="theme-preview-send" /></span>
+      {[70, 45, 85].map(done => <span key={done} className="theme-preview-row"><span className="theme-preview-name" /><span className="theme-preview-progress"><span style={{ inlineSize: done + '%' }} /></span></span>)}
     </span>
   </Theme>;
 }

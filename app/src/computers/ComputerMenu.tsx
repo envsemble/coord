@@ -90,7 +90,7 @@ export function OtherComputers({ current }: { current: ComputerRef }) {
       headerEnd={<Button size="sm" variant="secondary" className="other-computers-connect" start={<AddIcon />} onClick={() => setConnecting(true)}>Connect to another computer…</Button>}>
     <Column gap={3}>
     {paired === null ? <Spinner label="Checking computers" />
-      : !paired.length ? <Text variant="body-sm" emphasis="muted" className="settings-body-text">None yet. On the other computer, choose Pair a device…, then paste its link here.</Text>
+      : !paired.length ? <Text variant="body-sm" emphasis="muted" className="settings-body-text">None yet. Pair this computer from Coord on the other one, then paste the link it gives here.</Text>
       : <List.Root ref={rows} className="computer-rows" aria-label="Other computers">{paired.map(computer => {
         const status = statusLabels[computer.status];
         const pending = forgetting !== null && computer.hostId === forgetting;

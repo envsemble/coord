@@ -431,12 +431,12 @@ test('one row at the top: the logo, back and forward, Plans, Settings and Help, 
   await expect(help.getByRole('menuitem')).toHaveText(['Open Logs', 'About Coord']);
   await window.keyboard.press('Escape');
   await expect(help).toHaveCount(0);
-  // Settings opens a dialog over the hub at Appearance, with the theme; Escape closes it, and the hub
+  // Settings opens a dialog over the hub at General, with the theme; Escape closes it, and the hub
   // is still there. Computer settings… opens it at Computers.
   const settings = window.getByRole('dialog', { name: 'Settings' });
   await titleButton(window, 'Settings').click();
   const settingsTab = settings.getByRole('navigation', { name: 'Settings' }).locator('[aria-current="page"]');
-  await expect(settingsTab).toHaveText('Appearance');
+  await expect(settingsTab).toHaveText('General');
   await expect(settings.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'System' })).toHaveAttribute('aria-pressed', 'true');
   await window.keyboard.press('Escape');
   await expect(settings).toHaveCount(0);
@@ -452,10 +452,10 @@ test('one row at the top: the logo, back and forward, Plans, Settings and Help, 
   await expect(settings).toHaveCount(0);
   // The search finds a setting by the words people look for it by, and opens Settings at its page.
   await window.keyboard.press('Control+K');
-  await searchPopup(window).getByRole('combobox').fill('nightly');
-  await expect(searchPopup(window).getByRole('option').first()).toContainText('Update channel');
+  await searchPopup(window).getByRole('combobox').fill('pair a device');
+  await expect(searchPopup(window).getByRole('option').first()).toContainText('Pair a device…');
   await searchPopup(window).getByRole('combobox').press('Enter');
-  await expect(settingsTab).toHaveText('Updates');
+  await expect(settingsTab).toHaveText('Computers');
   await window.keyboard.press('Escape');
   await expectHub(window);
   // Main's application menu keeps the shortcuts (and is the menu bar on macOS), with Plans and Statistics in View.

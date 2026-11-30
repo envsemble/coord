@@ -160,7 +160,7 @@ export function AgentCards({ agents: state }: { agents: Agents }) {
           title={<span className="agent-name"><AgentLogo agent={agent.id} />{agentNames[agent.id]}</span>}
           description={!now.running && <span className="agent-status" data-connected={agent.connected}><Badge tone={agent.connected ? 'success' : 'neutral'}>{agent.connected ? 'Connected' : agent.found ? 'Not connected' : 'Not found'}</Badge>{agent.connected && agent.version && <span className="muted">plugin {agent.version}</span>}</span>}
           headerEnd={<span className="row-actions agent-actions">{action(agent, now, mode, state)}<MoreMenu agent={agent} activity={now} mode={mode} state={state} onByHand={folder ? () => setByHand(agent.id) : null} /></span>}>
-          <AgentDetail agent={agent} activity={now} state={state} status={false} />
+          {(now.running || now.failed || state.refused(agent.id) || agent.program || (agent.connected && agent.check)) && <AgentDetail agent={agent} activity={now} state={state} status={false} />}
         </Card>
       </li>;
     })}</Grid>

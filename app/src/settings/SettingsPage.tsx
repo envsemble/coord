@@ -1,21 +1,22 @@
 // Settings, a large dialog over whatever the window shows (the title bar's Settings, Ctrl+, Computer
 // settings…, a setting found from the search): its pages in a side panel on a fill of its own, and the
-// page shown beside it under a trail (Settings › Appearance) with the dialog's close button. The pages:
-// Appearance, the app's theme; Agents, the agents on this computer that Coord connects (Claude Code
-// and Codex); Computers, the devices that can reach the window's computer (remote access) and the
-// other computers this one connects to; and Updates, this app's version, release channel and update.
+// page shown beside it under its name with the dialog's close button. The pages: General, the app's
+// theme and its version, release channel and update; Agents, the agents on this computer that Coord
+// connects (Claude Code and Codex); and Computers, the devices that can reach the window's computer
+// (remote access) and the other computers this one connects to. The side panel's foot gives the
+// version and how to find any setting (the title bar's search).
 // The side panel marks the page shown with envUI's neutral selected fill; where the dialog is narrow,
 // the pages are a segmented control above the page. In a window on another computer, Agents and
 // Updates are still this computer's (they say so), remote access follows the window's computer, and
 // Other computers is this computer's.
 import { useRef, type ReactNode } from 'react';
-import { Alert, Breadcrumbs, Column, Dialog, IconButton, NavigationDrawer, SegmentedControl, Text, useContainerSize, windowClassOf } from '@envsemble/envui';
+import { Alert, Column, Dialog, IconButton, Kbd, NavigationDrawer, SegmentedControl, Text, useContainerSize, windowClassOf } from '@envsemble/envui';
 import type { ComputerRef, SettingsSection } from '../types';
 import { CloseIcon, ComputerIcon } from '../ui/icons';
 import { AgentCards, useAgents } from './AgentList';
 import { OtherComputers } from '../computers/ComputerMenu';
 import { RemoteAccess } from '../computers/RemoteAccess';
-import { UpdatesSection } from './Updates';
+import { UpdatesSection, useUpdates } from './Updates';
 import { ThemeChoice } from './Appearance';
 
 /** A part of a page: its heading, what it is for, and what it holds. */
@@ -26,9 +27,10 @@ interface SectionSpec {
   aside?: ReactNode;
   /**
    * How the section shows: plain (the default), its heading and description over what it holds;
-   * bare, its content alone, which carries its own cards and titles.
+   * lead, its description alone over what it holds (the page's name is its heading); bare, its
+   * content alone, which carries its own cards and titles.
    */
-  form?: 'plain' | 'bare';
+  form?: 'plain' | 'lead' | 'bare';
   content: ReactNode;
 }
 interface PageSpec { id: SettingsSection; label: string; sections: SectionSpec[] }
@@ -43,37 +45,37 @@ export function SettingsDialog({ section, computer, go, onClose }: { section: Se
   // What is this computer's, said only where the window shows another computer, where it matters.
   const scope = elsewhere ? thisComputer : undefined;
   const pages: PageSpec[] = [
-    { id: 'general', label: 'Appearance', sections: [
+    { id: 'general', label: 'General', sections: [
       { id: 'appearance', title: 'Theme', description: 'How Coord looks, in every window.', content: <ThemeChoice /> },
+      { id: 'updates', title: 'Updates', description: 'The version of Coord running here, and the builds it updates to.', aside: scope, content: <UpdatesSection /> },
     ] },
     { id: 'agents', label: 'Agents', sections: [
-      { id: 'agents', title: 'Agents', description: 'Connecting an agent installs Coord’s plugin in it, so its sessions plan with Coord and report their work here.', aside: scope, content: <AgentsSection computer={computer} /> },
+      { id: 'agents', title: 'Agents', form: 'lead', description: 'Connecting an agent installs Coord’s plugin in it, so its sessions plan with Coord and report their work here.', aside: scope, content: <AgentsSection computer={computer} /> },
     ] },
     { id: 'computers', label: 'Computers', sections: [
       { id: 'remote-access', title: 'Remote access', form: 'bare', content: <RemoteAccess key={computer.hostId ?? 'local'} computer={computer} /> },
       { id: 'other-computers', title: 'Other computers', form: 'bare', content: <OtherComputers current={computer} /> },
     ] },
-    { id: 'updates', label: 'Updates', sections: [
-      { id: 'updates', title: 'Updates', description: 'The version of Coord running here, and the builds it updates to.', aside: scope, content: <UpdatesSection /> },
-    ] },
   ];
-  const shown = pages.find(page => page.id === section) ?? pages[0]!;
+  // Updates is a part of General.
+  const shown = pages.find(page => page.id === (section === 'updates' ? 'general' : section)) ?? pages[0]!;
   return <Dialog open onOpenChange={open => { if (!open) onClose(); }} aria-label="Settings" className="settings-dialog" width="lg" closeButton={false} initialFocus={scroll}>
     <div ref={frame} className="settings-layout" data-beside={beside || undefined}>
       {beside && <div className="settings-side">
-        <Text variant="title" render={<h2 />} className="settings-side-title">Settings</Text>
+        <Text variant="title" className="settings-side-title" render={<span />}>Settings</Text>
         <NavigationDrawer aria-label="Settings" className="settings-pages"
           destinations={pages.map(page => ({ id: page.id, label: page.label, current: page.id === shown.id, onClick: () => go(page.id) }))} />
+        <SideFooter />
       </div>}
       <div className="settings-main">
         <div className="settings-header">
-          <Breadcrumbs wrap={false} items={[{ label: 'Settings' }, { label: shown.label }]} />
+          <Text variant="headline" render={<h2 />}>{shown.label}</Text>
           <IconButton variant="ghost" icon={<CloseIcon />} aria-label="Close settings" onClick={onClose} />
         </div>
         <div ref={scroll} className="settings-scroll" tabIndex={-1}>
           {!beside && <SegmentedControl aria-label="Settings" className="settings-pages-narrow" value={shown.id} onValueChange={value => go(value as SettingsSection)}
             items={pages.map(page => ({ value: page.id, label: page.label }))} />}
-          <Column gap={7} className="settings-content">
+          <Column gap={shown.sections.every(spec => spec.form === 'bare') ? 4 : 8} className="settings-content">
             {shown.sections.map(spec => <SettingsGroup key={spec.id} spec={spec} />)}
           </Column>
         </div>
@@ -84,9 +86,28 @@ export function SettingsDialog({ section, computer, go, onClose }: { section: Se
 
 const thisComputer = <span className="settings-scope"><ComputerIcon /> This computer</span>;
 
+/** The side panel's foot: the version running and where its update stands, and how to find any setting. */
+function SideFooter() {
+  const updates = useUpdates();
+  const status = updates?.status;
+  const state = !status ? '' : status.kind === 'available' ? ' · update available' : status.kind === 'ready' ? ' · restart to update'
+    : status.kind === 'downloading' ? ' · downloading' : status.kind === 'idle' && status.checkedAt ? ' · up to date' : '';
+  return <Column gap={2} className="settings-side-footer">
+    <Text variant="caption" emphasis="muted" render={<span />}>Find any setting with <Kbd keys={['Ctrl', 'K']} /></Text>
+    {updates && <Text variant="caption" emphasis="muted" tabularNumbers render={<span />}>Coord {updates.version}{state}</Text>}
+  </Column>;
+}
+
 /** A section of a page: its heading and what it is for over what it holds; bare, what it holds alone. */
 function SettingsGroup({ spec }: { spec: SectionSpec }) {
   if (spec.form === 'bare') return spec.content;
+  if (spec.form === 'lead') return <Column gap={4} render={<section id={'settings-' + spec.id} aria-label={spec.title} />}>
+    <div className="settings-group-heading">
+      {spec.description && <Text variant="body-sm" emphasis="muted" className="settings-description">{spec.description}</Text>}
+      {spec.aside}
+    </div>
+    {spec.content}
+  </Column>;
   return <Column gap={4} render={<section id={'settings-' + spec.id} aria-label={spec.title} />}>
     <div className="settings-group-heading">
       <Column gap={1}>

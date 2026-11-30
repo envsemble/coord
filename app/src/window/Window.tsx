@@ -475,7 +475,8 @@ export function CoordWindow({ info, initialUi }: { info: WindowInfo; initialUi: 
 
   const back = canGoBack(history), forward = canGoForward(history);
   const showsPlans = isPage(place) && place.page === 'hub' && !place.projectId;
-  const showsSettings = settings !== null;
+  // Settings is a dialog over the page shown: the title bar marks the page.
+  const showsSettings = false;
   const menus = useMemo<WindowMenus>(() => ({
     goBack: () => navigate(-1),
     goForward: () => navigate(1),

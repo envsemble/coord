@@ -69,7 +69,7 @@ async function listen(owner: Page) {
   await access.getByLabel('Port').press('Enter');
   await expect(access.getByRole('switch', { name: 'Allow remote access' })).toBeEnabled();
   await access.getByRole('switch', { name: 'Allow remote access' }).click();
-  await expect(accessStatus(access)).toHaveText(`On · this computer only, at 127.0.0.1:${port}`);
+  await expect(accessStatus(access)).toHaveText(`On · listening on 127.0.0.1:${port}`);
   return { access, port };
 }
 
@@ -236,7 +236,7 @@ test('another Coord pairs with a one-time link and works on that computer\'s pro
   await expect(reading.window.locator('.work-page')).toHaveCount(0);
   await reading.window.waitForTimeout(600);
   await allow.click();
-  await expect(accessStatus(access)).toHaveText(`On · this computer only, at 127.0.0.1:${port}`);
+  await expect(accessStatus(access)).toHaveText(`On · listening on 127.0.0.1:${port}`);
   await expect(reading.window.locator('.work-page h1')).toHaveText('Customer order notifications', { timeout: 60_000 });
 
   // Revoking the device ends its access at once; the window keeps the last view and says why.
