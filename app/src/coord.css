@@ -53,7 +53,8 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
    violet for Coord Dev; light-dark() gives each a light and a dark sky. */
 /* The sky comes first in the title bar and the rest is placed after it, so it paints beneath them. */
 .window-title-bar :is(.title-bar-start > :not(.edition-sky), .env-top-bar-end) { position: relative; }
-.edition-sky { position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: min(34rem, 75%); pointer-events: none;
+/* It starts after the window's own controls where they are at the start (macOS's traffic lights). */
+.edition-sky { position: absolute; inset-block: 0; inset-inline-start: env(titlebar-area-x, 0px); inline-size: min(34rem, 75%); pointer-events: none;
   background: radial-gradient(ellipse 9rem 4rem at 13rem 0, var(--sky-haze), transparent), radial-gradient(ellipse 22rem 7rem at var(--sky-from), var(--sky-1), var(--sky-2) 40%, var(--sky-3) 75%, transparent);
   mask-image: linear-gradient(to right, var(--env-color-fg-default) 35%, transparent); }
 .edition-sky:dir(rtl) { transform: scaleX(-1); }

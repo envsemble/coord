@@ -25,7 +25,7 @@ export function EditionMark({ info, shown, onShow, run }: {
   const name = <span className="edition-name"><span className="edition-word">Coord</span> <span className="edition-label">{editionNames[shown]}</span></span>;
   if (!info.dev) return <span className="edition" data-edition={shown}>{name}</span>;
   return <Menu.Root aria-label="Coord Dev" align="start"
-    trigger={<Button variant="ghost" size="sm" className="edition-button" data-edition={shown} aria-label="Coord Dev">{name}</Button>}>
+    trigger={<Button variant="ghost" size="sm" className="edition-button" data-edition={shown}>{name}</Button>}>
     <Menu.Item onClick={() => run('devCopyRealData')}>Copy My Real Data Again…</Menu.Item>
     <Menu.Item onClick={() => run('devRemovePlugin')}>Remove the Dev Plugin…</Menu.Item>
     <Menu.Separator />
