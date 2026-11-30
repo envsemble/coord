@@ -179,22 +179,21 @@ function Home({ linked }: { linked: Linked }) {
  * with the app's badges; label names it for a screen reader; focus is the part a phone's cropped frame
  * keeps, across the screenshot's width (site.css). The screenshots are the current app's, at 2x.
  */
-const screenshots: { key: string; label: string; text: ReactNode; focus: string; alt: string }[] = [
-  { key: 'hub', label: 'Shows which plans are Your turn', focus: '0%',
-    text: <>Shows which plans are <Badge tone="warning" start={<IconPersonAlert />}>Your turn</Badge></>,
+const screenshots: { key: string; prompt: string; label: string; text: ReactNode; focus: string; alt: string }[] = [
+  { key: 'hub', prompt: "Full send: build the settings dialog. I'll check back later.", label: 'Coord tells you when it is your turn', focus: '0%',
+    text: <>Coord tells you when it's <Badge tone="warning" start={<IconPersonAlert />}>Your turn</Badge></>,
     alt: "Coord's and envUI's own plans in the hub, each with its project's avatar: Your turn first, each saying what to do next, with a work item's parts nested under it." },
-  { key: 'plan', label: 'Grills you until the plan goes Draft to Accepted', focus: '38%',
-    text: <>Grills you until the plan goes <span className="nowrap"><Badge start={<IconEditNote />}>Draft</Badge> → <Badge tone="success" start={<IconTaskAlt />}>Accepted</Badge></span></>,
+  { key: 'plan', prompt: 'Grill me until we agree on the release channels', label: 'The plan goes Draft to Accepted', focus: '38%',
+    text: <>The plan goes <span className="nowrap"><Badge start={<IconEditNote />}>Draft</Badge> → <Badge tone="success" start={<IconTaskAlt />}>Accepted</Badge></span></>,
     alt: "One of Coord's own plans, complete: what it does in short, the decisions it settled, and its steps from understanding the request to accepted and done." },
-  { key: 'diagram', label: 'Captures your code and database as a class diagram', focus: '55%',
-    text: <>Captures your code and database as a <Badge tone="accent" start={<IconAccountTree />}>class diagram</Badge></>,
+  { key: 'diagram', prompt: 'Capture our order service and propose payment methods on it', label: 'Changes marked on a class diagram', focus: '55%',
+    text: <>Changes marked on a <Badge tone="accent" start={<IconAccountTree />}>class diagram</Badge></>,
     alt: 'A proposal against captured TypeScript code: its new and changed classes marked on the diagram, and the list of changes beside it.' },
-  { key: 'statistics', label: 'Shows every agent and subagent at work, over time', focus: '30%',
-    text: <>Shows every agent and subagent at work, over time</>,
+  { key: 'statistics', prompt: 'Have Fable and Opus review it in turns', label: 'Every agent and subagent on one timeline', focus: '30%',
+    text: <>Every agent and subagent on one timeline</>,
     alt: "One of Coord's own plans, its statistics: agent time, tokens, and a timeline with a lane for the session and for each subagent, Claude Opus and Claude Fable reviewers taking turns." },
-  { key: 'research', label: 'Ask for anything: research interesting hero sections and make a page out of them', focus: '30%',
-    // What the user asked for, in their words: a page shows whatever they think to ask for.
-    text: <>“Research interesting hero sections and make a page out of them”</>,
+  { key: 'research', prompt: 'Research interesting hero sections and make a page out of them', label: 'A page of whatever you ask for', focus: '30%',
+    text: <>A page of whatever you ask for</>,
     alt: "A page an agent made for envUI's landing page: reference sites grouped by their idea, each with its screenshot, score and what to take from it." },
 ];
 const screenshotTime = 6000;
@@ -286,7 +285,10 @@ function Screenshots({ channel }: { channel: Channel }) {
       {screenshots.flatMap((item, index) => slides(item, index))}
     </div>}
     <div className="screenshot-captions" aria-live={playing ? 'off' : 'polite'}>
-      {screenshots.map((item, index) => <Text key={item.key} render={<p />} data-shown={index === shown ? '' : undefined} aria-hidden={index === shown ? undefined : true}>{item.text}</Text>)}
+      {/* What you might ask, in your words, and what Coord does with it. */}
+      {screenshots.map((item, index) => <Text key={item.key} render={<p />} data-shown={index === shown ? '' : undefined} aria-hidden={index === shown ? undefined : true}>
+        <span className="screenshot-prompt">“{item.prompt}”</span> <span className="screenshot-result">{item.text}</span>
+      </Text>)}
     </div>
     {/* One small capsule: a dot for each feature (the shown one a bar that fills with its time) and a pause button. */}
     <div className="screenshot-controls">
