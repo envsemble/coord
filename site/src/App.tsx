@@ -236,7 +236,8 @@ function Downloads({ builds, channel, onChannel, compact = false }: { builds: Bu
   const [started, setStarted] = useState<Platform | null>(null);
   const platforms: Platform[] = visitor === 'linux' ? ['linux', 'windows'] : ['windows', 'linux'];
   return <div className="get">
-    {!desktop && <div className="elsewhere">
+    {visitor === 'mac' ? <Text variant="body-sm" emphasis="muted" render={<p />} className="elsewhere">Coord runs on Windows and Linux; there is no macOS build yet.</Text>
+      : !desktop && <div className="elsewhere">
       <Text variant="body-sm" emphasis="muted" render={<span />}>Coord runs on Windows and Linux. Open this page on your computer:</Text>
       <CopyButton value={location.origin} variant="primary" size="lg" className="elsewhere-copy">Copy link</CopyButton>
     </div>}
@@ -277,7 +278,7 @@ function Downloads({ builds, channel, onChannel, compact = false }: { builds: Bu
 type Feature = { key: string; label: string; badge?: ReactNode; gloss?: string; text: ReactNode; alt: string };
 const stages: Feature[] = [
   { key: 'stage-draft', label: 'Draft', badge: <Badge start={<IconEditNote />}>Draft</Badge>, gloss: 'you agree',
-    text: <>Your agent drafts the plan and grills you until every decision is settled</>,
+    text: <>In your Claude Code or Codex session, your agent drafts the plan and grills you until every decision is settled</>,
     alt: 'A draft plan, Order fulfilment model, at Settle the design: one of four planning steps done.' },
   { key: 'stage-accepted', label: 'Ready', badge: <Badge start={<IconRadioButtonUnchecked />}>Ready</Badge>, gloss: 'accepted, not built',
     text: <>Nothing is built until you accept the plan; then it's ready</>,
@@ -286,10 +287,12 @@ const stages: Feature[] = [
     text: <>Coord tracks each step as your agent builds it</>,
     alt: 'The same plan, working: five of seven steps done, the agent on Split shipments by warehouse.' },
   { key: 'stage-turn', label: 'Your turn', badge: <Badge tone="warning" start={<IconPersonAlert />}>Your turn</Badge>, gloss: 'you decide',
-    text: <>And tells you when it's your turn, and what to decide</>,
-    alt: 'The same plan, back to you: Your turn, choose whether a failed delivery is retried or refunded.' },
+    text: <>Then every plan that needs you, Your turn first, each saying what to decide</>,
+    alt: 'Every plan: Your turn first, the same plan on top asking whether a failed delivery is retried or refunded, and one more plan waiting on an outside approval.' },
 ];
 const features = stages;
+/** Each stage's marks in its badge's tone. */
+const markTones: Record<string, string> = { 'stage-draft': 'neutral', 'stage-accepted': 'neutral', 'stage-working': 'success', 'stage-turn': 'warning' };
 const featureTime = 5000;
 
 /**
@@ -351,7 +354,7 @@ function Features({ channel }: { channel: Channel }) {
             data-shown={visible ? '' : undefined} aria-hidden={visible ? undefined : true} />;
         }))}
         {/* What changed at this stage, marked for a moment as it arrives (desktop; not with reduced motion). */}
-        {!phone && <div className="feature-marks" key={features[shown]!.key} aria-hidden="true">
+        {!phone && <div className="feature-marks" key={features[shown]!.key} data-tone={markTones[features[shown]!.key]} aria-hidden="true">
           {((stageBoxes as Record<string, { x: number; y: number; w: number; h: number }[]>)[features[shown]!.key] ?? []).map((box, index) =>
             <span key={index} className="feature-mark" style={{ left: box.x * 100 + '%', top: box.y * 100 + '%', width: box.w * 100 + '%', height: box.h * 100 + '%' }} />)}
         </div>}
@@ -382,7 +385,7 @@ function Views({ channel }: { channel: Channel }) {
   return <section className="views" aria-label="More of Coord">
     {views.map(view => <Card key={view.key} headingLevel={3} title={<span className="view-title">{view.title}</span>} className={'view view-' + view.key}>
       <Text emphasis="muted" render={<p />} className="view-text">{view.text}</Text>
-      <div className="view-shot"><Graphic src={shotOf(view.key, channel, dark)} alt={view.alt} size="fill" fit="cover" /></div>
+      <div className="view-shot"><Graphic src={shotOf(view.key + '-phone', channel, dark)} alt={view.alt} size="fill" fit="cover" /></div>
     </Card>)}
   </section>;
 }

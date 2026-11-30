@@ -10,7 +10,7 @@
 
 **Coord is where your coding agents' plans live.** When you design something with an agent, the plan, its steps, the decisions behind it and the diagrams that explain it are written into a planning folder on your computer instead of disappearing with the chat. Every agent session that works in your project finds them again, keeps them current as it works, and you follow all of it in one desktop app.
 
-![The Coord hub, dark, on the computer Workstation: the plans of the Northwind project in groups, Your turn (Saved payment methods, saying what to decide, with the Claude models that worked on it), Working (Order fulfilment model, a work item of three parts) and Waiting (a plan blocked on an outside approval), each with its steps done and how long it has waited; the title bar holds the Coord mark with Stable, Plans, Settings, the computer menu and the search](assets/hub.png)
+![The Coord hub, dark, on the computer Workstation: the plans of the Northwind project, Your turn first (Order fulfilment model asking whether a failed delivery is retried or refunded, and Saved payment methods asking how a customer picks a saved card), then Waiting (a plan blocked on an outside approval); the title bar holds the Coord mark with Stable, Plans, Settings, the computer menu and the search](assets/hub.png)
 
 ## Why bother
 
@@ -31,7 +31,7 @@ Coord fixes that without changing how you work with your agent:
 2. **Implement.** Say "coord implement". The agent starts the accepted plan with its steps, marks each one as it goes, reviews its work, and delivers it the way the plan says: commits, a branch, or a pull request that passes CI. When the work is done, it closes it, asking you first unless you handed it over to finish without you.
 3. **Follow along.** Coord shows the plan with its summary, its steps and what is left, the diagrams under the headings they explain, the sessions that worked on it, and what it cost.
 
-![A plan in Coord, dark: Order fulfilment model, #0002-1 of Northwind, marked Your turn with what to decide (whether a failed delivery is retried or refunded); at the left the plan's files, at the right Progress (5 of 7 steps done) with its steps](assets/plan.png)
+![A plan in Coord, dark: Order fulfilment model, #0002-1 of Northwind, marked Working at 5 of 7 steps, its decisions all Settled; at the left the plan's files, at the right Progress with the agent on Split shipments by warehouse](assets/plan.png)
 
 Coord works with **Claude Code** and **Codex** through its plugin: tools for the planning state, three skills (`coord`, `coord-grill` and `coord-implement`) with the delivery skills beside them (full send, full stop, babysitting and reviewing a PR), and hooks that check every planning edit and measure the session as it works. You never have to tell the agent to update its plan or report its time.
 
