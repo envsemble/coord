@@ -15,7 +15,7 @@ import { api } from '../api';
 import { documentTarget, hubPlace, isPage, pageAt, pageTarget, placeId, placeProject, scrollKey, settingsPlace, statisticsPlace, workTarget, type Place, type ProjectPlace } from '../navigation/targets';
 import { samePath, siblingProject } from '../reader/links';
 import { canGoBack, canGoForward, currentEntry, keyStep, record, samePlace, startHistory, step } from '../navigation/history';
-import { workNumber } from '../ui/format';
+import { wholeNumber, workNumber } from '../ui/format';
 import { FilesContext, focusPlanFiles, nodeForTarget, placeWork, PlanFiles, type FilesState } from '../files/Explorer';
 import { SearchPopup } from '../navigation/SearchPopup';
 import { SearchButton } from '../navigation/SearchButton';
@@ -225,6 +225,9 @@ export function CoordWindow({ info, initialUi }: { info: WindowInfo; initialUi: 
     && !readFolder.snapshot.work.some(work => work.id === (projectPlace.target as { work: string }).work) ? projectPlace : null;
   useEffect(() => {
     if (!missing) return;
+    // Work that became a part of another work item has a new ID: a place kept under its former one follows it.
+    const now = readFolder?.snapshot?.former?.[(missing.target as { work: string }).work];
+    if (now) { replace({ ...missing, target: { ...missing.target, work: now } } as typeof missing); return; }
     notify(`${workNumber((missing.target as { work: string }).work)} is no longer in ${projects?.find(project => project.id === missing.projectId)?.name ?? 'this project'}.`, 'warning');
     replace(hubPlace(missing.projectId));
   }, [missing]);
@@ -610,7 +613,7 @@ function PlanFrame({ work, snapshot, children }: { work: Work | null; snapshot: 
   const [openFor, setOpenFor] = useState<string | null>(null);
   const group = partsGroup(work, snapshot);
   if (!group || !work) return children;
-  const label = 'Parts of ' + workNumber(group.id);
+  const label = 'Parts of ' + wholeNumber(group.id);
   const rail = <PartsRail group={group} shown={work.id} />;
   const beside = size === undefined || !['compact', 'medium'].includes(windowClassOf(size.inlineSize));
   // The page keeps its place in the tree in both forms, so crossing the width doesn't remount it.
