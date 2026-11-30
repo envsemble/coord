@@ -1,11 +1,11 @@
 import { Fragment, useEffect, useRef, type ReactNode } from 'react';
-import { Alert, Text } from '@envsemble/envui';
+import { Alert, Text, VisuallyHidden } from '@envsemble/envui';
 import { EmptyState } from '../ui/EmptyState';
 import { stepCounts } from '@envsemble/coord/planning/ledger';
 import type { Document, LedgerStep, ProjectWork, Snapshot, Target, Work, WorkSession } from '../types';
 import { defaultDocument, planDocument, stepPhase } from './work';
 import { slateTarget, workStatisticsTarget, workTarget } from '../navigation/targets';
-import { absoluteDate, relativeDate, shortDate, workNumber } from '../ui/format';
+import { absoluteDate, plural, relativeDate, shortDate, wholeNumber, workNumber } from '../ui/format';
 import { statusOf, type StatusLook } from './status';
 import { StatusBadge } from '../ui/badges';
 import { DiagramLink, Reader, useReferences } from '../reader/Reader';
@@ -19,6 +19,8 @@ import { Trail } from '../ui/Trail';
 import { Page } from '../ui/Page';
 import { TagList } from './TagList';
 import { slateAsks, type SlateAsk } from './shelf';
+import { workParts, type Parts } from './parts';
+import { NextPart, PartsStrip } from './PartsStrip';
 import { DiagramsSection, SlatesSection } from './WorkShelf';
 
 type WorkTarget = Extract<Target, { kind: 'work' }>;
@@ -136,7 +138,10 @@ function StatusLine({ work, status, projects, asks }: { work: Work; status: Stat
 /**
  * A work item: its plan (or, without one, its README or first document). The breadcrumb names its
  * project and number; then the title, under it the status line with whose turn it is and what for (with
- * the slate it asks the person to open), and the plan's summary. Beside the plan, what there is to open (its slates and diagrams), then its progress, sessions and
+ * the slate it asks the person to open), and the plan's summary. A work item of several parts is
+ * titled as the whole, with its parts in a strip under the title, the open one selected, and the
+ * open part's summary and status line under them; the end of its plan offers the next part. Beside
+ * the plan, what there is to open (its slates and diagrams), then its progress, sessions and
  * statistics.
  */
 export function PlanPage({ work, snapshot, target }: { work: Work; snapshot: Snapshot; target: WorkTarget }) {
@@ -149,16 +154,27 @@ export function PlanPage({ work, snapshot, target }: { work: Work; snapshot: Sna
   // The plan's sessions, read again as its folder changes.
   const sessions = useWorkSessions(work.id, '');
   const asks = slateAsks(work, snapshot);
+  const parts = workParts(work, snapshot);
   return <Page className="work-page" breadcrumbs={<Trail work={work.id} items={[{ label: workNumber(work.id) }]} />}
-    title={work.title} toolbar={<StatusLine work={work} status={status} projects={listing?.projects} asks={asks} />} description={summary}>
+    title={parts ? parts.whole.title : work.title} meta={parts && <span className="work-number">{wholeNumber(work.id)} · {plural(parts.parts.length, 'part')}</span>} toolbar={<StatusLine work={work} status={status} projects={listing?.projects} asks={asks} />}
+    description={parts ? <PartHead parts={parts} work={work} summary={summary} /> : summary}>
     <div className="work-layout">
       {listing?.tags?.length ? <div className="work-header"><TagList tags={listing.tags} className="work-tags" /></div> : null}
       <div className="work-main">
         {reading ? <div id="plan-reading"><Reader key={reading.path} file={reading} snapshot={snapshot} anchor={target.anchor ?? null} references={references} hideTitle={work.title} plan={reading === plan} /></div>
           : <EmptyState className="page-empty" title="Nothing to read here" description="This work item has no plan." />}
+        {parts && <NextPart parts={parts} />}
       </div>
       <PlanAside work={work} snapshot={snapshot} found={target.step ?? null} listed={listing} sessions={sessions?.sessions ?? []} asks={asks} />
     </div>
   </Page>;
 }
 
+/** Under the title of a work item of several parts: its parts, then the open part, named for assistive technology, and its summary. */
+function PartHead({ parts, work, summary }: { parts: Parts; work: Work; summary: string | null | undefined }) {
+  return <div className="work-part-head">
+    <PartsStrip parts={parts} />
+    <VisuallyHidden render={<h2 />}>Part {parts.parts[parts.open].number}: {work.title}</VisuallyHidden>
+    {summary && <Text render={<p />} variant="body-sm" emphasis="muted" className="work-part-summary">{summary}</Text>}
+  </div>;
+}

@@ -361,33 +361,6 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .plan-files-heading { margin: 0; padding-inline-start: var(--env-space-2); color: var(--env-color-fg-muted); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 .plan-files-tree { flex: 1; min-block-size: 0; overflow-y: auto; }
 .plan-files-empty { margin: 0; padding: var(--env-space-1) var(--env-space-2); }
-/* The parts rail: a pane of envUI's Panes beside a plan and its pages when the work is made of parts
-   or is one of them, staying in view as the page scrolls with the body, as the panes' own scrolling
-   would where the panes had the window's height. In a narrower window it is a sheet. */
-.plan-frame-parts .parts-rail { position: sticky; inset-block-start: 0; padding: var(--env-space-6) var(--env-space-4); }
-.plan-frame-panes > .env-panes-pane > .env-panes-body { overflow: visible; }
-/* In a narrower window the rail's pane stays in place, hidden, and the rail is in the sheet. */
-.plan-frame-parts[hidden] { display: none; }
-/* The parts' sheet, and its backdrop, are pinned under the title bar, which stays in view above them;
-   a click there first closes the sheet, as a modal's backdrop does. The rail keeps room for its current
-   row's bar inside the sheet. */
-.env-sheet-viewport:has(.parts-sheet), .env-sheet-backdrop:has(~ .env-sheet-viewport .parts-sheet) { inset-block-start: max(env(titlebar-area-height, 0rem), var(--env-title-bar-height)); }
-.parts-sheet .parts-rail { padding-inline-start: var(--env-space-2); }
-.parts-trigger { margin: var(--env-space-4) var(--env-space-5) 0; }
-.parts-rail { display: grid; gap: var(--env-space-1); font-size: var(--env-font-size-body-sm); }
-.parts-rail-heading { margin: 0 0 var(--env-space-1); font-weight: 500; }
-/* A row: its place in the order, its status, its title over its number and steps. The one shown is
-   on the neutral selected fill, as envUI marks the current item of a navigation, with its title's weight. */
-.parts-rail-item { display: grid; grid-template-columns: 1.25rem auto minmax(0, 1fr); align-items: start; gap: var(--env-space-2); margin-inline: calc(-1 * var(--env-space-2)); padding: var(--env-space-1) var(--env-space-2); border-radius: var(--env-radius-sm); }
-.parts-rail-item[aria-current='page'] { background: var(--env-color-bg-selected); }
-.parts-rail-item[aria-current='page'] :is(.parts-rail-link, .parts-rail-meta, .parts-rail-index) { color: var(--env-color-fg-on-selected); }
-.parts-rail-item[aria-current='page'] .parts-rail-link { font-weight: 500; }
-.parts-rail-item .status-icon { inline-size: 1rem; block-size: 1rem; margin-block-start: 0.125rem; }
-.parts-rail-index { color: var(--env-color-fg-muted); font-variant-numeric: tabular-nums; text-align: start; }
-.parts-rail-text { display: grid; min-inline-size: 0; }
-.parts-rail-link { overflow: hidden; color: var(--env-color-fg-default); text-overflow: ellipsis; white-space: nowrap; }
-.parts-rail-meta { color: var(--env-color-fg-muted); font-variant-numeric: tabular-nums; }
-.parts-rail-list { display: grid; gap: var(--env-space-1); margin: 0; padding: 0; list-style: none; }
 /* A part's place in its group, or a group's parts, beside its number in the hub. */
 /* A folded group's word for its parts is on the surface its parts' tiles have: it stands for them. */
 .hub-row-parts { flex: none; padding-inline: var(--env-space-2); border-radius: var(--env-radius-sm); background: var(--hub-part-surface, var(--env-color-bg-neutral-muted)); color: var(--env-color-fg-muted); font: var(--env-type-body-sm); white-space: nowrap; }
@@ -562,7 +535,9 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .shelf-row-name { position: static; display: block; flex: 0 1 auto; min-inline-size: 0; overflow: hidden; color: var(--env-color-fg-default); text-overflow: ellipsis; white-space: nowrap; }
 .shelf-row-after { flex: none; margin-inline-start: auto; color: var(--env-color-fg-muted); }
 .shelf-row[data-asked] .shelf-row-name { font-weight: var(--env-font-weight-medium); }
-.shelf-halo { --env-halo-indicator: var(--env-color-bg-warning-emphasis); --env-halo-radius: var(--env-radius-sm); }
+.shelf-halo, .work-node-halo { --env-halo-indicator: var(--env-color-bg-warning-emphasis); }
+.shelf-halo { --env-halo-radius: var(--env-radius-sm); }
+.work-node-halo { --env-halo-radius: var(--env-radius-control); }
 @media (max-width: 62rem) {
   .work-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; row-gap: var(--env-space-6); }
   .work-layout > :is(.work-header, .work-main) { grid-area: auto; }
@@ -572,6 +547,46 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
   .plan-shelf { order: -1; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--env-space-4) var(--env-space-6); }
 }
 
+/* A work item's parts under its title: nodes in a line, joined by edges, scrolling sideways when they
+   are more than fit; the page keeps its width. Each node is as wide as the room shared out, between
+   a width that keeps a title readable and one that keeps a few nodes from sprawling. */
+.work-part-head { display: grid; gap: var(--env-space-3); min-inline-size: 0; }
+.work-part-summary { margin: 0; }
+.parts-strip { min-inline-size: 0; }
+.parts-strip-list { display: flex; margin: 0 calc(-1 * var(--env-space-2)); padding: var(--env-space-2); overflow-x: auto; scroll-padding-inline: var(--env-space-6); list-style: none; }
+/* Its scrollbar shows while the pointer or the keyboard is on it, as the side column's does; where
+   parts are out of sight, the strip fades at that edge. */
+.parts-strip-list::-webkit-scrollbar-thumb { background-color: transparent; }
+.parts-strip-list:is(:hover, :focus-within)::-webkit-scrollbar-thumb { background-color: var(--env-color-border-default); }
+.parts-strip-list:is(:hover, :focus-within)::-webkit-scrollbar-thumb:is(:hover, :active) { background-color: var(--env-color-border-default-pressed); }
+.parts-strip[data-more~='start'] .parts-strip-list { mask-image: linear-gradient(to right, transparent, CanvasText 3rem); }
+.parts-strip[data-more~='end'] .parts-strip-list { mask-image: linear-gradient(to left, transparent, CanvasText 3rem); }
+.parts-strip[data-more~='start'][data-more~='end'] .parts-strip-list { mask-image: linear-gradient(to right, transparent, CanvasText 3rem, CanvasText calc(100% - 3rem), transparent); }
+.parts-strip-item { display: flex; flex: 1 0 12rem; align-items: center; max-inline-size: 20rem; min-inline-size: 0; }
+.parts-strip-item:has(> .work-edge) { flex-basis: 14rem; max-inline-size: 22rem; }
+/* The open part keeps its title whole where it can. */
+.parts-strip-item:has([data-current]) { flex: 0 0 auto; max-inline-size: 28rem; }
+.parts-strip-item > :not(.work-edge) { flex: 1 1 auto; min-inline-size: 0; }
+/* The edge: a hairline with a small arrowhead, in the muted border colour. */
+.work-edge { position: relative; flex: none; inline-size: 2rem; block-size: 0.625rem; }
+.work-edge::before { content: ''; position: absolute; inset-block-start: 50%; inset-inline: 0.25rem 0.375rem; border-block-start: 1px solid var(--env-color-border-neutral-strong); }
+.work-edge::after { content: ''; position: absolute; inset-block-start: calc(50% - 0.25rem); inset-inline-end: 0.25rem; inline-size: 0; block-size: 0; border-block: 0.25rem solid transparent; border-inline-start: 0.3125rem solid var(--env-color-border-neutral-strong); }
+/* A node: its number and status icon before its title, then its status and steps, muted. The open
+   one on the selected fill, as envUI marks the current item, its title in medium. */
+.work-node { display: grid; gap: 0.125rem; padding: var(--env-space-2) var(--env-space-3); border-radius: var(--env-radius-control); --env-card-outline: var(--env-color-border-default); }
+.work-node[data-current] { --env-card-container: var(--env-color-bg-selected); --env-card-content: var(--env-color-fg-on-selected); --env-card-outline: transparent; }
+.work-node-head { display: flex; align-items: center; gap: var(--env-space-2); min-inline-size: 0; font-size: var(--env-font-size-body-sm); }
+.work-node-number { flex: none; min-inline-size: 0.75rem; color: var(--env-color-fg-muted); font-variant-numeric: tabular-nums; }
+.work-node .status-icon { flex: none; inline-size: 1rem; block-size: 1rem; }
+.work-node-title { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.work-node[data-current] .work-node-title { font-weight: var(--env-font-weight-medium); }
+.work-node-facts { display: flex; align-items: center; gap: var(--env-space-2); min-inline-size: 0; padding-inline-start: calc(0.75rem + 1rem + 2 * var(--env-space-2)); color: var(--env-color-fg-muted); font-size: var(--env-font-size-caption); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.work-node[data-current] :is(.work-node-number, .work-node-facts) { color: color-mix(in srgb, var(--env-color-fg-on-selected) 72%, transparent); }
+.work-node-facts .step-bar-compact { inline-size: 2.5rem; flex: none; }
+.work-node-status[data-tone='attention'] { color: var(--env-color-fg-warning); }
+.work-node-missing { border: 1px dashed var(--env-color-border-default); border-radius: var(--env-radius-control); color: var(--env-color-fg-muted); }
+/* The next part, at the end of a part's plan, at the end of the line, set apart from the plan. */
+.next-part { display: flex; justify-content: flex-end; margin-block-start: var(--env-space-7); padding-block-start: var(--env-space-4); border-block-start: 1px solid var(--env-color-border-muted); }
 /* The diagrams section takes the rest of the window. */
 .work-page.is-diagrams, .work-page.is-slate { flex: 1; display: flex; flex-direction: column; min-block-size: 0; }
 /* A slate: its frame fills the body below the plan's breadcrumb, on the page's own background. */

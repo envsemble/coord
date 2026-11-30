@@ -2,10 +2,9 @@
 // Plans, Settings and Help, the computer, Coord's update, search, record health and the window
 // buttons), above one place at a time: the hub, where it starts and returns when nothing else is
 // open and where projects are made and managed, a plan, a diagram or a file of a project, a
-// project's statistics or Settings. A plan and its pages have the plan's own files at their left,
-// and the parts of the work it belongs to in a rail at their right.
+// project's statistics or Settings. A plan and its pages have the plan's own files at their left.
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Alert, Breadcrumbs, Button, Panes, Popover, Scaffold, Sheet, TopBar, useContainerSize, useToast, windowClassOf } from '@envsemble/envui';
+import { Alert, Breadcrumbs, Button, Popover, Scaffold, TopBar, useToast } from '@envsemble/envui';
 import { EmptyState } from '../ui/EmptyState';
 import { Loading } from '../ui/Loading';
 import { ErrorIcon, WarningIcon } from '../ui/icons';
@@ -15,13 +14,12 @@ import { api } from '../api';
 import { documentTarget, hubPlace, isPage, slateAt, slateTarget, placeId, placeProject, scrollKey, statisticsPlace, workTarget, type Place, type ProjectPlace } from '../navigation/targets';
 import { samePath, siblingProject } from '../reader/links';
 import { canGoBack, canGoForward, currentEntry, keyStep, record, samePlace, startHistory, step } from '../navigation/history';
-import { wholeNumber, workNumber } from '../ui/format';
+import { workNumber } from '../ui/format';
 import { FilesContext, focusPlanFiles, nodeForTarget, placeWork, PlanFiles, type FilesState } from '../files/Explorer';
 import { SearchPopup } from '../navigation/SearchPopup';
 import { SearchButton } from '../navigation/SearchButton';
 import type { SearchDestination } from '../navigation/search';
 import { PlanPage } from '../plan/PlanPage';
-import { PartsRail, partsGroup } from '../plan/PartsRail';
 import { FilePage } from '../reader/FilePage';
 import { Hub, type HubFilters } from '../hub/Hub';
 import { NewProjectDialog, type ProjectActions } from '../projects/ProjectDialogs';
@@ -610,20 +608,19 @@ function ProjectContent({ place, folder, project, scope, read, statisticsTrail }
       const item = snapshot.work.find(entry => entry.id === target.work);
       content = !item ? <Loading label="Reading the plan" />
         : target.kind === 'diagram' ? <div className="work-page is-diagrams"><Suspense fallback={loadingPage}><DiagramsView key={item.id} work={item} target={target} /></Suspense></div>
-        : <PlanFrame work={item} snapshot={snapshot}>{target.view === 'statistics' ? <Suspense fallback={loadingPage}><WorkStatisticsPage work={item} /></Suspense> : <PlanPage work={item} snapshot={snapshot} target={target} />}</PlanFrame>;
+        : target.view === 'statistics' ? <Suspense fallback={loadingPage}><WorkStatisticsPage work={item} /></Suspense> : <PlanPage work={item} snapshot={snapshot} target={target} />;
     } else if (slateAt(target.path, snapshot)) {
       // A work item's slate fills the window beside Files, as a diagram does.
       const slate = slateAt(target.path, snapshot)!;
-      content = !snapshot.documents.some(document => document.path.startsWith(slate.folder + '/')) ? <PlanFrame work={slate.work} snapshot={snapshot}><Gone title="This slate no longer exists" detail={target.path} /></PlanFrame>
+      content = !snapshot.documents.some(document => document.path.startsWith(slate.folder + '/')) ? <Gone title="This slate no longer exists" detail={target.path} />
         : <div className="work-page is-slate"><Suspense fallback={loadingPage}><SlateView key={slate.folder} work={slate.work} folder={slate.folder} name={slate.name} /></Suspense></div>;
     } else {
       const file = snapshot.documents.find(document => document.path === target.path);
       // A plan's plan.md and ledger.md are the plan page, as Coord shows them, however they are opened.
       const planned = file && snapshot.work.find(entry => entry.id === file.workId && (entry.currentPlan === file.path || file.category === 'ledger'));
-      const page = !file ? <Gone title="This file no longer exists" detail={target.path} />
+      content = !file ? <Gone title="This file no longer exists" detail={target.path} />
         : planned ? <PlanPage work={planned} snapshot={snapshot} target={{ kind: 'work', work: planned.id, anchor: target.anchor ?? null }} />
         : <FilePage file={file} snapshot={snapshot} anchor={target.anchor ?? null} />;
-      content = <PlanFrame work={planned ?? placeWork(target, snapshot)} snapshot={snapshot}>{page}</PlanFrame>;
     }
   }
   return <WindowContext.Provider value={scope}><ReadingContext.Provider value={read}>
@@ -633,35 +630,6 @@ function ProjectContent({ place, folder, project, scope, read, statisticsTrail }
     {change?.notice && <Alert className="folder-error" tone="info">{change.notice}</Alert>}
     {content}
   </ReadingContext.Provider></WindowContext.Provider>;
-}
-
-/**
- * A page of a plan (the plan, its statistics, a file): with the parts rail beside it, in a pane of
- * envUI's Panes, when the work item is made of parts or is one of them. Where the window is narrower
- * than the expanded class the rail is a sheet that Parts opens instead, which closes as another part
- * shows. A diagram fills the window instead.
- */
-function PlanFrame({ work, snapshot, children }: { work: Work | null; snapshot: Snapshot; children: ReactNode }) {
-  // The element itself, so the size follows it as it comes and goes with the work's parts.
-  const [frame, setFrame] = useState<HTMLDivElement | null>(null);
-  const size = useContainerSize(frame);
-  const [openFor, setOpenFor] = useState<string | null>(null);
-  const group = partsGroup(work, snapshot);
-  if (!group || !work) return children;
-  const label = 'Parts of ' + wholeNumber(group.id);
-  const rail = <PartsRail group={group} shown={work.id} />;
-  const beside = size === undefined || !['compact', 'medium'].includes(windowClassOf(size.inlineSize));
-  // The page keeps its place in the tree in both forms, so crossing the width doesn't remount it.
-  return <div ref={setFrame} className="plan-frame">
-    <Panes.Root sized="end" defaultWidth={18} className="plan-frame-panes">
-      <Panes.Pane label={work.title} className="plan-frame-page">
-        {!beside && <Sheet className="parts-sheet" aria-label={label} open={openFor === work.id} onOpenChange={open => setOpenFor(open ? work.id : null)}
-          trigger={<Button variant="secondary" size="sm" className="parts-trigger">Part {1 + [group.id, ...group.parts ?? []].indexOf(work.id)} of {1 + (group.parts?.length ?? 0)}</Button>}>{rail}</Sheet>}
-        {children}
-      </Panes.Pane>
-      <Panes.Pane label={label} className="plan-frame-parts" hidden={!beside}>{beside && rail}</Panes.Pane>
-    </Panes.Root>
-  </div>;
 }
 
 /** Record health of the shown project: problems in its planning records, each linking to its work item. */
