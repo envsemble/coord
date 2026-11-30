@@ -376,7 +376,7 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .parts-rail-item[aria-current='page'] :is(.parts-rail-link, .parts-rail-meta, .parts-rail-index) { color: var(--env-color-fg-on-selected); }
 .parts-rail-item[aria-current='page'] .parts-rail-link { font-weight: 500; }
 .parts-rail-item .status-icon { inline-size: 1rem; block-size: 1rem; margin-block-start: 0.125rem; }
-.parts-rail-index { color: var(--env-color-fg-muted); font-variant-numeric: tabular-nums; text-align: end; }
+.parts-rail-index { color: var(--env-color-fg-muted); font-variant-numeric: tabular-nums; text-align: start; }
 .parts-rail-text { display: grid; min-inline-size: 0; }
 .parts-rail-link { overflow: hidden; color: var(--env-color-fg-default); text-overflow: ellipsis; white-space: nowrap; }
 .parts-rail-meta { color: var(--env-color-fg-muted); font-variant-numeric: tabular-nums; }
@@ -763,39 +763,55 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .pairing-permissions { display: grid; gap: var(--env-space-2); margin: 0; padding: 0; border: 0; }
 .field-legend { margin-block-end: var(--env-space-1); padding: 0; font-weight: 500; }
 
-/* Settings: its pages in envUI's side rail at the left, the one shown beside it; where the page is
-   narrow, a segmented control above it. The rail keeps envUI's own neutral selected fill. */
-.settings-frame { display: grid; gap: var(--env-space-6); }
-.settings-frame[data-beside] { grid-template-columns: 12rem minmax(0, 1fr); align-items: start; gap: var(--env-space-8); }
-.settings-frame:not([data-beside]) > .settings-pages { justify-self: start; }
-.settings-pages.env-navigation-drawer { padding: 0; }
-.settings-content { min-inline-size: 0; max-inline-size: 48rem; }
-.pairing-qr-row { display: flex; justify-content: center; }
-.settings-group { display: grid; gap: var(--env-space-4); min-inline-size: 0; scroll-margin-block-start: var(--env-space-6); }
+/* Settings: a large dialog, its pages in a side panel on the recessed fill at the left, the page
+   shown beside it under its trail and close button, scrolling on its own. Where the dialog is narrow,
+   the pages are a segmented control above the page. */
+.settings-dialog { --env-dialog-width-lg: 68rem; padding: 0; overflow: hidden; }
+.settings-layout { display: grid; block-size: min(46rem, calc(100vh - 6rem)); }
+.settings-layout[data-beside] { grid-template-columns: 14rem minmax(0, 1fr); }
+.settings-side { display: flex; flex-direction: column; gap: var(--env-space-4); min-block-size: 0; padding: var(--env-space-5) var(--env-space-3); border-inline-end: 1px solid var(--env-color-border-default); background: var(--env-color-bg-recessed); }
+.settings-side-title { margin: 0; padding-inline: var(--env-space-3); }
+.settings-pages.env-navigation-drawer { padding: 0; background: transparent; }
+.settings-main { display: flex; flex-direction: column; min-inline-size: 0; min-block-size: 0; }
+.settings-header { display: flex; flex: none; align-items: center; justify-content: space-between; gap: var(--env-space-3); padding: var(--env-space-3) var(--env-space-4) var(--env-space-3) var(--env-space-7); border-block-end: 1px solid var(--env-color-border-default); }
+.settings-scroll { display: grid; flex: 1; align-content: start; gap: var(--env-space-6); min-block-size: 0; overflow-y: auto; padding: var(--env-space-7); scrollbar-width: thin; }
+.settings-scroll:focus { outline: none; }
+.settings-pages-narrow { justify-self: start; }
+.settings-content { inline-size: 100%; max-inline-size: 46rem; min-inline-size: 0; margin-inline: auto; }
 .settings-group-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--env-space-2) var(--env-space-3); }
-.settings-group-heading h2 { margin: 0; }
+.settings-group-heading h3 { margin: 0; }
 .settings-scope { display: inline-flex; align-items: center; gap: var(--env-space-2); color: var(--env-color-fg-muted); font-size: var(--env-font-size-body-sm); }
 .settings-scope svg { inline-size: 1.125rem; block-size: 1.125rem; }
-.settings-description { max-inline-size: 65ch; margin: 0; }
-.settings-subheading { margin: 0; font-weight: var(--env-font-weight-medium); }
-/* The theme: three radios side by side, each with its name over a picture of the window drawn in the
-   theme it stands for, from that theme's tokens; the chosen picture is ringed in the text's colour. */
-.theme-choice { display: flex; flex-wrap: wrap; gap: var(--env-space-5) var(--env-space-6); }
-.theme-option-text { display: grid; gap: var(--env-space-1); inline-size: 11rem; }
-.theme-option-name { color: var(--env-color-fg-default); font-weight: var(--env-font-weight-medium); }
-.theme-option-detail { color: var(--env-color-fg-muted); font-size: var(--env-font-size-caption); }
-.theme-preview { display: flex; overflow: hidden; margin-block-start: var(--env-space-2); aspect-ratio: 16 / 10; border: 1px solid var(--env-color-border-default); border-radius: var(--env-radius-md); }
-.theme-option:hover .theme-preview { border-color: var(--env-color-border-default-hover); }
-.theme-option:has(input:checked) .theme-preview { outline: 2px solid var(--env-color-fg-default); outline-offset: 2px; }
-.theme-preview-window { display: flex; flex: 1; flex-direction: column; min-inline-size: 0; background: var(--env-color-bg-page); }
-.theme-preview-bar { flex: none; block-size: 14%; background: var(--env-color-bg-muted); }
-.theme-preview-body { display: flex; flex: 1; gap: 8%; padding: 7% 8%; }
-.theme-preview-side, .theme-preview-page { display: flex; flex-direction: column; gap: 9%; }
-.theme-preview-side { flex: 0 0 22%; }
-.theme-preview-page { flex: 1; }
-.theme-preview-side > span, .theme-preview-page > span { block-size: 0.3125rem; border-radius: var(--env-radius-full); background: var(--env-color-bg-neutral-muted); }
-.theme-preview-page > .theme-preview-title { inline-size: 60%; block-size: 0.5rem; background: var(--env-color-fg-muted); }
-.theme-preview-page > .theme-preview-accent { inline-size: 35%; background: var(--env-color-bg-primary-emphasis); }
+.settings-description, .settings-body-text, .access-network .env-alert { max-inline-size: 65ch; margin: 0; }
+/* The theme: three tiles, each a picture of the window filling it and its name under it; the one
+   chosen is ringed in the text's colour. The picture is drawn from the tokens of the theme it stands
+   for: a side panel of pills, a page of lines with a floating panel, and a field with its button. */
+.theme-choice { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--env-space-4); }
+.theme-tile { display: grid; gap: var(--env-space-2); justify-items: stretch; text-align: center; }
+.theme-tile[aria-pressed='true'] { outline: 2px solid var(--env-color-fg-default); outline-offset: -2px; }
+.theme-tile-name { padding-block-end: var(--env-space-1); color: var(--env-color-fg-muted); font-size: var(--env-font-size-body-sm); }
+.theme-tile[aria-pressed='true'] .theme-tile-name { color: var(--env-color-fg-default); font-weight: var(--env-font-weight-medium); }
+.theme-preview { position: relative; display: flex; overflow: hidden; aspect-ratio: 16 / 10; border: 1px solid var(--env-color-border-default); border-radius: var(--env-radius-md); }
+.theme-preview-window { display: grid; flex: 1; grid-template-columns: 26% minmax(0, 1fr); min-inline-size: 0; background: var(--env-color-bg-page); }
+/* System: the dark window over the light one, from the middle on. */
+.theme-tile[data-theme-option='system'] .theme-preview-window { position: absolute; inset: 0; }
+.theme-tile[data-theme-option='system'] .theme-preview-window:last-child { clip-path: inset(0 0 0 50%); }
+.theme-preview-side { display: flex; flex-direction: column; gap: 7%; padding: 14% 10%; border-inline-end: 1px solid var(--env-color-border-default); background: var(--env-color-bg-default); }
+.theme-preview-side > span { block-size: 6%; min-block-size: 0.25rem; border-radius: var(--env-radius-full); background: var(--env-color-bg-neutral-muted); }
+.theme-preview-side > .is-wide { margin-block-end: 6%; border: 1px solid var(--env-color-border-default); background: var(--env-color-bg-page); }
+.theme-preview-page { position: relative; display: flex; flex-direction: column; gap: 6%; padding: 12% 9%; }
+.theme-preview-page > span:not(.theme-preview-panel, .theme-preview-field) { block-size: 0.3125rem; border-radius: var(--env-radius-full); background: var(--env-color-bg-neutral-muted); }
+.theme-preview-page > .theme-preview-title { inline-size: 38%; block-size: 0.5rem; margin-block-end: 4%; }
+.theme-preview-page > .theme-preview-line { inline-size: 55%; }
+.theme-preview-page > .theme-preview-line.is-short { inline-size: 40%; }
+.theme-preview-panel { position: absolute; inset-block-start: 10%; inset-inline-end: 7%; display: grid; gap: 0.25rem; inline-size: 28%; padding: 5%; border: 1px solid var(--env-color-border-default); border-radius: var(--env-radius-sm); background: var(--env-color-bg-default); }
+.theme-preview-panel > span { display: flex; align-items: center; gap: 0.25rem; block-size: 0.25rem; }
+.theme-preview-panel > span::before { flex: none; inline-size: 0.25rem; block-size: 0.25rem; border-radius: var(--env-radius-full); background: var(--env-color-fg-success); content: ''; }
+.theme-preview-panel > span::after { flex: 1; block-size: 0.1875rem; border-radius: var(--env-radius-full); background: var(--env-color-bg-neutral-muted); content: ''; }
+.theme-preview-panel > span[data-dot='2']::before { background: var(--env-color-bg-primary-emphasis); }
+.theme-preview-panel > span[data-dot='3']::before { background: var(--env-color-fg-warning); }
+.theme-preview-field { position: absolute; inset-block-end: 10%; inset-inline: 9%; block-size: 15%; border: 1px solid var(--env-color-border-default); border-radius: var(--env-radius-full); background: var(--env-color-bg-page); }
+.theme-preview-send { position: absolute; inset-block: 18%; inset-inline-end: 3%; aspect-ratio: 1; border-radius: var(--env-radius-full); background: var(--env-color-bg-primary-emphasis); }
 /* Updates: the version and where its update stands, its action at the end; the channel under it. */
 .updates-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--env-space-3); }
 .updates-failure { color: var(--env-color-fg-danger); }

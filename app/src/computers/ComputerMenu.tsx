@@ -85,12 +85,12 @@ export function OtherComputers({ current }: { current: ComputerRef }) {
   }, [computers]);
   const paired = computers?.filter(computer => computer.hostId !== null) ?? null;
   return <>
-    <Card background="default" className="other-computers" headingLevel={2} title="Other computers" description="Computers this one connects to, to work on their projects from here."
+    <Card background="default" className="other-computers" headingLevel={3} title="Other computers" description={paired?.length ? 'Computers this one connects to, to work on their projects from here.' : undefined}
       render={<section id="settings-other-computers" aria-label="Other computers" />}
-      headerEnd={<Button variant="secondary" className="other-computers-connect" start={<AddIcon />} onClick={() => setConnecting(true)}>Connect to another computer…</Button>}>
+      headerEnd={<Button size="sm" variant="secondary" className="other-computers-connect" start={<AddIcon />} onClick={() => setConnecting(true)}>Connect to another computer…</Button>}>
     <Column gap={3}>
     {paired === null ? <Spinner label="Checking computers" />
-      : !paired.length ? <Text variant="body-sm" emphasis="muted">None yet. On the other computer, choose Pair a device… in Settings › Computers and copy its link; then choose Connect to another computer… here.</Text>
+      : !paired.length ? <Text variant="body-sm" emphasis="muted" className="settings-body-text">None yet. On the other computer, choose Pair a device…, then paste its link here.</Text>
       : <List.Root ref={rows} className="computer-rows" aria-label="Other computers">{paired.map(computer => {
         const status = statusLabels[computer.status];
         const pending = forgetting !== null && computer.hostId === forgetting;

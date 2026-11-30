@@ -158,8 +158,9 @@ export function AgentCards({ agents: state }: { agents: Agents }) {
       return <li key={agent.id} className="agent-card-item">
         <Card background="default" className="agent-card" data-agent={agent.id} data-found={agent.found} aria-busy={now.running ? true : undefined}
           title={<span className="agent-name"><AgentLogo agent={agent.id} />{agentNames[agent.id]}</span>}
+          description={!now.running && <span className="agent-status" data-connected={agent.connected}><Badge tone={agent.connected ? 'success' : 'neutral'}>{agent.connected ? 'Connected' : agent.found ? 'Not connected' : 'Not found'}</Badge>{agent.connected && agent.version && <span className="muted">plugin {agent.version}</span>}</span>}
           headerEnd={<span className="row-actions agent-actions">{action(agent, now, mode, state)}<MoreMenu agent={agent} activity={now} mode={mode} state={state} onByHand={folder ? () => setByHand(agent.id) : null} /></span>}>
-          <AgentDetail agent={agent} activity={now} state={state} />
+          <AgentDetail agent={agent} activity={now} state={state} status={false} />
         </Card>
       </li>;
     })}</Grid>
@@ -186,7 +187,7 @@ function MoreMenu({ agent, activity, mode, state, onByHand }: { agent: AgentStat
 }
 
 /** An agent's status (with, connected, whether it runs Coord), what is happening to it, or why the last change failed. */
-function AgentDetail({ agent, activity, state }: { agent: AgentState; activity: AgentActivity; state: Agents }) {
+function AgentDetail({ agent, activity, state, status = true }: { agent: AgentState; activity: AgentActivity; state: Agents; status?: boolean }) {
   // Its state as a badge, as the row's status; the plugin's version beside it.
   let line: ReactNode = <>
     <Badge tone={agent.connected ? 'success' : 'neutral'}>{agent.connected ? 'Connected' : agent.found ? 'Not connected' : 'Not found on this computer'}</Badge>
@@ -196,7 +197,7 @@ function AgentDetail({ agent, activity, state }: { agent: AgentState; activity: 
   const check = agent.connected && agent.check && !activity.running ? agentCheckLine(agent.check, agent.id) : null;
   const refused = state.refused(agent.id);
   return <span className="agent-detail">
-    <span className="agent-status" data-connected={agent.connected} role={activity.running ? 'status' : undefined}>{line}</span>
+    {(status || activity.running) && <span className="agent-status" data-connected={agent.connected} role={activity.running ? 'status' : undefined}>{line}</span>}
     {check && agent.check && <span className="agent-check" data-warning={check.warning || undefined}>
       {agent.check.status === 'ready' ? <>Ready · last session <time dateTime={agent.check.at} title={absoluteDate(agent.check.at)}>{relativeDate(agent.check.at)}</time></> : withCode(check.text)}
     </span>}

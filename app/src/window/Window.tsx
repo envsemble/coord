@@ -12,7 +12,7 @@ import { ErrorIcon, WarningIcon } from '../ui/icons';
 import type { MenuCommand } from '../../shared/contract';
 import type { Issue, LoadedUi, OpenProjectChange, Project, ProjectChangeRequest, SettingsSection, Snapshot, SnapshotWork, Target, Work, WindowInfo } from '../types';
 import { api } from '../api';
-import { documentTarget, hubPlace, isPage, pageAt, pageTarget, placeId, placeProject, scrollKey, settingsPlace, statisticsPlace, workTarget, type Place, type ProjectPlace } from '../navigation/targets';
+import { documentTarget, hubPlace, isPage, pageAt, pageTarget, placeId, placeProject, scrollKey, statisticsPlace, workTarget, type Place, type ProjectPlace } from '../navigation/targets';
 import { samePath, siblingProject } from '../reader/links';
 import { canGoBack, canGoForward, currentEntry, keyStep, record, samePlace, startHistory, step } from '../navigation/history';
 import { wholeNumber, workNumber } from '../ui/format';
@@ -31,7 +31,7 @@ import { ProjectAvatar } from '../projects/ProjectMenu';
 import { revealIds } from '../files/explorerModel';
 import { ReadingContext, WindowContext, type Notify, type OpenOptions, type WindowActions, type WindowReading } from './windowContext';
 import { arrived, liveActivity } from '../plan/agentTime';
-import { SettingsPage } from '../settings/SettingsPage';
+import { SettingsDialog } from '../settings/SettingsPage';
 
 // The diagrams and the statistics pages load when they are first shown, so a window starts lighter.
 const DiagramsView = lazy(() => import('../diagrams/DiagramsView').then(module => ({ default: module.DiagramsView })));
@@ -154,7 +154,13 @@ export function CoordWindow({ info, initialUi }: { info: WindowInfo; initialUi: 
     return { ui, history: startHistory(ui.place) };
   });
   const place = ui.place;
-  const go = useCallback((next: Place) => setWindowState(current => ({ ui: { ...current.ui, place: next }, history: record(current.history, next) })), []);
+  // Settings: a dialog over the place shown, at one of its pages; null while closed. Going to Settings
+  // (from the search, say) opens it rather than leaving the place.
+  const [settings, setSettings] = useState<SettingsSection | null>(null);
+  const go = useCallback((next: Place) => {
+    if (isPage(next) && next.page === 'settings') { setSettings(next.section); return; }
+    setWindowState(current => ({ ui: { ...current.ui, place: next }, history: record(current.history, next) }));
+  }, []);
   /** Show another place instead of the current one, which history forgets (a plan that is gone). */
   const replace = useCallback((next: Place) => setWindowState(current => {
     const entries = [...current.history.entries];
@@ -261,12 +267,16 @@ export function CoordWindow({ info, initialUi }: { info: WindowInfo; initialUi: 
 
   /** Statistics, from the menu: all plans'. */
   const showStatistics = useCallback(() => go(statisticsPlace(null)), [go]);
-  /** Settings, at a section; without one, at the section shown, or General. */
-  const showSettings = useCallback((section?: SettingsSection) => setWindowState(current => {
-    const shown = current.ui.place;
-    const next = section ? settingsPlace(section) : isPage(shown) && shown.page === 'settings' ? shown : settingsPlace();
-    return { ui: { ...current.ui, place: next }, history: record(current.history, next) };
-  }), []);
+  // Settings closes as the window turns to another computer (Show, once paired): its projects are what was asked for.
+  useEffect(() => { setSettings(null); }, [info.computer.hostId]);
+  /** Settings, at a page; without one, at the page shown, or Appearance. */
+  const showSettings = useCallback((section?: SettingsSection) => setSettings(current => section ?? current ?? 'general'), []);
+  // A place of Settings kept from before it was a dialog (a window restored, or history): the hub, with Settings open over it.
+  useEffect(() => {
+    if (!isPage(place) || place.page !== 'settings') return;
+    setSettings(place.section);
+    replace(hubPlace());
+  }, [place]);
   const filesState = useMemo<FilesState>(() => ({
     expanded: projectPlace ? expanded[projectPlace.projectId] ?? [] : [], selected: node?.id ?? null,
     setExpanded: next => { if (projectPlace) setExpanded(current => ({ ...current, [projectPlace.projectId]: next })); },
@@ -465,7 +475,7 @@ export function CoordWindow({ info, initialUi }: { info: WindowInfo; initialUi: 
 
   const back = canGoBack(history), forward = canGoForward(history);
   const showsPlans = isPage(place) && place.page === 'hub' && !place.projectId;
-  const showsSettings = isPage(place) && place.page === 'settings';
+  const showsSettings = settings !== null;
   const menus = useMemo<WindowMenus>(() => ({
     goBack: () => navigate(-1),
     goForward: () => navigate(1),
@@ -491,7 +501,7 @@ export function CoordWindow({ info, initialUi }: { info: WindowInfo; initialUi: 
   let content;
   if (isPage(placed) && placed.page === 'hub') content = <Hub projects={projects} error={projectsError} filter={placed.projectId} filters={hubFilters} setFilters={setHubFilters} go={go} notify={notify}
     computer={info.computer.name} local={info.computer.hostId === null} actions={projectActions} newProject={() => setCreatingProject(true)} />;
-  else if (isPage(placed) && placed.page === 'settings') content = <SettingsPage section={placed.section} computer={info.computer} go={showSettings} />;
+  else if (isPage(placed) && placed.page === 'settings') content = null;
   // All plans' statistics: every active project together.
   else if (isPage(placed) && !placed.projectId) content = <Suspense fallback={loadingPage}><AllStatisticsPage revision={statisticsMark} trail={<Breadcrumbs className="breadcrumb" wrap={false} items={[{ label: 'Plans', onClick: () => go(hubPlace()) }, { label: 'Statistics' }]} />} /></Suspense>;
   else content = <ProjectContent place={placed} folder={readFolder} project={owner} scope={scope} read={read}
@@ -515,6 +525,7 @@ export function CoordWindow({ info, initialUi }: { info: WindowInfo; initialUi: 
       <ScrollMemory scroller={scroller} scrollKey={scrollKey(placed)} shown={placeId(placed)} anchored={anchored} entry={currentEntry(history)} content={page} positions={scrollPositions} entryPositions={entryPositions} />
     </div>
     {search !== null && projects && <SearchPopup hostId={info.computer.hostId} projects={projects} open={searchScope} query={search} setQuery={setSearch} onChoose={choose} onClose={closeSearch} />}
+    {settings !== null && <SettingsDialog section={settings} computer={info.computer} go={setSettings} onClose={() => setSettings(null)} />}
     {creatingProject && <NewProjectDialog computer={info.computer.name} local={info.computer.hostId === null} onClose={() => setCreatingProject(false)} onCreated={projectActions.created} />}
   </Scaffold>;
 }

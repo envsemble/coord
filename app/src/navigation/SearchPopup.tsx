@@ -49,13 +49,13 @@ const pages: { id: string; label: string; icon: ReactNode; place: Place; group?:
   { id: 'go:statistics', label: 'Statistics', icon: <StatisticsIcon />, place: statisticsPlace(null) },
   { id: 'go:settings', label: 'Settings', icon: <SettingsIcon />, place: settingsPlace() },
   ...([
-    ['theme', 'Theme', 'general', 'Settings › General', 'appearance light dark system mode colour color', 'settings-appearance'],
-    ['agents', 'Agents', 'agents', 'Settings › Agents', 'claude code codex plugin connect disconnect install hooks', 'settings-agents'],
-    ['remote', 'Remote access', 'computers', 'Settings › Computers', 'allow devices network tailscale address port listen', 'settings-remote-access'],
-    ['pair', 'Pair a device', 'computers', 'Settings › Computers', 'pairing link qr code laptop phone revoke paired devices', 'settings-pair-device'],
-    ['computers', 'Other computers', 'computers', 'Settings › Computers', 'connect to another computer coord paired forget', 'settings-other-computers'],
-    ['updates', 'Updates', 'updates', 'Settings › Updates', 'version check download restart release', 'settings-updates'],
-    ['channel', 'Update channel', 'updates', 'Settings › Updates', 'stable nightly', 'settings-update-channel'],
+    ['theme', 'Theme', 'general', 'General', 'appearance light dark system mode colour color', 'settings-appearance'],
+    ['agents', 'Agents', 'agents', 'Agents', 'claude code codex plugin connect disconnect install hooks', 'settings-agents'],
+    ['remote', 'Remote access', 'computers', 'Computers', 'allow devices network tailscale address port listen', 'settings-remote-access'],
+    ['pair', 'Pair a device', 'computers', 'Computers', 'pairing link qr code laptop phone revoke paired devices', 'settings-pair-device'],
+    ['computers', 'Other computers', 'computers', 'Computers', 'connect to another computer coord paired forget', 'settings-other-computers'],
+    ['updates', 'Updates', 'updates', 'Updates', 'version check download restart release', 'settings-updates'],
+    ['channel', 'Update channel', 'updates', 'Updates', 'stable nightly', 'settings-update-channel'],
   ] as const).map(([id, label, section, detail, keywords, reveal]) => ({ id: 'go:settings:' + id, label, icon: <SettingsIcon />, place: settingsPlace(section), group: 'Settings', detail, keywords, reveal })),
 ];
 /** The text with the query's words marked where they are, so a result shows why it was found. */
@@ -346,8 +346,8 @@ function reveal(id: string) {
   let tries = 0;
   const look = () => {
     const found = document.getElementById(id);
-    if (!found) { if (++tries < 30) requestAnimationFrame(look); return; }
-    found.scrollIntoView({ block: 'start' });
+    if (!found) { if (++tries < 180) requestAnimationFrame(look); return; }
+    found.scrollIntoView({ block: 'center' });
     if (found instanceof HTMLButtonElement) found.focus({ preventScroll: true });
   };
   requestAnimationFrame(look);

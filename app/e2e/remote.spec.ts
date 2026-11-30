@@ -191,7 +191,8 @@ test('another Coord pairs with a one-time link and works on that computer\'s pro
   await expect(remotePairing.getByLabel('Pairing link', { exact: true })).toBeVisible();
   await remotePairing.getByRole('button', { name: 'Revoke link' }).click();
   await remotePairing.getByRole('button', { name: 'Cancel' }).click();
-  await viewer.getByRole('button', { name: 'Back', exact: true }).click();
+  // Settings was a dialog over the plan, which shows again as it closes.
+  await viewer.keyboard.press('Escape');
   await expect(viewer.locator('.work-page h1')).toHaveText('Customer order notifications');
 
   // Switching to this computer, which has no projects, and back (once the window saved what it shows).
