@@ -8,38 +8,42 @@
 [![Version 0.10.0](https://img.shields.io/badge/version-0.10.0-blue)](CHANGELOG.md)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-**Hand off the work, not the decisions.** Coord is a desktop app for planning with Claude Code or Codex. You agree on the plan with your agent, it builds it, and Coord tells you when it's your turn, across every project. Plans, decisions and diagrams stay on your computer as Markdown in Git, so the next session starts from what you agreed.
+Coord is a desktop app and a plugin for Claude Code and Codex that keeps your agents' plans. The plan, its steps, the decisions behind it and its diagrams are Markdown in a Git repository on your computer, so every session, agent and model starts from what was agreed. The app shows all of it, across every project, sorted by whose turn it is.
 
 ![The Coord hub, dark: the open plans of the projects Coord and envUI, Your turn first, each saying what to do next, with its project, its steps done and how long it has waited](assets/hub.png)
 
-## What you can ask for
+## How it works
 
-Coord works through your agent, so it does whatever you think to ask. A few to start with:
+- **The planning folder.** Each project has one in `~/.coord/planning`: a work item is a folder with `plan.md`, a ledger of its steps and state, and whatever else the work needs (diagrams, pages, references).
+- **The plugin.** Skills teach your agent to plan before it codes and to keep the plan true: `coord`, `coord-grill` and `coord-implement`, with `full-send`, `full-stop`, `council`, `opus-loop` and `babysit-pr` for delivery. Tools change the planning state; hooks check every planning edit and measure each session's time, tokens, models and subagents.
+- **The app.** The hub, each plan with its steps and sessions, diagrams, statistics and the pages agents make, read from the same folder and updated as agents write to it.
 
-- **"Full send: build the settings dialog. I'll check back later."** The agent plans it, builds it, has it reviewed and opens the pull request. The hub tells you when it's your turn.
-- **"Grill me until we agree on the release channels."** One question at a time, until the plan goes from Draft to Accepted.
-- **"Capture our order service and propose payment methods on it."** A class diagram of your code and database, with the proposal marked on it.
-- **"Have Fable and Opus review it in turns."** Every agent and subagent on one timeline, with the time and tokens each spent.
-- **"Research interesting hero sections and make a page out of them."** Agents build pages in a plan: research boards, options to choose from, data worth seeing.
+No account, no service and no API key. Nothing leaves your computer unless you pair another device of yours.
+
+## Ways to use it
+
+- **Run several projects at once.** Hand each one off with "full send" and work from the hub's Your turn list, which says what each plan needs from you.
+- **Get second opinions.** "Council" has three reviewers (Claude Opus, or the models you name) look at a change or a decision side by side; "opus loop" reviews a change in rounds before its pull request.
+- **Hill-climb a design.** Have models judge rounds against apps you admire, with each round's screenshots on a page you look through.
+- **Compare models on your own work.** Each plan's statistics show agent time and tokens by model and effort, and a timeline of every subagent.
+- **Map a codebase before changing it.** Capture TypeScript, Java or a database as a class diagram, and see a proposal marked on it.
+- **Find past work.** Search `tag:0.8.0`, or ask your agent what was done for a release and why.
+- **Work from your laptop** on your workstation's projects, paired over Tailscale.
 
 <p>
-  <img alt="A plan, dark: its summary, the decisions it settled, and its steps from understanding the request to done" src="assets/plan.png" width="49%">
   <img alt="A plan's statistics, dark: agent time, tokens, and a timeline with a lane for the session and each subagent, Fable and Opus reviewers taking turns" src="assets/statistics.png" width="49%">
-  <img alt="An agent's proposal on a class diagram, dark: new and changed classes marked, the list of changes beside it" src="assets/comparison-dark.png" width="49%">
   <img alt="A page an agent made for envUI's landing page, dark: reference sites grouped by their idea, each with its screenshot and score" src="assets/research.png" width="49%">
 </p>
 
-## Get started
+## Install
 
-1. **Install the app**: the Windows installer or the Linux AppImage from [coord.envsemble.com](https://coord.envsemble.com) or the [releases](https://github.com/envsemble/coord/releases). Stable or Nightly; it updates itself.
-2. **Connect your agents.** On its first start, Coord installs its plugin into Claude Code, Codex or both. **Settings › Agents** does it later.
-3. **Start.** Open an agent session in one of your repositories and describe what you want to build, or ask "What is Coord and how do I use it?"
+Download the Windows installer or the Linux AppImage from [coord.envsemble.com](https://coord.envsemble.com) or the [releases](https://github.com/envsemble/coord/releases). On its first start, Coord installs its plugin into Claude Code, Codex or both, and puts the `coord` command on your PATH. Then open an agent session in a repository and ask "What is Coord and how do I use it?"
 
-No account, no service and no API key: nothing leaves your computer unless you pair another device of yours.
+To work on Coord itself, see [CONTRIBUTING](CONTRIBUTING.md#set-up-and-run).
 
 ## Learn more
 
-- [App guide](app/README.md), [agent interface](docs/agent-interface.md), [diagrams](docs/diagrams.md), [progress and statistics](docs/progress-and-statistics.md), [pages](docs/pages.md), [remote access](docs/remote-access.md), [the coord command](docs/command.md) and [all documentation](docs/README.md).
-- [Contributing](CONTRIBUTING.md), the [changelog](CHANGELOG.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
+- [App guide](app/README.md), [agent interface](docs/agent-interface.md), [diagrams](docs/diagrams.md), [pages](docs/pages.md), [progress and statistics](docs/progress-and-statistics.md), [remote access](docs/remote-access.md), [the coord command](docs/command.md) and [all documentation](docs/README.md).
+- The [changelog](CHANGELOG.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
 
 Coord is open source under the [MIT license](LICENSE). It covers the code, not the Coord and envsemble names, logos or icons, which remain envsemble's.
