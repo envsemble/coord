@@ -1,6 +1,6 @@
 # Coord desktop app
 
-![The Coord hub, dark, on the computer Workstation: the open plans of the projects Coord and envUI, each with its project's avatar, grouped as Your turn (five plans, each saying what the agent waits on you for, such as merging envsemble/envUI#70 and releasing 1.1.0), Working, Waiting (on CI and review bots for a PR) and Later; each row with its steps done, its agents with their time, tokens and subagents, and when it changed; the title bar holds the Coord mark, Plans, Settings and Help, the computer menu and the search, and the heading line the project menu, Statistics and the Open, Closed and All filter](../assets/hub.png)
+![The Coord hub, dark, on the computer Workstation: the open plans of the projects Coord and envUI, each with its project's avatar, starting with Your turn (ten plans, each saying what to do next, one a work item with its three parts nested under it); each row with its project, its steps done and how long it has waited; the title bar holds the Coord mark with Stable, Plans, Settings, the computer menu and the search, and the heading line the project menu, Statistics and the Open, Closed and All filter](../assets/hub.png)
 
 Coord is a desktop app for your Coord projects and their plans. Every window opens on the hub, one list of every plan of the computer's projects, and shows one place at a time: the hub, a plan, its statistics, a diagram, a file, statistics or Settings. Discuss changes with your agent in chat; the agent edits the records, and Coord shows them as they change.
 
@@ -89,7 +89,7 @@ Every plan is a row; a click anywhere on it but on a link opens the plan. A row 
 
 ## A plan
 
-![A plan in Coord, dark: Run a development Coord beside the installed one, #0043 of Coord, under the breadcrumb Plans › Coord › #0043, with its summary and marked Your turn with what to do: say whether to close it; its tags, its folded request and the decisions it settled. At the left the plan's files; at the right Progress (all 10 steps done) with its steps, the sessions that worked on it and its statistics](../assets/plan.png)
+![A plan in Coord, dark: Run a development Coord beside the installed one, #0043-1 of Coord, under the breadcrumb Plans › Coord › #0043-1, with its summary, marked Complete and archived; its tags, its folded request and the decisions it settled. At the left the plan's files; at the right Progress (all 10 steps done) with its steps](../assets/plan.png)
 
 A plan's page shows:
 

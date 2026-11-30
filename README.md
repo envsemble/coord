@@ -10,7 +10,7 @@
 
 **Coord is where your coding agents' plans live.** When you design something with an agent, the plan, its steps, the decisions behind it and the diagrams that explain it are written into a planning folder on your computer instead of disappearing with the chat. Every agent session that works in your project finds them again, keeps them current as it works, and you follow all of it in one desktop app.
 
-![The Coord hub, dark, on the computer Workstation: the open plans of the projects Coord and envUI, each with its project's avatar, grouped as Your turn (five plans, each saying what the agent waits on you for, such as merging envsemble/envUI#70 and releasing 1.1.0), Working, Waiting (on CI and review bots for a PR) and Later; each row with its steps done, its agents with their time, tokens and subagents, and when it changed; the title bar holds the Coord mark, Plans, Settings and Help, the computer menu and the search, and the heading line the project menu, Statistics and the Open, Closed and All filter](assets/hub.png)
+![The Coord hub, dark, on the computer Workstation: the open plans of the projects Coord and envUI, each with its project's avatar, starting with Your turn (ten plans, each saying what to do next, one a work item with its three parts nested under it); each row with its project, its steps done and how long it has waited; the title bar holds the Coord mark with Stable, Plans, Settings, the computer menu and the search, and the heading line the project menu, Statistics and the Open, Closed and All filter](assets/hub.png)
 
 ## Why bother
 
@@ -31,7 +31,7 @@ Coord fixes that without changing how you work with your agent:
 2. **Implement.** Say "coord implement". The agent starts the accepted plan with its steps, marks each one as it goes, reviews its work, and delivers it the way the plan says: commits, a branch, or a pull request that passes CI. When the work is done, it closes it, asking you first unless you handed it over to finish without you.
 3. **Follow along.** Coord shows the plan with its summary, its steps and what is left, the diagrams under the headings they explain, the sessions that worked on it, and what it cost.
 
-![A plan in Coord, dark: Run a development Coord beside the installed one, #0043 of Coord, under the breadcrumb Plans › Coord › #0043, with its summary and marked Your turn with what to do: say whether to close it; its tags, its folded request and the decisions it settled. At the left the plan's files; at the right Progress (all 10 steps done) with its steps, the sessions that worked on it and its statistics](assets/plan.png)
+![A plan in Coord, dark: Run a development Coord beside the installed one, #0043-1 of Coord, under the breadcrumb Plans › Coord › #0043-1, with its summary, marked Complete and archived; its tags, its folded request and the decisions it settled. At the left the plan's files; at the right Progress (all 10 steps done) with its steps](assets/plan.png)
 
 Coord works with **Claude Code** and **Codex** through its plugin: tools for the planning state, three skills (`coord`, `coord-grill` and `coord-implement`) with the delivery skills beside them (full send, full stop, babysitting and reviewing a PR), and hooks that check every planning edit and measure the session as it works. You never have to tell the agent to update its plan or report its time.
 
