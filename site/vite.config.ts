@@ -5,15 +5,15 @@
 // (packages/coord), read from the repository beside this folder.
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
-import { siteTheme, siteThemeStorage } from './src/theme.ts';
+import { siteTheme } from './src/theme.ts';
 
-/** envUI's theme startup script in the head, so a dark visitor's first paint is dark, not a flash of light. */
+/** envUI's theme startup script in the head, so the first paint is already dark. */
 function themeStartup(): Plugin {
   return {
     name: 'coord-site-theme-startup',
     async transformIndexHtml() {
-      const { createStoredThemeBootstrapScript } = await import('@envsemble/envui/theme-storage');
-      return [{ tag: 'script', children: createStoredThemeBootstrapScript(siteTheme, siteThemeStorage), injectTo: 'head-prepend' }];
+      const { createThemeBootstrapScript } = await import('@envsemble/envui/theme-bootstrap');
+      return [{ tag: 'script', children: createThemeBootstrapScript(siteTheme, { preference: 'dark' }), injectTo: 'head-prepend' }];
     },
   };
 }

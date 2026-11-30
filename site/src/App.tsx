@@ -4,20 +4,18 @@
 // Releases in the visitor's browser by releases.ts), and what Coord does, one feature at a time under
 // its screenshot.
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { Badge, Button, Graphic, Icon, IconButton, Link, Row, SegmentedControl, Text, ThemeToggle, useTheme } from '@envsemble/envui';
+import { Badge, Button, Graphic, Icon, IconButton, Link, Row, SegmentedControl, Text } from '@envsemble/envui';
 import { IconAccountTree } from '@envsemble/envui/icons/AccountTree';
 import { IconEditNote } from '@envsemble/envui/icons/EditNote';
 import { IconPause } from '@envsemble/envui/icons/Pause';
 import { IconPersonAlert } from '@envsemble/envui/icons/PersonAlert';
 import { IconPlayArrow } from '@envsemble/envui/icons/PlayArrow';
 import { IconTaskAlt } from '@envsemble/envui/icons/TaskAlt';
-import logoOnDark from '../../assets/coord-horizontal-on-dark.svg';
-import logoOnLight from '../../assets/coord-horizontal-on-light.svg';
-import envsembleOnDark from '../../assets/envsemble-horizontal-on-dark.svg';
-import envsembleOnLight from '../../assets/envsemble-horizontal-on-light.svg';
-// Each feature's screenshot in each channel's title bar and each theme: screenshots/hub-nightly-dark.webp.
+import logo from '../../assets/coord-horizontal-on-dark.svg';
+import envsembleLogo from '../../assets/envsemble-horizontal-on-dark.svg';
+// Each feature's screenshot in each channel's title bar, in the dark theme: screenshots/hub-nightly-dark.webp.
 const shots = import.meta.glob<string>('./screenshots/*.webp', { eager: true, import: 'default' });
-const shotOf = (feature: string, channel: Channel, dark: boolean) => shots[`./screenshots/${feature}-${channel}-${dark ? 'dark' : 'light'}.webp`]!;
+const shotOf = (feature: string, channel: Channel) => shots[`./screenshots/${feature}-${channel}-dark.webp`]!;
 import { Privacy, Terms } from './legal.tsx';
 import { linuxPath } from './linuxPath.ts';
 import { claudePath, codexPath } from './marks.ts';
@@ -32,13 +30,11 @@ type Builds = Record<Channel, Build | null> | 'loading' | 'failed';
 export function App() {
   const path = location.pathname.replace(/\/+$/, '');
   const linked = useLinkedWork(path === '/open');
-  const dark = useTheme().theme === 'dark';
   return <div className="site">
     <header className="site-header">
-      <a href="/" className="brand"><Graphic src={dark ? logoOnDark : logoOnLight} alt="Coord" size="md" aspect={711 / 208} /></a>
+      <a href="/" className="brand"><Graphic src={logo} alt="Coord" size="md" aspect={711 / 208} /></a>
       <nav className="site-nav" aria-label="Coord">
         <Link href={sourcePage} underline={false}>GitHub</Link>
-        <ThemeToggle variant="ghost" size="sm" />
       </nav>
     </header>
     {path === '/privacy' ? <Privacy /> : path === '/terms' ? <Terms /> : <Home linked={linked} />}
@@ -47,11 +43,11 @@ export function App() {
       <Row gap={5} align="center" justify="between" wrap className="site-footer-inner">
         <Row gap={4} align="center" wrap>
           <Link href="/" underline={false} className="footer-brand" aria-label="Coord home">
-            <Graphic src={dark ? logoOnDark : logoOnLight} alt="" size="text" aspect={711 / 208} />
+            <Graphic src={logo} alt="" size="text" aspect={711 / 208} />
           </Link>
           <a href="https://envsemble.com" className="footer-maker">
             <Text variant="body-sm" emphasis="muted" render={<span />}>by</Text>
-            <Graphic src={dark ? envsembleOnDark : envsembleOnLight} alt="envsemble" size="text" aspect={303 / 63} />
+            <Graphic src={envsembleLogo} alt="envsemble" size="text" aspect={303 / 63} />
           </a>
         </Row>
         <nav aria-label="Footer">
@@ -206,7 +202,6 @@ const screenshotTime = 6000;
  * captions keep the tallest one's height.
  */
 function Screenshots({ channel }: { channel: Channel }) {
-  const dark = useTheme().theme === 'dark';
   const [shown, setShown] = useState(0);
   const [playing, setPlaying] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
   useEffect(() => {
@@ -219,7 +214,7 @@ function Screenshots({ channel }: { channel: Channel }) {
       {/* Both channels' screenshots stay in the page too, so switching Stable and Nightly fades as well. */}
       {channels.flatMap(({ value }) => screenshots.map((item, index) => {
         const visible = index === shown && value === channel;
-        return <Graphic key={value + '-' + item.key} src={shotOf(item.key, value, dark)} alt={item.alt} size="fill" fit="cover"
+        return <Graphic key={value + '-' + item.key} src={shotOf(item.key, value)} alt={item.alt} size="fill" fit="cover"
           style={{ '--focus': item.focus } as CSSProperties} data-shown={visible ? '' : undefined} aria-hidden={visible ? undefined : true} />;
       }))}
     </div>
