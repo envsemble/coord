@@ -149,9 +149,8 @@ export function UpdatesSection({ mark = false }: { mark?: boolean }) {
     {!off && <div id="settings-update-channel" className="update-channel">
       <Select label="Update channel" className="filled-field update-channel-select" size="sm" value={state.channel}
         onValueChange={value => { if (value) void api.setUpdateChannel(value as UpdateChannel).catch(() => {}); }}
-        items={channels.map(channel => ({ value: channel.value, label: channel.label }))} />
-      <Text variant="caption" emphasis="muted">{leavingNightly ? 'Moves to stable with the next stable release.'
-        : (channels.find(channel => channel.value === state.channel) ?? channels[0]!).description}</Text>
+        items={channels.map(channel => ({ value: channel.value, label: channel.label, description: channel.description }))} />
+      {leavingNightly && <Text variant="caption" emphasis="muted">Moves to stable with the next stable release.</Text>}
     </div>}
   </>;
 }
