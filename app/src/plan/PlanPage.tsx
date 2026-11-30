@@ -1,15 +1,14 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, type ReactNode } from 'react';
 import { Alert, Button, Text } from '@envsemble/envui';
 import { EmptyState } from '../ui/EmptyState';
 import { stepCounts } from '@envsemble/coord/planning/ledger';
-import { SlateIcon } from '../ui/icons';
 import type { Document, LedgerStep, ProjectWork, Snapshot, Target, Work, WorkSession } from '../types';
 import { defaultDocument, planDocument, stepPhase } from './work';
 import { slateTarget, workStatisticsTarget, workTarget } from '../navigation/targets';
 import { absoluteDate, relativeDate, shortDate, workNumber } from '../ui/format';
 import { statusOf, type StatusLook } from './status';
 import { StatusBadge } from '../ui/badges';
-import { Reader, useReferences } from '../reader/Reader';
+import { DiagramLink, Reader, useReferences } from '../reader/Reader';
 import { LedgerSteps } from './LedgerProgress';
 import { continuation, handoffs } from './handoffs';
 import { ContinuedIn, HandoffEntries, type OpenHandoff } from './HandoffLinks';
@@ -21,6 +20,19 @@ import { Page } from '../ui/Page';
 import { TagList } from './TagList';
 
 type WorkTarget = Extract<Target, { kind: 'work' }>;
+
+/** A slate of the work item that asks for the person: its folder, its name and what it asks. */
+interface SlateAsk { folder: string; name: string; text: string }
+/**
+ * The work item's slates that ask for the person, as the host has them (`attention`, by folder): the
+ * one its state names, or what a `page.json` from before slates asked while its state names none.
+ */
+function slateAsks(work: Work, snapshot: Snapshot): SlateAsk[] {
+  return Object.entries(snapshot.attention ?? {}).flatMap(([folder, text]) => {
+    const match = folder.startsWith(work.path + '/') ? /^(?:slates|pages)\/([^/]+)$/.exec(folder.slice(work.path.length + 1)) : null;
+    return match ? [{ folder, name: match[1], text }] : [];
+  });
+}
 
 function AsideSection({ title, note, children }: { title: ReactNode; note?: ReactNode; children: ReactNode }) {
   return <section className="plan-aside-section">
@@ -92,14 +104,17 @@ function PlanAside({ work, snapshot, found, listed, sessions }: {
  * The status line under a plan's title: its status and what its state says it is for (what the user
  * is to do, what it waits on, why it is blocked), with since when; without a note, one fact, muted:
  * the steps done of work under way, the planning step of a draft, when closed work ended; and whether
- * it is archived. Work that is in other projects than the one that keeps it names them.
+ * it is archived. Work that is in other projects than the one that keeps it names them. A slate that
+ * asks for the user (the state's `slate`, or a `page.json` from before slates) follows the note, as
+ * a link that opens it; what an old slate asks follows it when the note says something else.
  */
-function StatusLine({ work, status, projects }: { work: Work; status: StatusLook; projects?: ProjectWork['projects'] }) {
+function StatusLine({ work, status, projects, asks }: { work: Work; status: StatusLook; projects?: ProjectWork['projects']; asks: SlateAsk[] }) {
   const steps = work.progress?.steps ?? null;
   const counts = steps?.length ? stepCounts(steps) : null;
   const planning = (state: LedgerStep['status']) => steps?.find(step => stepPhase(step) === 'planning' && step.status === state);
   const ended = work.completed ?? work.updated;
   const { projectId, go } = useWindow();
+  const { open } = useWindowActions();
   const closed = status.key === 'complete' || status.key === 'partial' || status.key === 'superseded' || status.key === 'abandoned';
   const continued = continuation(closed, work, projectId);
   const state = work.state ?? null;
@@ -113,6 +128,10 @@ function StatusLine({ work, status, projects }: { work: Work; status: StatusLook
   return <div className="work-status" data-status={status.key}>
     <StatusBadge status={status} />
     {note ? <span className="work-status-note"><StateNote note={note} /></span> : fact && <span className="work-status-fact">{fact}</span>}
+    {asks.map(ask => <Fragment key={ask.folder}>
+      <span className="work-status-slate"><DiagramLink slate title={'Slate · ' + ask.name + '\nNeeds you: ' + ask.text} onOpen={() => open(slateTarget(ask.folder))}>{ask.name}</DiagramLink></span>
+      {ask.text !== note && <span className="work-status-ask">{ask.text}</span>}
+    </Fragment>)}
     {state?.since && <span className="work-status-fact" title={'Since ' + absoluteDate(state.since)}>{relativeDate(state.since)}</span>}
     {continued.length > 0 && <span className="work-status-fact"><ContinuedIn items={continued} open={to => go({ projectId: to.projectId, target: workTarget(to.work) })} /></span>}
     {projects && projects.length > 0 && <span className="work-status-fact" title="The projects this work is in">in {projects.map(project => project.projectName).join(', ')}</span>}
@@ -122,13 +141,12 @@ function StatusLine({ work, status, projects }: { work: Work; status: StatusLook
 
 /**
  * A work item: its plan (or, without one, its README or first document). The breadcrumb names its
- * project and number; then the title, under it the status line with whose turn it is and what for, its pages
- * that need the person, and the plan's summary. Beside it the work's progress, its sessions and
+ * project and number; then the title, under it the status line with whose turn it is and what for (with
+ * the slate it asks the person to open), and the plan's summary. Beside it the work's progress, its sessions and
  * statistics. Diagrams open from their cards in the plan.
  */
 export function PlanPage({ work, snapshot, target }: { work: Work; snapshot: Snapshot; target: WorkTarget }) {
   const { listed } = useWindow();
-  const { open } = useWindowActions();
   const plan = planDocument(work);
   const reading: Document | undefined = defaultDocument(work);
   const status = statusOf(work);
@@ -136,23 +154,12 @@ export function PlanPage({ work, snapshot, target }: { work: Work; snapshot: Sna
   const references = useReferences(reading, work.id, reading?.format === 'markdown');
   // The plan's sessions, read again as its folder changes.
   const sessions = useWorkSessions(work.id, '');
-  // Its slates that need the person, as their agents said in their page.json.
-  const asking = Object.entries(snapshot.attention ?? {}).filter(([slate]) => slate.startsWith(work.path + '/slates/') || slate.startsWith(work.path + '/pages/'));
+  const asks = slateAsks(work, snapshot);
   return <Page className="work-page" breadcrumbs={<Trail work={work.id} items={[{ label: workNumber(work.id) }]} />}
-    title={work.title} toolbar={<StatusLine work={work} status={status} projects={listing?.projects} />} description={summary}>
+    title={work.title} toolbar={<StatusLine work={work} status={status} projects={listing?.projects} asks={asks} />} description={summary}>
     <div className="work-layout">
       <div className="work-main">
-        {(listing?.tags?.length || asking.length > 0) && <div className="work-header">
-          {listing && <TagList tags={listing.tags ?? []} className="work-tags" />}
-          {asking.length > 0 && <ul className="page-attention" aria-label="Slates that need you">
-            {/* The way to what is asked: a button that opens the page. The status line above says what
-                for; what the page asks is the button's description, beside it only when the status line says nothing. */}
-            {asking.map(([page, text]) => <li key={page}>
-              <Button size="sm" variant="primary" start={<SlateIcon />} title={text} onClick={() => open(slateTarget(page))}>Open {page.slice(page.lastIndexOf('/') + 1)}</Button>
-              {!work.state?.note && <span className="page-attention-text">{text}</span>}
-            </li>)}
-          </ul>}
-        </div>}
+        {listing?.tags?.length ? <div className="work-header"><TagList tags={listing.tags} className="work-tags" /></div> : null}
         {reading ? <div id="plan-reading"><Reader key={reading.path} file={reading} snapshot={snapshot} anchor={target.anchor ?? null} references={references} hideTitle={work.title} plan={reading === plan} /></div>
           : <EmptyState className="page-empty" title="Nothing to read here" description="This work item has no plan." />}
       </div>

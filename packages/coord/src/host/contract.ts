@@ -198,7 +198,11 @@ export interface ProjectStatistics {
 export interface Snapshot extends PlanningIndex {
   /** Every visible folder below the planning root (POSIX-relative), including empty ones. */
   folders: string[];
-  /** The work items' slates that need their user, by their folder: what each waits on (from a page.json of before). */
+  /**
+   * The work items' slates that need their user, by their folder: what each waits on. A work item
+   * that is the user's turn at a slate (its state's `slate`) asks there with its state's note; one
+   * whose state names no slate keeps what a `page.json` from before slates asked.
+   */
   attention?: Record<string, string>;
 }
 /** A work item as project.snapshot and project.work send it: without its documents, which the snapshot lists once. */

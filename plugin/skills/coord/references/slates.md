@@ -18,8 +18,7 @@ A slate is a folder in the work item's `slates/` folder, named for what it shows
 
 - `slate.tsx`, which exports the slate's React component as its default (`slate.jsx`, `slate.ts` or `slate.js` do too);
 - whatever else it imports: other components, styles (`.css`), data (`.json`, `.csv`, `.md`, images);
-- data it reads as it runs, and `choices.json`, where it saves the user's choices;
-- `page.json`, when the slate needs the user: see [Asking for the user](#asking-for-the-user).
+- data it reads as it runs, and `choices.json`, where it saves the user's choices.
 
 Keep the data in files apart from the code, so you can update it without touching the slate, and the slate shows the same thing when opened again later. Link the slate from the plan where it matters, as a diagram is linked: `[the card layouts](slates/card-layout)`. Coord shows the link as a slate and opens it in place.
 
@@ -65,13 +64,15 @@ Coord tells you of new choices with the user's next message. Act on them as the 
 
 ## Asking for the user
 
-When a slate waits on the user (a choice to make, something to review), say so in its `page.json`, in a short line of what you need:
+A slate has no ask of its own: when it waits on the user (a choice to make, something to review), it is their turn on the work item. Set it with `state`: `your_turn`, a note of what they are to do, and the slate's name (its folder in `slates/`) as `slate`:
 
 ```json
-{ "attention": "Pick how a customer chooses a saved card" }
+{ "work": "work-0012", "kind": "your_turn", "note": "Pick how a customer chooses a saved card", "slate": "card-picker" }
 ```
 
-Coord marks the slate with a dot in Files and on its links, and lists it under the plan's title, so the user finds it. Clear it (remove `attention`, or set it to null) as soon as nothing on the slate waits on them, usually once you closed its choices: a mark that stays after the user answered teaches them to ignore it. A slate only to look at needs none.
+Coord shows the ask on the hub like any other, offers the slate beside the note on the plan page, and marks the slate in Files and on its links. Your next state clears it, so set the next one as soon as the user answered, usually once you closed its choices. A slate only to look at needs no ask.
+
+Old work may have a `page.json` with `attention` in a page's folder, from before slates. Coord still shows it while the state names no slate; don't write one, and when you next ask on that work, use `state` with `slate` (you may delete the old `page.json` then).
 
 ## A slate that fails
 

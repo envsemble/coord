@@ -481,17 +481,16 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 }
 .work-header { display: grid; gap: var(--env-space-3); padding-block-end: var(--env-space-5); }
 .work-header-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--env-space-2); }
-/* The pages of the work item that need you, under its title: each by its name, with what it waits on. */
-.page-attention { display: grid; gap: var(--env-space-1); margin: 0; padding: 0; list-style: none; font-size: var(--env-font-size-body-sm); }
-.page-attention li { display: flex; align-items: center; gap: var(--env-space-2); min-inline-size: 0; }
-.page-attention .slate-link { flex: none; font-weight: var(--env-font-weight-medium); }
-.page-attention-text { overflow: hidden; color: var(--env-color-fg-muted); text-overflow: ellipsis; white-space: nowrap; }
 /* Under the title, the status and one fact about it, muted; a blocker's reason is cut short. */
 .work-status { display: flex; align-items: center; gap: var(--env-space-2); min-inline-size: 0; color: var(--env-color-fg-muted); font-size: var(--env-font-size-body-sm); font-variant-numeric: tabular-nums; }
 /* What the state is for, after its badge: amber on the user's turn; one line, cut short. */
 .work-status-note { min-inline-size: 0; overflow: hidden; color: var(--env-color-fg-default); text-overflow: ellipsis; white-space: nowrap; }
 .work-status[data-status='your_turn'] .work-status-note { color: var(--env-color-fg-warning); font-weight: var(--env-font-weight-medium); }
 .state-note :is(div, p) { display: inline; margin: 0; color: inherit; font: inherit; }
+/* The slate an ask is on, after its note: kept whole, as are the status before it and the time after it, while the note gives way; what a slate from before slates asks, muted, after it when the note says something else. */
+.work-status > .state-label, .work-status-slate, .work-status-slate + .work-status-fact { flex: none; }
+.work-status-slate { font-weight: var(--env-font-weight-medium); white-space: nowrap; }
+.work-status-ask { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .work-status-fact { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .work-status-fact + .work-status-fact { flex: none; }
 .work-status-fact + .work-status-fact::before { content: '·'; margin-inline-end: var(--env-space-2); }

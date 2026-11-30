@@ -180,3 +180,23 @@ export async function buildSlate(root: string, folder: string): Promise<SlateBui
     return { ok: false, problems: errors.map(item => ({ file: item.location ? relative(item.location.file) : null, line: item.location?.line ?? null, column: item.location ? item.location.column + 1 : null, text: item.text })) };
   }
 }
+
+/**
+ * What the work items' slates ask of their user, by the slate's folder (relative to the planning
+ * folder): a work item that is the user's turn at a slate (its state's `slate`) asks with its state's
+ * note there; one whose state names no slate keeps what its slates' `page.json` from before slates
+ * asked (`legacy`, from legacyAttention), so old work still shows what it asked.
+ */
+export function slateAsks(work: readonly { path: string; state?: { kind: string; note: string | null; slate?: string | null } | null; slates?: readonly { name: string; path: string }[] }[], legacy: Readonly<Record<string, string>>): Record<string, string> {
+  const asks: Record<string, string> = {};
+  for (const item of work) {
+    const named = item.state?.kind === 'your_turn' ? item.state.slate : null;
+    const slate = named ? item.slates?.find(each => each.name === named) : undefined;
+    if (named) {
+      if (slate) asks[slate.path] = item.state?.note ?? 'Needs you';
+      continue;
+    }
+    for (const [folder, text] of Object.entries(legacy)) if (folder.startsWith(item.path + '/')) asks[folder] = text;
+  }
+  return asks;
+}

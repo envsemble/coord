@@ -41,7 +41,7 @@ function diagramNames(references: DiagramReference[]) {
  * words, in the accent colour, so it reads as a diagram; its tooltip names the diagram and where it
  * came from.
  */
-function DiagramLink({ id, title, onOpen, children, slate = false, attention }: { id?: string; title: string; onOpen(): void; children?: ReactNode; slate?: boolean; attention?: string }) {
+export function DiagramLink({ id, title, onOpen, children, slate = false, attention }: { id?: string; title: string; onOpen(): void; children?: ReactNode; slate?: boolean; attention?: string }) {
   const Icon = slate ? SlateIcon : DiagramIcon;
   return <Link id={id} href="#" underline={false} className={'diagram-link' + (slate ? ' slate-link' : '')} title={title + (attention ? '\nNeeds you: ' + attention : '')} onClick={event => { event.preventDefault(); onOpen(); }}>
     <Icon className="diagram-link-icon" />{children}{attention && <AttentionDot text={attention} />}

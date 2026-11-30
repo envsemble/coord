@@ -294,6 +294,7 @@ test('choices made on a slate reach the session with its next message, once, whi
   const notice = await told();
   assert.match(notice, /work-0001 .*slate layout .*: layout = "tiles"/);
   assert.match(notice, /"closed": true/);
+  assert.match(notice, /state with slate/, 'an ask on a slate goes through the work item\'s state');
   // Heard once; a closed choice is not told again.
   assert.equal(await told(), '');
   write(choices, JSON.stringify({ layout: { value: 'tiles', chosenAt: '2026-11-13T10:00:00Z', closed: true } }));

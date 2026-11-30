@@ -9,12 +9,15 @@ Slates were called pages. A work item's `pages/<name>/` folder, starting from `p
 A slate is a folder of the work item's `slates/` folder, `slates/<name>/`, which holds:
 
 - `slate.tsx` (or `slate.jsx`, `slate.ts`, `slate.js`), whose default export is the slate's component, and what it imports: components, CSS, JSON, text and images;
-- the data it reads as it runs, and `choices.json`, the user's choices;
-- `page.json`, where its agent says what it needs of the user: `{ "attention": "Pick a card layout" }`.
+- the data it reads as it runs, and `choices.json`, the user's choices.
 
 In Files, a slate's folder opens the slate, with the slate icon, and its chevron lists its files. A plan links a slate as it links a diagram (`[the card layouts](slates/card-layout)`): the link shows with the slate icon and opens the slate. Search finds a slate by its folder's name.
 
-While a slate's `page.json` has an `attention`, the slate needs its user: the host reads it with the folder (it is in the snapshot's `attention`, by the slate's folder), and the window marks the slate with an amber dot in Files, on its plan links and on its folded folders, and lists it under the plan's title with what it waits on. `coord check` reports a `page.json` that is not an object with a text `attention`.
+## Asking for the user
+
+A slate has no ask of its own. When the user is needed on a slate (a choice to make, something to review), its agent sets the work item to Your turn with a note of what for and the slate's name: the `state` tool with `slate` (`coord work state <work> your_turn "…" --slate <name>`), recorded in the plan's header as `state_slate`. The hub shows the ask like any other, and the plan page's status line offers the slate after the note. The host puts the ask in the snapshot's `attention`, by the slate's folder, so the window also marks the slate with an amber dot in Files, on its plan links and on its folded folders. The ask ends as any other does: the next state, whatever it is, clears `state_slate`. `state` refuses a slate the work item does not have, and a slate with any kind but `your_turn`; `coord check` warns of a `state_slate` that names no slate.
+
+Before slates, a page asked in a `page.json` of its own: `{ "attention": "Pick a card layout" }`. Nothing writes it any more, but an old one is still shown on its slate, as an ask with its text, while the work item's state names no slate, so old work still shows what it asked. `coord check` reports a `page.json` that is not an object with a text `attention`.
 
 ## Building and running
 

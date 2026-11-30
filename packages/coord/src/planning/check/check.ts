@@ -39,7 +39,7 @@ const ledgerEntryLists = ['steps'];
 /** Fields that may start a block list of scalars on the following lines. */
 const scalarListFields = new Set(['supersedes', 'continues', 'tags', 'parts', 'projects']);
 /** The plan header's optional fields. */
-const optionalPlanFields = ['summary', 'continues', 'tags', 'projects', 'state', 'state_note', 'state_since'];
+const optionalPlanFields = ['summary', 'continues', 'tags', 'projects', 'state', 'state_note', 'state_since', 'state_slate'];
 
 /** A metadata header the checker cannot certify; the message names the offending construct. */
 export class FrontmatterError extends Error {
@@ -413,6 +413,9 @@ export function validatePlanning(inputRoot: string): { errors: string[]; warning
     if (metadata.accepted_at !== null && metadata.accepted_at !== undefined && metadata.design_status === 'none') errors.push(prefix + 'work with no design (design_status none) cannot claim accepted_at');
     // The state its agents declare: one of the kinds, with a line for those that say what for.
     for (const problem of stateProblems(metadata)) errors.push(prefix + problem);
+    // An ask at a slate names one the work item has (in slates/, or pages/ from before slates).
+    const slate = metadata.state === 'your_turn' && typeof metadata.state_slate === 'string' ? metadata.state_slate : null;
+    if (slate && typeof location === 'string' && !['slates', 'pages'].some(folder => isDirectory(path.join(root, ...location.split('/'), folder, slate)))) warnings.push(prefix + `state_slate names ${slate}, which is not a slate of this work item`);
     // Tags: what the work can be found by, each once; a plan without them has none.
     const tags = metadata.tags;
     if (tags !== undefined && tags !== null) {

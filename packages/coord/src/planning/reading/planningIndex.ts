@@ -9,9 +9,10 @@ import { ledgerStatus } from '../work/ledger.ts';
 import { firstPartId, formerIds, partsByWorkItem, writtenWorkId } from '../work/ids.ts';
 import { moveForward, registryVersion } from '../registry/moveForward.ts';
 import { stateOf } from '../work/state.ts';
+import { slatesAmong } from '../slates/slates.ts';
 import { workStatistics } from '../reports/reports.ts';
 import { planningName, type HomeDatabase } from '../../home/database.ts';
-import type { Document, DocumentContent, HistoryEntry, Issue, PlanningIndex, Work } from '../types.ts';
+import type { Document, DocumentContent, HistoryEntry, Issue, PlanningIndex, Work, WorkSlate } from '../types.ts';
 import { runProgram as execute, runProgramBytes } from '../../platform/run.ts';
 import { headCommit, topLevel } from '../../platform/git.ts';
 
@@ -362,7 +363,7 @@ export async function loadPlanning(inputRoot: string, options: { home?: string; 
       title: path.basename(relative).replace(/^\d+-/, '').replaceAll('-', ' '),
       location: location.startsWith('active/') ? 'active' : location.startsWith('archive/') ? 'archived' : 'retained',
       design: 'unknown', implementation: 'unknown', created: null, updated: null, accepted: null,
-      completed: null, durationDays: null, documents: [], parts: [], partOf: null, state: null,
+      completed: null, durationDays: null, documents: [], parts: [], partOf: null, state: null, slates: [],
     };
     if (currentPlan === null || locationIdentity(currentPlan) !== locationIdentity(relative + '/plan.md')) {
       issues.push({ level: 'error', workId: item.id, message: "The work item's main plan must be plan.md in its folder." });
@@ -457,9 +458,20 @@ export async function loadPlanning(inputRoot: string, options: { home?: string; 
       } catch (error) { issues.push({ level: 'warning', workId: item.id, message: error instanceof Error ? error.message : 'Ledger status could not be read.' }); }
     }
     item.documents.sort((a, b) => Number(b.category === 'plan') - Number(a.category === 'plan') || a.path.localeCompare(b.path));
+    item.slates = slatesOf(item);
   }
   const [history, statistics, name] = await Promise.all([gitHistory(root, work, caseSensitivePaths, normalizationInsensitivePaths), workStatistics(root, work, options), planningName(root)]);
   for (const item of work) item.statistics = statistics[item.id];
   if (!history.available) issues.push({ level: 'warning', message: 'Local planning Git history is unavailable.' });
   return { root, name, loadedAt: new Date().toISOString(), caseSensitivePaths, normalizationInsensitivePaths, work, documents, issues, history: history.history, gitAvailable: history.available, ...former.size && { former: Object.fromEntries(former) } };
+}
+
+/** A work item's slates, from its files: the folders of its slates/ (and pages/, from before slates) that hold any. */
+function slatesOf(work: Work): WorkSlate[] {
+  const folders = new Set<string>();
+  for (const document of work.documents) {
+    const match = /^(slates|pages)\/([^/]+)\//.exec(document.path.slice(work.path.length + 1));
+    if (match && document.path.startsWith(work.path + '/')) folders.add(work.path + '/' + match[1] + '/' + match[2]);
+  }
+  return (slatesAmong([...folders], [work.path]).get(work.path) ?? []).map(slate => ({ name: slate.name, path: work.path + '/' + slate.folder }));
 }

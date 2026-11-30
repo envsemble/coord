@@ -4,7 +4,7 @@
 import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { readDocument, readText, workStatistics, writeDocument, type HomeDatabase } from '../../planning/index.ts';
-import { buildSlate, legacyAttention } from '../../planning/slates/slates.ts';
+import { buildSlate, legacyAttention, slateAsks } from '../../planning/slates/slates.ts';
 import { callTool } from '../../cli/commands/mcp.ts';
 import { PlanningReader } from '../../planning/reading/reader.ts';
 import type { DiagramEntry, DiagramIndexEntry, DiagramReference, OpenProjectState, SlateBuild, ProjectStatus, Snapshot, ToolOutcome } from '../contract.ts';
@@ -96,7 +96,8 @@ export class OpenProject {
       let counts: Record<string, number> = {};
       try { counts = planning.diagrams.counts(index); } catch { /* Counts are an indicator only. */ }
       const folders = await listing;
-      const attention = await legacyAttention(this.root, folders, index.work.map(item => item.path));
+      // What slates ask: the work item's state naming one, else a page.json from before slates.
+      const attention = slateAsks(index.work, await legacyAttention(this.root, folders, index.work.map(item => item.path)));
       this.current = { ...index, work: index.work.map(item => ({ ...item, diagrams: counts[item.id] ?? 0 })), folders, attention };
       this.status = 'ready';
       this.error = null;

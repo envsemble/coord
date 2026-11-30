@@ -112,9 +112,9 @@ const tools: Tool[] = [
   },
   {
     name: 'state',
-    description: "Say whose turn the work is, whenever it changes: planning or working while you are on it; waiting while it waits on a PR's checks or reviews or something else (note: what); your_turn when you stop for the user (note: what they are to do, such as \"Merge owner/repo#12\" or \"Try the new hub\"); blocked (note: why). Coord shows it to the user as is and never changes it itself, so keep it true.",
-    inputSchema: object({ work, kind: { type: 'string', enum: ['planning', 'working', 'waiting', 'your_turn', 'blocked'] }, note: { type: 'string', description: 'One line: what for. Needed for waiting, your_turn and blocked.' } }, ['work', 'kind']),
-    run: (root, input) => setState(root, input.work!, { kind: input.kind as string, note: (input.note as string | undefined) ?? null }),
+    description: "Say whose turn the work is, whenever it changes: planning or working while you are on it; waiting while it waits on a PR's checks or reviews or something else (note: what); your_turn when you stop for the user (note: what they are to do, such as \"Merge owner/repo#12\" or \"Try the new hub\"; slate: the slate they are to look at or decide on, when the ask is on one); blocked (note: why). Coord shows it to the user as is and never changes it itself, so keep it true; the next state clears the slate.",
+    inputSchema: object({ work, kind: { type: 'string', enum: ['planning', 'working', 'waiting', 'your_turn', 'blocked'] }, note: { type: 'string', description: 'One line: what for. Needed for waiting, your_turn and blocked.' }, slate: { type: 'string', description: "With your_turn only: the name of the work item's slate the user is to look at or decide on (its folder in slates/), so Coord offers it with the note." } }, ['work', 'kind']),
+    run: (root, input) => setState(root, input.work!, { kind: input.kind as string, note: (input.note as string | undefined) ?? null, slate: (input.slate as string | undefined) ?? null }),
   },
   {
     name: 'work_update',

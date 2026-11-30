@@ -10,7 +10,14 @@ export interface Document {
  */
 export type StateKind = 'planning' | 'working' | 'waiting' | 'your_turn' | 'blocked';
 /** A declared state: its kind, the line saying what for, and when it was set. */
-export interface WorkState { kind: StateKind; note: string | null; since: string | null }
+/**
+ * Whose turn a work item is, as its plan declares: the kind, what for (`note`), since when, and the
+ * slate the user is asked to look at or decide on (`slate`, its folder's name in the work item; only
+ * with your_turn, and absent when the ask names none).
+ */
+/** A slate of a work item: its name (its folder's), and its folder in the planning folder (`<work>/slates/<name>`, or `<work>/pages/<name>` from before slates). */
+export interface WorkSlate { name: string; path: string }
+export interface WorkState { kind: StateKind; note: string | null; since: string | null; slate?: string | null }
 export interface Work {
   id: string; path: string; currentPlan: string | null;
   title: string; location: string; design: string; implementation: string;
@@ -33,6 +40,11 @@ export interface Work {
   parts?: string[]; partOf?: string | null;
   /** The state its plan's header declares, or null when it declares none. */
   state?: WorkState | null;
+  /**
+   * Its slates, by name: each folder of its `slates/` that holds files, and each of its `pages/` from
+   * before slates that no slate of the same name shadows.
+   */
+  slates?: WorkSlate[];
 }
 /**
  * A work item at the other end of a handoff: its project (`projectId`, the project's ID, its own

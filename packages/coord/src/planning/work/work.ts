@@ -22,6 +22,7 @@ import { databaseName, HomeDatabase } from '../../home/database.ts';
 import { coordHome } from '../../home/homePath.ts';
 import { stepLimit, workStatistics } from '../reports/reports.ts';
 import { isStateKind, stateKinds, stateNeedsNote, stateNoteLimit, stateOf } from './state.ts';
+import { listSlates } from '../slates/slates.ts';
 import type { LedgerStep, LedgerStepStatus, StateKind, WorkState } from '../types.ts';
 
 export class WorkError extends Error {
@@ -62,9 +63,15 @@ export interface WorkResult extends WorkStatus {
 /** `today` replaces the local date, `now` the time a state is set (tests). */
 export interface OperationOptions { today?: string; now?: string }
 
-/** The plan header's state fields for a state set now; a null kind declares none. */
-function stateHeader(kind: StateKind | null, note: string | null, options: OperationOptions): Record<string, string | null> {
-  return kind === null ? { state: null, state_note: null, state_since: null } : { state: kind, state_note: note, state_since: options.now ?? new Date().toISOString() };
+/**
+ * The plan header's state fields for a state set now; a null kind declares none. `slate` is the slate
+ * an ask names; any other state clears the slate a plan named (`loaded`), and adds no field to a plan
+ * that never named one.
+ */
+function stateHeader(kind: StateKind | null, note: string | null, options: OperationOptions, loaded?: Loaded, slate: string | null = null): Record<string, string | null> {
+  const fields: Record<string, string | null> = kind === null ? { state: null, state_note: null, state_since: null } : { state: kind, state_note: note, state_since: options.now ?? new Date().toISOString() };
+  if (slate !== null || (loaded && loaded.planMetadata.state_slate !== undefined)) fields.state_slate = slate;
+  return fields;
 }
 
 const BOM = String.fromCharCode(0xfeff);
@@ -512,7 +519,7 @@ export async function startWork(root: string, workId: string, request: { steps?:
   if (locationOf(loaded.entry.path) === 'archive') throw new WorkError('The work is archived; reopen it instead.');
   // Working, it is not blocked: the ledger's blocker goes, as with any state but blocked.
   const ledger = await writeLedger(loaded, setFields(withSteps(kept, titles, today), { blocked: null }));
-  const plan = await writePlan(loaded, { implementation_status: 'in_progress', ...stateHeader('working', null, options) }, today);
+  const plan = await writePlan(loaded, { implementation_status: 'in_progress', ...stateHeader('working', null, options, loaded) }, today);
   return result(loaded.root, workId, [ledger, plan]);
 }
 
@@ -670,19 +677,27 @@ export async function setProjects(input: string, workId: string, projects: strin
 /**
  * Declare whose turn the work is (the plan's `state`, `state_note` and `state_since`), or none with
  * a null kind. Blocked keeps the ledger's `blocked` as its reason, which every other state clears.
+ * Your turn may name the slate the user is to look at or decide on (`state_slate`, the name of one of
+ * the work item's slates); the next state clears it.
  */
-export async function setState(root: string, workId: string, request: { kind: string | null; note?: string | null }, options: OperationOptions = {}): Promise<WorkResult> {
+export async function setState(root: string, workId: string, request: { kind: string | null; note?: string | null; slate?: string | null }, options: OperationOptions = {}): Promise<WorkResult> {
   const today = dateOf(options);
   const kind = request.kind;
   if (kind !== null && !isStateKind(kind)) throw new WorkError('The state is one of ' + stateKinds.join(', ') + '.');
   const note = request.note == null || String(request.note).trim() === '' ? null : oneLine(request.note, 'The note', stateNoteLimit);
   if (kind !== null && stateNeedsNote.has(kind) && !note) throw new WorkError(`Say what for: ${kind === 'your_turn' ? 'what the user is to do, such as "Merge owner/repo#12"' : kind === 'waiting' ? 'what the work waits on, such as "CI on owner/repo#12"' : 'why it is blocked'}.`);
+  const slate = request.slate == null || String(request.slate).trim() === '' ? null : String(request.slate).trim();
+  if (slate !== null && kind !== 'your_turn') throw new WorkError('A slate goes with your_turn only: the slate the user is to look at or decide on.');
   const loaded = await load(root, workId);
   if (locationOf(loaded.entry.path) !== 'active') throw new WorkError(`${workId} is not in active/ (${loaded.entry.path}): closed work keeps how it ended.`);
+  if (slate !== null) {
+    const slates = await listSlates(file(loaded.root, loaded.entry.path));
+    if (!slates.some(each => each.name === slate)) throw new WorkError(`${workId} has no slate ${JSON.stringify(slate)}: ${slates.length ? 'its slates are ' + slates.map(each => each.name).join(', ') : 'it has none'}. Name a folder of its slates/ folder.`);
+  }
   const changed: string[] = [];
   const blocked = kind === 'blocked' ? note : null;
   if (blocked !== loaded.blocked) changed.push(await writeLedger(loaded, setFields(loaded.ledgerText, { blocked, updated: today })));
-  changed.push(await writePlan(loaded, stateHeader(kind as StateKind | null, note, options), today));
+  changed.push(await writePlan(loaded, stateHeader(kind as StateKind | null, note, options, loaded, slate), today));
   return result(loaded.root, workId, changed);
 }
 
@@ -871,7 +886,7 @@ export async function closeWork(root: string, workId: string, options: Operation
 
 /** Closed work keeps how it ended: the state it declared, if any, goes. */
 function declaredState(loaded: Loaded): Record<string, null> {
-  return stateOf(loaded.planMetadata) || 'state' in loaded.planMetadata ? { state: null, state_note: null, state_since: null } : {};
+  return stateOf(loaded.planMetadata) || 'state' in loaded.planMetadata ? { state: null, state_note: null, state_since: null, ...'state_slate' in loaded.planMetadata && { state_slate: null } } : {};
 }
 
 /**
@@ -904,6 +919,6 @@ export async function reopenWork(root: string, workId: string, request: { steps:
   if (taken.length) throw new WorkError('The ledger already has these steps: ' + taken.join(', ') + '. Give new titles.');
   const changed = await move(loaded, 'active');
   changed.push(await writeLedger(loaded, setFields(withSteps(loaded, titles, today), { blocked: null })));
-  changed.push(await writePlan(loaded, { implementation_status: 'in_progress', completed_at: null, ...disposed && { design_status: undesigned ? noDesign : 'accepted', superseded_by: null }, ...stateHeader('working', null, options) }, today));
+  changed.push(await writePlan(loaded, { implementation_status: 'in_progress', completed_at: null, ...disposed && { design_status: undesigned ? noDesign : 'accepted', superseded_by: null }, ...stateHeader('working', null, options, loaded) }, today));
   return result(loaded.root, workId, changed);
 }

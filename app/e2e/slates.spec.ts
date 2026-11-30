@@ -14,9 +14,9 @@ test('a slate opens in place from its plan link, Files and search, saves a choic
   const { window } = launched;
   const slate = path.join(folder, 'active/0001-saved-payment-methods/slates/card-picker');
   await openPlan(window, 'Saved payment methods');
-  // Its page.json says it needs the person: under the plan's title, on its link and in Files.
+  // The work item is the person's turn at the slate: its status line offers it, and its link and Files mark it.
   const row = window.locator('.plan-files [role="treeitem"][data-id="d:active/0001-saved-payment-methods/slates/card-picker"]');
-  await expect(window.getByRole('list', { name: 'Slates that need you' }).getByRole('button', { name: 'Open card-picker' })).toHaveAttribute('title', 'Pick how a customer chooses a saved card');
+  await expect(window.locator('.work-status .work-status-slate .slate-link')).toHaveText('card-picker');
   await expect(window.locator('.prose .slate-link .attention-dot')).toBeVisible();
   await expect(window.locator('.plan-files [role="treeitem"][data-id="d:active/0001-saved-payment-methods/slates"] .attention-dot')).toBeVisible();
   // The plan's link reads as a slate and opens it in place, under the plan's breadcrumb, marked in Files.
@@ -40,9 +40,10 @@ test('a slate opens in place from its plan link, Files and search, saves a choic
   writeFileSync(path.join(slate, 'choices.json'), JSON.stringify({ layout: { value: 'tiles', chosenAt: '2026-11-13T10:00:00Z', closed: true, note: 'tiles, as agreed' } }));
   await expect(frame.getByText('Settled: tiles, as agreed.')).toBeVisible();
   await expect(frame.getByRole('button', { name: 'Choose List' })).toBeDisabled();
-  // Nothing on it waits for the person any more: the agent clears its attention, and Files stops marking it.
+  // Nothing on it waits for the person any more: the agent's next state clears the ask, and Files stops marking it.
   await expect(row.locator('.attention-dot')).toBeVisible();
-  writeFileSync(path.join(slate, 'page.json'), '{}');
+  const plan = path.join(folder, 'active/0001-saved-payment-methods/plan.md');
+  writeFileSync(plan, readFileSync(plan, 'utf8').replace(/^state: your_turn$/m, 'state: working').replace(/^state_slate: card-picker$/m, 'state_slate: null'));
   await expect(row.locator('.attention-dot')).toHaveCount(0);
 
   // Its code breaks: why shows in its place; Files and the breadcrumb still work.

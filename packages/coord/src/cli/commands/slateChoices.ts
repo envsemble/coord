@@ -65,5 +65,5 @@ export async function slateChoicesNotice(input: { session_id?: unknown; cwd?: un
   writeHeard(store, { ...heard, ...next });
   if (!lines.length) return null;
   return ['The user made choices on slates Coord shows:', ...lines,
-    'Act on them as the work needs. Once a choice is settled, close it: set "closed": true on it in the slate\'s choices.json (and a short "note" if the slate should say why), so the slate reads as decided.'].join('\n');
+    'Act on them as the work needs. Once a choice is settled, close it: set "closed": true on it in the slate\'s choices.json (and a short "note" if the slate should say why), so the slate reads as decided. To ask the user for more on a slate, set the work item\'s state to your_turn with a note of what they are to do and the slate\'s name (state with slate); your next state clears the ask.'].join('\n');
 }

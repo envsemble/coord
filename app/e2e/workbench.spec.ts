@@ -27,7 +27,7 @@ test('a window opens on the hub: every plan of every active project, grouped by 
   await expect.poll(() => titles(launched!)).toEqual(['Coord']);
   // By whose turn their agents say they are: the user's (with what for), then waiting or blocked, then later (the drafts); each row says its project.
   await expect(window.locator('.hub-group-heading')).toHaveText([/^Your turn\s*2$/, /^Waiting\s*2$/, /^Later\s*2$/]);
-  await expect(groupRows(window, 'Your turn').first().locator('.hub-row-note')).toHaveText('Choose how a customer picks a saved card, on the card picker page');
+  await expect(groupRows(window, 'Your turn').first().locator('.hub-row-note')).toHaveText('Choose how a customer picks a saved card, on the card picker');
   await expect(groupRows(window, 'Waiting').locator('.status-icon').first()).toHaveAttribute('aria-label', 'Blocked');
   await expect(groupRows(window, 'Later')).toHaveText([/Order fulfilment model\s*#0002-1\s*(Project)?[NH]?(Northwind|Harbor)/, /Order fulfilment model\s*#0002-1\s*(Project)?[NH]?(Northwind|Harbor)/]);
   await expect(hubRows(window, 'Saved payment methods').locator('.hub-row-project-name')).toHaveText(['Northwind', 'Harbor']);

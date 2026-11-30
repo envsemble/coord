@@ -16,7 +16,7 @@ export const planningUsage = `  coord where [--cwd <dir>]
   coord project create --name <name> [--folder <folder>...] [--json]
   coord work status <work-id> [--planning-dir <dir>]
   coord work create --title <title> [--summary <text>] [--step <title>...] [--planning] [--slug <slug>] [--continues <work>...] [--tag <tag>...] [--part-of <work-id>] [--project <name>...] [--planning-dir <dir>]
-  coord work state <work-id> <planning|working|waiting|your_turn|blocked|none> [<note>] [--planning-dir <dir>]
+  coord work state <work-id> <planning|working|waiting|your_turn|blocked|none> [<note>] [--slate <name>] [--planning-dir <dir>]
   coord work update <work-id> [--add-tag <tag>...] [--remove-tag <tag>...] [--continues <work>... | --no-continues] [--part-of <work-id>] [--project <name>... | --no-projects] [--planning-dir <dir>]
   coord work search [<word>...] [--tag <tag>...] [--status open|closed|all] [--planning-dir <dir>]
   coord work accept <work-id> [--planning-dir <dir>]
@@ -99,11 +99,11 @@ export async function work(operation: string | undefined, args: string[], out: O
       return 0;
     }
     case 'state': {
-      const { positional, values } = parseOptions(args, { values: ['planning-dir'] }, line);
+      const { positional, values } = parseOptions(args, { values: ['planning-dir', 'slate'] }, line);
       const [named, kind, ...note] = positional;
       if (!named || !kind) throw new UsageError('the following arguments are required: ' + (named ? 'state' : 'work-id, state'), line);
       const { root, work: id } = await workOf(values, named);
-      print(out, await setState(root, id, { kind: kind === 'none' ? null : kind, note: note.join(' ') || null }));
+      print(out, await setState(root, id, { kind: kind === 'none' ? null : kind, note: note.join(' ') || null, slate: values.slate ?? null }));
       return 0;
     }
     case 'update': {
