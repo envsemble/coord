@@ -1,11 +1,11 @@
-// What a page's frame and the window that shows it say to each other. The window opens the frame
-// (coord://page/page-frame.html, an origin of its own), hands it a MessagePort with `init`, and
-// answers its requests there: the frame reaches Coord only through the window, which asks the
-// page's host. Only types and small helpers live here, for both sides.
+// What a slate's frame and the window that shows it say to each other. The window opens the frame
+// (coord://page/page-frame.html, an origin of its own, named for what slates were called before),
+// hands it a MessagePort with `init`, and answers its requests there: the frame reaches Coord only
+// through the window, which asks the slate's host. Only types and small helpers live here, for both sides.
 
-/** The page as the frame knows it. Paths are relative to the planning folder. */
-export interface PageInfo {
-  /** The page's name: its folder's. */
+/** The slate as the frame knows it. Paths are relative to the planning folder. */
+export interface SlateInfo {
+  /** The slate's name: its folder's. */
   name: string;
   /** Its folder. */
   folder: string;
@@ -19,7 +19,7 @@ export type ColorScheme = 'light' | 'dark';
 export type ToFrame =
   | { type: 'build'; code: string; css: string; imports: string[]; build: number }
   | { type: 'theme'; theme: ColorScheme }
-  /** Files of the planning folder changed (their paths): a page re-reads what it reads. */
+  /** Files of the planning folder changed (their paths): a slate reads again what it reads. */
   | { type: 'changed'; paths: string[] }
   | { type: 'answer'; id: number; ok: true; value: unknown }
   | { type: 'answer'; id: number; ok: false; error: string };
@@ -31,16 +31,16 @@ export type FromFrame =
   | { type: 'request'; id: number; method: 'tool'; params: { name: string; input: Record<string, unknown> } }
   | { type: 'request'; id: number; method: 'diagram'; params: { path: string } }
   | { type: 'request'; id: number; method: 'open'; params: { path: string } }
-  /** The page failed while running; the frame shows it, and the window notes it. */
+  /** The slate failed while running; the frame shows it, and the window notes it. */
   | { type: 'failed'; message: string };
 
 export type Request = Extract<FromFrame, { type: 'request' }>;
 
 /** The first message, posted to the frame's window with the port. */
-export interface FrameInit { type: 'coord-page:init'; page: PageInfo; theme: ColorScheme }
+export interface FrameInit { type: 'coord-slate:init'; slate: SlateInfo; theme: ColorScheme }
 
 /**
- * A path a page gives, as a path in the planning folder: relative to the page's folder, or to the
+ * A path a slate gives, as a path in the planning folder: relative to the slate's folder, or to the
  * planning folder when it starts with `/`. Null when it leaves the planning folder.
  */
 export function planningPath(folder: string, given: string): string | null {

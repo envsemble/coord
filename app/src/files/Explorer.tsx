@@ -6,12 +6,12 @@
 // resizes it (envUI's resizable drawer, on the page's background), and the width is kept.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Menu, NavigationDrawer, Text, Tree, VisuallyHidden, type NavigationDrawerDestination, type TreeItem } from '@envsemble/envui';
-import { DiagramIcon, GlossaryIcon, LedgerIcon, PageIcon, PlanIcon } from '../ui/icons';
+import { DiagramIcon, GlossaryIcon, LedgerIcon, SlateIcon, PlanIcon } from '../ui/icons';
 import { AttentionDot } from '../ui/AttentionDot';
 import type { Document, Snapshot, Target, Work } from '../types';
 import { api } from '../api';
 import { buildIndex, fileNodeId, folderNodeId, revealIds, visibleRows, type ExplorerRow } from './explorerModel';
-import { documentTarget, fileTarget, isDiagramFile, pageAt, pageTarget } from '../navigation/targets';
+import { documentTarget, fileTarget, isDiagramFile, slateAt, slateTarget } from '../navigation/targets';
 import { workNumber } from '../ui/format';
 import { familyLayers } from '../diagrams/layers';
 import type { DiagramEntry } from '../types';
@@ -27,8 +27,8 @@ export function placeWork(target: Target | undefined, snapshot: Snapshot): Work 
 /** The node of what the window shows, and the folders to open so it shows. */
 export function nodeForTarget(target: Target | undefined, snapshot: Snapshot): { id: string; reveal: string[] } | null {
   if (!target) return null;
-  // A page is its folder's row.
-  if (target.kind === 'file' && pageAt(target.path, snapshot)) return { id: folderNodeId(target.path), reveal: revealIds(target.path) };
+  // A slate is its folder's row.
+  if (target.kind === 'file' && slateAt(target.path, snapshot)) return { id: folderNodeId(target.path), reveal: revealIds(target.path) };
   if (target.kind === 'file') return { id: fileNodeId(target.path), reveal: revealIds(target.path) };
   if (target.kind === 'work' || target.kind === 'diagram') {
     const work = snapshot.work.find(item => item.id === target.work);
@@ -104,8 +104,8 @@ export function PlanFiles({ work }: { work: Work }) {
   };
   const activate = ({ row }: Row) => {
     if (row.kind === 'file') open(fileOpens(row.file!));
-    // A page opens as itself; its chevron shows its files.
-    else if (row.kind === 'page') open(pageTarget(row.path!));
+    // A slate opens as itself; its chevron shows its files.
+    else if (row.kind === 'slate') open(slateTarget(row.path!));
     else setOpen(row.id, !row.expanded);
   };
   const reveal = (path: string) => { api.reveal(projectId, path).catch(error => notify((error as Error).message, 'warning')); };
@@ -119,7 +119,7 @@ export function PlanFiles({ work }: { work: Work }) {
         {isDiagramFile(row.path!) && <Menu.Item onClick={() => open(fileTarget(row.path!))}>Open as Text</Menu.Item>}
         {revealItem(row.path!)}
       </>
-      : row.kind === 'page' ? <><Menu.Item onClick={() => open(pageTarget(row.path!))}>Open Page</Menu.Item>{revealItem(row.path!)}</>
+      : row.kind === 'slate' ? <><Menu.Item onClick={() => open(slateTarget(row.path!))}>Open Slate</Menu.Item>{revealItem(row.path!)}</>
       : revealItem(row.path!);
     return <>{entries}{entries && <Menu.Separator />}<Menu.Item disabled={!expanded.length} onClick={() => setExpanded([])}>Collapse All Folders</Menu.Item></>;
   };
@@ -169,14 +169,14 @@ export function focusPlanFiles() {
  */
 function treeItem(row: ExplorerRow, workPath: string, tag: string | undefined, attention: Record<string, string>): Row {
   const base = { value: row.id, depth: row.depth, expandable: row.expandable, expanded: row.expanded, row };
-  if (row.kind === 'page') {
+  if (row.kind === 'slate') {
     const asks = attention[row.path!];
-    return { ...base, label: row.name, start: <PageIcon className="explorer-special" data-file="page" />, ...asks ? { end: <AttentionDot text={asks} /> } : {}, tooltip: 'Page · ' + row.path + (asks ? '\nNeeds you: ' + asks : '') };
+    return { ...base, label: row.name, start: <SlateIcon className="explorer-special" data-file="slate" />, ...asks ? { end: <AttentionDot text={asks} /> } : {}, tooltip: 'Slate · ' + row.path + (asks ? '\nNeeds you: ' + asks : '') };
   }
-  // A folded folder with a page in it that needs its user shows that it has one.
-  const inside = row.kind !== 'file' && !row.expanded ? Object.keys(attention).filter(page => page.startsWith(row.path + '/')) : [];
+  // A folded folder with a slate in it that needs its user shows that it has one.
+  const inside = row.kind !== 'file' && !row.expanded ? Object.keys(attention).filter(slate => slate.startsWith(row.path + '/')) : [];
   // A folder has no icon and no room for one: its chevron is its mark, and its name follows it closely.
-  if (row.kind !== 'file') return { ...base, label: row.name, ...inside.length ? { end: <AttentionDot text={inside.length === 1 ? 'A page in it needs you' : inside.length + ' pages in it need you'} /> } : {}, tooltip: row.path };
+  if (row.kind !== 'file') return { ...base, label: row.name, ...inside.length ? { end: <AttentionDot text={inside.length === 1 ? 'A slate in it needs you' : inside.length + ' slates in it need you'} /> } : {}, tooltip: row.path };
   const own = (name: string) => row.path === workPath + '/' + name;
   const start = own('plan.md') ? <PlanIcon className="explorer-special" data-file="plan" />
     : own('ledger.md') ? <LedgerIcon className="explorer-special" data-file="ledger" />

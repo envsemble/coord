@@ -22,7 +22,7 @@ import { createHomeProject } from './planning.ts';
 
 /**
  * The command's version, read when the server starts: the desktop app bundles this module (its host
- * runs the tools for pages), where no package.json sits at this path, so it is never read on load.
+ * runs the tools for slates), where no package.json sits at this path, so it is never read on load.
  */
 const commandVersion = () => (createRequire(import.meta.url)('../../../package.json') as { version: string }).version;
 

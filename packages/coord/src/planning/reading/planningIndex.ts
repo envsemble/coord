@@ -98,7 +98,7 @@ export async function readText(root: string, relative: string): Promise<string> 
   return (await readFile(filename, 'utf8')).replace(/^﻿/, '');
 }
 /**
- * Write a text file in a planning folder (a page's choices or data), as readDocument reads one: a
+ * Write a text file in a planning folder (a slate's choices or data), as readDocument reads one: a
  * path inside it, outside hidden and excluded folders. Its folders are made, and the file is
  * replaced whole, through a temporary file beside it.
  */

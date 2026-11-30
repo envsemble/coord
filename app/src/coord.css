@@ -404,7 +404,7 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .explorer-special[data-file='glossary'] { color: var(--env-color-fg-warning); }
 .explorer-special[data-file='diagram'] { color: var(--env-color-fg-accent); }
 /* Pages in teal, apart from the plan's blue, the ledger's green, the glossary's amber and the diagrams' purple. */
-.explorer-special[data-file='page'] { color: var(--env-color-fg-avatar-seafoam); }
+.explorer-special[data-file='slate'] { color: var(--env-color-fg-avatar-seafoam); }
 /* A page that needs its user: a dot in the needs-you colour. */
 .attention-dot { display: inline-block; flex: none; inline-size: 0.5rem; block-size: 0.5rem; border-radius: 50%; background: var(--env-color-bg-warning-emphasis); vertical-align: middle; }
 /* Squarer rows, as an editor's explorer has them (the tree's xs density makes them compact). */
@@ -484,7 +484,7 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 /* The pages of the work item that need you, under its title: each by its name, with what it waits on. */
 .page-attention { display: grid; gap: var(--env-space-1); margin: 0; padding: 0; list-style: none; font-size: var(--env-font-size-body-sm); }
 .page-attention li { display: flex; align-items: center; gap: var(--env-space-2); min-inline-size: 0; }
-.page-attention .page-link { flex: none; font-weight: var(--env-font-weight-medium); }
+.page-attention .slate-link { flex: none; font-weight: var(--env-font-weight-medium); }
 .page-attention-text { overflow: hidden; color: var(--env-color-fg-muted); text-overflow: ellipsis; white-space: nowrap; }
 /* Under the title, the status and one fact about it, muted; a blocker's reason is cut short. */
 .work-status { display: flex; align-items: center; gap: var(--env-space-2); min-inline-size: 0; color: var(--env-color-fg-muted); font-size: var(--env-font-size-body-sm); font-variant-numeric: tabular-nums; }
@@ -536,11 +536,11 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
   .plan-aside { position: static; max-block-size: none; overflow: visible; }
 }
 /* The diagrams section takes the rest of the window. */
-.work-page.is-diagrams, .work-page.is-page { flex: 1; display: flex; flex-direction: column; min-block-size: 0; }
-/* A page: its frame fills the body below the plan's breadcrumb, on the page's own background. */
-.page-view { display: flex; flex: 1; flex-direction: column; min-block-size: 22rem; }
+.work-page.is-diagrams, .work-page.is-slate { flex: 1; display: flex; flex-direction: column; min-block-size: 0; }
+/* A slate: its frame fills the body below the plan's breadcrumb, on the page's own background. */
+.slate-view { display: flex; flex: 1; flex-direction: column; min-block-size: 22rem; }
 /* The breadcrumbs of every page, in the top left of the window, not in the page's centred column. */
-.page-view-trail { padding: calc(var(--env-space-3) - var(--env-space-1)) var(--env-space-3) 0; }
+.slate-view-trail { padding: calc(var(--env-space-3) - var(--env-space-1)) var(--env-space-3) 0; }
 /* A page's trail stays at the top of the body as the page scrolls under it, on one line, floating on
    its pill (.breadcrumb, below) rather than on a band across the window, so the page shows around
    it; the band lets clicks through to the page. What else sticks on the page (the plan's side column,
@@ -552,11 +552,11 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .page-trail ~ .env-page { --coord-sticky-top: calc(var(--app-sticky-top) + var(--coord-trail-size)); padding-block-start: var(--env-space-1); }
 /* A project's avatar before its name, in the line of the crumb's label, as far from it as in the hub and the project menu. */
 .breadcrumb .project-avatar { display: inline-grid; vertical-align: middle; margin-inline-end: var(--env-space-2); }
-.page-view-body { position: relative; display: flex; flex: 1; flex-direction: column; min-block-size: 0; }
-.page-frame { flex: 1; inline-size: 100%; min-block-size: 0; border: 0; background: var(--env-color-bg-page); }
-.page-view-state { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--env-space-5); }
-.page-view-state > .env-alert { max-inline-size: 48rem; }
-.page-problems { margin: var(--env-space-2) 0 0; padding-inline-start: var(--env-space-5); }
+.slate-view-body { position: relative; display: flex; flex: 1; flex-direction: column; min-block-size: 0; }
+.slate-frame { flex: 1; inline-size: 100%; min-block-size: 0; border: 0; background: var(--env-color-bg-page); }
+.slate-view-state { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--env-space-5); }
+.slate-view-state > .env-alert { max-inline-size: 48rem; }
+.slate-problems { margin: var(--env-space-2) 0 0; padding-inline-start: var(--env-space-5); }
 
 /* Reader */
 .reader { min-inline-size: 0; }
@@ -589,8 +589,8 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .reader-name { display: inline-flex; align-items: center; gap: var(--env-space-2); min-inline-size: 0; }
 /* A link to a diagram, inline in the text: a purple diagram icon before its words, in the accent colour and medium weight. */
 .diagram-link { color: var(--env-color-fg-accent); font-weight: var(--env-font-weight-medium); }
-.page-link { color: var(--env-color-fg-avatar-seafoam); }
-.page-link .attention-dot { margin-inline-start: 0.3em; vertical-align: 0.1em; }
+.slate-link { color: var(--env-color-fg-avatar-seafoam); }
+.slate-link .attention-dot { margin-inline-start: 0.3em; vertical-align: 0.1em; }
 .diagram-link:hover { text-decoration: underline; }
 .diagram-link-icon { inline-size: 1.1em; block-size: 1.1em; margin-inline-end: 0.2em; vertical-align: -0.2em; }
 

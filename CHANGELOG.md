@@ -25,6 +25,10 @@
 - **No fixed planning stage:** a new work item starts on the steps its agent chose for it (research, a release chore and a feature need different ones), in progress and Working from the start, with no design to accept, and closes as complete once they are done. Before, every work item started with the same four planning steps, so research and release chores read "0 of 4", and finished work had to be accepted and given a made-up step before it could close. A planning stage (Understand the request, Settle the design, Write the plan, Accepted) is now for work with a design to settle with you, as a grilling has: `work_create` with `planning` (`coord work create --planning`), and with it acceptance and `work_start` as before. Its plan says `design_status: none`. Work made before keeps its planning steps and closes as it did.
 - **A refused change changes nothing:** `work_update` checks every change it is given (the tags, the work it continues, the projects, the work item to join) before it writes any, so a refused one no longer leaves the tags written.
 
+**Slates**
+
+- **Pages are slates:** the views an agent makes in a work item are slates, in `slates/<name>/` starting from `slate.tsx`, with the slate icon in Files, on plan links and in the search, and `@envsemble/coord-slate` to import. Work from before keeps its `pages/` folders, `page.tsx` and `@envsemble/coord-page`, which open, link, search and check as before; nothing needs moving. Where a work item has both, the slate in `slates/` wins, and a link to `pages/<name>` opens it. The hook that tells agents of choices made on a slate is `coord hook SlateChoices` (`PageChoices` still works).
+
 **Links to work**
 
 - **A click in any chat opens a plan in Coord:** agents name work as a link, such as `[coord#0046-2 Hub rows say more](https://coord.envsemble.com/open#coord/0046-2)`, as they link a PR. The link is a page of Coord's site that hands the address to the installed app, which shows that plan, starting first if it was closed. The tools' answers carry each work item's name and link, and the session start shows the form.

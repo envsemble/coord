@@ -1,31 +1,38 @@
-// `@envsemble/coord-page`: what a page imports to work with Coord. Its files and others in the
-// planning folder (read and write), the user's choices, the Coord tools agents use, and the work
-// item's diagrams. Paths are relative to the page's folder, or to the planning folder when they
-// start with `/`. The frame (frame.tsx) connects it to the window before the page runs.
-import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react';
+// `@envsemble/coord-slate` (once `@envsemble/coord-page`): what a slate imports to work with Coord.
+// Its files and others in the planning folder (read and write), the user's choices, the Coord tools
+// agents use, and the work item's diagrams. Paths are relative to the slate's folder, or to the
+// planning folder when they start with `/`. The frame (frame.tsx) connects it to the window before
+// the slate runs.
+import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { Alert, Spinner, useTheme } from '@envsemble/envui';
-import { planningPath, type PageInfo, type Request } from './pageMessages';
+import { planningPath, type SlateInfo, type Request } from './slateMessages';
 
-interface Channel {
-  page: PageInfo;
+/** The diagram viewer's panel, as `@envsemble/coord-diagrams/react` exports it. */
+export type DiagramPanelComponent = ComponentType<{ payload: never; theme: 'light' | 'dark' }>;
+export interface Channel {
+  slate: SlateInfo;
   request(method: Request['method'], params: Request['params']): Promise<unknown>;
   /** Called with the planning-folder paths that changed; returns the unsubscribe. */
   subscribe(listener: (paths: string[]) => void): () => void;
+  /** The diagram viewer's panel, loaded when a slate first shows a diagram. */
+  diagramPanel(): Promise<DiagramPanelComponent>;
 }
 let channel: Channel | null = null;
-/** The frame's connection to its window; set once, before the page runs. */
+/** The frame's connection to its window; set once, before the slate runs. */
 export function connect(next: Channel) { channel = next; }
 function connected(): Channel {
-  if (!channel) throw new Error('This page is not open in Coord.');
+  if (!channel) throw new Error('This slate is not open in Coord.');
   return channel;
 }
 
-/** The page: its name, folder, work item and project. */
-export const page: PageInfo = new Proxy({} as PageInfo, { get: (_target, key) => connected().page[key as keyof PageInfo] });
+/** The slate: its name, folder, work item and project. */
+export const slate: SlateInfo = new Proxy({} as SlateInfo, { get: (_target, key) => connected().slate[key as keyof SlateInfo] });
+/** The slate, by the name it had before slates. */
+export const page = slate;
 
-/** A path a page gives, as a path in the planning folder; throws when it leaves the folder. */
+/** A path a slate gives, as a path in the planning folder; throws when it leaves the folder. */
 export function resolve(path: string): string {
-  const resolved = planningPath(connected().page.folder, path);
+  const resolved = planningPath(connected().slate.folder, path);
   if (!resolved) throw new Error(`${path} is outside the planning folder.`);
   return resolved;
 }
@@ -35,7 +42,7 @@ export function resolve(path: string): string {
  * `<img src={url('../../references/shot.png')} />`.
  */
 export function url(path: string): string {
-  return 'coord://planning/' + connected().page.project.id + '/' + resolve(path).split('/').map(encodeURIComponent).join('/');
+  return 'coord://planning/' + connected().slate.project.id + '/' + resolve(path).split('/').map(encodeURIComponent).join('/');
 }
 
 /** A text file's contents. */
@@ -50,7 +57,7 @@ export async function writeJSON(path: string, value: unknown): Promise<void> { a
 /** A Coord tool's result, as agents call it: `tool('work_status', { work: 'work-0012' })`. A refusal throws. */
 export async function tool<T = unknown>(name: string, input: Record<string, unknown> = {}): Promise<T> { return await connected().request('tool', { name, input }) as T; }
 
-/** Open a file or page of the planning folder in Coord, in place of this page. */
+/** Open a file, diagram or slate of the planning folder in Coord, in place of this slate. */
 export function open(path: string) { void connected().request('open', { path: resolve(path) }); }
 
 /** Calls `listener` when files change (their planning-folder paths). */
@@ -83,14 +90,14 @@ const choicesPath = 'choices.json';
 async function currentChoices(): Promise<Choices> {
   try { return JSON.parse(await read(choicesPath)) as Choices; } catch { return {}; }
 }
-/** Every choice made on this page. */
+/** Every choice made on this slate. */
 export function useChoices(): Choices {
   const { value } = useRead<Choices>(choicesPath, text => JSON.parse(text) as Choices);
   return value ?? {};
 }
 /**
- * One choice on this page, by its key: what was chosen, whether the agent closed it (it is
- * settled), and `choose` to choose, which saves it in the page's `choices.json`, where the agent
+ * One choice on this slate, by its key: what was chosen, whether the agent closed it (it is
+ * settled), and `choose` to choose, which saves it in the slate's `choices.json`, where the agent
  * reads it. A closed choice can't be changed.
  */
 export function useChoice<T = unknown>(key: string): { value: T | undefined; closed: boolean; note: string | undefined; choose(value: T): Promise<void> } {
@@ -104,8 +111,8 @@ export function useChoice<T = unknown>(key: string): { value: T | undefined; clo
   return { value: choice?.value, closed: Boolean(choice?.closed), note: choice?.note, choose };
 }
 
-// The diagram viewer loads only for a page that shows a diagram.
-const DiagramPanel = lazy(() => Promise.all([import('@envsemble/coord-diagrams/react'), import('@envsemble/coord-diagrams/embedded.css')]).then(([module]) => ({ default: module.DiagramPanel })));
+// The diagram viewer loads only for a slate that shows a diagram.
+const DiagramPanel = lazy(() => connected().diagramPanel().then(component => ({ default: component })));
 
 /** A diagram of the work item, as Coord draws it: `<Diagram path="../../diagrams/orders.puml" />`. */
 export function Diagram({ path, height = '32rem', fallback }: { path: string; height?: string; fallback?: ReactNode }) {
@@ -122,7 +129,7 @@ export function Diagram({ path, height = '32rem', fallback }: { path: string; he
   }, [path]);
   if (state.error) return <Alert tone="danger" title="This diagram can’t be shown">{state.error}</Alert>;
   const loading = fallback ?? <Spinner label="Loading the diagram" />;
-  return <div className="coord-page-diagram" style={{ blockSize: height }}>
+  return <div className="coord-slate-diagram" style={{ blockSize: height }}>
     {state.payload ? <Suspense fallback={loading}><DiagramPanel payload={state.payload as never} theme={theme} /></Suspense> : loading}
   </div>;
 }

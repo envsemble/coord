@@ -4,10 +4,10 @@
 import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { readDocument, readText, workStatistics, writeDocument, type HomeDatabase } from '../../planning/index.ts';
-import { buildPage, pagesNeedingAttention } from '../../planning/pages/pages.ts';
+import { buildSlate, legacyAttention } from '../../planning/slates/slates.ts';
 import { callTool } from '../../cli/commands/mcp.ts';
 import { PlanningReader } from '../../planning/reading/reader.ts';
-import type { DiagramEntry, DiagramIndexEntry, DiagramReference, OpenProjectState, PageBuild, ProjectStatus, Snapshot, ToolOutcome } from '../contract.ts';
+import type { DiagramEntry, DiagramIndexEntry, DiagramReference, OpenProjectState, SlateBuild, ProjectStatus, Snapshot, ToolOutcome } from '../contract.ts';
 import { HostError, type Logger } from '../errors.ts';
 import { watchFolder, type FolderWatcher } from './folderWatcher.ts';
 
@@ -96,7 +96,7 @@ export class OpenProject {
       let counts: Record<string, number> = {};
       try { counts = planning.diagrams.counts(index); } catch { /* Counts are an indicator only. */ }
       const folders = await listing;
-      const attention = await pagesNeedingAttention(this.root, folders, index.work.map(item => item.path));
+      const attention = await legacyAttention(this.root, folders, index.work.map(item => item.path));
       this.current = { ...index, work: index.work.map(item => ({ ...item, diagrams: counts[item.id] ?? 0 })), folders, attention };
       this.status = 'ready';
       this.error = null;
@@ -202,17 +202,17 @@ export class OpenProject {
   }
 
   document(relative: string) { return readDocument(this.root, relative); }
-  /** Build a page, by its folder in the planning folder. */
-  async page(relative: string): Promise<PageBuild> {
+  /** Build a slate, by its folder in the planning folder. */
+  async slate(relative: string): Promise<SlateBuild> {
     const folder = path.resolve(this.root, relative);
-    if (!(await exists(folder))) throw new HostError('not-found', 'This page is not in the planning folder any more.');
-    return buildPage(this.root, folder);
+    if (!(await exists(folder))) throw new HostError('not-found', 'This slate is not in the planning folder any more.');
+    return buildSlate(this.root, folder);
   }
-  /** A file as text, for a page. */
+  /** A file as text, for a slate. */
   readText(relative: string) { return readText(this.root, relative); }
-  /** Write a file a page asked for (its choices, its data). The watcher then reports the change. */
+  /** Write a file a slate asked for (its choices, its data). The watcher then reports the change. */
   write(relative: string, content: string) { return writeDocument(this.root, relative, content); }
-  /** Run a Coord tool for a page, in this planning folder. */
+  /** Run a Coord tool for a slate, in this planning folder. */
   async tool(name: string, input: Record<string, unknown>): Promise<ToolOutcome> {
     const result = await callTool(name, { ...input, planningFolder: this.root, cwd: this.root });
     const text = result.content.map(item => item.text).join('\n');

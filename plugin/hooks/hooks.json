@@ -3,7 +3,7 @@
     "SessionStart": [{ "hooks": [{ "type": "command", "command": "coord hook SessionStart", "timeout": 30 }] }],
     "UserPromptSubmit": [
       { "hooks": [{ "type": "command", "command": "coord hook UserPromptSubmit", "timeout": 30, "async": true }] },
-      { "hooks": [{ "type": "command", "command": "coord hook PageChoices", "timeout": 10 }] }
+      { "hooks": [{ "type": "command", "command": "coord hook SlateChoices", "timeout": 10 }] }
     ],
     "PostToolUse": [
       {

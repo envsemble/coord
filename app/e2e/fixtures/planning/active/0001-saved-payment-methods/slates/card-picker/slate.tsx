@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Badge, Button, Card, Row, Column, Text } from '@envsemble/envui';
 import { IconCreditCard } from '@envsemble/envui/icons/CreditCard';
-import { Diagram, tool, useChoice, useJSON } from '@envsemble/coord-page';
+import { Diagram, tool, useChoice, useJSON } from '@envsemble/coord-slate';
 import "./style.css";
 
 interface Layout { key: string; title: string; summary: string }

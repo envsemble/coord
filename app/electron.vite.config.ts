@@ -107,8 +107,8 @@ export default defineConfig({
       minify: true,
       rolldownOptions: {
         input: { index: resolve(import.meta.dirname, 'index.html'), 'page-frame': resolve(import.meta.dirname, 'page-frame.html') },
-        // A page can import any of envUI's 4,000 icons (page/frame.tsx), and each would be a file of
-        // its own: installing an update writes, copies and removes every file, so the icons only pages
+        // A slate can import any of envUI's 4,000 icons (slate/frame.tsx), and each would be a file of
+        // its own: installing an update writes, copies and removes every file, so the icons only slates
         // load go into chunks of about 100 kB. Icons the window or envUI imports itself stay out of
         // them, so the window loads none of these chunks as it starts.
         output: {

@@ -2,10 +2,10 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { Alert, Button, Text } from '@envsemble/envui';
 import { EmptyState } from '../ui/EmptyState';
 import { stepCounts } from '@envsemble/coord/planning/ledger';
-import { PageIcon } from '../ui/icons';
+import { SlateIcon } from '../ui/icons';
 import type { Document, LedgerStep, ProjectWork, Snapshot, Target, Work, WorkSession } from '../types';
 import { defaultDocument, planDocument, stepPhase } from './work';
-import { pageTarget, workStatisticsTarget, workTarget } from '../navigation/targets';
+import { slateTarget, workStatisticsTarget, workTarget } from '../navigation/targets';
 import { absoluteDate, relativeDate, shortDate, workNumber } from '../ui/format';
 import { statusOf, type StatusLook } from './status';
 import { StatusBadge } from '../ui/badges';
@@ -136,19 +136,19 @@ export function PlanPage({ work, snapshot, target }: { work: Work; snapshot: Sna
   const references = useReferences(reading, work.id, reading?.format === 'markdown');
   // The plan's sessions, read again as its folder changes.
   const sessions = useWorkSessions(work.id, '');
-  // Its pages that need the person, as their agents said in their page.json.
-  const asking = Object.entries(snapshot.attention ?? {}).filter(([page]) => page.startsWith(work.path + '/pages/'));
+  // Its slates that need the person, as their agents said in their page.json.
+  const asking = Object.entries(snapshot.attention ?? {}).filter(([slate]) => slate.startsWith(work.path + '/slates/') || slate.startsWith(work.path + '/pages/'));
   return <Page className="work-page" breadcrumbs={<Trail work={work.id} items={[{ label: workNumber(work.id) }]} />}
     title={work.title} toolbar={<StatusLine work={work} status={status} projects={listing?.projects} />} description={summary}>
     <div className="work-layout">
       <div className="work-main">
         {(listing?.tags?.length || asking.length > 0) && <div className="work-header">
           {listing && <TagList tags={listing.tags ?? []} className="work-tags" />}
-          {asking.length > 0 && <ul className="page-attention" aria-label="Pages that need you">
+          {asking.length > 0 && <ul className="page-attention" aria-label="Slates that need you">
             {/* The way to what is asked: a button that opens the page. The status line above says what
                 for; what the page asks is the button's description, beside it only when the status line says nothing. */}
             {asking.map(([page, text]) => <li key={page}>
-              <Button size="sm" variant="primary" start={<PageIcon />} title={text} onClick={() => open(pageTarget(page))}>Open {page.slice(page.lastIndexOf('/') + 1)}</Button>
+              <Button size="sm" variant="primary" start={<SlateIcon />} title={text} onClick={() => open(slateTarget(page))}>Open {page.slice(page.lastIndexOf('/') + 1)}</Button>
               {!work.state?.note && <span className="page-attention-text">{text}</span>}
             </li>)}
           </ul>}

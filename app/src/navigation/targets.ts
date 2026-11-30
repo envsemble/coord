@@ -32,16 +32,23 @@ export const fileTarget = (path: string, anchor: string | null = null): Target =
 export const isDiagramFile = (path: string) => /\.puml$/i.test(path);
 
 /**
- * A work item's pages are folders of its `pages/` folder, each opened as the page it holds. A page
- * opens as a file target naming its folder.
+ * A work item's slates are folders of its `slates/` folder (or of its `pages/` folder, from before
+ * slates), each opened as the slate it holds. A slate opens as a file target naming its folder, so a
+ * place saved before slates opens as it did.
  */
-export const pageTarget = (folder: string): Target => fileTarget(folder);
-/** The page folder a work item has at `path`, if `path` is one (`<work>/pages/<name>`, not a file there). */
-export function pageAt(path: string, snapshot: { work: readonly Work[]; documents: readonly Document[] }): { folder: string; name: string; work: Work } | null {
-  const match = /^(.+)\/pages\/([^/]+)$/.exec(path.replace(/\/+$/, ''));
+export const slateTarget = (folder: string): Target => fileTarget(folder);
+/**
+ * The slate a work item has at `path`, if `path` is one (`<work>/slates/<name>` or
+ * `<work>/pages/<name>`, not a file there). A page's folder from before slates opens the slate of
+ * its name in `slates/` when there is one, which wins over it (as when its folder was moved there).
+ */
+export function slateAt(path: string, snapshot: { work: readonly Work[]; documents: readonly Document[] }): { folder: string; name: string; work: Work } | null {
+  const match = /^(.+)\/(slates|pages)\/([^/]+)$/.exec(path.replace(/\/+$/, ''));
   const owner = match ? snapshot.work.find(item => item.path === match[1]) : undefined;
   if (!match || !owner || snapshot.documents.some(document => document.path === match[0])) return null;
-  return { folder: match[0], name: match[2], work: owner };
+  const moved = match[2] === 'pages' ? match[1] + '/slates/' + match[3] : null;
+  const folder = moved && snapshot.documents.some(document => document.path.startsWith(moved + '/')) ? moved : match[0];
+  return { folder, name: match[3], work: owner };
 }
 
 /**

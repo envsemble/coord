@@ -4,10 +4,10 @@
 // scope it requires; the host checks it before any handler runs.
 import type { DocumentContent, HandoffLink, PlanningIndex, ProjectState, ProjectSummary as PlanningProjectSummary, ProjectWork, ProjectWorkState, ProjectWorkStatistics, Work } from '../planning/index.ts';
 import type { DiagramEntry, DiagramIndexEntry, DiagramReference } from '../planning/reading/diagrams.ts';
-import type { PageBuild, PageProblem } from '../planning/pages/pages.ts';
+import type { SlateBuild, SlateProblem } from '../planning/slates/slates.ts';
 
-export type { DiagramEntry, DiagramIndexEntry, DiagramReference, HandoffLink, PageBuild, PageProblem, ProjectState, ProjectWork, ProjectWorkState, ProjectWorkStatistics };
-/** A Coord tool's result for a page: its value, or the refusal an agent would read. */
+export type { DiagramEntry, DiagramIndexEntry, DiagramReference, HandoffLink, SlateBuild, SlateProblem, ProjectState, ProjectWork, ProjectWorkState, ProjectWorkStatistics };
+/** A Coord tool's result for a slate: its value, or the refusal an agent would read. */
 export type ToolOutcome = { ok: true; value: unknown } | { ok: false; error: string };
 
 /** Raised when the protocol changes incompatibly; a client refuses a host that speaks another version. */
@@ -56,7 +56,7 @@ export interface Project {
   summary?: ProjectSummary | null;
 }
 /** What the search finds: plans, steps, documents and their headings, diagrams and their elements, glossary terms and projects. */
-export type SearchKind = 'plan' | 'step' | 'document' | 'heading' | 'diagram' | 'page' | 'element' | 'term' | 'project';
+export type SearchKind = 'plan' | 'step' | 'document' | 'heading' | 'diagram' | 'slate' | 'element' | 'term' | 'project';
 /**
  * A search result in one of the computer's active projects: what it is, its title, a short snippet
  * around the match (null when the title matched), and where it opens: the project (`projectId`, and its
@@ -198,7 +198,7 @@ export interface ProjectStatistics {
 export interface Snapshot extends PlanningIndex {
   /** Every visible folder below the planning root (POSIX-relative), including empty ones. */
   folders: string[];
-  /** The work items' pages that need their user, by their folder: what each waits on (from its page.json). */
+  /** The work items' slates that need their user, by their folder: what each waits on (from a page.json of before). */
   attention?: Record<string, string>;
 }
 /** A work item as project.snapshot and project.work send it: without its documents, which the snapshot lists once. */
@@ -279,13 +279,17 @@ export interface Methods {
   'project.references': { params: { projectId: string; work: string | null; path: string }; result: DiagramReference[] };
   /** Every diagram of the project, for quick open. */
   'project.diagramIndex': { params: { projectId: string }; result: DiagramIndexEntry[] };
-  /** Build a page (`path`: its folder, `<work>/pages/<name>`) for a window to run: its code, or why it does not build. */
-  'project.page': { params: { projectId: string; path: string }; result: PageBuild };
-  /** A file of the planning folder as text, whatever its kind (a page's data, an SVG), at most 4 MB. */
+  /**
+   * Build a slate (`path`: its folder, `<work>/slates/<name>`, or `<work>/pages/<name>` from before)
+   * for a window to run: its code, or why it does not build. The method keeps the name it had before
+   * slates, so windows and hosts of either version still talk.
+   */
+  'project.page': { params: { projectId: string; path: string }; result: SlateBuild };
+  /** A file of the planning folder as text, whatever its kind (a slate's data, an SVG), at most 4 MB. */
   'project.readText': { params: { projectId: string; path: string }; result: string };
-  /** Write a text file in the planning folder (a page's choices or data), making its folders. */
+  /** Write a text file in the planning folder (a slate's choices or data), making its folders. */
   'project.write': { params: { projectId: string; path: string; content: string }; result: null };
-  /** Run one of the Coord tools agents use (work_status, step and the rest) in the project's planning folder, for a page. */
+  /** Run one of the Coord tools agents use (work_status, step and the rest) in the project's planning folder, for a slate. */
   'project.tool': { params: { projectId: string; name: string; input: Record<string, unknown> }; result: ToolOutcome };
   'access.state': { params: Record<string, never>; result: AccessState };
   'access.update': { params: { settings: AccessSettings }; result: AccessState };

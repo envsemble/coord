@@ -186,7 +186,7 @@ exports.assemble = function assemble(repository, destination, version, runtime) 
     files++; bytes += content.length;
   }
   add('plugin', 'plugin', relative => !/^tests(?:\/|$)/.test(relative));
-  // envUI's documentation, with its license, for the agents that write pages (the page guide, references/pages.md, points to it).
+  // envUI's documentation, with its license, for the agents that write slates (the slate guide, references/slates.md, points to it).
   add('node_modules/@envsemble/envui/docs', 'plugin/skills/coord/references/envui');
   add('node_modules/@envsemble/envui', 'plugin/skills/coord/references/envui', relative => relative === 'LICENSE');
   add('.claude-plugin', '.claude-plugin', relative => relative === 'marketplace.json');

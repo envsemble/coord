@@ -5,7 +5,7 @@ import { agentIds, appCommands, fullPath, limits, settingsSections, themePrefere
 import { array, diagramPath, integer, nullable, object, oneOf, optional, projectId, relativePath, string, workId, type Validator } from '@envsemble/coord/host/validate';
 
 export {
-  ValidationError, argumentsOf, array, boolean, diagramPath, diagramPositions, fileContent, integer, ipAddress, nullable, object, oneOf, optional, pagePath, pairingCode,
+  ValidationError, argumentsOf, array, boolean, diagramPath, diagramPositions, fileContent, integer, ipAddress, nullable, object, oneOf, optional, slatePath, pairingCode,
   port, projectId, projectName, relativePath, string, toolInput, toolName, workId, type Validator,
 } from '@envsemble/coord/host/validate';
 

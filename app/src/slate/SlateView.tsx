@@ -1,18 +1,18 @@
-// A work item's page, in place: the page's build running in a frame of its own (coord://page), which
-// fills the window beside Files as a diagram does. The window builds the page through the page's
+// A work item's slate, in place: the slate's build running in a frame of its own (coord://page), which
+// fills the window beside Files as a diagram does. The window builds the slate through the slate's
 // host, hands the build to the frame, and answers the frame's requests (its files, the Coord tools,
-// the work item's diagrams). As the agent changes the page, it is built again and shown again, like
-// a dev server's page; a change to a file the page only reads tells the page, which reads it again.
+// the work item's diagrams). As the agent changes the slate, it is built again and shown again, like
+// a dev server's page; a change to a file the slate only reads tells the slate, which reads it again.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Spinner, VisuallyHidden, useThemePreference } from '@envsemble/envui';
-import type { PageBuild, PageProblem, Work } from '../types';
+import type { SlateBuild, SlateProblem, Work } from '../types';
 import { api } from '../api';
-import { diagramTarget, documentTarget, pageAt, pageTarget, workTarget } from '../navigation/targets';
+import { diagramTarget, documentTarget, slateAt, slateTarget, workTarget } from '../navigation/targets';
 import { workRelative } from '@envsemble/coord/platform/paths';
 import { Trail } from '../ui/Trail';
 import { workNumber } from '../ui/format';
 import { useWindow } from '../window/windowContext';
-import type { FrameInit, FromFrame, PageInfo, Request, ToFrame } from './pageMessages';
+import type { FrameInit, FromFrame, SlateInfo, Request, ToFrame } from './slateMessages';
 
 /** Where the frame's document is: coord://page in the app, the dev server's in development. */
 function frameUrl() {
@@ -23,19 +23,19 @@ function fileStamps(documents: { path: string; modified: string | null; size: nu
   return new Map(documents.map(document => [document.path, document.modified + ':' + document.size]));
 }
 
-export function PageView({ work, folder, name }: { work: Work; folder: string; name: string }) {
+export function SlateView({ work, folder, name }: { work: Work; folder: string; name: string }) {
   const { projectId, projectName, snapshot, files, open } = useWindow();
   const { theme } = useThemePreference();
   const frame = useRef<HTMLIFrameElement>(null);
   const port = useRef<MessagePort | null>(null);
-  const [build, setBuild] = useState<PageBuild | null>(null);
+  const [build, setBuild] = useState<SlateBuild | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const builds = useRef(0);
-  const latest = useRef<{ build: PageBuild | null; stamps: Map<string, string> }>({ build: null, stamps: new Map() });
-  const info = useMemo<PageInfo>(() => ({ name, folder, work: { id: work.id, title: work.title, path: work.path }, project: { id: projectId, name: projectName } }), [name, folder, work.id, work.title, work.path, projectId, projectName]);
+  const latest = useRef<{ build: SlateBuild | null; stamps: Map<string, string> }>({ build: null, stamps: new Map() });
+  const info = useMemo<SlateInfo>(() => ({ name, folder, work: { id: work.id, title: work.title, path: work.path }, project: { id: projectId, name: projectName } }), [name, folder, work.id, work.title, work.path, projectId, projectName]);
 
   const send = useCallback((message: ToFrame) => port.current?.postMessage(message), []);
-  const showBuild = useCallback((result: PageBuild) => {
+  const showBuild = useCallback((result: SlateBuild) => {
     latest.current.build = result;
     setBuild(result);
     setFailure(null);
@@ -45,7 +45,7 @@ export function PageView({ work, folder, name }: { work: Work; folder: string; n
   const asked = useRef(0);
   const rebuild = useCallback(() => {
     const request = ++asked.current;
-    api.page(projectId, folder).then(result => { if (request === asked.current) showBuild(result); },
+    api.slate(projectId, folder).then(result => { if (request === asked.current) showBuild(result); },
       (error: unknown) => { if (request === asked.current) setFailure(error instanceof Error ? error.message : String(error)); });
   }, [projectId, folder, showBuild]);
 
@@ -61,15 +61,15 @@ export function PageView({ work, folder, name }: { work: Work; folder: string; n
       }
       case 'diagram': {
         const path = request.params.path;
-        if (!path.startsWith(work.path + '/')) throw new Error('A page shows the diagrams of its own work item.');
+        if (!path.startsWith(work.path + '/')) throw new Error('A slate shows the diagrams of its own work item.');
         return api.diagram(projectId, work.id, workRelative(path, work.path));
       }
       case 'open': {
         const path = request.params.path;
-        const page = pageAt(path, snapshot);
+        const slate = slateAt(path, snapshot);
         const document = snapshot.documents.find(item => item.path === path);
         const owner = document && snapshot.work.find(item => item.id === document.workId);
-        if (page) open(pageTarget(page.folder));
+        if (slate) open(slateTarget(slate.folder));
         else if (document) open(documentTarget(document, owner));
         else if (path.endsWith('.puml') && path.startsWith(work.path + '/')) open(diagramTarget(work.id, workRelative(path, work.path)));
         else throw new Error(`${path} is not in the planning folder.`);
@@ -90,21 +90,21 @@ export function PageView({ work, folder, name }: { work: Work; folder: string; n
     port.current = channel.port1;
     channel.port1.onmessage = (event: MessageEvent<FromFrame>) => {
       const message = event.data;
-      // A page that fails shows why in its frame.
+      // A slate that fails shows why in its frame.
       if (message.type !== 'request') return;
       answering.current(message).then(value => send({ type: 'answer', id: message.id, ok: true, value }),
         (error: unknown) => send({ type: 'answer', id: message.id, ok: false, error: error instanceof Error ? error.message : String(error) }));
     };
-    const init: FrameInit = { type: 'coord-page:init', page: info, theme };
+    const init: FrameInit = { type: 'coord-slate:init', slate: info, theme };
     target.postMessage(init, '*', [channel.port2]);
     if (latest.current.build?.ok) showBuild(latest.current.build); else rebuild();
   }, [info, theme, send, showBuild, rebuild]);
 
   useEffect(() => () => { port.current?.close(); }, []);
   useEffect(() => { send({ type: 'theme', theme }); }, [theme, send]);
-  // A page another than before starts afresh.
+  // Another slate than before starts afresh.
   useEffect(() => { latest.current = { build: null, stamps: fileStamps(snapshot.documents) }; setBuild(null); setFailure(null); if (port.current) rebuild(); }, [folder]);
-  // Live: the files it is built from changed, it is built again; the page hears of every change.
+  // Live: the files it is built from changed, it is built again; the slate hears of every change.
   useEffect(() => {
     const stamps = fileStamps(snapshot.documents);
     const before = latest.current.stamps;
@@ -119,23 +119,23 @@ export function PageView({ work, folder, name }: { work: Work; folder: string; n
 
   const trail = <Trail work={work.id} items={[{ label: workNumber(work.id), target: workTarget(work.id) }, { label: name }]} />;
   const problems = build && !build.ok ? build.problems : null;
-  return <section className="page-view" aria-label={name}>
+  return <section className="slate-view" aria-label={name}>
     <VisuallyHidden render={<h1 />}>{name}</VisuallyHidden>
-    <div className="page-view-trail">{trail}</div>
-    <div className="page-view-body">
-      <iframe ref={frame} className="page-frame" title={name} src={frameUrl()} onLoad={started} sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-downloads allow-popups"
+    <div className="slate-view-trail">{trail}</div>
+    <div className="slate-view-body">
+      <iframe ref={frame} className="slate-frame" title={name} src={frameUrl()} onLoad={started} sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-downloads allow-popups"
         hidden={Boolean(problems)} />
-      {!build && !failure && <div className="page-view-state"><Spinner label="Building the page" /></div>}
-      {failure && <div className="page-view-state"><Alert tone="danger" title="This page can’t be built">{failure}</Alert></div>}
-      {problems && <div className="page-view-state"><Problems problems={problems} /></div>}
+      {!build && !failure && <div className="slate-view-state"><Spinner label="Building the slate" /></div>}
+      {failure && <div className="slate-view-state"><Alert tone="danger" title="This slate can’t be built">{failure}</Alert></div>}
+      {problems && <div className="slate-view-state"><Problems problems={problems} /></div>}
     </div>
   </section>;
 }
 
-/** Why a page does not build, file by file, as `coord check` says it. */
-function Problems({ problems }: { problems: PageProblem[] }) {
-  return <Alert tone="danger" title="This page doesn’t build">
-    <ul className="page-problems">{problems.map((problem, index) => <li key={index}>
+/** Why a slate does not build, file by file, as `coord check` says it. */
+function Problems({ problems }: { problems: SlateProblem[] }) {
+  return <Alert tone="danger" title="This slate doesn’t build">
+    <ul className="slate-problems">{problems.map((problem, index) => <li key={index}>
       {problem.file && <code>{problem.file}{problem.line ? ':' + problem.line : ''}</code>} {problem.text}
     </li>)}</ul>
   </Alert>;

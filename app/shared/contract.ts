@@ -7,20 +7,20 @@
 import type {
   AccessSettings, AccessState, DiagramEntry, DiagramIndexEntry, DiagramReference, ErrorCode, HostErrorValue, PairedDevice, PairingGrant, PairingLink, Project,
   ProjectState, ProjectStatistics, ProjectStatus, ProjectSummary, ProjectWork, ProjectWorkState, ReferenceInput, ResolvedReference, SearchKind, SearchResult, SessionActivity, Snapshot,
-  SnapshotValue, SnapshotWork, WorkActivity, WorkCommit, WorkSession, WorkTimeline, PageBuild, PageProblem, ToolOutcome,
+  SnapshotValue, SnapshotWork, WorkActivity, WorkCommit, WorkSession, WorkTimeline, SlateBuild, SlateProblem, ToolOutcome,
 } from '@envsemble/coord/host/contract';
 import type { DocumentContent } from '@envsemble/coord/planning/types';
 
 export type {
   AccessSettings, AccessState, DiagramEntry, DiagramIndexEntry, DiagramReference, DocumentContent, ErrorCode, PairedDevice, PairingGrant, Project,
   ProjectState, ProjectStatistics, ProjectStatus, ProjectSummary, ProjectWork, ProjectWorkState, ReferenceInput, ResolvedReference, SearchKind, SearchResult, SessionActivity, Snapshot,
-  SnapshotValue, SnapshotWork, WorkActivity, WorkCommit, WorkSession, WorkTimeline, PageBuild, PageProblem, ToolOutcome,
+  SnapshotValue, SnapshotWork, WorkActivity, WorkCommit, WorkSession, WorkTimeline, SlateBuild, SlateProblem, ToolOutcome,
 };
 
 export const invokeChannels = [
   'window:info',
   'projects:list', 'projects:create', 'search:query', 'projects:chooseFolder', 'projects:update', 'project:open', 'project:close',
-  'project:snapshot', 'project:work', 'project:document', 'project:diagrams', 'project:diagram', 'project:arrangement', 'project:arrange', 'project:references', 'project:diagramIndex', 'project:page', 'project:readText', 'project:write', 'project:tool',
+  'project:snapshot', 'project:work', 'project:document', 'project:diagrams', 'project:diagram', 'project:arrangement', 'project:arrange', 'project:references', 'project:diagramIndex', 'project:slate', 'project:readText', 'project:write', 'project:tool',
   'project:statistics', 'projects:statistics', 'ui:load', 'ui:save',
   'references:resolve', 'work:sessions', 'work:timeline',
   'shell:reveal', 'shell:openExternal', 'shell:openReference', 'shell:copy',
@@ -261,13 +261,13 @@ export interface CoordBridge {
   references(projectId: string, work: string | null, path: string): Promise<Result<DiagramReference[]>>;
   /** Every diagram of a project, for quick open. */
   diagramIndex(projectId: string): Promise<Result<DiagramIndexEntry[]>>;
-  /** Build a page, by its folder in the planning folder (`<work>/pages/<name>`), for its frame to run. */
-  page(projectId: string, path: string): Promise<Result<PageBuild>>;
-  /** A file of the planning folder as text, whatever its kind, for a page. */
+  /** Build a slate, by its folder in the planning folder (`<work>/slates/<name>`, or `<work>/pages/<name>` from before), for its frame to run. */
+  slate(projectId: string, path: string): Promise<Result<SlateBuild>>;
+  /** A file of the planning folder as text, whatever its kind, for a slate. */
   readText(projectId: string, path: string): Promise<Result<string>>;
-  /** Write a text file in the planning folder, for a page. */
+  /** Write a text file in the planning folder, for a slate. */
   writeFile(projectId: string, path: string, content: string): Promise<Result<null>>;
-  /** Run a Coord tool (work_status, step and the rest) in the project's planning folder, for a page. */
+  /** Run a Coord tool (work_status, step and the rest) in the project's planning folder, for a slate. */
   tool(projectId: string, name: string, input: Record<string, unknown>): Promise<Result<ToolOutcome>>;
   /** A project's statistics for a period (ISO times; `from` null: since its first report, `to` null: until now), by day or week. */
   projectStatistics(projectId: string, from: string | null, to: string | null, unit: 'day' | 'week'): Promise<Result<ProjectStatistics>>;

@@ -89,9 +89,9 @@ When the work settles domain concepts, boundaries or data structure and a diagra
 
 When work in a work item changes a database's schema or a model's structure in a major way (tables or entities added, removed, split or merged, or the relations between them changed, not a column or a field alone), capture it before the change and after it, the second comparing with the first, also when nobody asked for a diagram: the pair is how the user later sees what happened.
 
-## Pages
+## Slates
 
-When the user should see something rather than read it (a visual choice to make, data worth looking at, a before and after), make a page: a small React view in the work item's `pages/`, on Coord's stack (envUI and the diagram viewer), which Coord shows in place. Make one without asking when it clearly helps, link it from the plan as a diagram is linked, and say it is there; most work needs none. A page can save the user's choices for you: act on them, and close each once it is settled. While a page waits on the user, say so in its `page.json` (`attention`), and clear it once nothing does. [Pages](references/pages.md) says how to write one.
+When the user should see something rather than read it (a visual choice to make, data worth looking at, a before and after), make a slate (what the user may call an app, a dashboard or a page): a small React view in the work item's `slates/`, on Coord's stack (envUI and the diagram viewer), which Coord shows in place. Make one without asking when it clearly helps, link it from the plan as a diagram is linked, and say it is there; most work needs none. A slate can save the user's choices for you: act on them, and close each once it is settled. While a slate waits on the user, say so in its `page.json` (`attention`), and clear it once nothing does. [Slates](references/slates.md) says how to write one.
 
 ## Close
 

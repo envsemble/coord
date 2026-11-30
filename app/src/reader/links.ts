@@ -2,8 +2,8 @@ import type { Document, Work } from '../types';
 import { samePath } from '@envsemble/coord/platform/paths';
 
 export { samePath };
-/** Where a link leads: a document, a work item (its plan), a page (its folder), an anchor, or a web address. */
-export type Destination = { file?: Document; work?: Work; page?: string; anchor?: string; external?: string };
+/** Where a link leads: a document, a work item (its plan), a slate (its folder), an anchor, or a web address. */
+export type Destination = { file?: Document; work?: Work; slate?: string; anchor?: string; external?: string };
 function containedReference(href: string, source: string) {
   // Check before URL resolution can clamp excessive parent traversal to the root.
   const rawPath = href.replace(/^[\u0000-\u0020]+|[\u0000-\u0020]+$/g, '').replace(/[\t\r\n]/g, '').replaceAll('\\', '/').split(/[?#]/, 1)[0].replace(/^http:/i, '').replace(/^\/{2,}[^/]*/, '');
@@ -23,12 +23,15 @@ export function resolveLink(href: string, source: string, documents: Document[],
     const relative = decodeURIComponent(target.pathname.slice(1));
     // URL resolution normalizes dot segments; only registered, retained targets are navigable.
     const folder = relative.replace(/\/$/, '');
-    // A work item's page is a folder in its pages/ folder that holds files.
-    const page = /\/pages\/[^/]+$/.test(folder) && work.some(candidate => samePath(candidate.path, folder.replace(/\/pages\/[^/]+$/, ''), caseSensitive, normalizesUnicode))
-      ? documents.find(candidate => candidate.path.startsWith(folder + '/'))?.path.slice(0, folder.length) : undefined;
+    // A work item's slate is a folder in its slates/ folder (or its pages/ folder, from before slates)
+    // that holds files. A link to a page of before opens the slate of its name, which wins over it.
+    const named = /^(.+)\/(slates|pages)\/([^/]+)$/.exec(folder);
+    const holding = (candidate: string) => documents.find(document => document.path.startsWith(candidate + '/'))?.path.slice(0, candidate.length);
+    const slate = named && work.some(candidate => samePath(candidate.path, named[1], caseSensitive, normalizesUnicode))
+      ? (named[2] === 'pages' ? holding(named[1] + '/slates/' + named[3]) : undefined) ?? holding(folder) : undefined;
     return { file: documents.find(candidate => samePath(candidate.path, relative, caseSensitive, normalizesUnicode)),
       work: work.find(candidate => samePath(candidate.path, folder, caseSensitive, normalizesUnicode)),
-      ...page && { page },
+      ...slate && { slate },
       anchor: decodeURIComponent(target.hash.slice(1)) };
   } catch {
     // Hand-written references can contain malformed URLs or percent encodings. Keep their surrounding prose readable.

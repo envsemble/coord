@@ -34,23 +34,26 @@ export function devSessionNote(home: string) {
 
 /**
  * Whether a dev variant's hook runs for this event, and what it prints first. A prompt that starts
- * a dev session marks it: the synchronous prompt hook (PageChoices) then tells the agent so, in place
+ * a dev session marks it: the synchronous prompt hook (SlateChoices) then tells the agent so, in place
  * of its own work for that one prompt, and the state hook (UserPromptSubmit) records it as usual.
  * The two run at once for the same prompt, so either may mark it first. A marked session's hooks
  * run as the release's do; any other session's do nothing.
  */
+/** The synchronous prompt hook's event: SlateChoices, and PageChoices, its name in plugins from before slates. */
+export const choicesEvents: ReadonlySet<string> = new Set(['SlateChoices', 'PageChoices']);
+
 export function devGate(event: string | undefined, text: string, home: string): { run: boolean; output: string | null } {
   let input: { session_id?: unknown; prompt?: unknown };
   try { input = JSON.parse(text || '{}'); } catch { return { run: false, output: null }; }
   const session = input.session_id;
   if (typeof session !== 'string' || !sessionName.test(session)) return { run: false, output: null };
   const marker = path.join(home, 'agent', 'dev-sessions', session);
-  const starts = (event === 'PageChoices' || event === 'UserPromptSubmit') && typeof input.prompt === 'string' && devSessionPrompt.test(input.prompt);
+  const starts = (choicesEvents.has(event ?? '') || event === 'UserPromptSubmit') && typeof input.prompt === 'string' && devSessionPrompt.test(input.prompt);
   if (!starts) return { run: existsSync(marker), output: null };
   try {
     mkdirSync(path.dirname(marker), { recursive: true });
     writeFileSync(marker, new Date().toISOString());
   } catch { return { run: false, output: null }; }
-  if (event === 'PageChoices') return { run: false, output: JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: devSessionNote(home) } }) };
+  if (choicesEvents.has(event ?? '')) return { run: false, output: JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: devSessionNote(home) } }) };
   return { run: true, output: null };
 }

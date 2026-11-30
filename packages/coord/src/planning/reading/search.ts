@@ -27,7 +27,7 @@ import { headingText, parseable, scanLines } from './markdownScan.ts';
 import { normalTag, tagsOf } from '../work/tags.ts';
 import { parseWorkId } from '../work/ids.ts';
 
-export type SearchKind = 'plan' | 'step' | 'document' | 'heading' | 'diagram' | 'page' | 'element' | 'term' | 'project';
+export type SearchKind = 'plan' | 'step' | 'document' | 'heading' | 'diagram' | 'slate' | 'element' | 'term' | 'project';
 /**
  * What a search found in a planning folder: its kind and title, a snippet around the match (null when
  * a title matched), and where it opens: the work item, the file (POSIX-relative), a heading's anchor
@@ -45,9 +45,9 @@ export const searchFileLimit = 2 * 1024 * 1024;
 const trusted = 60_000;
 /** Folders never read wherever they are, besides hidden ones; a work item's `evidence` is left out too, as the home's watch leaves it. */
 const skippedFolders = new Set(['node_modules', '__pycache__']);
-const kindOrder: Record<SearchKind, number> = { plan: 0, project: 0, step: 1, document: 2, heading: 3, diagram: 4, page: 4, element: 5, term: 6 };
-/** A work item's page, found by its name: the entry of a folder in its `pages/` folder. */
-const pageEntry = /^(.+\/pages\/[^/]+)\/page\.(?:tsx|jsx|ts|js)$/;
+const kindOrder: Record<SearchKind, number> = { plan: 0, project: 0, step: 1, document: 2, heading: 3, diagram: 4, slate: 4, element: 5, term: 6 };
+/** A work item's slate, found by its name: the entry of a folder in its `slates/` folder (or its `pages/` folder from before slates). */
+const slateEntry = /^((.+)\/(slates|pages)\/([^/]+))\/(?:slate|page)\.(?:tsx|jsx|ts|js)$/;
 
 const foldedCharacters = new Map<string, string>();
 /**
@@ -252,8 +252,8 @@ export function readMarkdown(relative: string, source: string, metadata: Record<
 
 function parseFile(relative: string, source: string): Parsed {
   const text = source.replace(/^\uFEFF/, '');
-  // A page is found by its folder's name, not its code.
-  if (pageEntry.test(relative)) return {};
+  // A slate is found by its folder's name, not its code.
+  if (slateEntry.test(relative)) return {};
   if (/\.puml$/i.test(relative)) {
     const fallback = path.posix.basename(relative).replace(/\.[^.]*$/, '');
     try {
@@ -278,7 +278,7 @@ async function listFiles(root: string, relative = ''): Promise<{ relative: strin
       if (!skippedFolders.has(entry.name) && !evidence) result.push(...await listFiles(root, child));
       return;
     }
-    if (!entry.isFile() || !(/\.(md|puml)$/i.test(entry.name) || child === 'planning.json' || pageEntry.test(child))) return;
+    if (!entry.isFile() || !(/\.(md|puml)$/i.test(entry.name) || child === 'planning.json' || slateEntry.test(child))) return;
     const info = await stat(path.join(root, child)).catch(() => null);
     if (info) result.push({ relative: child, size: info.size, mtime: info.mtimeMs });
   }));
@@ -408,16 +408,21 @@ function gather(files: Map<string, FileRecord>, registry: { work_items?: unknown
       if (name) entries.push({ ...base, kind: 'step', title: name, names: [fold(name)], work: item.id, path: item.plan ?? item.path + '/ledger.md', changed: ledger!.mtime });
     }
   }
+  // Each slate once, by its folder; a page of before is left out where a slate has its name.
+  const slates = new Set([...files.keys()].map(relative => slateEntry.exec(relative)).filter(match => match?.[3] === 'slates').map(match => match![2] + '/' + match![4]));
+  const slatesFound = new Set<string>();
   for (const [relative, file] of files) {
     if (relative === 'planning.json') continue;
     const workId = owner(relative);
     const at = { work: workId, path: relative, changed: file.mtime };
     const { diagram, title, headings, terms } = file.parsed;
     const name = path.posix.basename(relative);
-    const page = pageEntry.exec(relative);
-    if (page) {
-      const folder = page[1], shown = path.posix.basename(folder);
-      entries.push({ ...base, ...at, path: folder, kind: 'page', title: shown, names: [...new Set([fold(shown), fold(shown.replace(/[-_]+/g, ' '))])] });
+    const slate = slateEntry.exec(relative);
+    if (slate) {
+      const folder = slate[1], shown = slate[4];
+      if (slatesFound.has(folder) || (slate[3] === 'pages' && slates.has(slate[2] + '/' + shown))) continue;
+      slatesFound.add(folder);
+      entries.push({ ...base, ...at, path: folder, kind: 'slate', title: shown, names: [...new Set([fold(shown), fold(shown.replace(/[-_]+/g, ' '))])] });
       continue;
     }
     if (/\.puml$/i.test(relative)) {
