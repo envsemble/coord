@@ -226,13 +226,14 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
 /* A crop never starts mid-line: its top fades in from the page. */
 .view-shot { position: relative; }
 .view-shot::before { content: ''; position: absolute; z-index: calc(var(--env-z-base) + 1); inset: 0 0 auto; block-size: 16%; background: linear-gradient(var(--env-color-bg-page), transparent); pointer-events: none; }
+.view-diagram .view-shot::after { content: ''; position: absolute; z-index: calc(var(--env-z-base) + 1); inset: auto 0 0; block-size: 12%; background: linear-gradient(transparent, var(--env-color-bg-page)); pointer-events: none; }
 /* The diagram's new classes and the list of changes beside them; the statistics' four figures, whole. */
 .view-diagram .view-shot { aspect-ratio: 2.5 / 1; }
 .view-diagram .env-graphic-image { object-position: 0 40%; transform: scale(1.6); transform-origin: 100% 34%; }
 /* The figures alone: the phone-width capture's panel of four, its edges inside the frame. */
 .view-statistics .view-shot { aspect-ratio: 1.85 / 1; }
 .view-statistics .env-graphic-image { object-position: 0 57%; }
-@media (width < 40rem) { .view-diagram .env-graphic-image { object-position: 0 78%; transform: none; } .view-diagram .view-shot { aspect-ratio: 16 / 10; } }
+@media (width < 40rem) { .view-diagram .env-graphic-image { object-position: 0 81%; transform: none; } .view-diagram .view-shot { aspect-ratio: 16 / 10; } }
 
 /* The closing block under the channel's sky too, so the page ends as it opens. */
 .closing { position: relative; isolation: isolate; }
@@ -389,6 +390,8 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
   .features, .steps, .closing { margin-block-start: var(--env-space-8); }
   .steps-list { grid-template-columns: 1fr; gap: var(--env-space-5); }
   .views { grid-template-columns: 1fr; }
+  .view-statistics .view-shot { aspect-ratio: 2.12 / 1; }
+  .view-statistics .env-graphic-image { object-position: 0 55.5%; }
   .step + .step::before { display: none; }
   .story { flex-direction: column; }
   .note { column-gap: var(--env-space-5); row-gap: var(--env-space-1); }
