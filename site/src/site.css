@@ -64,7 +64,7 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
 /* The heading is the loudest thing on the page. */
 .intro-heading {
   margin: 0;
-  font-size: clamp(2rem, 1.25rem + 3vw, 3rem);
+  font-size: clamp(2rem, 1.25rem + 2.6vw, 2.75rem);
   font-weight: var(--env-font-weight-semibold);
   line-height: 1.12;
   letter-spacing: -0.025em;
@@ -118,9 +118,8 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
 
 /* What Coord does: the features as tabs, the shown one's line, and its screenshot under the channel's sky. */
 .features { inline-size: 100%; margin-block-start: var(--env-space-6); }
-.story { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--env-space-3) var(--env-space-6); }
+.story { display: flex; align-items: center; justify-content: center; gap: var(--env-space-2); }
 .story-stages { display: flex; align-items: stretch; gap: var(--env-space-1); padding: var(--env-space-1); border-radius: var(--env-radius-xl); background: var(--env-color-bg-muted); }
-.story-views { display: flex; align-items: center; gap: var(--env-space-1); }
 .stage-arrow { align-self: center; color: var(--env-color-fg-muted); }
 /* A stage: its badge as the app shows it, made larger, and in a word what it means. */
 .stage-tab {
@@ -143,18 +142,7 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
 .stage-tab .env-badge { font-size: var(--env-font-size-body); padding-block: var(--env-space-1); }
 .stage-tab[aria-selected='true'] { background: var(--env-color-bg-raised); color: var(--env-color-fg-default); box-shadow: var(--env-popup-shadow); cursor: default; }
 .stage-gloss { font-size: var(--env-font-size-body-sm); white-space: nowrap; }
-.view-tab {
-  padding: var(--env-space-2) var(--env-space-3);
-  border: 0;
-  border-radius: var(--env-radius-full);
-  background: transparent;
-  color: var(--env-color-fg-muted);
-  font: var(--env-font-weight-medium) var(--env-font-size-body) / 1.2 var(--env-font-family);
-  cursor: pointer;
-}
-.view-tab:hover { color: var(--env-color-fg-default); }
-.view-tab[aria-selected='true'] { background: var(--env-color-bg-raised); color: var(--env-color-fg-default); box-shadow: var(--env-popup-shadow); cursor: default; }
-.stage-tab:focus-visible, .view-tab:focus-visible { outline: 2px solid var(--env-color-border-focus); outline-offset: 2px; }
+.stage-tab:focus-visible { outline: 2px solid var(--env-color-border-focus); outline-offset: 2px; }
 /* The shown tab fills with its time, from its start. */
 .feature-fill {
   position: absolute;
@@ -213,6 +201,7 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
   filter: blur(28px);
 }
 .feature-shot {
+  contain: size;
   position: relative;
   display: grid;
   overflow: clip;
@@ -222,8 +211,32 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
   box-shadow: var(--env-popup-shadow);
 }
 .feature-shot > .env-graphic { grid-area: 1 / 1; opacity: 0; transition: opacity 600ms ease; }
+.feature-shot::after { content: ''; grid-area: 1 / 1; align-self: end; block-size: 18%; background: linear-gradient(transparent, var(--env-color-bg-page)); pointer-events: none; }
 .feature-shot > .env-graphic[data-shown] { opacity: 1; }
 .feature-shot .env-graphic-image { object-position: top; }
+
+/* Two more views of the app: cards side by side, each with its screenshot cropped to what it says. */
+.views { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: var(--env-space-4); inline-size: 100%; margin-block-start: var(--env-space-8); }
+.view-title { display: inline-flex; align-items: center; gap: var(--env-space-2); --env-icon-size: 1.25rem; }
+.view-text { margin: 0 0 var(--env-space-4); }
+.view-shot { display: grid; overflow: clip; aspect-ratio: 16 / 9; border-radius: var(--env-radius-lg); box-shadow: var(--env-popup-shadow); contain: size; }
+/* Each card zooms into what it says: the diagram's list of changes, the statistics' figures and chart. */
+.view-shot .env-graphic-image { transform: scale(1.75); }
+.view-diagram .env-graphic-image { transform-origin: 96% 22%; }
+.view-statistics .env-graphic-image { transform-origin: 0 12%; }
+
+/* The closing block under the channel's sky too, so the page ends as it opens. */
+.closing { position: relative; isolation: isolate; }
+.closing-sky {
+  position: absolute;
+  z-index: calc(var(--env-z-base) - 1);
+  inset: -6rem -20% -4rem;
+  pointer-events: none;
+  background: radial-gradient(ellipse 40% 50% at 50% 55%, var(--sky-haze), transparent);
+  filter: blur(36px);
+  opacity: 0.7;
+}
+@media (forced-colors: active) { .closing-sky { display: none; } }
 
 /* How it works: three steps in cards. */
 .steps { inline-size: 100%; margin-block-start: var(--env-space-9); }
