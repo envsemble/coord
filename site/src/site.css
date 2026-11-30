@@ -211,5 +211,19 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
   .download { inline-size: 100%; }
   .screenshots { margin-block-start: var(--env-space-7); }
   .screenshot { aspect-ratio: 4 / 5; }
+  /* A row of slides to swipe through, each snapping into place, the next one peeking in. */
+  .screenshot-slider {
+    display: flex;
+    gap: var(--env-space-3);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    margin-inline: calc(-1 * var(--site-gutter));
+    padding-inline: var(--site-gutter);
+    scroll-padding-inline: var(--site-gutter);
+  }
+  .screenshot-slider::-webkit-scrollbar { display: none; }
+  .screenshot-slide { flex: 0 0 86%; scroll-snap-align: start; }
   .screenshot-captions > p { font-size: 1.0625rem; line-height: 1.7; }
 }

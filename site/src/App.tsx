@@ -3,7 +3,7 @@
 // Windows and one for Linux under a Stable or Nightly switch (the newest build of each, read from GitHub
 // Releases in the visitor's browser by releases.ts), and what Coord does, one feature at a time under
 // its screenshot.
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { Badge, Button, Graphic, Icon, IconButton, Link, Row, SegmentedControl, Text } from '@envsemble/envui';
 import { IconAccountTree } from '@envsemble/envui/icons/AccountTree';
 import { IconEditNote } from '@envsemble/envui/icons/EditNote';
@@ -201,23 +201,53 @@ const screenshotTime = 6000;
  * they start paused. All stay in the page, stacked, so a change is a fade, not a load, and the
  * captions keep the tallest one's height.
  */
+/** Whether a media query matches now, following it as it changes. */
+function useMedia(query: string) {
+  const subscribe = useCallback((change: () => void) => {
+    const media = matchMedia(query);
+    media.addEventListener('change', change);
+    return () => media.removeEventListener('change', change);
+  }, [query]);
+  return useSyncExternalStore(subscribe, () => matchMedia(query).matches);
+}
+
 function Screenshots({ channel }: { channel: Channel }) {
   const [shown, setShown] = useState(0);
   const [playing, setPlaying] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
+  // On a phone the features are a row of slides to swipe through, the captions and controls under it.
+  const phone = useMedia('(width < 40rem)');
+  const slider = useRef<HTMLDivElement>(null);
+  const settle = useRef(0);
   useEffect(() => {
     if (!playing) return;
     const timer = setTimeout(() => setShown(index => (index + 1) % screenshots.length), screenshotTime);
     return () => clearTimeout(timer);
   }, [shown, playing]);
+  // The slider follows the shown feature (the tour, a bar), and the shown feature follows a swipe.
+  const step = (row: HTMLDivElement) => ((row.children[1] as HTMLElement).offsetLeft - (row.children[0] as HTMLElement).offsetLeft) || 1;
+  // The last slide can't scroll to the start, so the slider's end shows it.
+  const slideAt = (row: HTMLDivElement) => row.scrollLeft >= row.scrollWidth - row.clientWidth - 1 ? screenshots.length - 1 : Math.round(row.scrollLeft / step(row));
+  useEffect(() => {
+    const row = slider.current;
+    if (!phone || !row || slideAt(row) === shown) return;
+    row.scrollTo({ left: shown * step(row), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }, [shown, phone]);
+  const swiped = () => {
+    clearTimeout(settle.current);
+    settle.current = window.setTimeout(() => { if (slider.current) setShown(slideAt(slider.current)); }, 120);
+  };
+  const slides = (item: typeof screenshots[number], index: number) => channels.map(({ value }) => {
+    const visible = (phone || index === shown) && value === channel;
+    return <Graphic key={value + '-' + item.key} src={shotOf(item.key, value)} alt={item.alt} size="fill" fit="cover"
+      style={{ '--focus': item.focus } as CSSProperties} data-shown={visible ? '' : undefined} aria-hidden={visible && (phone ? index === shown : true) ? undefined : true} />;
+  });
   return <section className="screenshots" aria-label="What Coord does" aria-roledescription="carousel">
-    <div className="screenshot">
+    {phone ? <div className="screenshot-slider" ref={slider} onScroll={swiped} onPointerDown={() => setPlaying(false)} onTouchStart={() => setPlaying(false)}>
+      {screenshots.map((item, index) => <div key={item.key} className="screenshot screenshot-slide">{slides(item, index)}</div>)}
+    </div> : <div className="screenshot">
       {/* Both channels' screenshots stay in the page too, so switching Stable and Nightly fades as well. */}
-      {channels.flatMap(({ value }) => screenshots.map((item, index) => {
-        const visible = index === shown && value === channel;
-        return <Graphic key={value + '-' + item.key} src={shotOf(item.key, value)} alt={item.alt} size="fill" fit="cover"
-          style={{ '--focus': item.focus } as CSSProperties} data-shown={visible ? '' : undefined} aria-hidden={visible ? undefined : true} />;
-      }))}
-    </div>
+      {screenshots.flatMap((item, index) => slides(item, index))}
+    </div>}
     <div className="screenshot-captions" aria-live={playing ? 'off' : 'polite'}>
       {screenshots.map((item, index) => <Text key={item.key} render={<p />} data-shown={index === shown ? '' : undefined} aria-hidden={index === shown ? undefined : true}>{item.text}</Text>)}
     </div>
