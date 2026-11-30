@@ -226,5 +226,11 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
   }
   .screenshot-slider::-webkit-scrollbar { display: none; }
   .screenshot-slide { flex: 0 0 86%; scroll-snap-align: start; }
+  /* The bars move with the slider as it scrolls: --open is how far each one's slide is in view. */
+  .screenshot-dot, .screenshot-dot[aria-current] {
+    inline-size: calc(1rem + 1rem * var(--open, 0));
+    opacity: calc(0.45 + 0.55 * var(--open, 0));
+    transition: none;
+  }
   .screenshot-captions > p { font-size: 1.0625rem; line-height: 1.7; }
 }

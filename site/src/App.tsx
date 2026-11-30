@@ -3,7 +3,7 @@
 // Windows and one for Linux under a Stable or Nightly switch (the newest build of each, read from GitHub
 // Releases in the visitor's browser by releases.ts), and what Coord does, one feature at a time under
 // its screenshot.
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { Badge, Button, Graphic, Icon, IconButton, Link, Row, SegmentedControl, Text } from '@envsemble/envui';
 import { IconAccountTree } from '@envsemble/envui/icons/AccountTree';
 import { IconEditNote } from '@envsemble/envui/icons/EditNote';
@@ -217,32 +217,54 @@ function Screenshots({ channel }: { channel: Channel }) {
   // On a phone the features are a row of slides to swipe through, the captions and controls under it.
   const phone = useMedia('(width < 40rem)');
   const slider = useRef<HTMLDivElement>(null);
-  const settle = useRef(0);
+  const dots = useRef<HTMLDivElement>(null);
+  // The slide the tour or a bar is scrolling to, while it scrolls there; a swipe follows the finger instead.
+  const target = useRef<number | null>(null);
   useEffect(() => {
     if (!playing) return;
     const timer = setTimeout(() => setShown(index => (index + 1) % screenshots.length), screenshotTime);
     return () => clearTimeout(timer);
   }, [shown, playing]);
-  // The slider follows the shown feature (the tour, a bar), and the shown feature follows a swipe.
-  const step = (row: HTMLDivElement) => ((row.children[1] as HTMLElement).offsetLeft - (row.children[0] as HTMLElement).offsetLeft) || 1;
-  // The last slide can't scroll to the start, so the slider's end shows it.
-  const slideAt = (row: HTMLDivElement) => row.scrollLeft >= row.scrollWidth - row.clientWidth - 1 ? screenshots.length - 1 : Math.round(row.scrollLeft / step(row));
+  // The slider follows the shown feature (the tour, a bar), and the shown feature and the bars follow a swipe
+  // as it moves. Each slide scrolls to its own start, except that the slider's end shows the last one.
+  const stops = (row: HTMLDivElement) => {
+    const step = ((row.children[1] as HTMLElement).offsetLeft - (row.children[0] as HTMLElement).offsetLeft) || 1;
+    return screenshots.map((_, index) => Math.min(index * step, row.scrollWidth - row.clientWidth));
+  };
+  // Where the slider is, in slides: 1.5 is halfway from the second slide to the third.
+  const position = (row: HTMLDivElement) => {
+    const at = stops(row), left = row.scrollLeft;
+    const index = Math.max(0, at.findLastIndex(stop => stop <= left));
+    return index + (index < at.length - 1 ? Math.min(1, (left - at[index]!) / ((at[index + 1]! - at[index]!) || 1)) : 0);
+  };
+  // Each bar widens as its slide comes into view.
+  const paint = (place: number) => [...dots.current?.children ?? []].forEach((dot, index) =>
+    (dot as HTMLElement).style.setProperty('--open', String(Math.max(0, 1 - Math.abs(place - index)))));
   useEffect(() => {
     const row = slider.current;
-    if (!phone || !row || slideAt(row) === shown) return;
-    row.scrollTo({ left: shown * step(row), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    if (!phone || !row || Math.round(position(row)) === shown) return;
+    target.current = shown;
+    row.scrollTo({ left: stops(row)[shown], behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }, [shown, phone]);
-  const swiped = () => {
-    clearTimeout(settle.current);
-    settle.current = window.setTimeout(() => { if (slider.current) setShown(slideAt(slider.current)); }, 120);
+  useLayoutEffect(() => {
+    if (phone && slider.current) paint(position(slider.current));
+  }, [phone]);
+  const scrolled = () => {
+    const row = slider.current;
+    if (!row) return;
+    const place = position(row);
+    paint(place);
+    if (target.current === null) setShown(Math.round(place));
+    else if (Math.abs(place - target.current) < 0.01) target.current = null;
   };
+  const touched = () => { target.current = null; setPlaying(false); };
   const slides = (item: typeof screenshots[number], index: number) => channels.map(({ value }) => {
     const visible = (phone || index === shown) && value === channel;
     return <Graphic key={value + '-' + item.key} src={shotOf(item.key, value)} alt={item.alt} size="fill" fit="cover"
       style={{ '--focus': item.focus } as CSSProperties} data-shown={visible ? '' : undefined} aria-hidden={visible && (phone ? index === shown : true) ? undefined : true} />;
   });
   return <section className="screenshots" aria-label="What Coord does" aria-roledescription="carousel">
-    {phone ? <div className="screenshot-slider" ref={slider} onScroll={swiped} onPointerDown={() => setPlaying(false)} onTouchStart={() => setPlaying(false)}>
+    {phone ? <div className="screenshot-slider" ref={slider} onScroll={scrolled} onPointerDown={touched} onTouchStart={touched}>
       {screenshots.map((item, index) => <div key={item.key} className="screenshot screenshot-slide">{slides(item, index)}</div>)}
     </div> : <div className="screenshot">
       {/* Both channels' screenshots stay in the page too, so switching Stable and Nightly fades as well. */}
@@ -253,7 +275,7 @@ function Screenshots({ channel }: { channel: Channel }) {
     </div>
     {/* One small capsule: a dot for each feature (the shown one a bar that fills with its time) and a pause button. */}
     <div className="screenshot-controls">
-      <div className="screenshot-dots" role="group" aria-label="Show a feature">
+      <div className="screenshot-dots" ref={dots} role="group" aria-label="Show a feature">
         {screenshots.map((item, index) => <button key={item.key} type="button" className="screenshot-dot" aria-label={item.label}
           aria-current={index === shown ? 'true' : undefined} onClick={() => setShown(index)}>
           {index === shown && <span className="screenshot-fill" data-paused={playing ? undefined : ''} />}
