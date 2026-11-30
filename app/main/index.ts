@@ -5,7 +5,7 @@
 // home database (main/appState.ts).
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { app, dialog, Menu, nativeTheme, powerMonitor, protocol, shell } from 'electron';
+import { app, dialog, Menu, nativeTheme, net, powerMonitor, protocol, shell } from 'electron';
 import { coordHome, electronDataDirectory, HomeDatabase, prepareHome } from '@envsemble/coord/planning';
 import icon from '../build/app-1024.png?asset';
 import { Computers } from './computers/computers.ts';
@@ -20,9 +20,11 @@ import { Agents } from './agent/agents.ts';
 import { WindowManager } from './windows/windowManager.ts';
 import updater, { type BaseUpdater } from 'electron-updater';
 import { Updates, type UpdaterEngine } from './updates.ts';
+import { fetchChanges } from './updateChanges.ts';
 import { devActions, isCoordDev } from './dev.ts';
 import type { AboutInfo } from '../shared/contract.ts';
 import { isProjectListing } from '../shared/validate.ts';
+import { linkScheme, parseAppLink } from '@envsemble/coord/planning/links';
 
 // Coord keeps its state in the Coord home (~/.coord, shared with the `coord` command). Electron's
 // own files and Chromium's caches stay in Electron's per-user folder, except for a home chosen with
@@ -71,6 +73,9 @@ function refuseHome(reason: string) {
     app.exit(1);
   });
 }
+
+/** The work a link among the arguments names (the system starts Coord with the link it was asked to open); null without one. */
+const linkIn = (argv: readonly string[]) => argv.map(parseAppLink).find(link => link !== null) ?? null;
 
 /** The end-to-end test build is packaged with "coordEndToEndBuild": true in its package.json. */
 function endToEndBuild() {
@@ -177,6 +182,8 @@ function start(database: HomeDatabase) {
     engine: updaterEngine(),
     setting: { get: () => database.setting('updateChannel'), set: value => database.setSetting('updateChannel', value) },
     onChange: state => manager?.updatesChanged(state),
+    // Through Chromium's network stack, so a system proxy applies as it does to the update itself.
+    changes: (from, to) => fetchChanges(from, to, net.fetch as typeof fetch),
   });
 
   manager = new WindowManager({
@@ -190,10 +197,12 @@ function start(database: HomeDatabase) {
     contents.setWindowOpenHandler(() => ({ action: 'deny' }));
   });
 
-  // Starting Coord again brings it forward.
-  app.on('second-instance', () => {
-    log.info('Second instance');
-    manager.focused()?.focus();
+  // Starting Coord again brings it forward; started by a link that names work (coord://open/<project>/<part>), it opens that work.
+  app.on('second-instance', (_event, argv) => {
+    const link = linkIn(argv);
+    log.info('Second instance', { link: link !== null });
+    if (link) manager.openLink(link);
+    else manager.focused()?.focus();
   });
 
   app.on('window-all-closed', () => app.quit());
@@ -225,6 +234,12 @@ function start(database: HomeDatabase) {
     // After sleep, connections may be dead without either side knowing: try them all again now.
     powerMonitor.on('resume', () => computers.wakeAll());
     manager.restore();
+    // Started by a link that names work: a window opens it once it has its projects.
+    const link = linkIn(process.argv);
+    if (link) manager.openLink(link);
+    // The installed app, on the user's own home, answers such links from now on: a build under test, Coord Dev and a
+    // separate instance (COORD_HOME) leave the system's registration alone.
+    if (app.isPackaged && !process.env.COORD_HOME && !endToEndBuild() && !coordDev) app.setAsDefaultProtocolClient(linkScheme);
     // After the windows open: an update copies the command and the plugin into the home.
     void agents.start().then(() => dev?.start());
     updates.start();

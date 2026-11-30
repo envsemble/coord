@@ -30,10 +30,11 @@ export const invokeChannels = [
   'agents:list', 'agents:checks', 'agents:connect', 'agents:disconnect', 'agents:chooseProgram', 'agents:clearProgram', 'agents:byHand',
   'onboarding:state', 'onboarding:finish',
   'updates:state', 'updates:check', 'updates:download', 'updates:install', 'updates:setChannel',
+  'link:take',
 ] as const;
 export type InvokeChannel = typeof invokeChannels[number];
 
-export const eventChannels = ['project:changed', 'projects:changed', 'menu:command', 'access:changed', 'updates:changed'] as const;
+export const eventChannels = ['project:changed', 'projects:changed', 'menu:command', 'access:changed', 'updates:changed', 'link:open'] as const;
 export type EventChannel = typeof eventChannels[number];
 
 /** Light, dark, or the operating system's choice: kept by main for every window and applied as Electron's native theme. */
@@ -118,6 +119,11 @@ export type Target =
   | { kind: 'file'; path: string; anchor?: string | null };
 /** Something of a project (by its ID): a plan, a diagram or a file. */
 export interface ProjectPlace { projectId: string; target: Target }
+/**
+ * The work a link names (`coord://open/<project>/<part>`, which Coord is registered for with the
+ * system): its project by its planning folder's name, and its work ID as registries write it.
+ */
+export interface LinkedWork { project: string; work: string }
 /** The Settings page's sections: general (the theme), the agents Coord connects on this computer, pairing in both directions, and Coord's updates. */
 export const settingsSections = ['general', 'agents', 'computers', 'updates'] as const;
 export type SettingsSection = typeof settingsSections[number];
@@ -171,22 +177,39 @@ export const updateChannels = ['stable', 'nightly'] as const;
 export type UpdateChannel = typeof updateChannels[number];
 /** Whether a version is a nightly build's (`0.9.1-nightly.20261114.42`): its updates follow the nightly channel, and its title bar says Nightly. */
 export const isNightlyVersion = (version: string) => /-nightly\./.test(version);
+/** The repository whose releases Coord updates from (electron-builder.yml's publish), and a release's page there. */
+export const releaseRepository = 'envsemble/coord';
+export const releasePage = (version: string) => `https://github.com/${releaseRepository}/releases/tag/v${encodeURIComponent(version)}`;
 /**
  * Where the installed app's update stands: off for this run (a development or test build, or a
  * Linux build not run as its AppImage, with why), nothing to do (`checkedAt`: the last check that
  * found nothing, null before one), checking, a newer build on offer, downloading it, downloaded and
- * ready to restart into, or the last step failed (a message fit to show).
+ * ready to restart into (with when its release was published, when the update file says), or the
+ * last step failed (a message fit to show).
  */
 export type UpdateStatus =
   | { kind: 'off'; reason: string }
   | { kind: 'idle'; checkedAt: string | null }
   | { kind: 'checking' }
-  | { kind: 'available'; version: string }
-  | { kind: 'downloading'; version: string; percent: number }
-  | { kind: 'ready'; version: string }
+  | { kind: 'available'; version: string; released?: string }
+  | { kind: 'downloading'; version: string; released?: string; percent: number }
+  | { kind: 'ready'; version: string; released?: string }
   | { kind: 'failed'; message: string };
-/** The running build's version, the channel it follows, and its update. */
-export interface UpdateState { version: string; channel: UpdateChannel; status: UpdateStatus }
+/** One change an update brings: a merged pull request (with its number) or a commit made on the branch itself. */
+export interface UpdateChange { title: string; sha: string; pull: number | null }
+/**
+ * What the update on offer changes since the running build, from GitHub: the branch's own steps,
+ * newest first (a merged pull request is one step), how many commits that is in all, and the
+ * comparison's page; or, when GitHub no longer has the running build's tag (old nightlies are
+ * removed), no steps, no count and the update's release page.
+ */
+/** `partial` when GitHub's list, or the steps kept of it, stop short of the whole comparison. */
+export interface UpdateChanges { version: string; changes: UpdateChange[]; commits: number | null; url: string; partial?: boolean }
+/**
+ * The running build's version, the channel it follows, its update, and that update's changes once
+ * GitHub answers (`changesLoading` while it is asked).
+ */
+export interface UpdateState { version: string; channel: UpdateChannel; status: UpdateStatus; changes: UpdateChanges | null; changesLoading: boolean }
 
 /** What the menu's About Coord shows. */
 export interface AboutInfo {
@@ -317,6 +340,10 @@ export interface CoordBridge {
   onChanged(listener: (change: ProjectChange) => void): () => void;
   onProjectsChanged(listener: (change: ProjectsChange) => void): () => void;
   onMenu(listener: (command: MenuCommand) => void): () => void;
+  /** The work a link named for this window, once: null when none waits. */
+  takeLink(): Promise<Result<LinkedWork | null>>;
+  /** A link named work for this window: take it. */
+  onLink(listener: () => void): () => void;
   onAccessChanged(listener: (change: AccessChange) => void): () => void;
   onUpdatesChanged(listener: (state: UpdateState) => void): () => void;
 }
