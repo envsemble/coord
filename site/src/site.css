@@ -236,7 +236,8 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
     scroll-padding-inline: var(--site-gutter);
   }
   .screenshot-slider::-webkit-scrollbar { display: none; }
-  .screenshot-slide { flex: 0 0 86%; scroll-snap-align: start; }
+  /* One slide a swipe, however hard: a fling stops at the next slide rather than sailing past it. */
+  .screenshot-slide { flex: 0 0 86%; scroll-snap-align: start; scroll-snap-stop: always; }
   /* The bars move with the slider as it scrolls: --open is how far each one's slide is in view. */
   .screenshot-dot, .screenshot-dot[aria-current] { opacity: calc(0.45 + 0.55 * var(--open, 0)); transition: none; }
   .screenshot-bar, .screenshot-dot[aria-current] .screenshot-bar { inline-size: calc(1rem + 1rem * var(--open, 0)); transition: none; }

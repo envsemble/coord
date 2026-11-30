@@ -262,7 +262,8 @@ function Screenshots({ channel }: { channel: Channel }) {
     else if (Math.abs(place - target.current) < 0.01) target.current = null;
   };
   // Only a sideways swipe takes over from the tour; a touch, or scrolling the page past it, leaves it playing.
-  const touch = useRef<{ x: number; y: number } | null>(null);
+  // A touch: where it started, the slide it started on, how far it moved sideways, and whether it is a swipe.
+  const touch = useRef<{ x: number; y: number; from: number; moved: number; swipe: boolean } | null>(null);
   const swiping = () => { target.current = null; setPlaying(false); };
   const slides = (item: typeof screenshots[number], index: number) => channels.map(({ value }) => {
     const visible = (phone || index === shown) && value === channel;
@@ -271,12 +272,26 @@ function Screenshots({ channel }: { channel: Channel }) {
   });
   return <section className="screenshots" aria-label="What Coord does" aria-roledescription="carousel">
     {phone ? <div className="screenshot-slider" ref={slider} onScroll={scrolled}
-      onTouchStart={event => { touch.current = { x: event.touches[0]!.clientX, y: event.touches[0]!.clientY }; }}
+      onTouchStart={event => {
+        const row = slider.current!;
+        touch.current = { x: event.touches[0]!.clientX, y: event.touches[0]!.clientY, from: Math.round(position(row)), moved: 0, swipe: false };
+      }}
       onTouchMove={event => {
         const start = touch.current, now = event.touches[0]!;
         if (!start) return;
-        const x = Math.abs(now.clientX - start.x), y = Math.abs(now.clientY - start.y);
-        if (x > 8 && x > y) { touch.current = null; swiping(); } else if (y > 8) touch.current = null;
+        start.moved = now.clientX - start.x;
+        const x = Math.abs(start.moved), y = Math.abs(now.clientY - start.y);
+        if (!start.swipe && x > 8 && x > y) { start.swipe = true; swiping(); } else if (!start.swipe && y > 8) touch.current = null;
+      }}
+      // A swipe moves one slide, however hard it is: a fling lands on the next slide, not the last.
+      onTouchEnd={() => {
+        const start = touch.current, row = slider.current;
+        touch.current = null;
+        if (!start?.swipe || !row || Math.abs(start.moved) < 24) return;
+        const next = Math.min(screenshots.length - 1, Math.max(0, start.from + (start.moved < 0 ? 1 : -1)));
+        target.current = next;
+        setShown(next);
+        row.scrollTo({ left: stops(row)[next], behavior: 'smooth' });
       }}
       onWheel={event => { if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) swiping(); }}>
       {screenshots.map((item, index) => <div key={item.key} className="screenshot screenshot-slide">{slides(item, index)}</div>)}
