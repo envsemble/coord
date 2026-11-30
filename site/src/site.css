@@ -10,6 +10,8 @@
 body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(--env-color-bg-recessed) 35%); }
 
 .site {
+  /* The skies spread past the column; the page never scrolls sideways for them. */
+  overflow-x: clip;
   display: flex;
   flex-direction: column;
   min-block-size: 100svh;
@@ -46,6 +48,8 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
 .linked a { margin-inline-start: var(--env-space-1); white-space: nowrap; }
 
 .home {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -81,7 +85,7 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
 .agent-claude .agent-mark { color: light-dark(#d97757, #e3896a); }
 
 /* The downloads: the two buttons, and under them the channel switch with the line of facts. */
-.get { display: flex; flex-direction: column; align-items: center; gap: var(--env-space-4); margin-block-start: var(--env-space-7); }
+.get { display: flex; flex-direction: column; align-items: center; gap: var(--env-space-4); margin-block-start: var(--env-space-6); }
 /* A visitor without a desktop Coord runs on (a phone, a Mac) is told so first, with the link to copy. */
 .elsewhere { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--env-space-2) var(--env-space-3); text-align: center; }
 .downloads { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--env-space-3); }
@@ -101,7 +105,7 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
 .nowrap { white-space: nowrap; }
 
 /* What Coord does: the features as tabs, the shown one's line, and its screenshot under the channel's sky. */
-.features { inline-size: 100%; margin-block-start: var(--env-space-9); }
+.features { inline-size: 100%; margin-block-start: var(--env-space-8); }
 .feature-bar { display: flex; align-items: center; justify-content: center; gap: var(--env-space-2); }
 .feature-tabs {
   display: flex;
@@ -145,7 +149,7 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
 .feature-fill[data-paused] { animation: none; transform: scaleX(0); }
 @keyframes feature-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
-.feature-captions { display: grid; align-items: center; margin-block-start: var(--env-space-5); text-align: center; }
+.feature-captions { display: grid; align-items: center; margin-block-start: var(--env-space-4); text-align: center; }
 .feature-captions > p {
   grid-area: 1 / 1;
   margin: 0;
@@ -177,7 +181,7 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
 }
 /* stylelint-enable color-no-hex, declaration-property-value-disallowed-list */
 .home { transition: --sky-1 700ms ease, --sky-2 700ms ease, --sky-haze 700ms ease; }
-.feature-stage { position: relative; margin-block-start: var(--env-space-6); }
+.feature-stage { position: relative; margin-block-start: var(--env-space-5); }
 .feature-sky {
   position: absolute;
   inset: -3% -8% 10%;
@@ -199,8 +203,7 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
 }
 .feature-shot > .env-graphic { grid-area: 1 / 1; opacity: 0; transition: opacity 600ms ease; }
 .feature-shot > .env-graphic[data-shown] { opacity: 1; }
-/* A phone's cropped frame keeps the screenshot's part that says the feature (App.tsx). */
-.feature-shot .env-graphic-image { object-position: var(--focus, 0%) top; }
+.feature-shot .env-graphic-image { object-position: top; }
 
 /* How it works: three steps in cards. */
 .steps { inline-size: 100%; margin-block-start: var(--env-space-9); }
@@ -232,6 +235,61 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
   .feature-shot > .env-graphic, .feature-captions > p { transition: none; }
 }
 @media (forced-colors: active) { .feature-sky { display: none; } }
+
+/* A soft sky at the top of the page, behind the heading, in the chosen channel's colours. */
+.home-sky {
+  position: absolute;
+  z-index: calc(var(--env-z-base) - 1);
+  inset: calc(-1 * var(--env-space-9)) -30% auto;
+  block-size: 34rem;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 30% 46% at 30% 30%, var(--sky-haze), transparent),
+    radial-gradient(ellipse 34% 50% at 70% 26%, var(--sky-2), transparent);
+  filter: blur(36px);
+  opacity: 0.55;
+}
+@media (forced-colors: active) { .home-sky { display: none; } }
+
+/* A plan's life, as its badges say it, lit one after another (App.tsx). */
+.lifecycle {
+  inline-size: fit-content;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--env-space-2);
+  margin: var(--env-space-5) 0 0;
+  padding: var(--env-space-2) var(--env-space-3);
+  border-radius: var(--env-radius-full);
+  background: color-mix(in oklab, var(--env-color-bg-raised) 70%, transparent);
+  box-shadow: var(--env-popup-shadow);
+}
+.lifecycle-stage { display: inline-flex; opacity: 0.3; transition: opacity 400ms ease; }
+.lifecycle-stage[data-lit] { opacity: 1; }
+.lifecycle-steps { align-items: center; gap: var(--env-space-2); }
+.lifecycle-steps .env-progress { inline-size: 5.5rem; }
+.lifecycle-arrow { color: var(--env-color-fg-muted); }
+@media (prefers-reduced-motion: reduce) { .lifecycle-stage { transition: none; } }
+
+/* The header's download, once the page's own are out of view: a small capsule at the top. */
+.floating-get {
+  position: fixed;
+  z-index: var(--env-z-sticky);
+  inset-block-start: var(--env-space-3);
+  inset-inline-end: var(--env-space-5);
+  padding: var(--env-space-1);
+  border-radius: calc(var(--env-radius-control) + var(--env-space-1));
+  background: var(--env-color-bg-raised);
+  box-shadow: var(--env-popup-shadow);
+  opacity: 0;
+  transform: translateY(-0.5rem);
+  pointer-events: none;
+  transition: opacity 200ms ease, transform 200ms ease;
+}
+.floating-get[data-shown] { opacity: 1; transform: none; pointer-events: auto; }
+.floating-get .download { min-inline-size: 0; padding-block: 0; }
+@media (prefers-reduced-motion: reduce) { .floating-get { transition: none; } }
 
 /* The footer, as envUI's site has it, on the page's own fill: Coord by envsemble, and the site's other pages. */
 .site-footer-inner { padding-block: var(--env-space-6) var(--env-space-7); }
@@ -271,6 +329,7 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
   .features, .steps, .closing { margin-block-start: var(--env-space-8); }
   .feature-tab { padding-inline: var(--env-space-3); }
   .feature-tab > svg { display: none; }
-  .feature-shot { aspect-ratio: 4 / 5; border-radius: var(--env-radius-lg); }
+  .feature-shot { aspect-ratio: 1304 / 1452; border-radius: var(--env-radius-lg); }
+  .lifecycle { border-radius: var(--env-radius-xl); }
   .feature-captions > p { font-size: 1.0625rem; line-height: 1.7; }
 }
