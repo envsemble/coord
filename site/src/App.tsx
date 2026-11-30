@@ -76,8 +76,9 @@ function useLinkedWork(open: boolean): Linked {
   useEffect(() => {
     // /open is the home page under another address: search engines keep to the home page itself.
     if (open && !document.querySelector('meta[name="robots"]')) document.head.append(Object.assign(document.createElement('meta'), { name: 'robots', content: 'noindex' }));
-    // The tab names the work when the page shows its whole name (a project that is not one plain word is not repeated).
-    document.title = work && !work.name.startsWith('#') ? work.name + ' · Coord' : siteTitle;
+    // The tab names the work when the page shows its whole name (a project that is not one plain word is
+    // not repeated). Only at /open: the privacy and terms pages title themselves.
+    if (open) document.title = work && !work.name.startsWith('#') ? work.name + ' · Coord' : siteTitle;
     if (!work?.here || asked === work.link) return;
     asked = work.link;
     location.href = work.link;
