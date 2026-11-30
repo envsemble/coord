@@ -74,7 +74,7 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
   text-wrap: pretty;
 }
 
-/* An agent by name with its maker's mark, in the lead. */
+/* An agent, and Coord, by name with its maker's mark, in the lead. */
 .agent { display: inline-flex; align-items: baseline; gap: 0.2em; white-space: nowrap; }
 .agent-mark { position: relative; top: 0.05em; flex: none; inline-size: 0.82em; block-size: 0.82em; align-self: baseline; }
 /* stylelint-disable-next-line color-no-hex -- Anthropic's own colour, as the app's model marks have it */

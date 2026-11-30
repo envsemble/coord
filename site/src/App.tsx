@@ -13,6 +13,7 @@ import { IconPlayArrow } from '@envsemble/envui/icons/PlayArrow';
 import { IconTaskAlt } from '@envsemble/envui/icons/TaskAlt';
 import logo from '../../assets/coord-horizontal-on-dark.svg';
 import envsembleLogo from '../../assets/envsemble-horizontal-on-dark.svg';
+import mark from '../public/favicon.svg';
 // Each feature's screenshot in each channel's title bar, in the dark theme: screenshots/hub-nightly-dark.webp.
 const shots = import.meta.glob<string>('./screenshots/*.webp', { eager: true, import: 'default' });
 const shotOf = (feature: string, channel: Channel) => shots[`./screenshots/${feature}-${channel}-dark.webp`]!;
@@ -147,7 +148,7 @@ function Home({ linked }: { linked: Linked }) {
         Hand off the work, <br />not the decisions.
       </Text>
       <Text render={<p />} emphasis="muted" className="intro-lead">
-        Agree on the plan with <Agent name="Claude" path={claudePath} kind="claude" /> or <Agent name="Codex" path={codexPath} kind="codex" />, let them build it, and Coord tells you when it's your turn, across every project.
+        Plan with <Agent name="Claude" path={claudePath} kind="claude" /> or <Agent name="Codex" path={codexPath} kind="codex" />. They build. <br /><span className="agent agent-coord"><Graphic src={mark} alt="" size="text" aspect={1} className="agent-mark" />Coord</span> tells you when it's your turn.
       </Text>
     </div>
     <SegmentedControl className="channels" aria-label="Release channel" items={channels} value={channel} onValueChange={value => setChannel(value as Channel)} />
