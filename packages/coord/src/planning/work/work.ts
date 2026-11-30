@@ -377,14 +377,21 @@ function checkedProjects(root: string, values: unknown): string[] {
 /** The longest plan summary: a few sentences, on one header line. */
 export const summaryLimit = 1000;
 
-/** The steps every work item starts with, designing it until the user accepts the plan; agents rename them to fit the work. */
+/**
+ * The planning stage: the steps of work whose design is being decided (usually with coord grill),
+ * until the user accepts the plan; agents rename them to fit the work. Work created without one has
+ * no design to accept and starts on its own steps.
+ */
 const planningSteps = ['Understand the request', 'Settle the design', 'Write the plan', 'Accepted'];
 
-/** A new work item's ledger: only its header, with its planning steps (by default the usual ones, the first under way). */
-export function planningLedger(workId: string, today: string, steps = planningSteps.map((step, index) => ({ title: step, status: index ? 'todo' : 'doing' }))) {
+/** The design status of work with no planning stage: there is no design to accept. */
+export const noDesign = 'none';
+
+/** A new work item's ledger: only its header, with its steps (by default the planning stage, the first under way). */
+export function planningLedger(workId: string, today: string, steps: LedgerStep[] = planningSteps.map((step, index) => ({ title: step, status: index ? 'todo' : 'doing', phase: 'planning' }))) {
   return [
     '---', 'schema_version: 2', 'kind: ledger', 'work_id: ' + workId, `updated: "${today}"`, 'blocked: null', steps.length ? 'steps:' : 'steps: []',
-    ...steps.flatMap(step => ['  - title: ' + JSON.stringify(step.title), '    status: ' + step.status, '    phase: planning']),
+    ...steps.flatMap(step => ['  - title: ' + JSON.stringify(step.title), '    status: ' + step.status, ...step.phase ? ['    phase: ' + step.phase] : []]),
     '---', '',
   ].join('\n');
 }
@@ -398,15 +405,26 @@ const implementationStep = (step: LedgerStep) => !step.phase;
 
 /**
  * Create and register a work item: the next unused number across active, archived and registered
- * work, `active/NNNN-slug/plan.md` with a draft plan header (with its summary, when given), its
- * ledger with the planning steps, and its planning.json entry. With `partOf`, any part of a work
- * item of this project, it is that work item's next part instead (`work-0034-3` in
- * `active/0034-3-slug`). With `projects`, it is in those projects of the home rather than in the
+ * work, `active/NNNN-slug/plan.md` with its plan header (with its summary, when given), its ledger,
+ * and its planning.json entry. Without a planning stage the work has no design to accept: it is in
+ * progress from the start (`design_status: none`) on the steps given, the first under way, and
+ * whoever creates it is working on it. With one (`planning`), the plan is a draft being planned, its
+ * ledger the planning steps, and the steps given are proposed until `work_start`. With `partOf`,
+ * any part of a work item of this project, it is that work item's next part instead (`work-0034-3`
+ * in `active/0034-3-slug`). With `projects`, it is in those projects of the home rather than in the
  * one that keeps it.
  */
-export async function createWork(input: string, request: { title: string; slug?: string | null; summary?: string | null; continues?: string[] | null; tags?: string[] | null; partOf?: string | null; projects?: string[] | null }, options: OperationOptions = {}): Promise<WorkResult & { partOf?: string }> {
+export async function createWork(input: string, request: { title: string; slug?: string | null; summary?: string | null; steps?: string[] | null; planning?: boolean | null; continues?: string[] | null; tags?: string[] | null; partOf?: string | null; projects?: string[] | null }, options: OperationOptions = {}): Promise<WorkResult & { partOf?: string }> {
   const today = dateOf(options);
   const title = oneLine(request.title, 'The title');
+  if (request.planning != null && typeof request.planning !== 'boolean') throw new WorkError('planning is true (the work has a design to settle and accept) or false.');
+  const planning = request.planning === true;
+  const given = request.steps == null ? [] : stepTitles(request.steps);
+  const taken = planning ? given.filter(step => planningSteps.includes(step)) : [];
+  if (taken.length) throw new WorkError('The planning stage already has these steps: ' + taken.join(', ') + '. Give new titles.');
+  const steps: LedgerStep[] = planning
+    ? [...planningSteps.map((step, index) => ({ title: step, status: index ? 'todo' as const : 'doing' as const, phase: 'planning' as const })), ...given.map(step => ({ title: step, status: 'todo' as const, phase: 'proposed' as const }))]
+    : given.map((step, index) => ({ title: step, status: index ? 'todo' as const : 'doing' as const }));
   const summary = request.summary == null || String(request.summary).trim() === '' ? null : oneLine(request.summary, 'The summary', summaryLimit);
   const root = await planningRoot(input);
   const registry = await registryOf(root);
@@ -431,12 +449,12 @@ export async function createWork(input: string, request: { title: string; slug?:
   try { registryText = appendRegistryEntries(registry.text, 'work_items', [{ id: workId, path: location, current_plan: plan }]); }
   catch (error) { if (error instanceof RegistryFormatError) throw new WorkError(error.message); throw error; }
   const planText = ['---', 'schema_version: 2', 'kind: plan', 'id: ' + workId, 'title: ' + JSON.stringify(title), ...summary ? ['summary: ' + JSON.stringify(summary)] : [],
-    `created: "${today}"`, `updated: "${today}"`, 'design_status: draft', 'implementation_status: not_started', 'accepted_at: null', 'completed_at: null', 'supersedes: []', 'superseded_by: null', ...continues.length ? ['continues: ' + yamlValue('continues', continues)] : [], ...tags.length ? ['tags: ' + yamlValue('tags', tags)] : [], ...projects.length ? ['projects: ' + yamlValue('projects', projects)] : [],
-    ...Object.entries(stateHeader('planning', null, options)).map(([field, value]) => field + ': ' + yamlValue(field, value)), '---', '', '# ' + title, ''].join('\n');
+    `created: "${today}"`, `updated: "${today}"`, 'design_status: ' + (planning ? 'draft' : noDesign), 'implementation_status: ' + (planning ? 'not_started' : 'in_progress'), 'accepted_at: null', 'completed_at: null', 'supersedes: []', 'superseded_by: null', ...continues.length ? ['continues: ' + yamlValue('continues', continues)] : [], ...tags.length ? ['tags: ' + yamlValue('tags', tags)] : [], ...projects.length ? ['projects: ' + yamlValue('projects', projects)] : [],
+    ...Object.entries(stateHeader(planning ? 'planning' : 'working', null, options)).map(([field, value]) => field + ': ' + yamlValue(field, value)), '---', '', '# ' + title, ''].join('\n');
   await mkdir(file(root, location), { recursive: true });
   try {
     await writeFile(file(root, plan), planText, { flag: 'wx' });
-    await writeFile(file(root, location + '/ledger.md'), planningLedger(workId, today), { flag: 'wx' });
+    await writeFile(file(root, location + '/ledger.md'), planningLedger(workId, today, steps), { flag: 'wx' });
     if (await readFile(path.join(root, 'planning.json'), 'utf8') !== registry.text) throw new WorkError('planning.json changed meanwhile; nothing was created. Try again.');
     await writeText(path.join(root, 'planning.json'), registryText);
   } catch (error) {
@@ -456,6 +474,7 @@ export async function acceptWork(root: string, workId: string, options: Operatio
   const loaded = await load(root, workId);
   const design = loaded.planMetadata.design_status;
   if (design === 'accepted') return result(loaded.root, workId, [], [`The design was already accepted${loaded.planMetadata.accepted_at ? ' on ' + String(loaded.planMetadata.accepted_at) : ''}.`]);
+  if (design === noDesign) throw new WorkError(`${loaded.entry.id} has no planning stage, so no design to accept: it is under way on its steps and closes as complete once they are done.`);
   if (design !== 'draft') throw new WorkError(`The design is ${String(design)}; only a draft can be accepted.`);
   // Accepted, not started: no one is on it until someone starts it or says whose turn it is.
   const changed = [await writePlan(loaded, { design_status: 'accepted', accepted_at: today, ...declaredState(loaded) }, today)];
@@ -477,6 +496,7 @@ const withSteps = (loaded: Loaded, titles: string[], today: string) =>
 export async function startWork(root: string, workId: string, request: { steps?: string[] }, options: OperationOptions = {}): Promise<WorkResult> {
   const today = dateOf(options);
   const loaded = await load(root, workId);
+  if (loaded.planMetadata.design_status === noDesign) throw new WorkError(`${loaded.entry.id} has no planning stage: it is under way from its creation. Add steps with step add instead.`);
   const proposed = loaded.ledgerSteps.filter(step => step.phase === 'proposed').map(step => step.title);
   const titles = request.steps === undefined ? proposed : stepTitles(request.steps);
   if (!titles.length) throw new WorkError('Give the agreed steps: implementation starts with at least one.');
@@ -832,16 +852,17 @@ export async function archiveWork(root: string, workId: string, request: Archive
 }
 
 /**
- * Close the work: refused, with the list of open items, unless its ledger has steps, every one done,
- * and nothing is blocked; then `implementation_status: complete`, `completed_at` today, and the
- * folder is archived.
+ * Close the work: refused, with the list of open items, unless its design is accepted or it has
+ * none (no planning stage), its ledger has steps, every one done, and nothing is blocked; then
+ * `implementation_status: complete`, `completed_at` today, and the folder is archived.
  */
 export async function closeWork(root: string, workId: string, options: OperationOptions = {}): Promise<WorkResult> {
   const today = dateOf(options);
   const loaded = await load(root, workId);
-  if (loaded.planMetadata.design_status !== 'accepted') throw new WorkError(`The design is ${String(loaded.planMetadata.design_status)}; only accepted work is closed as complete. Close it as abandoned or superseded instead.`);
+  const design = loaded.planMetadata.design_status;
+  if (design !== 'accepted' && design !== noDesign) throw new WorkError(`The design is ${String(design)}; only accepted work, or work with no planning stage, is closed as complete. Close it as abandoned or superseded instead.`);
   if (locationOf(loaded.entry.path) !== 'active') throw new WorkError(`${workId} is not in active/ (${loaded.entry.path}).`);
-  if (!loaded.ledgerSteps.some(implementationStep)) throw new WorkError(`${workId}'s ledger has no implementation steps: start it with the agreed steps and finish them before closing.`);
+  if (!loaded.ledgerSteps.some(implementationStep)) throw new WorkError(design === noDesign ? `${workId}'s ledger has no steps: add the steps that were done (step add) and finish them before closing.` : `${workId}'s ledger has no implementation steps: start it with the agreed steps and finish them before closing.`);
   const open = openItems(loaded);
   if (open.length) throw new WorkError(`${workId} cannot close while items are open. Finish them, or remove a dropped one with step remove.`, open);
   const moved = await move(loaded, 'archive');
@@ -874,13 +895,15 @@ export async function reopenWork(root: string, workId: string, request: { steps:
   if (!titles.length) throw new WorkError('Give the steps that reopen the work.');
   const loaded = await load(root, workId);
   if (locationOf(loaded.entry.path) !== 'archive') throw new WorkError(`${workId} is not archived (${loaded.entry.path}).`);
-  // Superseded or abandoned work that had been accepted is accepted again once reopened.
+  // Superseded or abandoned work that had been accepted is accepted again once reopened; such work
+  // that never had a planning stage (under way with no acceptance and no planning step) again has none.
   const design = loaded.planMetadata.design_status, disposed = design === 'superseded' || design === 'abandoned';
-  if (design !== 'accepted' && !(disposed && loaded.planMetadata.accepted_at)) throw new WorkError(`The design is ${String(design)}; accept it before reopening its implementation.`);
+  const undesigned = disposed && !loaded.planMetadata.accepted_at && loaded.planMetadata.implementation_status !== 'not_started' && !loaded.ledgerSteps.some(step => step.phase === 'planning');
+  if (design !== 'accepted' && design !== noDesign && !(disposed && loaded.planMetadata.accepted_at) && !undesigned) throw new WorkError(`The design is ${String(design)}; accept it before reopening its implementation.`);
   const taken = titles.filter(title => loaded.ledgerSteps.some(step => step.title === title));
   if (taken.length) throw new WorkError('The ledger already has these steps: ' + taken.join(', ') + '. Give new titles.');
   const changed = await move(loaded, 'active');
   changed.push(await writeLedger(loaded, setFields(withSteps(loaded, titles, today), { blocked: null })));
-  changed.push(await writePlan(loaded, { implementation_status: 'in_progress', completed_at: null, ...disposed && { design_status: 'accepted', superseded_by: null }, ...stateHeader('working', null, options) }, today));
+  changed.push(await writePlan(loaded, { implementation_status: 'in_progress', completed_at: null, ...disposed && { design_status: undesigned ? noDesign : 'accepted', superseded_by: null }, ...stateHeader('working', null, options) }, today));
   return result(loaded.root, workId, changed);
 }

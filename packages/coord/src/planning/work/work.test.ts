@@ -21,14 +21,14 @@ test('a work item is created under the next unused number, registered, and valid
   const created = await createWork(root, { title: 'Säve the "cart"' }, today);
   assert.equal(created.workId, 'work-0004', 'numbers taken by registered work and unregistered folders are skipped');
   assert.equal(created.path, 'active/0004-save-the-cart');
-  assert.deepEqual([created.designStatus, created.implementationStatus, created.created, created.updated, created.ledger, created.progress], ['draft', 'not_started', '2026-10-14', '2026-10-14', 'active/0004-save-the-cart/ledger.md', '0 of 4 steps done · 4 left']);
+  assert.deepEqual([created.designStatus, created.implementationStatus, created.created, created.updated, created.ledger, created.progress], ['none', 'in_progress', '2026-10-14', '2026-10-14', 'active/0004-save-the-cart/ledger.md', 'No steps agreed yet']);
   assert.deepEqual(created.changed, ['active/0004-save-the-cart/plan.md', 'active/0004-save-the-cart/ledger.md', 'planning.json']);
   assert.ok(read(root, 'planning.json').startsWith(before.slice(0, before.lastIndexOf('}\n  ]'))), 'the registry is extended, not rewritten');
   assert.deepEqual(JSON.parse(read(root, 'planning.json')).work_items.at(-1), { id: 'work-0004', path: 'active/0004-save-the-cart', current_plan: 'active/0004-save-the-cart/plan.md' });
   assert.match(read(root, created.plan), /^schema_version: 2$/m);
-  // New work is being planned, from the moment it was made.
-  assert.equal(created.state?.kind, 'planning');
-  assert.match(read(root, created.plan), /^state: planning\nstate_note: null\nstate_since: "\d{4}-\d{2}-\d{2}T[^"]+"$/m);
+  // New work is being worked on by whoever made it, from the moment it was made.
+  assert.equal(created.state?.kind, 'working');
+  assert.match(read(root, created.plan), /^state: working\nstate_note: null\nstate_since: "\d{4}-\d{2}-\d{2}T[^"]+"$/m);
   assert.match(read(root, created.plan), /^title: "Säve the \\"cart\\""$/m);
   assert.deepEqual(errorsOf(root), []);
   const slugged = await createWork(root, { title: 'Other', slug: 'custom-name' }, today);
@@ -40,7 +40,7 @@ test('a work item is created under the next unused number, registered, and valid
   // A block list is replaced whole, across its comments and blank lines.
   write(path.join(root, continuing.plan), read(root, continuing.plan).replace('continues: ["work-0004"]', 'continues:\n  # moved here\n  - work-0004\n\n  - work-0002'));
   assert.deepEqual((await setContinues(root, continuing.workId, ['work-0005'], today)).continues, ['work-0005']);
-  assert.ok(read(root, continuing.plan).includes('\ncontinues: ["work-0005"]\nstate: planning\n'));
+  assert.ok(read(root, continuing.plan).includes('\ncontinues: ["work-0005"]\nstate: working\n'));
   for (const continues of [['work-9999'], ['nope'], [continuing.workId]]) await assert.rejects(setContinues(root, continuing.workId, continues, today), WorkError);
   // A handoff back to work that continues it would be a loop.
   await assert.rejects(setContinues(root, 'work-0005', [continuing.workId], today), /a loop/);
@@ -79,9 +79,30 @@ test('a work item is created under the next unused number, registered, and valid
   ] as const) await assert.rejects(createWork(root, request as never, today), message);
 });
 
-test('new work has its planning steps from the start: added to while designing, done on acceptance, followed by the implementation\'s', async t => {
+test('work with no planning stage starts on its own steps, has nothing to accept, and closes as complete once they are done', async t => {
   const root = planningFolder(temporary(t));
-  const created = await createWork(root, { title: 'Refunds', summary: 'Refunds to the card.' }, today);
+  const created = await createWork(root, { title: 'Release 0.9.0', summary: 'Publish 0.9.0.', steps: ['Bump the version', 'Publish'] }, today);
+  assert.deepEqual([created.designStatus, created.implementationStatus, created.acceptedAt, created.state?.kind, created.progress], ['none', 'in_progress', null, 'working', '0 of 2 steps done · 2 left']);
+  assert.deepEqual(created.steps, [{ title: 'Bump the version', status: 'doing' }, { title: 'Publish', status: 'todo' }]);
+  assert.deepEqual(errorsOf(root), []);
+  await assert.rejects(acceptWork(root, created.workId, today), /no design to accept/);
+  await assert.rejects(startWork(root, created.workId, { steps: ['More'] }, today), /no planning stage/);
+  assert.deepEqual((await addSteps(root, created.workId, ['Announce'], today)).steps.at(-1), { title: 'Announce', status: 'todo' });
+  await assert.rejects(closeWork(root, created.workId, today), /cannot close while items are open/);
+  for (const step of ['Bump the version', 'Publish', 'Announce']) await setStepStatus(root, created.workId, step, 'done', today);
+  const closed = await closeWork(root, created.workId, today);
+  assert.deepEqual([closed.location, closed.implementationStatus, closed.designStatus, closed.state], ['archive', 'complete', 'none', null]);
+  // Abandoned and reopened, it again has no design.
+  const idea = await createWork(root, { title: 'An idea' }, today);
+  await archiveWork(root, idea.workId, { disposition: 'abandoned', reason: 'Not now.' }, today);
+  assert.equal((await reopenWork(root, idea.workId, { steps: ['Try it'] }, today)).designStatus, 'none');
+  assert.deepEqual(errorsOf(root), []);
+});
+
+test('work with a planning stage has its planning steps from the start: added to while designing, done on acceptance, followed by the implementation\'s', async t => {
+  const root = planningFolder(temporary(t));
+  const created = await createWork(root, { title: 'Refunds', summary: 'Refunds to the card.', planning: true }, today);
+  assert.deepEqual([created.designStatus, created.implementationStatus, created.state?.kind], ['draft', 'not_started', 'planning']);
   const ledger = () => read(root, 'active/0004-refunds/ledger.md');
   const planning = (status: string) => (title: string) => ({ title, status, phase: 'planning' });
   assert.deepEqual(created.steps, [planning('doing')('Understand the request'), ...['Settle the design', 'Write the plan', 'Accepted'].map(planning('todo'))]);
@@ -93,7 +114,7 @@ test('new work has its planning steps from the start: added to while designing, 
   await removeStep(root, 'work-0004', 'Write the plan', today);
   const added = await addSteps(root, 'work-0004', ['Ask finance'], today);
   assert.deepEqual(added.steps.map(step => [step.title, step.status, step.phase]), [['Understand the request', 'done', 'planning'], ['Settle the refund rules', 'todo', 'planning'], ['Accepted', 'todo', 'planning'], ['Ask finance', 'todo', 'planning']]);
-  await assert.rejects(closeWork(root, 'work-0004', today), /only accepted work is closed/);
+  await assert.rejects(closeWork(root, 'work-0004', today), /only accepted work/);
   // Accepting marks every planning step done; starting appends the implementation steps.
   const accepted = await acceptWork(root, 'work-0004', today);
   assert.deepEqual([accepted.progress, accepted.changed], ['All 4 steps done', ['active/0004-refunds/plan.md', 'active/0004-refunds/ledger.md']]);
@@ -114,7 +135,8 @@ test('new work has its planning steps from the start: added to while designing, 
 
 test('a plan proposes its steps while designed, outside the progress; starting adopts or replaces them', async t => {
   const root = planningFolder(temporary(t));
-  const [first, second] = [await createWork(root, { title: 'Refunds', summary: 'Refunds.' }, today), await createWork(root, { title: 'Invoices', summary: 'Invoices.' }, today)];
+  // Steps given with a planning stage are proposed from the start.
+  const [first, second] = [await createWork(root, { title: 'Refunds', summary: 'Refunds.', planning: true }, today), await createWork(root, { title: 'Invoices', summary: 'Invoices.', planning: true, steps: ['Draft'] }, today)];
   const shape = (steps: { title: string; status: string; phase?: string }[]) => steps.filter(step => step.phase !== 'planning').map(step => [step.title, step.status, step.phase]);
   await proposeSteps(root, first.workId, ['Old idea'], today);
   // Each proposal replaces the last, after the planning steps; it adds nothing to the progress.
@@ -123,7 +145,6 @@ test('a plan proposes its steps while designed, outside the progress; starting a
   await assert.rejects(proposeSteps(root, first.workId, ['Accepted'], today), /already has these steps: Accepted/);
   await assert.rejects(setStepStatus(root, first.workId, 'Build', 'doing', today), /only proposed/);
   assert.deepEqual(errorsOf(root), []);
-  await proposeSteps(root, second.workId, ['Draft'], today);
   for (const work of [first, second]) await acceptWork(root, work.workId, today);
   git(root, 'add', '-A'); git(root, 'commit', '-q', '-m', 'Plans');
   // Without steps, starting adopts the proposed ones; with steps, they replace them.
@@ -256,7 +277,7 @@ test('closing refuses while items are open, then completes and archives, repairi
     assert.deepEqual(error.problems, ['Step "Review" is todo.', 'Blocked: Review pending']);
     return /cannot close while items are open/.test(error.message);
   });
-  await assert.rejects(closeWork(root, 'work-0002', today), /only accepted work is closed/);
+  await assert.rejects(closeWork(root, 'work-0002', today), /only accepted work/);
   // Work that never started has nothing to show as done.
   await acceptWork(root, 'work-0002', today);
   await assert.rejects(closeWork(root, 'work-0002', today), /ledger has no implementation steps/);

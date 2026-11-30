@@ -15,7 +15,7 @@ import { parseOptions, positionals, UsageError, wantsHelp, type Output } from '.
 export const planningUsage = `  coord where [--cwd <dir>]
   coord project create --name <name> [--folder <folder>...] [--json]
   coord work status <work-id> [--planning-dir <dir>]
-  coord work create --title <title> [--summary <text>] [--slug <slug>] [--continues <work>...] [--tag <tag>...] [--part-of <work-id>] [--project <name>...] [--planning-dir <dir>]
+  coord work create --title <title> [--summary <text>] [--step <title>...] [--planning] [--slug <slug>] [--continues <work>...] [--tag <tag>...] [--part-of <work-id>] [--project <name>...] [--planning-dir <dir>]
   coord work state <work-id> <planning|working|waiting|your_turn|blocked|none> [<note>] [--planning-dir <dir>]
   coord work update <work-id> [--add-tag <tag>...] [--remove-tag <tag>...] [--continues <work>... | --no-continues] [--part-of <work-id>] [--project <name>... | --no-projects] [--planning-dir <dir>]
   coord work search [<word>...] [--tag <tag>...] [--status open|closed|all] [--planning-dir <dir>]
@@ -120,13 +120,13 @@ export async function work(operation: string | undefined, args: string[], out: O
       return 0;
     }
     case 'create': {
-      const { positional, values, lists } = parseOptions(args, { values: ['title', 'summary', 'slug', 'part-of', 'planning-dir'], lists: ['continues', 'tag', 'project'] }, line);
+      const { positional, values, lists, flags } = parseOptions(args, { values: ['title', 'summary', 'slug', 'part-of', 'planning-dir'], lists: ['step', 'continues', 'tag', 'project'], flags: ['planning'] }, line);
       positionals(positional, [], line);
       if (!values.title) throw new UsageError('the following arguments are required: --title', line);
       // A part goes where its group is: named with its project, in that project's planning folder.
       const group = values['part-of'] ? await workOf(values, values['part-of']) : null;
       const root = group?.root ?? await planningDir(values, null);
-      print(out, await createWork(root, { title: values.title, slug: values.slug ?? null, summary: values.summary ?? null, continues: lists.continues ?? null, tags: lists.tag ?? null, partOf: group?.work ?? null, projects: lists.project ?? null }));
+      print(out, await createWork(root, { title: values.title, slug: values.slug ?? null, summary: values.summary ?? null, steps: lists.step ?? null, planning: flags.has('planning'), continues: lists.continues ?? null, tags: lists.tag ?? null, partOf: group?.work ?? null, projects: lists.project ?? null }));
       return 0;
     }
     case 'search': {

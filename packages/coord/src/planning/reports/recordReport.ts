@@ -35,9 +35,12 @@ export interface WorkReportOptions extends LogOptions {
 const harnessNames: Record<Harness, string> = { 'claude-code': 'Claude Code', codex: 'Codex' };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Implementation once the work item's plan is accepted; planning before, also without a readable plan. */
+/**
+ * Implementation once the work item's plan is accepted, and all along for work with no design to
+ * accept (no planning stage); planning before, also without a readable plan.
+ */
 async function designStage(root: string, plan: unknown): Promise<WorkStage> {
-  try { return (await readDocument(root, normalizedLocation(plan))).metadata?.design_status === 'accepted' ? 'implementation' : 'planning'; }
+  try { const design = (await readDocument(root, normalizedLocation(plan))).metadata?.design_status; return design === 'accepted' || design === 'none' ? 'implementation' : 'planning'; }
   catch { return 'planning'; }
 }
 

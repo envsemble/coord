@@ -67,7 +67,8 @@ export interface ModelShare {
 }
 /**
  * A work item's stage when a report was made: planning until its plan's design is accepted, and
- * again while a session amends an accepted plan; implementation otherwise.
+ * again while a session amends an accepted plan; implementation otherwise, and all along for work
+ * with no planning stage.
  */
 export type WorkStage = 'planning' | 'implementation';
 /** The agent time and tokens of the reports of one stage, measured and estimated as for the work item. */
@@ -125,8 +126,8 @@ export interface WorkStatistics {
 }
 export type LedgerStepStatus = 'todo' | 'doing' | 'done';
 /**
- * A ledger step. `phase` is `planning` for the steps of designing the work, which the ledger has from
- * the work's creation, and `proposed` for the implementation steps a plan proposes before the work
+ * A ledger step. `phase` is `planning` for the steps of designing the work, which the ledger of
+ * work with a planning stage has from its creation, and `proposed` for the implementation steps a plan proposes before the work
  * starts (todo, not counted as progress); a step without it is an implementation step.
  */
 export interface LedgerStep { title: string; status: LedgerStepStatus; phase?: 'planning' | 'proposed' }

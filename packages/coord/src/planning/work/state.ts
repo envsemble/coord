@@ -1,7 +1,7 @@
 // A work item's state, as its agents declare it in the plan's header: whose turn it is, and what
 // for. Coord never guesses it and never changes it on its own; the tools set it as they change the
-// work (created: planning; started or reopened: working; accepted or closed: none), and agents set
-// it at each start and handoff with the `state` tool.
+// work (created: planning with a planning stage, working without; started or reopened: working;
+// accepted or closed: none), and agents set it at each start and handoff with the `state` tool.
 //
 //   state: your_turn
 //   state_note: "Merge envsemble/coord#35"

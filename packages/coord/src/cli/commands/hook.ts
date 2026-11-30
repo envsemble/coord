@@ -203,7 +203,8 @@ export function sessionContext(where: Whereabouts): string {
     else lines.push('Active work (plans relative to the planning folder):');
     for (const item of match.work.slice(0, 10)) {
       const doing = item.steps.filter(step => step.status === 'doing').map(step => step.title);
-      const state = [item.designStatus, item.implementationStatus].filter(Boolean).join(', ');
+      // Work with no planning stage has no design: say so rather than "none".
+      const state = [item.designStatus === 'none' ? 'no design' : item.designStatus, item.implementationStatus].filter(Boolean).join(', ');
       const turn = item.state ? `; ${item.state.kind === 'your_turn' ? 'your turn' : item.state.kind}${item.state.note ? ': ' + item.state.note : ''}` : '';
       // Work another project keeps has its plan in that project's planning folder.
       const plan = item.planningFolder ? path.join(item.planningFolder, ...(item.plan ?? item.path).split('/')) : item.plan ?? item.path;

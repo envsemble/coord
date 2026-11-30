@@ -17,7 +17,8 @@ import { headCommit, topLevel } from '../../platform/git.ts';
 
 const textExtensions = new Set(['.md', '.txt', '.json', '.yaml', '.yml', '.csv', '.puml', '.mmd', '.mermaid', '.dot', '.html', '.css', '.js', '.ts', '.tsx', '.py', '.ps1', '.sh', '.sql', '.log']);
 const excludedDirectories = new Set(['node_modules', '__pycache__', 'dist', 'build']);
-const designStates = new Set(['draft', 'accepted', 'superseded', 'abandoned']);
+/** `none`: work with no planning stage, so no design to accept. */
+const designStates = new Set(['draft', 'accepted', 'none', 'superseded', 'abandoned']);
 const implementationStates = new Set(['unknown', 'not_started', 'in_progress', 'partial', 'complete']);
 /** Whether a value is a work ID as registries write it. */
 const workIdentity = { test: (value: string) => writtenWorkId(value) === value };
@@ -393,9 +394,11 @@ export async function loadPlanning(inputRoot: string, options: { home?: string; 
         const chronologyInvalid = (updated && [entry.created, entry.accepted, entry.completed].some(milestone => milestone && updated < milestone)) || (entry.created && entry.accepted && entry.accepted < entry.created) || (entry.completed && (entry.accepted && entry.completed < entry.accepted || entry.created && entry.completed < entry.created));
         if (chronologyInvalid) issues.push({ level: 'error', workId: item.id, message: 'Recorded lifecycle dates are out of order.' });
         if (entry.completed && entry.implementation !== 'complete') issues.push({ level: 'error', workId: item.id, message: 'A completion date requires complete implementation status.' });
-        if (entry.accepted && entry.design === 'draft') issues.push({ level: 'error', workId: item.id, message: 'A draft cannot claim an acceptance date.' });
-        if (entry.implementation === 'complete' && designStates.has(entry.design) && entry.design !== 'draft' && entry.accepted && entry.completed && !chronologyInvalid) {
-          entry.durationDays = Math.round((Date.parse(entry.completed) - Date.parse(entry.accepted)) / 86400000);
+        if (entry.accepted && (entry.design === 'draft' || entry.design === 'none')) issues.push({ level: 'error', workId: item.id, message: entry.design === 'draft' ? 'A draft cannot claim an acceptance date.' : 'Work with no design cannot claim an acceptance date.' });
+        // Implemented from its acceptance, or from its creation when it has no design to accept.
+        const began = entry.design === 'none' ? entry.created : entry.accepted;
+        if (entry.implementation === 'complete' && designStates.has(entry.design) && entry.design !== 'draft' && began && entry.completed && !chronologyInvalid) {
+          entry.durationDays = Math.round((Date.parse(entry.completed) - Date.parse(began)) / 86400000);
         }
       } catch (error) { issues.push({ level: 'error', workId: item.id, message: error instanceof Error ? error.message : 'The selected plan could not be read.' }); }
     }

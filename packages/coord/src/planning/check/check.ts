@@ -19,7 +19,8 @@ const planFields = ['schema_version', 'kind', 'id', 'title', 'created', 'updated
 /** The registry's fields, and a work item's. */
 const registryFields = ['schema_version', 'name', 'folders', 'work_items', 'former_ids'];
 const workFields = ['id', 'path', 'current_plan'];
-const designStates = new Set(['draft', 'accepted', 'superseded', 'abandoned']);
+/** `none`: work with no planning stage, so no design to accept. */
+const designStates = new Set(['draft', 'accepted', 'none', 'superseded', 'abandoned']);
 const implementationStates = new Set(['unknown', 'not_started', 'in_progress', 'partial', 'complete']);
 const dateFields = new Set(['created', 'updated', 'accepted_at', 'completed_at']);
 const ignoredFolderNames = new Set(['node_modules', '__pycache__', 'dist', 'build']);
@@ -409,6 +410,7 @@ export function validatePlanning(inputRoot: string): { errors: string[]; warning
     if (chronology.some(([earlier, later]) => dates[earlier] && dates[later] && dates[earlier] > dates[later])) errors.push(prefix + 'Recorded lifecycle dates are out of order');
     if (metadata.completed_at !== null && metadata.completed_at !== undefined && metadata.implementation_status !== 'complete') errors.push(prefix + 'completed_at requires complete implementation_status');
     if (metadata.accepted_at !== null && metadata.accepted_at !== undefined && metadata.design_status === 'draft') errors.push(prefix + 'draft cannot claim accepted_at');
+    if (metadata.accepted_at !== null && metadata.accepted_at !== undefined && metadata.design_status === 'none') errors.push(prefix + 'work with no design (design_status none) cannot claim accepted_at');
     // The state its agents declare: one of the kinds, with a line for those that say what for.
     for (const problem of stateProblems(metadata)) errors.push(prefix + problem);
     // Tags: what the work can be found by, each once; a plan without them has none.
