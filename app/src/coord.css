@@ -770,7 +770,7 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .settings-layout { display: grid; block-size: min(40rem, calc(100vh - 6rem)); }
 .settings-layout[data-beside] { grid-template-columns: 12.5rem minmax(0, 1fr); }
 .settings-side { display: flex; flex-direction: column; gap: var(--env-space-4); min-block-size: 0; padding: var(--env-space-5) var(--env-space-3); background: var(--env-color-bg-default); }
-.settings-side-title { margin: 0; padding-inline: var(--env-space-3); }
+.settings-search { inline-size: 100%; }
 .settings-pages.env-navigation-drawer { padding: 0; background: transparent; }
 .settings-main { display: flex; flex-direction: column; min-inline-size: 0; min-block-size: 0; background: var(--env-color-bg-page); }
 .settings-side .settings-pages { flex: 1; min-block-size: 0; }
