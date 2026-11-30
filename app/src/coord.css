@@ -822,7 +822,7 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .theme-preview-progress > span { display: block; block-size: 100%; background: var(--env-color-bg-primary-emphasis); }
 /* Updates: the version and where its update stands, its action at the end; the channel under it. */
 .update-channel { display: grid; gap: var(--env-space-2); }
-.update-channel-select { inline-size: min(100%, 16rem); }
+.update-channel-select { justify-self: start; inline-size: max-content; max-inline-size: 100%; }
 .updates-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--env-space-3) var(--env-space-4); }
 .updates-status > :is(button, .env-button) { margin-inline-start: auto; }
 .updates-failure { color: var(--env-color-fg-danger); }

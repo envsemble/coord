@@ -129,13 +129,13 @@ function ChangesLink({ state, version }: { state: UpdateState; version: string }
 }
 
 const channels: { value: UpdateChannel; label: string; description: string }[] = [
-  { value: 'stable', label: 'Stable', description: 'Tested releases.' },
-  { value: 'nightly', label: 'Nightly', description: 'The newest changes, every six hours. Can break.' },
+  { value: 'stable', label: 'Stable', description: 'Tested releases' },
+  { value: 'nightly', label: 'Nightly', description: 'Every six hours; can break' },
 ];
 
 /**
  * Settings › Updates: the version running, where its update stands and the one action that moves it
- * on; then the channel, its two choices in view with what each means.
+ * on; then the channel, with what the chosen one means beside its name.
  */
 export function UpdatesSection({ mark = false }: { mark?: boolean }) {
   const state = useUpdates();
@@ -147,7 +147,7 @@ export function UpdatesSection({ mark = false }: { mark?: boolean }) {
   return <>
     <UpdateStatus state={state} mark={mark} />
     {!off && <div id="settings-update-channel" className="update-channel">
-      <Select label="Update channel" className="filled-field update-channel-select" size="sm" value={state.channel}
+      <Select label="Update channel" className="filled-field update-channel-select" size="sm" valueDescription value={state.channel}
         onValueChange={value => { if (value) void api.setUpdateChannel(value as UpdateChannel).catch(() => {}); }}
         items={channels.map(channel => ({ value: channel.value, label: channel.label, description: channel.description }))} />
       {leavingNightly && <Text variant="caption" emphasis="muted">Moves to stable with the next stable release.</Text>}
