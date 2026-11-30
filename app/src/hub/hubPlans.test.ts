@@ -104,6 +104,11 @@ test('work in progress shows its progress, the step being worked on, and what ag
   // What its state is for says more than the step: it takes the step's place.
   const turn = hubRowFacts(work('work-0023', 'implementing', { steps, step: { title: 'Build the hub', status: 'doing', phase: 'implementation' }, turn: { kind: 'your_turn', note: 'Merge example/shop#12', since: null } }));
   assert.deepEqual([turn.size, turn.note, turn.step], ['large', 'Merge example/shop#12', null]);
+  // A slate the user's turn is on is named beside the note; another state names none.
+  const picker = { name: 'card-picker', path: 'active/0023/slates/card-picker' }, rates = { name: 'rates', path: 'active/0023/slates/rates' };
+  const onSlate = hubRowFacts(work('work-0023', 'implementing', { slates: [picker, rates], turn: { kind: 'your_turn', note: 'Pick a layout', since: null, slate: 'card-picker' } }));
+  assert.deepEqual([onSlate.slates.length, onSlate.asked], [2, picker]);
+  assert.equal(hubRowFacts(work('work-0023', 'implementing', { slates: [picker], turn: { kind: 'working', note: 'Building it', since: null, slate: 'card-picker' } })).asked, null);
 });
 
 test('work that waits says since when its state stands; a note names its PRs and commits apart from its text', () => {

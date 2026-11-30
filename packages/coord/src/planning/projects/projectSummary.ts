@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parseFrontmatter } from '../check/check.ts';
 import type { HomeDatabase } from '../../home/database.ts';
-import type { HandoffLink, ProjectLink, WorkState } from '../types.ts';
+import type { HandoffLink, ProjectLink, WorkSlate, WorkState } from '../types.ts';
 import { projectsOf } from '../work/projects.ts';
 import { stateOf } from '../work/state.ts';
 import { handoffsOf } from '../handoffs/handoffs.ts';
@@ -16,6 +16,7 @@ import { tagsOf } from '../work/tags.ts';
 import { compareWorkIds, firstPartId, formerIds, partsByWorkItem } from '../work/ids.ts';
 import { moveForward } from '../registry/moveForward.ts';
 import { runProgram } from '../../platform/run.ts';
+import { listSlates } from '../slates/slates.ts';
 import { storedReports, summarizeReports, type WorkReport } from '../reports/reports.ts';
 
 /**
@@ -61,6 +62,8 @@ export interface ProjectWork {
   projects?: ProjectLink[];
   /** Whose turn it is, as its plan declares (its `state`); absent when it declares none, and on closed work. */
   turn?: WorkState;
+  /** Its slates (its `slates/` folders, and its `pages/` from before slates), by name; absent when it has none, and on closed work. */
+  slates?: WorkSlate[];
 }
 /**
  * A work item's statistics in brief, counted as the plan page counts them (see summarizeReports):
@@ -130,7 +133,9 @@ function currentStep(steps: Step[]): ProjectWork['step'] {
 /** A work item from its registry entry, plan header, ledger header and reports. */
 async function workOf(root: string, entry: { id: string; path: string; current_plan?: unknown }, closed: boolean, reports: WorkReport[]): Promise<ProjectWork> {
   const folder = inside(root, entry.path), plan = inside(root, entry.current_plan);
-  const [ledger, planHeader] = await Promise.all([folder ? header(path.join(folder, 'ledger.md'), ['steps']) : null, plan ? header(plan) : null]);
+  const [ledger, planHeader, slates] = await Promise.all([folder ? header(path.join(folder, 'ledger.md'), ['steps']) : null, plan ? header(plan) : null,
+    // Open work's slates show on its row.
+    folder && !closed ? listSlates(folder).catch(() => []) : []]);
   const blocked = closed ? null : text(ledger?.blocked);
   const implementation = planHeader?.implementation_status, design = planHeader?.design_status;
   const state: ProjectWorkState = closed ? 'closed' : blocked ? 'blocked' : implementation === 'in_progress' ? 'implementing'
@@ -144,6 +149,7 @@ async function workOf(root: string, entry: { id: string; path: string; current_p
   const projects = projectsOf(planHeader?.projects);
   return {
     ...turn && { turn },
+    ...slates.length && { slates: slates.map((slate): WorkSlate => ({ name: slate.name, path: entry.path + '/' + slate.folder })) },
     id: entry.id, title: text(planHeader?.title) ?? entry.path.split('/').at(-1)!, state, blocked,
     summary: text(planHeader?.summary), tags: tagsOf(planHeader?.tags), steps: steps && { ...counted(steps), planning: counted(steps.filter(step => step?.phase === 'planning')) },
     updated: text(planHeader?.updated) ?? text(planHeader?.completed_at), outcome,

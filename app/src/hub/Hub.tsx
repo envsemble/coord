@@ -14,13 +14,14 @@ import { IconChevronRight } from '@envsemble/envui/icons/ChevronRight';
 import { IconFilterList } from '@envsemble/envui/icons/FilterList';
 import { EmptyState } from '../ui/EmptyState';
 import { Hint, hintDelay } from '../ui/Hint';
-import { StatisticsIcon, WorkIcon } from '../ui/icons';
+import { SlateIcon, StatisticsIcon, WorkIcon } from '../ui/icons';
+import { DiagramLink } from '../reader/Reader';
 import type { Project, ReferenceInput } from '../types';
 import { api } from '../api';
 import { entryInState, entryMatchesOnly, groupFacts, hubEntries, hubEntryGroups, hubOnlyFilters, hubOnlyLabels, hubRowFacts, members, noteParts, projectsOf, waits, type HubEntry, type HubItem, type HubOnly, type HubRowFacts, type HubState } from './hubPlans';
 import { parseWorkId } from '@envsemble/coord/planning/ids';
 import { absoluteDate, elapsed, plural, relativeDate, wholeNumber, workNumber } from '../ui/format';
-import { settingsPlace, statisticsPlace, workTarget, type Place } from '../navigation/targets';
+import { settingsPlace, slateTarget, statisticsPlace, workTarget, type Place } from '../navigation/targets';
 import { ProjectAvatar, ProjectMenu } from '../projects/ProjectMenu';
 import type { ProjectActions } from '../projects/ProjectDialogs';
 import { AgentWarnings, useAgentChecks } from '../settings/AgentList';
@@ -220,6 +221,8 @@ const HubRow = memo(function HubRow({ item, go, projects, waiting, waited, resol
   const continued = continuation(Boolean(facts.ended), work, project.id);
   // A part in its group's projects has none to name: its title takes that column's room too.
   const wide = index !== undefined && projects !== null && projects.length === 0;
+  // What its state is for, on a large row; a line cut short says itself whole once the pointer rests on it, under the row so its title stays in sight.
+  const note = facts.note && <Hint rest cut side="bottom" align="start" content={facts.note}><small className="cell-note hub-row-note" data-status={status.key}><Note note={facts.note} resolved={resolved} notify={notify} /></small></Hint>;
   return <Table.Row interactive className={'hub-row' + (large ? ' hub-row-large' : facts.size === 'closed' ? ' hub-row-closed' : '') + (index === undefined ? '' : ' hub-row-part')} data-work={work.id} data-size={facts.size}
     // A click that ends a selection made by dragging is not a click on the row; what has a hint cannot be selected, so a click there always is.
     onClick={event => { const on = event.target as Element; if (!event.defaultPrevented && !on.closest('a, button') && (on.closest('[data-hint]') || !window.getSelection()?.toString())) { if (fold) toggle?.(); else open(event); } }}>
@@ -236,12 +239,19 @@ const HubRow = memo(function HubRow({ item, go, projects, waiting, waited, resol
         {/* eslint-disable-next-line envui/no-link-in-clickable-row -- the row folds the group's parts; its plan needs a way in that is no new button, and the number is it */}
         {fold ? <Hint content="Open its first part"><Link href="#" underline={false} className="hub-row-number hub-row-open" draggable={false} onClick={open}>{wholeNumber(work.id)}</Link></Hint>
           : <span className="hub-row-number">{workNumber(work.id)}</span>}
+        {/* Its slates, quietly: their icon and how many, named when pointed at. */}
+        {facts.slates.length > 0 && <Hint content={lines(plural(facts.slates.length, 'slate') + ':', ...facts.slates.map(slate => slate.name))}>
+          <span className="hub-row-slates" role="img" aria-label={plural(facts.slates.length, 'slate')}><SlateIcon />{facts.slates.length}</span>
+        </Hint>}
         {/* Folded away, its parts are said in a word: how many, and how many wait on the user. Unfolded, the word is there with no room, so it takes and gives its room gradually. */}
         {fold && <Hint content={fold.open ? null : lines(...fold.list)}><span className="hub-row-parts" data-kind="group" aria-hidden={fold.open || undefined}>{plural(fold.count, 'part')}{fold.turn > 0 && <span className="hub-row-parts-turn"> · {fold.turn} your turn</span>}</span></Hint>}
       </span>
       {/* A line cut short says itself whole once the pointer rests on it, under the row so its title stays in sight; a step says its phase. */}
       {large && (facts.blocked ? <Hint rest cut side="bottom" align="start" content={'Blocked: ' + facts.blocked}><small className="cell-note hub-row-blocked">Blocked: <Note note={facts.blocked} resolved={resolved} notify={notify} /></small></Hint>
-        : facts.note ? <Hint rest cut side="bottom" align="start" content={facts.note}><small className="cell-note hub-row-note" data-status={status.key}><Note note={facts.note} resolved={resolved} notify={notify} /></small></Hint>
+        : facts.note ? facts.asked ? <span className="hub-row-ask">{note}
+          {/* The slate the ask is on, after what it asks: a link that opens it, as on the plan's status line. */}
+          <small className="cell-note hub-row-slate"><DiagramLink slate title={'Open the slate ' + facts.asked.name} onOpen={() => go({ projectId: project.id, target: slateTarget(facts.asked!.path) })}>{facts.asked.name}</DiagramLink></small>
+        </span> : note
         : facts.step && <Hint rest side="bottom" align="start" content={lines((facts.step.phase === 'planning' ? 'Planning step' : work.steps?.planning.total ? 'Implementation step' : 'Step') + (facts.step.label === 'Now' ? ', in progress' : ', next to do'), facts.step.title)}>
           <small className="cell-note hub-row-step" data-phase={facts.step.phase} data-status={facts.step.label === 'Now' ? 'doing' : 'todo'}>{facts.step.label + ': ' + facts.step.title}</small>
         </Hint>)}

@@ -49,6 +49,10 @@ function planningFolder(root: string) {
   write(path.join(root, 'active/0008/plan.md'), plan('not_started', 'title: Gift cards\ndesign_status: draft\ncontinues: [work-0001, "app:work-0002"]\n'));
   write(path.join(root, 'active/0009/plan.md'), plan('partial', 'title: Returns\ndesign_status: draft\n'));
   write(path.join(root, 'archive/0007/ledger.md'), ledger('Blocked long ago'));
+  // Slates: a slate and a page from before slates on open work; closed work's are not listed.
+  write(path.join(root, 'active/0001/slates/card-picker/slate.tsx'), 'export default () => null;');
+  write(path.join(root, 'active/0001/pages/receipt/page.tsx'), 'export default () => null;');
+  write(path.join(root, 'archive/0010/slates/wishes/slate.tsx'), 'export default () => null;');
 }
 
 test('a project\'s summary lists its active work with where each item stands', async t => {
@@ -61,7 +65,7 @@ test('a project\'s summary lists its active work with where each item stands', a
   const other = (id: string, title = id.slice(-4), more = {}) => ({ id, title, state: 'other', blocked: null, ...none, ...more });
   assert.deepEqual(await projectSummary(root), {
     active: [
-      { id: 'work-0001', title: 'Saved cards', state: 'implementing', blocked: null, summary: 'Cards saved at checkout. Half done.', tags: [], steps: { done: 2, total: 3, planning: { done: 1, total: 1 } }, updated: '2026-10-03', outcome: null, step: { title: 'Show', status: 'doing', phase: 'implementation' }, completed: null, statistics: null, continues: [], continuedIn: [], parts: [], partOf: null },
+      { id: 'work-0001', title: 'Saved cards', state: 'implementing', blocked: null, summary: 'Cards saved at checkout. Half done.', tags: [], steps: { done: 2, total: 3, planning: { done: 1, total: 1 } }, updated: '2026-10-03', outcome: null, step: { title: 'Show', status: 'doing', phase: 'implementation' }, completed: null, statistics: null, continues: [], continuedIn: [], parts: [], partOf: null, slates: [{ name: 'card-picker', path: 'active/0001/slates/card-picker' }, { name: 'receipt', path: 'active/0001/pages/receipt' }] },
       { id: 'work-0002', title: '0002', state: 'blocked', blocked: 'Waiting for the acquirer', ...none, ...unstepped },
       { id: 'work-0003', title: '0003', state: 'blocked', blocked: 'Waiting for review', ...none, ...unstepped },
       other('work-0004', '0004', unstepped), other('work-0005'), other('work-0006'),
@@ -76,7 +80,7 @@ test('a project\'s summary lists its active work with where each item stands', a
     ],
     updated: null,
     former: { 'work-0008': 'work-0009-2' },
-  }, 'blocked comes first, then implementing, then a draft plan (one done in part is not a draft); a blank blocker, a header that does not parse, a missing ledger and a plan outside the folder leave an item as other; closed work comes latest changed first (completed_at without updated), with how it ended and never blocked; outside Git there is no last change');
+  }, 'blocked comes first, then implementing, then a draft plan (one done in part is not a draft); a blank blocker, a header that does not parse, a missing ledger and a plan outside the folder leave an item as other; closed work comes latest changed first (completed_at without updated), with how it ended and never blocked, and without its slates; outside Git there is no last change');
 });
 
 test('a project\'s last change is its planning folder\'s last commit', async t => {

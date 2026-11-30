@@ -5,6 +5,7 @@
 // each row says of its plan.
 import { parseWorkId } from '@envsemble/coord/planning/ids';
 import type { Project, ProjectWork, ReferenceInput } from '../types';
+import type { WorkSlate } from '@envsemble/coord/planning/types';
 import { findReferences } from '../reader/references';
 import { statuses, type StatusLook, type StatusKey } from '../plan/status';
 import { aiModel, type Provider } from '../ui/aiModels';
@@ -107,6 +108,10 @@ export interface HubRowFacts {
   changed: string | null;
   /** Since when its state stands, on work that is the user's turn, waits or is blocked: how long it has waited. */
   since: string | null;
+  /** Its slates, by name (none on a group's row: its parts show theirs). */
+  slates: WorkSlate[];
+  /** The slate the user's turn is on, on a large row whose note says what for: one of its slates, named by its state. */
+  asked: WorkSlate | null;
 }
 
 /** The size of a plan's row: by its status. */
@@ -149,6 +154,8 @@ export function hubRowFacts(work: ProjectWork, status = hubStatus(work)): HubRow
     ended: size === 'closed' ? { label: status.label, date: work.completed } : null,
     changed: lastChange(work),
     since: waits(status.key) ? work.turn?.since ?? null : null,
+    slates: work.slates ?? [],
+    asked: note && work.turn?.kind === 'your_turn' && work.turn.slate ? work.slates?.find(slate => slate.name === work.turn!.slate) ?? null : null,
   };
 }
 
@@ -246,6 +253,8 @@ export function wholeOf(parts: HubItem[]): HubItem {
     parts: [], partOf: null, projects,
   };
   delete work.turn;
+  // Its parts show their slates on their own rows.
+  delete work.slates;
   if (!closed && turn) work.turn = { kind: turn.kind, note: null, since: turn.since };
   return { project: first.project, work, status: closed ? hubStatus(work) : lead.status };
 }

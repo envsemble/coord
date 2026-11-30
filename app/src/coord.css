@@ -127,7 +127,14 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .hub-row .cell-note, .hub-row-project-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A plan's project: its avatar, as in the project menu, then its name. */
 .hub-row-project { display: flex; align-items: center; gap: var(--env-space-2); min-inline-size: 0; }
-.hub-row-title + .cell-note { margin-inline-start: calc(1.125rem + var(--env-space-2)); }
+.hub-row-title + :is(.cell-note, .hub-row-ask) { margin-inline-start: calc(1.125rem + var(--env-space-2)); }
+/* A note whose ask is on a slate, then the slate's link, kept whole while the note gives way. */
+.hub-row-ask { display: flex; align-items: baseline; gap: var(--env-space-2); min-inline-size: 0; }
+.hub-row-ask > :first-child { min-inline-size: 0; }
+.hub-row .hub-row-slate { position: relative; z-index: calc(var(--env-z-raised) + 1); flex: none; overflow: visible; }
+/* A plan's slates, after its number: their icon and how many, muted. */
+.hub-row-slates { display: inline-flex; flex: none; align-items: center; gap: 0.125rem; color: var(--env-color-fg-muted); font: var(--env-type-body-sm); font-variant-numeric: tabular-nums; }
+.hub-row-slates svg { inline-size: 0.875rem; block-size: 0.875rem; }
 /* A work item made of parts has a button before its icon that folds them away; in a hub with such
    work every row leaves that button's room, so the titles start on one edge and the buttons stand
    alone before them. Its title is a weight heavier. */
@@ -151,7 +158,7 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 /* A group's title is the button that folds it, stretched over its row: it reads as the title it is. */
 .hub-row-toggle { flex: 0 1 auto; min-inline-size: 0; max-inline-size: 100%; min-block-size: 0; block-size: auto; margin: 0; padding: 0; border: 0; font: inherit; text-align: start; }
 .hub-row-toggle :is(.env-button-content, .env-button-label) { display: block; overflow: hidden; min-inline-size: 0; text-overflow: ellipsis; white-space: nowrap; }
-.hub-row:has(.hub-row-fold) .hub-row-title + .cell-note { margin-inline-start: calc(var(--hub-fold) - var(--env-space-1) + 1.125rem + var(--env-space-2)); }
+.hub-row:has(.hub-row-fold) .hub-row-title + :is(.cell-note, .hub-row-ask) { margin-inline-start: calc(var(--hub-fold) - var(--env-space-1) + 1.125rem + var(--env-space-2)); }
 .hub-entry-group > .hub-row:not(.hub-row-part) .hub-row-link { font-weight: var(--env-font-weight-semibold); }
 .hub-row-parts-turn { color: var(--env-color-fg-warning); }
 /* What answers when pointed at (an element with a hint, a title's letters) lies above the link that
@@ -171,7 +178,7 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .hub-row-index { flex: none; inline-size: 1rem; color: var(--env-color-fg-muted); font: var(--env-type-body-sm); font-variant-numeric: tabular-nums; }
 /* A part's title in the Project column's room stops well short of the steps. */
 .hub-row-part > .env-table-cell.hub-row-run { padding-inline-end: var(--env-space-8); }
-.hub-row-part .hub-row-title + .cell-note { margin-inline-start: calc(1rem + 1.125rem + 2 * var(--env-space-2)); }
+.hub-row-part .hub-row-title + :is(.cell-note, .hub-row-ask) { margin-inline-start: calc(1rem + 1.125rem + 2 * var(--env-space-2)); }
 /* The hub's motion says what changed and nothing more (hubMotion.tsx moves the rows). What left the
    list (a group's parts as it folds, a plan that changed groups) fades where it stood, as a copy out
    of the page's flow (in the groups' column, or in its table's frame) that takes no pointer. Other
