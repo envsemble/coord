@@ -1,6 +1,6 @@
 # Coord desktop app
 
-![The Coord hub, dark, on the computer Workstation: the plans of the Northwind project, Your turn first (Order fulfilment model asking whether a failed delivery is retried or refunded, and Saved payment methods asking how a customer picks a saved card), then Waiting (a plan blocked on an outside approval); the title bar holds the Coord mark with Stable, Plans, Settings, the computer menu and the search](../assets/hub.png)
+![The Coord hub, dark, on the computer Workstation: the open plans of the projects Coord and envUI, each with its project's avatar, starting with Your turn (ten plans, each saying what to do next, one a work item with its three parts nested under it); each row with its project, its steps done and how long it has waited; the title bar holds the Coord mark with Stable, Plans, Settings, the computer menu and the search, and the heading line the project menu, Statistics and the Open, Closed and All filter](../assets/hub.png)
 
 Coord is a desktop app for your Coord projects and their plans. Every window opens on the hub, one list of every plan of the computer's projects, and shows one place at a time: the hub, a plan, its statistics, a diagram, a file, statistics or Settings. Discuss changes with your agent in chat; the agent edits the records, and Coord shows them as they change.
 
@@ -89,7 +89,7 @@ Every plan is a row; a click anywhere on it but on a link opens the plan. A row 
 
 ## A plan
 
-![A plan in Coord, dark: Order fulfilment model, #0002-1 of Northwind, marked Working at 5 of 7 steps, its decisions all Settled; at the left the plan's files, at the right Progress with the agent on Split shipments by warehouse](../assets/plan.png)
+![A plan in Coord, dark: Run a development Coord beside the installed one, #0043-1 of Coord, under the breadcrumb Plans › Coord › #0043-1, with its summary, marked Complete and archived; its tags, its folded request and the decisions it settled. At the left the plan's files; at the right Progress (all 10 steps done) with its steps](../assets/plan.png)
 
 A plan's page shows:
 

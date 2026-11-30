@@ -11,14 +11,6 @@ From the repository's root, after `npm ci`:
 - `npm run dev:site` serves it at `http://127.0.0.1:5180/` and reloads as you edit.
 - `npm run build --workspace @envsemble/coord-site` builds it into `site/dist/`; `npm run preview --workspace @envsemble/coord-site` serves that build at `http://127.0.0.1:4180/`.
 
-## Retake the screenshots
-
-`scripts/screenshots.mts` takes them from the current app, on the e2e fixture's Northwind project: one plan moved through Draft, Ready, Working and Your turn with Coord's own command, statistics and a proposal, light and dark, with the Stable and the Nightly title bar, at a desktop's and a phone's width. It writes the frames and where each stage changed (`src/screenshots/stage-boxes.json`), the README's images in `assets/` and the link preview (`public/og.png`). From `app/`, after `npx electron-vite build`:
-
-```sh
-COORD_E2E_UNPACKAGED=1 node ../site/scripts/screenshots.mts
-```
-
 ## Deploy it
 
 The site is a Cloudflare Worker that serves only the static files in `site/dist/` (`site/wrangler.jsonc`), at its custom domain `coord.envsemble.com`. In Cloudflare, **Workers & Pages › Create › Import a repository**, choose `envsemble/coord` and set:

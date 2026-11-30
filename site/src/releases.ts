@@ -62,7 +62,7 @@ export async function fetchBuilds(load: typeof fetch = fetch, storage: Pick<Stor
     if (kept && now - kept.at < cacheTime && Array.isArray(kept.releases)) releases = kept.releases;
   } catch { /* A spoiled cache is read again from GitHub. */ }
   if (!releases) {
-    const response = await load(`https://api.github.com/repos/${repository}/releases?per_page=30`, { headers: { Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(8000) });
+    const response = await load(`https://api.github.com/repos/${repository}/releases?per_page=30`, { headers: { Accept: 'application/vnd.github+json' } });
     if (!response.ok) throw new Error(`GitHub answered ${response.status}`);
     releases = await response.json() as GitHubRelease[];
     try { storage?.setItem(cacheKey, JSON.stringify({ at: now, releases })); } catch { /* Private browsing may refuse it. */ }
