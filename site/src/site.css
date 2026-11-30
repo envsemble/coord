@@ -81,9 +81,10 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
 .agent-claude .agent-mark { color: light-dark(#d97757, #e3896a); }
 
 /* Stable or Nightly, above the downloads. */
-.channels { margin-block-start: var(--env-space-7); }
+
 
 /* The downloads side by side, each with what its file is under it; the visitor's system first. */
+.channels { margin-block-start: var(--env-space-7); }
 .downloads { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--env-space-3); margin-block-start: var(--env-space-4); }
 /* A download is envUI's large Button, which grows to its content: what it downloads, and what the file is under it. */
 .download { min-inline-size: 15rem; padding-block: var(--env-space-2); }
@@ -92,7 +93,7 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
 .download-detail { font-size: var(--env-font-size-caption); opacity: 0.8; }
 
 /* One quiet line; each part keeps the dot after it, so a narrow line breaks only after a dot. */
-.note { display: flex; flex-wrap: wrap; justify-content: center; margin: var(--env-space-4) 0 0; font-variant-numeric: tabular-nums; }
+.note { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; margin: var(--env-space-4) 0 0; font-variant-numeric: tabular-nums; }
 .note > * { white-space: nowrap; }
 .note > :not(:last-child)::after { margin-inline: var(--env-space-2); content: '·'; }
 
@@ -126,33 +127,31 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
 .screenshot-captions .env-badge { vertical-align: 0.15em; }
 .nowrap { white-space: nowrap; }
 
-/* One small capsule under the caption: the dots and the pause button. */
+/* Under the caption: a short bar for each feature (the shown one longer, filling with its time) and
+   the pause button, on the page itself. */
 .screenshot-controls {
   display: flex;
   align-items: center;
-  gap: var(--env-space-1);
+  gap: var(--env-space-3);
   inline-size: fit-content;
   margin: var(--env-space-3) auto 0;
-  padding: var(--env-space-1) var(--env-space-1) var(--env-space-1) var(--env-space-3);
-  border-radius: var(--env-radius-full);
-  background: var(--env-color-bg-muted);
 }
 .screenshot-dots { display: flex; align-items: center; gap: var(--env-space-2); }
 .screenshot-dot {
   position: relative;
-  inline-size: 0.5rem;
-  block-size: 0.5rem;
+  inline-size: 1rem;
+  block-size: 0.25rem;
   overflow: hidden;
   padding: 0;
   border: 0;
-  border-radius: var(--env-radius-full);
+  border-radius: var(--env-radius-xs);
   background: var(--env-color-fg-muted);
   opacity: 0.45;
   cursor: pointer;
   transition: inline-size 300ms ease, opacity 200ms ease;
 }
 .screenshot-dot:hover { opacity: 0.75; }
-.screenshot-dot[aria-current] { inline-size: 1.5rem; opacity: 1; background: var(--env-color-border-default); cursor: default; }
+.screenshot-dot[aria-current] { inline-size: 2rem; opacity: 1; background: var(--env-color-border-default); cursor: default; }
 .screenshot-dot:focus-visible { outline: 2px solid var(--env-color-border-focus); outline-offset: 2px; }
 .screenshot-fill {
   position: absolute;

@@ -167,12 +167,10 @@ function Home({ linked }: { linked: Linked }) {
         </span>
       </Button>)}
     </div>
-    {/* One quiet line: what the channel is, its version, all releases, and the licence. Each part keeps
-        its words together, with the dot after it, so a narrow line breaks only after a dot. */}
+    {/* One quiet line: the version and the licence. Each part keeps its words together, with the dot
+        after it, so a narrow line breaks only after a dot. */}
     <Text variant="caption" emphasis="muted" render={<p />} className="note">
-      <span>{channel === 'stable' ? 'Tested, for everyday use' : 'Built every six hours, expect rough edges'}</span>
-      {build ? <span><Link href={build.page}>Version {build.version}</Link></span> : channel === 'nightly' && builds !== 'loading' ? <span>No nightly build yet</span> : null}
-      <span><Link href={releasesPage}>All releases</Link></span>
+      {build ? <span><Link href={build.page}>{channel === 'stable' ? 'Version' : 'Nightly'} {build.version}</Link></span> : channel === 'nightly' && typeof builds === 'object' ? <span>No nightly build yet</span> : null}
       <span>Free and open source</span>
     </Text>
     <Screenshots channel={channel} />
