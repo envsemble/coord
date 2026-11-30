@@ -188,7 +188,6 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
   --sky-haze: light-dark(rgb(196 176 255 / 0.45), rgb(59 42 122 / 0.5));
 }
 /* stylelint-enable color-no-hex, declaration-property-value-disallowed-list */
-.home { transition: --sky-1 700ms ease, --sky-2 700ms ease, --sky-haze 700ms ease; }
 .feature-stage { position: relative; margin-block-start: var(--env-space-4); }
 .feature-sky {
   position: absolute;
@@ -211,7 +210,7 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
   box-shadow: var(--env-popup-shadow);
 }
 .feature-shot > .env-graphic { grid-area: 1 / 1; opacity: 0; transition: opacity 600ms ease; }
-.feature-shot::after { content: ''; grid-area: 1 / 1; align-self: end; block-size: 18%; background: linear-gradient(transparent, var(--env-color-bg-page)); pointer-events: none; }
+.feature-shot::after { content: ''; position: absolute; inset: auto 0 0; block-size: 14%; background: linear-gradient(transparent, var(--env-color-bg-page)); pointer-events: none; }
 .feature-shot > .env-graphic[data-shown] { opacity: 1; }
 .feature-shot .env-graphic-image { object-position: top; }
 
@@ -221,9 +220,8 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
 .view-text { margin: 0 0 var(--env-space-4); }
 .view-shot { display: grid; overflow: clip; aspect-ratio: 16 / 9; border-radius: var(--env-radius-lg); box-shadow: var(--env-popup-shadow); contain: size; }
 /* Each card zooms into what it says: the diagram's list of changes, the statistics' figures and chart. */
-.view-shot .env-graphic-image { transform: scale(1.75); }
-.view-diagram .env-graphic-image { transform-origin: 96% 22%; }
-.view-statistics .env-graphic-image { transform-origin: 0 12%; }
+.view-diagram .env-graphic-image { transform: scale(2.05); transform-origin: 99% 46%; }
+.view-statistics .env-graphic-image { transform: scale(1.32); transform-origin: 1% 15%; }
 
 /* The closing block under the channel's sky too, so the page ends as it opens. */
 .closing { position: relative; isolation: isolate; }
@@ -238,11 +236,41 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
 }
 @media (forced-colors: active) { .closing-sky { display: none; } }
 
-/* How it works: three steps in cards. */
+/* What changed at a stage, marked for a moment as it arrives: placed where the capture measured it,
+   on a layer the shape of the whole app window, from the frame's top. */
+.feature-marks { position: absolute; inset: 0 0 auto; aspect-ratio: 2424 / 1512; pointer-events: none; }
+.feature-mark {
+  position: absolute;
+  margin: calc(-1 * var(--env-space-2));
+  padding: var(--env-space-2);
+  box-sizing: content-box;
+  border-radius: var(--env-radius-md);
+  background: color-mix(in oklab, var(--env-color-bg-primary-emphasis) 14%, transparent);
+  box-shadow: 0 0 0 2px var(--env-color-border-focus);
+  opacity: 0;
+  animation: feature-mark 2200ms ease 500ms;
+}
+@keyframes feature-mark { 15% { opacity: 1; } 65% { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .feature-marks { display: none; } }
+
+/* The heading's verb in the edition's colours, as the app's title bar names it. */
+/* stylelint-disable color-no-hex -- the editions' own colours, as the app's title bar has them */
+.home[data-channel='stable'] { --accent-1: light-dark(#a36f00, #ffcf5a); --accent-2: light-dark(#b4531a, #ff9a52); }
+.home[data-channel='nightly'] { --accent-1: light-dark(#0b7a66, #7fe0c4); --accent-2: light-dark(#3f4ba3, #b8c4ff); }
+/* stylelint-enable color-no-hex */
+@property --accent-1 { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --accent-2 { syntax: '<color>'; inherits: true; initial-value: transparent; }
+.home { transition: --sky-1 700ms ease, --sky-2 700ms ease, --sky-haze 700ms ease, --accent-1 700ms ease, --accent-2 700ms ease; }
+.intro-accent { background: linear-gradient(100deg, var(--accent-1), var(--accent-2)); background-clip: text; color: transparent; }
+@media (forced-colors: active) { .intro-accent { background: none; color: CanvasText; } }
+
+/* How it works: three steps in a row. */
 .steps { inline-size: 100%; margin-block-start: var(--env-space-9); }
 .steps-heading, .closing-heading { margin: 0 0 var(--env-space-5); text-align: center; font-size: 1.75rem; letter-spacing: -0.02em; }
-.steps-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--env-space-4); margin: 0; padding: 0; list-style: none; }
-.steps-list > li { display: grid; }
+.steps-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--env-space-7); margin: 0; padding: 0; list-style: none; }
+.step { position: relative; display: grid; align-content: start; gap: var(--env-space-2); }
+.step + .step::before { content: '→'; position: absolute; inset-inline-start: calc(-1 * var(--env-space-7) / 2 - 0.5em); inset-block-start: 0.2em; color: var(--env-color-fg-muted); }
+.step-title { margin: 0; display: flex; align-items: center; }
 .step-number {
   display: inline-grid;
   place-items: center;
@@ -340,6 +368,11 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
   .downloads { flex-direction: column; inline-size: 100%; }
   .download { inline-size: 100%; }
   .features, .steps, .closing { margin-block-start: var(--env-space-8); }
+  .steps-list { grid-template-columns: 1fr; gap: var(--env-space-5); }
+  .step + .step::before { display: none; }
+  .story { flex-direction: column; }
+  .note { column-gap: var(--env-space-3); }
+  .note > :not(:last-child)::after { display: none; }
   .story-stages { display: grid; grid-template-columns: 1fr 1fr; inline-size: 100%; }
   .stage-arrow { display: none; }
   .elsewhere-copy { inline-size: 100%; }

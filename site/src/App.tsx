@@ -29,6 +29,8 @@ import { fetchBuilds, releasesPage, sourcePage, visitorPlatform, type Build, typ
 // The rules of a link to work are the app's own (packages/coord), read from the repository beside this folder.
 import { linkOfFragment } from '../../packages/coord/src/planning/work/links.ts';
 import { shownName } from './shown.ts';
+// Where each stage's frame changed, as fractions of the app's window, measured where the frames were taken.
+import stageBoxes from './screenshots/stage-boxes.json';
 
 type Builds = Record<Channel, Build | null> | 'loading' | 'failed';
 
@@ -185,7 +187,7 @@ function Home({ linked }: { linked: Linked }) {
     {/* One box as wide as its longest line, centred; its lines break where they read best. */}
     <div className="intro">
       <Text render={<h1 />} variant="display" className="intro-heading">
-        A desktop app for planning <br />with <Agent name="Claude" path={claudePath} kind="claude" /> or <Agent name="Codex" path={codexPath} kind="codex" />
+        A desktop app for <span className="intro-accent">planning</span> <br />with <Agent name="Claude" path={claudePath} kind="claude" /> or <Agent name="Codex" path={codexPath} kind="codex" />
       </Text>
       <Text render={<p />} emphasis="muted" className="intro-lead">
         Agents are fast, and happy to build the wrong thing. Coord gets you both on the same page, then tracks the work and tells you when it's your turn.
@@ -335,7 +337,7 @@ function Features({ channel }: { channel: Channel }) {
           {tab(item, index)}
         </Fragment>)}
       </div>
-      <IconButton variant="ghost" size="sm" className="story-play" aria-label={playing ? 'Pause the tour' : 'Play the tour'} icon={playing ? <IconPause /> : <IconPlayArrow />} onClick={() => setPlaying(value => !value)} />
+      <IconButton variant="ghost" size="md" className="story-play" aria-label={playing ? 'Pause the tour' : 'Play the tour'} icon={playing ? <IconPause /> : <IconPlayArrow />} onClick={() => setPlaying(value => !value)} />
     </div>
     <div className="feature-captions" aria-live={moving ? 'off' : 'polite'}>
       {features.map((item, index) => <Text key={item.key} render={<p />} data-shown={index === shown ? '' : undefined} aria-hidden={index === shown ? undefined : true}>{item.text}</Text>)}
@@ -348,6 +350,11 @@ function Features({ channel }: { channel: Channel }) {
           return <Graphic key={value + '-' + item.key} src={shotOf(phone ? item.key + '-phone' : item.key, value, dark)} alt={item.alt} size="fill" fit="cover"
             data-shown={visible ? '' : undefined} aria-hidden={visible ? undefined : true} />;
         }))}
+        {/* What changed at this stage, marked for a moment as it arrives (desktop; not with reduced motion). */}
+        {!phone && <div className="feature-marks" key={features[shown]!.key} aria-hidden="true">
+          {((stageBoxes as Record<string, { x: number; y: number; w: number; h: number }[]>)[features[shown]!.key] ?? []).map((box, index) =>
+            <span key={index} className="feature-mark" style={{ left: box.x * 100 + '%', top: box.y * 100 + '%', width: box.w * 100 + '%', height: box.h * 100 + '%' }} />)}
+        </div>}
       </div>
     </div>
   </section>;
@@ -391,10 +398,9 @@ function HowItWorks() {
   return <section className="steps" aria-labelledby="steps-heading">
     <Text render={<h2 id="steps-heading" />} variant="headline" className="steps-heading">From download to your first plan</Text>
     <ol className="steps-list">
-      {steps.map((step, index) => <li key={step.title}>
-        <Card headingLevel={3} title={<><span className="step-number">{index + 1}</span>{step.title}</>}>
-          <Text emphasis="muted" render={<p />} className="step-text">{step.text}</Text>
-        </Card>
+      {steps.map((step, index) => <li key={step.title} className="step">
+        <Text render={<h3 />} variant="title" className="step-title"><span className="step-number">{index + 1}</span>{step.title}</Text>
+        <Text emphasis="muted" render={<p />} className="step-text">{step.text}</Text>
       </li>)}
     </ol>
   </section>;
