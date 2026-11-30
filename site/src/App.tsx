@@ -6,7 +6,6 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Badge, Button, Graphic, Icon, IconButton, Link, Row, SegmentedControl, Text, ThemeToggle, useTheme } from '@envsemble/envui';
 import { IconAccountTree } from '@envsemble/envui/icons/AccountTree';
-import { IconBedtime } from '@envsemble/envui/icons/Bedtime';
 import { IconEditNote } from '@envsemble/envui/icons/EditNote';
 import { IconPause } from '@envsemble/envui/icons/Pause';
 import { IconPersonAlert } from '@envsemble/envui/icons/PersonAlert';
@@ -127,7 +126,7 @@ function LinkedWork({ linked }: { linked: Exclude<Linked, null> }) {
 
 const channels = [
   { value: 'stable', label: 'Stable' },
-  { value: 'nightly', label: 'Nightly', start: <IconBedtime /> },
+  { value: 'nightly', label: 'Nightly' },
 ] as const;
 const names: Record<Platform, string> = { windows: 'Windows', linux: 'Linux' };
 const details: Record<Platform, string> = { windows: 'Windows 10 and 11 · .exe', linux: 'x86_64 · AppImage' };
