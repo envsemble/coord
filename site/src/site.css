@@ -151,7 +151,9 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
   gap: var(--env-space-3);
   inline-size: fit-content;
   margin: var(--env-space-3) auto 0;
-  padding: var(--env-space-1) var(--env-space-1) var(--env-space-1) var(--env-space-4);
+  /* As tall as envUI's small controls, its pause button filling the end. */
+  block-size: var(--env-control-height-sm);
+  padding-inline-start: var(--env-space-3);
   border-radius: var(--env-radius-control);
   background: var(--env-color-bg-muted);
 }
