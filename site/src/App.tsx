@@ -1,47 +1,134 @@
-// Coord's website: one near-black page, with its privacy and terms pages (legal.tsx). The name, one line on what Coord is, a download button for
-// Windows and one for Linux under a Stable or Nightly switch (the newest build of each, read from GitHub Releases in the visitor's
-// browser by releases.ts), and what Coord does, one feature at a time under its screenshot.
-import { useEffect, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+// Coord's website, built with envUI in its dark theme, with
+// its privacy and terms pages (legal.tsx). One centred column: what Coord is, a download button for
+// Windows and one for Linux under a Stable or Nightly switch (the newest build of each, read from GitHub
+// Releases in the visitor's browser by releases.ts), and what Coord does, one feature at a time under
+// its screenshot.
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { Badge, Button, Graphic, Icon, IconButton, Link, Row, SegmentedControl, Text } from '@envsemble/envui';
+import { IconAccountTree } from '@envsemble/envui/icons/AccountTree';
+import { IconEditNote } from '@envsemble/envui/icons/EditNote';
+import { IconPause } from '@envsemble/envui/icons/Pause';
+import { IconPersonAlert } from '@envsemble/envui/icons/PersonAlert';
+import { IconPlayArrow } from '@envsemble/envui/icons/PlayArrow';
+import { IconTaskAlt } from '@envsemble/envui/icons/TaskAlt';
 import logo from '../../assets/coord-horizontal-on-dark.svg';
 import envsembleLogo from '../../assets/envsemble-horizontal-on-dark.svg';
-import diagram from '../../assets/comparison-dark.png';
-import hub from '../../assets/hub.png';
-import plan from '../../assets/plan.png';
-import statistics from '../../assets/statistics.png';
+import mark from '../public/favicon.svg';
+// Each feature's screenshot in each channel's title bar, in the dark theme: screenshots/hub-nightly-dark.webp.
+const shots = import.meta.glob<string>('./screenshots/*.webp', { eager: true, import: 'default' });
+const shotOf = (feature: string, channel: Channel) => shots[`./screenshots/${feature}-${channel}-dark.webp`]!;
 import { Privacy, Terms } from './legal.tsx';
 import { linuxPath } from './linuxPath.ts';
-import { acceptedPath, claudePath, codexPath, diagramPath, draftPath, moonPath, pagePath, yourTurnPath } from './marks.ts';
+import { claudePath, codexPath } from './marks.ts';
 import { fetchBuilds, releasesPage, sourcePage, visitorPlatform, type Build, type Channel, type Platform } from './releases.ts';
+// The rules of a link to work are the app's own (packages/coord), read from the repository beside this folder.
+import { linkOfFragment } from '../../packages/coord/src/planning/work/links.ts';
+import { shownName } from './shown.ts';
 
 type Builds = Record<Channel, Build | null> | 'loading' | 'failed';
 
 /** The site: the home page, or the privacy or terms page by its path, under one header and footer. */
 export function App() {
   const path = location.pathname.replace(/\/+$/, '');
-  const Page = path === '/privacy' ? Privacy : path === '/terms' ? Terms : Home;
-  return <>
-    <header className="header">
-      <a href="/" className="brand"><img src={logo} alt="Coord" width={711} height={208} /></a>
-      <a href={sourcePage} className="quiet">GitHub</a>
-    </header>
-    <Page />
-    <footer className="footer">
-      {/* Coord is made by envsemble: the copyright, with the company's lockup as its name, linking to its site. */}
-      <div className="maker">
-        <span>© 2026</span>
-        <a href="https://envsemble.com" className="maker-logo"><img src={envsembleLogo} alt="envsemble" width={303} height={63} /></a>
-      </div>
-      <nav aria-label="Site">
-        <a href={releasesPage}>Releases</a>
-        <a href={sourcePage + '/blob/main/LICENSE'}>MIT license</a>
-        <a href="/privacy">Privacy</a>
-        <a href="/terms">Terms</a>
+  const linked = useLinkedWork(path === '/open');
+  return <div className="site">
+    <header className="site-header">
+      <a href="/" className="brand"><Graphic src={logo} alt="Coord" size="md" aspect={711 / 208} /></a>
+      <nav className="site-nav" aria-label="Coord">
+        <Button href={sourcePage} variant="ghost" size="sm" start={<GitHubLogo />}>GitHub</Button>
       </nav>
+    </header>
+    {path === '/privacy' ? <Privacy /> : path === '/terms' ? <Terms /> : <Home linked={linked} />}
+    {/* The footer, as envUI's site has it: Coord by envsemble, each lockup linking home, and the site's other pages. */}
+    <footer className="site-footer">
+      <Row gap={5} align="center" justify="between" wrap className="site-footer-inner">
+        <Row gap={4} align="center" wrap>
+          <Link href="/" underline={false} className="footer-brand" aria-label="Coord home">
+            <Graphic src={logo} alt="" size="text" aspect={711 / 208} />
+          </Link>
+          <a href="https://envsemble.com" className="footer-maker">
+            <Text variant="body-sm" emphasis="muted" render={<span />}>by</Text>
+            <Graphic src={envsembleLogo} alt="envsemble" size="text" aspect={303 / 63} />
+          </a>
+        </Row>
+        <nav aria-label="Footer">
+          <Row render={<ul />} gap={5} align="center" wrap className="footer-links">
+            {footerLinks.map(link => <li key={link.label}><Text variant="body-sm"><Link href={link.href} underline={false}>{link.label}</Link></Text></li>)}
+          </Row>
+        </nav>
+      </Row>
     </footer>
-  </>;
+  </div>;
 }
 
-function Home() {
+const footerLinks = [
+  { label: 'Releases', href: releasesPage },
+  { label: 'Source', href: sourcePage },
+  { label: 'License', href: sourcePage + '/blob/main/LICENSE' },
+  { label: 'Privacy', href: '/privacy' },
+  { label: 'Terms', href: '/terms' },
+];
+
+/** What a link to work adds to the page: the work's name as the page shows it, the app link, and whether this computer can have the app. */
+type Linked = { name: string; link: string; here: boolean } | 'none' | null;
+/** The app link this visit has already asked the app for, so that it is asked once. */
+let asked = '';
+const siteTitle = document.title;
+
+/** A link to work is this site's home page at /open with the work after the `#` (`/open#coord/0032-2`),
+ *  which never reaches a server. The page writes Coord's own link afresh from it
+ *  (`coord://open/coord/0032-2`, which the installed app is registered for) and goes there at once: the
+ *  app opens the work, and the page stays as it is, with one line that says what the link opens. The
+ *  page cannot tell whether the app answered, so the line never says that it did. On a system Coord
+ *  has no build for (a phone, a Mac) nothing is asked, since nothing there can answer. Returns what
+ *  the link names; 'none' when it names no work; null for a visit without one. */
+function useLinkedWork(open: boolean): Linked {
+  const read = (): Linked => {
+    if (!open || location.hash.length < 2) return null;
+    const found = linkOfFragment(location.hash);
+    if (!found) return 'none';
+    const visitor = visitorPlatform({ userAgent: navigator.userAgent, platform: navigator.platform });
+    return { name: shownName(found.name), link: found.link, here: visitor === 'windows' || visitor === 'linux' };
+  };
+  const [linked, setLinked] = useState(read);
+  useEffect(() => {
+    // Another link pasted into the same tab changes only what follows the `#`.
+    const change = () => setLinked(read());
+    addEventListener('hashchange', change);
+    return () => removeEventListener('hashchange', change);
+  }, []);
+  const work = linked && linked !== 'none' ? linked : null;
+  useEffect(() => {
+    // /open is the home page under another address: search engines keep to the home page itself.
+    if (open && !document.querySelector('meta[name="robots"]')) document.head.append(Object.assign(document.createElement('meta'), { name: 'robots', content: 'noindex' }));
+    // The tab names the work when the page shows its whole name (a project that is not one plain word is
+    // not repeated). Only at /open: the privacy and terms pages title themselves.
+    if (open) document.title = work && !work.name.startsWith('#') ? work.name + ' · Coord' : siteTitle;
+    if (!work?.here || asked === work.link) return;
+    asked = work.link;
+    location.href = work.link;
+  }, [open, work?.link, work?.name, work?.here]);
+  return linked;
+}
+
+/** The line above the heading for a visit by a link to work: what the link opens, and the link again
+ *  for a browser that asked first or did nothing. */
+function LinkedWork({ linked }: { linked: Exclude<Linked, null> }) {
+  if (linked === 'none') return <p className="linked">This link doesn't lead to a work item.</p>;
+  const what = linked.name.startsWith('#') ? <>work item <strong>{linked.name}</strong></> : <strong>{linked.name}</strong>;
+  return <p className="linked">
+    {linked.here ? <>This link opens {what} in Coord. <Link href={linked.link}>Try again</Link></> : <>This link opens {what} in Coord on a Windows or Linux computer.</>}
+  </p>;
+}
+
+const channels = [
+  { value: 'stable', label: 'Stable' },
+  { value: 'nightly', label: 'Nightly' },
+] as const;
+const names: Record<Platform, string> = { windows: 'Windows', linux: 'Linux' };
+const details: Record<Platform, string> = { windows: 'Windows 10 and 11 · .exe', linux: 'x86_64 · AppImage' };
+
+function Home({ linked }: { linked: Linked }) {
   const [builds, setBuilds] = useState<Builds>('loading');
   useEffect(() => {
     // In development, /?sample shows sample releases (sample.ts) in place of GitHub's.
@@ -51,143 +138,202 @@ function Home() {
   const visitor = visitorPlatform({ userAgent: navigator.userAgent, platform: navigator.platform });
   const [channel, setChannel] = useState<Channel>('stable');
   const build = typeof builds === 'object' ? builds[channel] : null;
-  // The visitor's system first.
+  // The visitor's system first, as the main action.
   const platforms: Platform[] = visitor === 'linux' ? ['linux', 'windows'] : ['windows', 'linux'];
-  return <main>
-      {/* One box as wide as its longest line, centred; its lines break where they read best. */}
-      <div className="intro">
-        <h1>A desktop app for planning <br />with <Agent name="Claude" path={claudePath} kind="claude" /> or <Agent name="Codex" path={codexPath} kind="codex" /></h1>
-        <p className="lead">Agents are fast, and happy to build the wrong thing. Coord gets you both on the same page, then tracks the work and tells you when it's your turn.</p>
-      </div>
-      <ChannelPicker channel={channel} onChange={setChannel} />
-      <div className="downloads" data-channel={channel}>
-        {platforms.map(platform => <DownloadButton key={platform} platform={platform} build={build} loading={builds === 'loading'} />)}
-      </div>
-      <p className="note">
-        {/* One quiet line: what the channel is, its version, all releases, and the licence. Each part
-            keeps its words together, with the dot after it, so a narrow line breaks only after a dot. */}
-        <span className="nowrap">{channel === 'stable' ? 'Tested, for everyday use' : 'Built every six hours, expect rough edges'} ·</span>
-        {' '}{build ? <span className="nowrap"><a href={build.page}>Version {build.version}</a> ·</span> : channel === 'nightly' && builds !== 'loading' ? <span className="nowrap">No nightly build yet ·</span> : null}
-        {' '}<span className="nowrap"><a href={releasesPage}>All releases</a> ·</span> <span className="nowrap">Free and open source</span>
-      </p>
-      <Screenshots />
-    </main>;
+  return <main className="home">
+    {linked && <LinkedWork linked={linked} />}
+    {/* One box as wide as its longest line, centred; its lines break where they read best. */}
+    <div className="intro">
+      <Text render={<h1 />} variant="display" className="intro-heading">
+        Hand off the work, <br />not the decisions.
+      </Text>
+      <Text render={<p />} emphasis="muted" className="intro-lead">
+        Plan with <Agent name="Claude" path={claudePath} kind="claude" /> or <Agent name="Codex" path={codexPath} kind="codex" />. They build. <br /><span className="agent agent-coord"><Graphic src={mark} alt="" size="text" aspect={1} className="agent-mark" />Coord</span> tells you when it's your turn.
+      </Text>
+    </div>
+    <SegmentedControl className="channels" aria-label="Release channel" items={channels} value={channel} onValueChange={value => setChannel(value as Channel)} />
+    <div className="downloads">
+      {platforms.map((platform, index) => <Button key={platform} size="lg" variant={index === 0 ? 'primary' : 'secondary'} className="download"
+        // Without a build to offer (GitHub did not answer), the button leads to the releases page.
+        href={build?.downloads[platform]?.url ?? releasesPage} pending={builds === 'loading'}
+        start={platform === 'windows' ? <WindowsLogo /> : <LinuxLogo />}>
+        <span className="download-text">
+          <span className="download-label">Download {channel === 'nightly' ? 'Nightly ' : ''}for {names[platform]}</span>
+          <span className="download-detail">{details[platform]}</span>
+        </span>
+      </Button>)}
+    </div>
+    {/* One quiet line: the version and the licence. Each part keeps its words together, with the dot
+        after it, so a narrow line breaks only after a dot. */}
+    <Text variant="caption" emphasis="muted" render={<p />} className="note">
+      {build ? <span><Link href={build.page}>{channel === 'stable' ? 'Version' : 'Nightly'} {build.version}</Link></span> : channel === 'nightly' && typeof builds === 'object' ? <span>No nightly build yet</span> : null}
+      <span>Free and open source</span>
+    </Text>
+    <Screenshots channel={channel} />
+  </main>;
 }
 
 /**
- * What Coord does, a feature at a time with its screenshot. text is the caption, with the app's badges;
- * label names it for a screen reader; focus is the part a phone's cropped frame keeps, across the
- * screenshot's width (site.css). The screenshots are the README's (assets/), at 2x in the dark theme.
+ * What Coord does, a feature at a time with its screenshot, in the page's theme and with the chosen
+ * channel's title bar (Coord Stable or Coord Nightly). text is the caption,
+ * with the app's badges; label names it for a screen reader; focus is the part a phone's cropped frame
+ * keeps, across the screenshot's width (site.css). The screenshots are the current app's, at 2x.
  */
-const screenshots: { key: string; label: string; text: ReactNode; shot: string; focus: string; alt: string }[] = [
-  { key: 'turn', label: 'Shows which plans are Your turn', text: <>Shows which plans are <State kind="turn">Your turn</State></>,
-    shot: hub, focus: '0%', alt: "Coord's and envUI's own plans, each with its project's avatar: Your turn first, each saying what to do, then Working, Waiting and Later, with the models that worked on them." },
-  { key: 'plan', label: 'Grills you until the plan goes Draft to Accepted', text: <>Grills you until the plan goes <span className="nowrap"><State kind="draft">Draft</State> → <State kind="accepted">Accepted</State></span></>,
-    shot: plan, focus: '38%', alt: "One of Coord's own plans, its steps all done: what it does in short, what is left for the user, the decisions it settled, and its steps from understanding the request to accepted and done." },
-  { key: 'diagram', label: 'Captures your code and database as a class diagram', text: <>Captures your code and database as a <Ref kind="diagram">class diagram</Ref></>,
-    shot: diagram, focus: '55%', alt: "A proposal against captured TypeScript code: its new and changed classes marked on the diagram, and the list of changes beside it." },
-  { key: 'statistics', label: "Counts every model's agent time and tokens", text: <>Counts every model's agent time and tokens</>,
-    shot: statistics, focus: '38%', alt: "A project's statistics for three months: agent time, plans completed, the work over time by model, and each model's agent time, share and tokens." },
+const screenshots: { key: string; prompt: string; label: string; text: ReactNode; focus: string; alt: string }[] = [
+  { key: 'hub', prompt: "Coord implement the settings dialog. I'll check back later.", label: 'Coord tells you when it is your turn', focus: '0%',
+    text: <>Coord tells you when it's <Badge tone="warning" start={<IconPersonAlert />}>Your turn</Badge></>,
+    alt: "Coord's and envUI's own plans in the hub, each with its project's avatar: Your turn first, each saying what to do next, with a work item's parts nested under it." },
+  { key: 'plan', prompt: 'Grill me until we agree on the release channels', label: 'The plan goes Draft to Accepted', focus: '38%',
+    text: <>The plan goes <span className="nowrap"><Badge start={<IconEditNote />}>Draft</Badge> → <Badge tone="success" start={<IconTaskAlt />}>Accepted</Badge></span></>,
+    alt: "One of Coord's own plans, complete: what it does in short, the decisions it settled, and its steps from understanding the request to accepted and done." },
+  { key: 'diagram', prompt: 'Capture our order service and propose payment methods on it', label: 'Changes marked on a class diagram', focus: '55%',
+    text: <>Changes marked on a <Badge tone="accent" start={<IconAccountTree />}>class diagram</Badge></>,
+    alt: 'A proposal against captured TypeScript code: its new and changed classes marked on the diagram, and the list of changes beside it.' },
+  { key: 'statistics', prompt: 'Have Fable and Opus review it in turns', label: 'Every agent and subagent on one timeline', focus: '30%',
+    text: <>Every agent and subagent on one timeline</>,
+    alt: "One of Coord's own plans, its statistics: agent time, tokens, and a timeline with a lane for the session and for each subagent, Claude Opus and Claude Fable reviewers taking turns." },
+  { key: 'research', prompt: 'Research interesting hero sections and make a page out of them', label: 'A page of whatever you ask for', focus: '30%',
+    text: <>A page of whatever you ask for</>,
+    alt: "A page an agent made for envUI's landing page: reference sites grouped by their idea, each with its screenshot, score and what to take from it." },
 ];
 const screenshotTime = 6000;
 
+/** Whether a media query matches now, following it as it changes. */
+function useMedia(query: string) {
+  const subscribe = useCallback((change: () => void) => {
+    const media = matchMedia(query);
+    media.addEventListener('change', change);
+    return () => media.removeEventListener('change', change);
+  }, [query]);
+  return useSyncExternalStore(subscribe, () => matchMedia(query).matches);
+}
+
 /**
- * The features in turn, one every six seconds, each screenshot fading into the next with its caption
- * under it, and timed dots as on Apple's product pages, kept as small as the site's other controls. A
- * dot shows its feature; pausing holds the shown one. With reduced motion they start paused. All stay
- * in the page, stacked, so the change is a fade, not a load, and the captions keep the tallest one's height.
+ * The features in turn, one every six seconds, each screenshot fading into the next (and into the other
+ * channel's when the switch above changes) with its caption under it, and timed bars, kept as small as
+ * the site's other controls. A bar shows its feature; pausing holds the shown one. With reduced motion
+ * they start paused. All stay in the page, stacked, so a change is a fade, not a load, and the
+ * captions keep the tallest one's height. On a phone the features are a row of slides to swipe.
  */
-function Screenshots() {
+function Screenshots({ channel }: { channel: Channel }) {
   const [shown, setShown] = useState(0);
   const [playing, setPlaying] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
+  // On a phone the features are a row of slides to swipe through, the captions and controls under it.
+  const phone = useMedia('(width < 40rem)');
+  const slider = useRef<HTMLDivElement>(null);
+  const dots = useRef<HTMLDivElement>(null);
+  // The slide the tour or a bar is scrolling to, while it scrolls there; a swipe follows the finger instead.
+  const target = useRef<number | null>(null);
   useEffect(() => {
     if (!playing) return;
     const timer = setTimeout(() => setShown(index => (index + 1) % screenshots.length), screenshotTime);
     return () => clearTimeout(timer);
   }, [shown, playing]);
+  // The slider follows the shown feature (the tour, a bar), and the shown feature and the bars follow a swipe
+  // as it moves. Each slide scrolls to its own start, except that the slider's end shows the last one.
+  const stops = (row: HTMLDivElement) => {
+    const step = ((row.children[1] as HTMLElement).offsetLeft - (row.children[0] as HTMLElement).offsetLeft) || 1;
+    return screenshots.map((_, index) => Math.min(index * step, row.scrollWidth - row.clientWidth));
+  };
+  // Where the slider is, in slides: 1.5 is halfway from the second slide to the third.
+  const position = (row: HTMLDivElement) => {
+    const at = stops(row), left = row.scrollLeft;
+    const index = Math.max(0, at.findLastIndex(stop => stop <= left));
+    return index + (index < at.length - 1 ? Math.min(1, (left - at[index]!) / ((at[index + 1]! - at[index]!) || 1)) : 0);
+  };
+  // Each bar widens as its slide comes into view.
+  const paint = (place: number) => [...dots.current?.children ?? []].forEach((dot, index) =>
+    (dot as HTMLElement).style.setProperty('--open', String(Math.max(0, 1 - Math.abs(place - index)))));
+  useEffect(() => {
+    const row = slider.current;
+    if (!phone || !row || touch.current?.swipe || Math.round(position(row)) === shown) return;
+    target.current = shown;
+    row.scrollTo({ left: stops(row)[shown], behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }, [shown, phone]);
+  useLayoutEffect(() => {
+    if (phone && slider.current) paint(position(slider.current));
+  }, [phone]);
+  const scrolled = () => {
+    const row = slider.current;
+    if (!row) return;
+    const place = position(row);
+    paint(place);
+    if (target.current === null) setShown(Math.round(place));
+    else if (Math.abs(place - target.current) < 0.01) target.current = null;
+  };
+  // Only a sideways swipe takes over from the tour; a touch, or scrolling the page past it, leaves it playing.
+  // A touch: where it started, the slide it started on, how far it moved sideways, and whether it is a swipe.
+  const touch = useRef<{ x: number; y: number; from: number; moved: number; swipe: boolean } | null>(null);
+  const swiping = () => { target.current = null; setPlaying(false); };
+  const slides = (item: typeof screenshots[number], index: number) => channels.map(({ value }) => {
+    const visible = (phone || index === shown) && value === channel;
+    // Only the shown screenshot is named; the others have no alt, which Graphic hides from screen readers.
+    const named = visible && (phone ? index === shown : true);
+    return <Graphic key={value + '-' + item.key} src={shotOf(item.key, value)} alt={named ? item.alt : ''} size="fill" fit="cover"
+      style={{ '--focus': item.focus } as CSSProperties} data-shown={visible ? '' : undefined} />;
+  });
   return <section className="screenshots" aria-label="What Coord does" aria-roledescription="carousel">
-    <div className="screenshot">
-      {screenshots.map((item, index) => <img key={item.key} src={item.shot} alt={item.alt} width={2180} height={1364}
-        decoding="async" style={{ '--focus': item.focus } as CSSProperties} data-shown={index === shown ? '' : undefined} aria-hidden={index === shown ? undefined : true} />)}
-    </div>
+    {phone ? <div className="screenshot-slider" ref={slider} onScroll={scrolled}
+      onTouchStart={event => {
+        const row = slider.current!;
+        touch.current = { x: event.touches[0]!.clientX, y: event.touches[0]!.clientY, from: Math.round(position(row)), moved: 0, swipe: false };
+      }}
+      onTouchMove={event => {
+        const start = touch.current, now = event.touches[0]!;
+        if (!start) return;
+        start.moved = now.clientX - start.x;
+        const x = Math.abs(start.moved), y = Math.abs(now.clientY - start.y);
+        if (!start.swipe && x > 8 && x > y) { start.swipe = true; swiping(); } else if (!start.swipe && y > 8) touch.current = null;
+      }}
+      // A swipe moves one slide, however hard it is: a fling lands on the next slide, not the last.
+      onTouchEnd={() => {
+        const start = touch.current, row = slider.current;
+        touch.current = null;
+        if (!start?.swipe || !row || Math.abs(start.moved) < 24) return;
+        const next = Math.min(screenshots.length - 1, Math.max(0, start.from + (start.moved < 0 ? 1 : -1)));
+        target.current = next;
+        setShown(next);
+        row.scrollTo({ left: stops(row)[next], behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      }}
+      onWheel={event => { if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) swiping(); }}>
+      {screenshots.map((item, index) => <div key={item.key} className="screenshot screenshot-slide">{slides(item, index)}</div>)}
+    </div> : <div className="screenshot">
+      {/* Both channels' screenshots stay in the page too, so switching Stable and Nightly fades as well. */}
+      {screenshots.flatMap((item, index) => slides(item, index))}
+    </div>}
     <div className="screenshot-captions" aria-live={playing ? 'off' : 'polite'}>
-      {screenshots.map((item, index) => <p key={item.key} data-shown={index === shown ? '' : undefined} aria-hidden={index === shown ? undefined : true}>{item.text}</p>)}
+      {/* What you might ask, in your words, and what Coord does with it. */}
+      {screenshots.map((item, index) => <Text key={item.key} render={<p />} data-shown={index === shown ? '' : undefined} aria-hidden={index === shown ? undefined : true}>
+        <span className="screenshot-prompt">“{item.prompt}”</span> <span className="screenshot-result">{item.text}</span>
+      </Text>)}
     </div>
-    {/* One small capsule, like the Stable and Nightly switch: a dot for each feature (the shown one a
-        bar that fills with its time) and a pause button. */}
+    {/* One small capsule: a dot for each feature (the shown one a bar that fills with its time) and a pause button. */}
     <div className="screenshot-controls">
-      <div className="screenshot-dots" role="group" aria-label="Show a feature">
+      <div className="screenshot-dots" ref={dots} role="group" aria-label="Show a feature">
         {screenshots.map((item, index) => <button key={item.key} type="button" className="screenshot-dot" aria-label={item.label}
           aria-current={index === shown ? 'true' : undefined} onClick={() => setShown(index)}>
-          {index === shown && <span className="screenshot-fill" data-paused={playing ? undefined : ''} />}
+          <span className="screenshot-bar">{index === shown && <span className="screenshot-fill" data-paused={playing ? undefined : ''} />}</span>
         </button>)}
       </div>
-      <button type="button" className="screenshot-play" aria-label={playing ? 'Pause' : 'Play'} onClick={() => setPlaying(value => !value)}>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          {playing ? <path fill="currentColor" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /> : <path fill="currentColor" d="M8 5.5v13l10.5-6.5z" />}
-        </svg>
-      </button>
+      <IconButton variant="ghost" size="sm" aria-label={playing ? 'Pause' : 'Play'} icon={playing ? <IconPause /> : <IconPlayArrow />} onClick={() => setPlaying(value => !value)} />
     </div>
   </section>;
 }
 
-/** A Material Symbol from envUI, on its 960-unit grid. */
-function Symbol({ path, className = 'symbol' }: { path: string; className?: string }) {
-  return <svg className={className} viewBox="0 -960 960 960" aria-hidden="true"><path fill="currentColor" d={path} /></svg>;
-}
 /** An agent by its name, with its maker's mark, as the app shows a model. */
 function Agent({ name, path, kind }: { name: string; path: string; kind: 'claude' | 'codex' }) {
   return <span className={'agent agent-' + kind}><svg className="agent-mark" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d={path} /></svg>{name}</span>;
 }
-/** A plan's state as the app's badge shows it: Draft, Accepted or Your turn. */
-function State({ kind, children }: { kind: 'draft' | 'accepted' | 'turn'; children: ReactNode }) {
-  const path = kind === 'draft' ? draftPath : kind === 'accepted' ? acceptedPath : yourTurnPath;
-  return <span className={'state state-' + kind}><Symbol path={path} />{children}</span>;
-}
-/** A plan's link to one of its diagrams or pages, in the app's colours: purple, and teal. */
-function Ref({ kind, children }: { kind: 'diagram' | 'page'; children: ReactNode }) {
-  return <span className={'ref ref-' + kind}><Symbol path={kind === 'diagram' ? diagramPath : pagePath} />{children}</span>;
-}
 
-const channels: { value: Channel; label: string }[] = [{ value: 'stable', label: 'Stable' }, { value: 'nightly', label: 'Nightly' }];
-
-/** Stable or Nightly, as a segmented control above the download buttons; the arrow keys move between them. */
-function ChannelPicker({ channel, onChange }: { channel: Channel; onChange: (channel: Channel) => void }) {
-  const move = (event: KeyboardEvent) => {
-    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
-    event.preventDefault();
-    const next = channel === 'stable' ? 'nightly' : 'stable';
-    onChange(next);
-    (event.currentTarget.parentElement?.querySelector(`[data-value="${next}"]`) as HTMLElement | null)?.focus();
-  };
-  return <div className="channels" role="radiogroup" aria-label="Release channel">
-    {channels.map(item => <button key={item.value} type="button" role="radio" data-value={item.value} aria-checked={item.value === channel}
-      tabIndex={item.value === channel ? 0 : -1} onClick={() => onChange(item.value)} onKeyDown={move}>{item.value === 'nightly' && <Symbol path={moonPath} />}{item.label}</button>)}
-  </div>;
-}
-
-const names: Record<Platform, string> = { windows: 'Windows', linux: 'Linux' };
-const details: Record<Platform, string> = { windows: 'Windows 10 and 11 · .exe', linux: 'x86_64 · AppImage' };
-
-/** A store-style download button: the system's logo, "Download for …", and what the file is; Windows's in its blue. */
-function DownloadButton({ platform, build, loading }: { platform: Platform; build: Build | null; loading: boolean }) {
-  // Without a build to offer (GitHub did not answer), the button leads to the releases page.
-  const href = build?.downloads[platform]?.url ?? releasesPage;
-  return <a className={'download download-' + platform} href={href} aria-busy={loading || undefined}>
-    {platform === 'windows' ? <WindowsLogo /> : <LinuxLogo />}
-    <span className="download-text">
-      <span className="download-label">Download for {names[platform]}</span>
-      <span className="download-detail">{details[platform]}</span>
-    </span>
-  </a>;
-}
-
+/** The systems' marks as envUI icons, so a button sizes them as its own (Simple Icons, CC0). */
 function WindowsLogo() {
-  return <svg className="logo" viewBox="0 0 24 24" aria-hidden="true">
-    <path fill="currentColor" d="M0 0h11.377v11.372H0zm12.623 0H24v11.372H12.623zM0 12.623h11.377V24H0zm12.623 0H24V24H12.623z" />
-  </svg>;
+  return <Icon viewBox="0 0 24 24"><path fill="currentColor" d="M0 0h11.377v11.372H0zm12.623 0H24v11.372H12.623zM0 12.623h11.377V24H0zm12.623 0H24V24H12.623z" /></Icon>;
+}
+
+function GitHubLogo() {
+  return <Icon viewBox="0 0 24 24"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" /></Icon>;
 }
 
 function LinuxLogo() {
-  return <svg className="logo" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d={linuxPath} /></svg>;
+  return <Icon viewBox="0 0 24 24"><path fill="currentColor" d={linuxPath} /></Icon>;
 }

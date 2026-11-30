@@ -23,6 +23,7 @@
 **Links to work**
 
 - **A click in any chat opens a plan in Coord:** agents name work as a link, such as `[coord#0046-2 Hub rows say more](https://coord.envsemble.com/open#coord/0046-2)`, as they link a PR. The link is a page of Coord's site that hands the address to the installed app, which shows that plan, starting first if it was closed. The tools' answers carry each work item's name and link, and the session start shows the form.
+- **A link opens on Coord's own home page:** the tab a click opens is the site as everyone knows it, with one line above the heading that says what the link opens and offers it again. Someone without Coord is already at the download buttons. A link that names no work says so, and a phone or a Mac says the link opens on a Windows or Linux computer.
 - **Nothing is sent anywhere:** the page is a file, and the project and the number follow the `#` of its address, which browsers keep to themselves. The app registers itself for `coord://open/…` links at its start and opens nothing for any other address.
 
 ## 0.10.0 — Coord on envUI 3 — 2026-11-21

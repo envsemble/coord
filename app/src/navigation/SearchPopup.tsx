@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CommandPalette, type CommandPaletteGroup, type CommandPaletteItem } from '@envsemble/envui';
-import { DiagramIcon, FileIcon, FolderIcon, LedgerIcon, PageIcon, PlanIcon, SearchIcon, SettingsIcon, StatisticsIcon, WorkIcon } from '../ui/icons';
+import { AddIcon, DiagramIcon, FileIcon, FolderIcon, LedgerIcon, PageIcon, PlanIcon, SearchIcon, SettingsIcon, StatisticsIcon, WorkIcon } from '../ui/icons';
 import type { DiagramIndexEntry, Project, SearchKind, SearchResult, Snapshot, Target } from '../types';
 import { api } from '../api';
 import { escapeRegExp, hasWords, rankItems, type QuickItem } from './quickMatch';
@@ -10,6 +10,7 @@ import { plural, workNumber } from '../ui/format';
 import { IconUnfoldMore as MoreIcon } from '@envsemble/envui/icons/UnfoldMore';
 import { hostEntries, listEntries, pathKey, workKey, type SearchDestination, type SearchEntry } from './search';
 import { StatusIcon } from '../ui/badges';
+import { useUpdates } from '../settings/Updates';
 import type { HubItem } from '../hub/hubPlans';
 
 interface Entry extends QuickItem, Omit<SearchEntry, 'kind'> { icon: ReactNode; state?: string }
@@ -40,11 +41,33 @@ function narrowing(text: string): { kinds: SearchKind[] | null; prefix: string |
 }
 /** What the host is asked: the words without a narrowing prefix, tag: and all. */
 const searched = (text: string) => { const { prefix, words } = narrowing(text); return prefix ? words : text; };
-/** The pages to go to, as results like any other: they show while the field is empty, and match what is typed. */
-const pages: { id: string; label: string; icon: ReactNode; place: Place }[] = [
+/**
+ * The pages to go to, as results like any other, and the settings, each opening Settings at the page
+ * that holds it; some do what they name at once (Dark theme, Check for updates, Pair a device…).
+ * They match what is typed, by name and by the words people look for them by.
+ */
+interface GoTo { id: string; label: string; icon: ReactNode; place?: Place; group?: string; detail?: string; keywords?: string; reveal?: string; click?: boolean; run?(): void; updates?: boolean }
+const pages: GoTo[] = [
   { id: 'go:plans', label: 'Plans', icon: <WorkIcon />, place: hubPlace() },
   { id: 'go:statistics', label: 'Statistics', icon: <StatisticsIcon />, place: statisticsPlace(null) },
   { id: 'go:settings', label: 'Settings', icon: <SettingsIcon />, place: settingsPlace() },
+  ...([
+    ['theme', 'Theme', 'general', 'Appearance', 'appearance light dark system mode colour color', 'settings-appearance'],
+    ['agents', 'Agents', 'agents', 'Agents', 'claude code codex plugin connect disconnect install hooks', 'settings-agents'],
+    ['remote', 'Allow connections', 'computers', 'Remote access', 'allow devices network tailscale address port listen', 'settings-remote-access'],
+    ['devices', 'Paired devices', 'computers', 'Remote access', 'revoke laptop phone pairing', 'settings-paired-devices'],
+    ['computers', 'Other computers', 'computers', 'Remote access', 'connect to another computer coord paired forget', 'settings-other-computers'],
+    ['updates', 'Updates', 'updates', 'About & updates', 'version check download restart release', 'settings-updates'],
+    ['channel', 'Update channel', 'updates', 'About & updates', 'stable nightly', 'settings-update-channel'],
+  ] as const).map(([id, label, section, detail, keywords, reveal]): GoTo => ({ id: 'go:settings:' + id, label, icon: <SettingsIcon />, place: settingsPlace(section), group: 'Settings', detail, keywords, reveal, updates: id === 'channel' })),
+  // What a setting does, done from here.
+  { id: 'go:settings:pair', label: 'Pair a device…', icon: <AddIcon />, place: settingsPlace('computers'), group: 'Settings', detail: 'Remote access', keywords: 'pairing link qr code laptop phone add device remote', reveal: 'settings-pair-device', click: true },
+  ...(['dark', 'light', 'system'] as const).map((theme): GoTo => ({ id: 'go:theme:' + theme, label: { dark: 'Dark theme', light: 'Light theme', system: 'System theme' }[theme], icon: <SettingsIcon />,
+    group: 'Settings', detail: 'Appearance', keywords: 'theme appearance mode colour color ' + theme, run: () => { void api.setTheme(theme).catch(() => undefined); } })),
+  { id: 'go:settings:about', label: 'About Coord', icon: <SettingsIcon />, place: settingsPlace('updates'), group: 'Settings', detail: 'About & updates', keywords: 'about version electron chromium node system home details help', reveal: 'settings-updates' },
+  { id: 'go:logs', label: 'Open logs', icon: <SettingsIcon />, group: 'Settings', detail: 'About & updates', keywords: 'logs log folder help debug', run: () => { void api.command('openLogs').catch(() => undefined); } },
+  { id: 'go:settings:check', label: 'Check for updates', icon: <SettingsIcon />, place: settingsPlace('updates'), group: 'Settings', detail: 'About & updates', keywords: 'update version new release download', reveal: 'settings-updates', updates: true,
+    run: () => { void api.checkForUpdates().catch(() => undefined); } },
 ];
 /** The text with the query's words marked where they are, so a result shows why it was found. */
 function marked(text: string, query: string): ReactNode {
@@ -89,6 +112,7 @@ const searchDelay = 150;
 export function SearchPopup({ hostId, projects, open, query, setQuery, onChoose, onClose }: {
   hostId: string | null; projects: Project[]; open: { projectId: string; snapshot: Snapshot } | null; query: string; setQuery(query: string): void; onChoose(destination: SearchDestination): void; onClose(): void;
 }) {
+  const updatesOff = useUpdates()?.status.kind === 'off';
   const [diagrams, setDiagrams] = useState<DiagramIndexEntry[]>([]);
   const projectId = open?.projectId ?? null;
   useEffect(() => {
@@ -194,7 +218,11 @@ export function SearchPopup({ hostId, projects, open, query, setQuery, onChoose,
     // A plan's state at the row's end, where it does not crowd where the plan is.
     end: entry.state ? <span className="search-state">{entry.state}</span> : undefined,
   });
-  const goTo = pages.filter(page => words && !kinds && rankItems([{ id: page.id, kind: 'work', label: page.label, detail: 'Go to' }], words).length);
+  // Ranked together, so the best match leads and the ones that only share letters with it drop out.
+  // What needs updates that this build cannot make (in development, say) is left out.
+  const offered = updatesOff ? pages.filter(page => !page.updates) : pages;
+  const goTo = words && !kinds ? rankItems(offered.map(page => ({ id: page.id, kind: 'work' as const, label: page.label, detail: page.keywords ? page.detail + ' ' + page.keywords : 'Go to' })), words)
+    .map(found => offered.find(page => page.id === found.id)!) : [];
   const items: Grouped[] = [
     ...results.map(entry => 'more' in entry
       ? { id: entry.id, label: entry.label, textValue: entry.label, start: <MoreIcon />, group: entry.group, className: 'search-more' }
@@ -202,7 +230,8 @@ export function SearchPopup({ hostId, projects, open, query, setQuery, onChoose,
       // closed, where it tells something: the open ones come first already.
       : item({ ...entry,
         icon: icons.get(entry.id) ?? (entry.key && plans.get(entry.key)?.icon) ?? kindIcons[entry.kind], state: entry.kind === 'plan' ? (entry.key ? plans.get(entry.key)?.state : null) : entry.plan && plans.get(entry.plan)?.penalty ? plans.get(entry.plan)?.state : null })),
-    ...goTo.map(page => ({ id: page.id, label: page.label, textValue: 'Go to ' + page.label, start: page.icon, group: 'Go to' })),
+    ...goTo.map(page => ({ id: page.id, label: page.label, textValue: (page.detail ?? 'Go to') + ' ' + page.label, start: page.icon, group: page.group ?? 'Go to',
+      description: page.detail ? <span className="search-where">{page.detail}</span> : undefined })),
   ];
 
   // A prefix's values, as it is typed (tag:, tag:0.9, project:): the user's tags, the most used first,
@@ -285,7 +314,8 @@ export function SearchPopup({ hostId, projects, open, query, setQuery, onChoose,
       ...(lately.length >= 3 ? [] : tryItems),
       ...take(hubGroups(all, 'open').find(group => group.id === 'your_turn')?.items ?? [], 'Your turn', 3),
       ...(lately.length >= 3 ? tryItems : []),
-      ...pages.map(page => ({ id: page.id, label: page.label, textValue: 'Go to ' + page.label, start: page.icon, group: 'Go to' })),
+      // The settings show once typed for; before that, only the pages.
+      ...pages.filter(page => !page.keywords).map(page => ({ id: page.id, label: page.label, textValue: 'Go to ' + page.label, start: page.icon, group: 'Go to' })),
     ];
   }, [projects, tries, recent, plans]);
   const suggestedGroups = useMemo(() => paletteGroups(suggestions), [suggestions]);
@@ -310,7 +340,8 @@ export function SearchPopup({ hostId, projects, open, query, setQuery, onChoose,
       const plan = chosen.id.startsWith('suggested:') ? suggested.get(chosen.id.split(':').slice(2).join(':')) : undefined;
       const again = chosen.id.startsWith('recent:') ? recent.find(each => 'recent:' + each.id === chosen.id) : undefined;
       const result = byId.get(chosen.id);
-      const destination = page ? { place: page.place } : plan ? { place: { projectId: plan.project.id, target: workTarget(plan.work.id) } } : again?.destination ?? result?.destination;
+      if (page && !page.place) { onClose(); page.run?.(); return; }
+      const destination = page?.place ? { place: page.place } : plan ? { place: { projectId: plan.project.id, target: workTarget(plan.work.id) } } : again?.destination ?? result?.destination;
       if (!destination) return;
       // What was opened is remembered for the next time the search opens, under Recent.
       if (plan) remember({ id: workKey(plan.project.id, plan.work.id), kind: 'plan', label: plan.work.title, detail: planWhere(plan), destination, key: workKey(plan.project.id, plan.work.id), plan: workKey(plan.project.id, plan.work.id) });
@@ -318,5 +349,23 @@ export function SearchPopup({ hostId, projects, open, query, setQuery, onChoose,
       else if (result && !('more' in result)) remember({ id: result.key ?? result.kind + ':' + JSON.stringify(destination), kind: result.kind, label: result.label, detail: result.detail, destination, key: result.key, plan: result.plan ?? null });
       onClose();
       onChoose(destination);
+      page?.run?.();
+      if (page?.reveal) reveal(page.reveal, page.click);
     }} />;
+}
+
+/**
+ * Once its page shows, bring a setting into view; a button, such as Pair a device…, also takes the
+ * keyboard. The page renders on the next frames, so it is looked for a few times.
+ */
+function reveal(id: string, click = false) {
+  let tries = 0;
+  const look = () => {
+    const found = document.getElementById(id);
+    if (!found || (click && found instanceof HTMLButtonElement && found.disabled && tries < 60)) { if (++tries < 180) requestAnimationFrame(look); return; }
+    found.scrollIntoView({ block: 'center' });
+    if (click && found instanceof HTMLButtonElement && !found.disabled) found.click();
+    else if (found instanceof HTMLButtonElement) found.focus({ preventScroll: true });
+  };
+  requestAnimationFrame(look);
 }

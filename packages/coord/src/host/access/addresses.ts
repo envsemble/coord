@@ -46,6 +46,6 @@ export async function hostAddresses(found: InterfaceAddress[] = interfaceAddress
   // (another VPN, or a carrier's network that strangers share) comes last.
   const rank = (entry: HostAddress) => entry.kind === 'tailscale' ? 0 : isPrivate(entry.address) ? 1 : 2;
   result.sort((a, b) => rank(a) - rank(b) || a.address.localeCompare(b.address, undefined, { numeric: true }));
-  result.push({ address: '127.0.0.1', kind: 'loopback', label: 'This machine' });
+  result.push({ address: '127.0.0.1', kind: 'loopback', label: 'This computer only' });
   return result.filter((entry, index) => result.findIndex(other => other.address === entry.address) === index);
 }

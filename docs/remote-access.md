@@ -10,46 +10,45 @@ Remote access is off by default. It works while Coord (or `coord serve`) runs on
 
 ## Turn it on
 
-On the computer whose projects you want to reach, open **Settings › Computers** (**Settings** in the title bar, or **Computer settings…** in the computer menu, the computer's name in the title bar). **Devices that can reach** the computer holds remote access:
+On the computer whose projects you want to reach, open **Settings › Remote access** (**Settings** in the title bar, or **Remote access…** in the computer menu, the computer's name in the title bar).
 
-1. **Allow paired devices to connect to this computer** turns the network listener on or off. The change applies at once. Turning it on, or moving it to another address, asks first when it does not follow your click or key press, for example with a screen reader.
-2. **Reach this computer via** picks the address the host listens on:
+1. The switch on **Allow connections** turns the network listener on or off. The change applies at once. Turning it on, or moving it to another address, asks first when it does not follow your click or key press, for example with a screen reader.
+2. **Network** picks the address the host listens on:
    - **Tailscale** (recommended): the computer's [Tailscale](https://tailscale.com) address. Tailscale encrypts traffic end to end, and only devices on your tailnet can reach it, from anywhere.
    - **Local network**: an address on your home or office network. Traffic is **not encrypted**, so anyone who can watch that network could read the plans and the device's access token, and use that token as the device. Use it only on a network you trust.
-   - **This machine** (127.0.0.1): only programs on this computer can connect. Useful for trying remote access out.
+   - **This computer only** (127.0.0.1): only programs on this computer can connect. Useful for trying remote access out. While it listens there, the card says so and offers **Use Tailscale** (or the local network) to move it.
 
-   Coord suggests Tailscale when this computer has it, and otherwise this machine only, so a local network is always a deliberate choice. An address in Tailscale's range that is not Tailscale's (another VPN, or a mobile carrier's network) is listed last as **VPN or other network**, because other people may share that network.
+   Coord suggests Tailscale when this computer has it, and otherwise this computer only, so a local network is always a deliberate choice. An address in Tailscale's range that is not Tailscale's (another VPN, or a mobile carrier's network) is listed last as **VPN or other network**, because other people may share that network.
 
 3. **Port** is 7346 unless you change it (1024–65535).
-4. **Pair a device** asks for what the pairing link grants, before it creates the link:
-   - **Device label** (optional) names the device in **Paired devices**, for example "Work laptop". Without one, the device's own computer name is used.
-   - **Use this computer** is what every paired device gets: working on this computer's projects and their plans, with their sessions and references, and creating projects.
-   - **Manage access** (off unless you tick it) also lets the device create pairing links and list and revoke paired devices. Tick it for the device you manage a headless `coord serve` from.
+4. **Pair a device…**, on **Paired devices**, asks for what the pairing link grants, before it creates the link:
+   - **Device name (optional)** names the device in **Paired devices**, for example "Work laptop". Without one, the device's own computer name is used.
+   - Every paired device can work on this computer's projects and their plans, with their sessions and references, and create projects.
+   - **Can pair and revoke devices** (off unless you turn it on) also lets the device create pairing links and list and revoke paired devices. Turn it on for the device you manage a headless `coord serve` from.
 
-   On a local-network address, the step warns again that the connection is not encrypted.
+   On this computer only, or on a local-network address, the step warns first.
 
-5. **Create pairing link** asks once more in a system dialog, then shows a link with a QR code, such as `http://100.64.1.2:7346/pair#token=<code>`, where the code looks like `7K3M-Q9TX-H2RW-5ZNC`. Above the link, Coord restates what it grants.
-   - The link works **once** and expires after **five minutes**.
-   - **Copy link** copies the whole link, and **Copy code only** copies the code.
-   - **Revoke** cancels the link before anyone uses it, and turning remote access off cancels every open link.
-   - The QR code holds the same link, for a phone app later.
+5. **Create pairing link** asks once more in a system dialog, then shows the link, such as `http://100.64.1.2:7346/pair#token=<code>`, where the code looks like `7K3M-Q9TX-H2RW-5ZNC`.
+   - The link works **once** and expires after **five minutes**; the dialog counts down and says when a device paired.
+   - **Copy link** copies the whole link. **Other ways to pair** shows the code alone, with **Copy code**, and a QR code that holds the same link, for a phone app later.
+   - **Revoke link** cancels the link before anyone uses it, and turning remote access off cancels every open link.
 
    Treat the link like a password until it is used or expires.
 
-6. **Paired devices** lists each device by name, marks the ones with **Manage access**, and shows when each paired, whether it is connected and when it was last seen. **Revoke…** removes a device: its connection closes immediately and its credential stops working.
+6. **Paired devices** lists each device by name, marks the ones that **Can manage devices**, and shows when each paired, whether it is connected and when it was last seen. **Revoke…** removes a device: its connection closes immediately and its credential stops working.
 
 On Windows, the first time the host listens on a network address, Windows Defender Firewall may ask whether Coord may communicate on networks. Allow it for private networks; Tailscale's network is usually treated as one. If the address goes away (Tailscale disconnects, or the network changes), Coord says so in Settings and tries again every 30 seconds.
 
 ## Connect from another device
 
-On the other device, choose **Connect to Another Coord…** in **Settings › Computers**, and paste the pairing link. If you only have the address and the code, type the address (`http://100.64.1.2:7346`) and Coord asks for the code. Then **Show** that computer: the window's hub lists its plans.
+On the other device, choose **Connect to another computer…** in **Settings › Remote access**, and paste the pairing link. If you only have the address and the code, type the address (`http://100.64.1.2:7346`) and Coord asks for the code. Then **Show** that computer: the window's hub lists its plans.
 
 ## Work on another computer
 
-Each window says where it works: the **computer menu** (the computer's name in the title bar, after back and forward, Plans, Settings and Help) and the plans its hub lists.
+Each window says where it works: the **computer menu** (the computer's name in the title bar, after back and forward, Plans and Settings) and the plans its hub lists.
 
-- **The computer menu** lists this computer and every computer this one is paired with, to switch between them. Computers that do not answer are marked **Offline**. Choosing a computer works on it in this window: the hub lists its plans. **Computer settings…** opens **Settings › Computers**.
-- **Other computers**, in **Settings › Computers**, lists the computers this one is paired with. **↗** opens a computer in a new window. **Forget** forgets a paired computer here; press it again to confirm. Windows showing it close; if this window showed it, it shows this computer instead. To cut its access on that computer too, revoke the device there. **Connect to Another Coord…** pairs with one more.
+- **The computer menu** lists this computer and every computer this one is paired with, to switch between them. Computers that do not answer are marked **Offline**. Choosing a computer works on it in this window: the hub lists its plans. **Remote access…** opens **Settings › Remote access**.
+- **Other computers**, in **Settings › Remote access**, lists the computers this one is paired with. **↗** opens a computer in a new window. **Forget** forgets a paired computer here; press it again to confirm. Windows showing it close; if this window showed it, it shows this computer instead. To cut its access on that computer too, revoke the device there. **Connect to another computer…** pairs with one more.
 - **The projects** are the planning folders in that computer's Coord home, on the **Projects** page as this computer's are. **New project** there creates one on that computer, and **Rename…** changes a project's name in its `planning.json` there, for every device; choosing the folders a project covers, which are paths on that computer, stays with Coord there. The order of the projects and whether one is archived are this device's own.
 
 A window on another computer shows the computer's name in its title (`desk — Coord`). The hub, plans, ledgers, statistics, diagrams and search work as they do locally; only **Show in Folder** is not offered.
@@ -65,7 +64,7 @@ What each device shows stays its own: its windows, the places they show, scrolli
 
 ### Managing access from another device
 
-A device paired with **Manage access** can manage that computer's pairings from its own windows. In a window on that computer, **Devices that can reach** that computer, in **Settings › Computers**, creates pairing links (with the same label and Manage access choice) and lists and revokes devices. It also shows how that computer is reached: its addresses and whether it listens. The settings for how the computer is reached stay with Coord on that computer, or with `coord serve` there.
+A device paired with **Can pair and revoke devices** can manage that computer's pairings from its own windows. In a window on that computer, **Paired devices**, in **Settings › Remote access**, creates pairing links (with the same name and choice) and lists and revokes devices. It also shows how that computer is reached: its addresses and whether it listens. The settings for how the computer is reached stay with Coord on that computer, or with `coord serve` there.
 
 ## Without the desktop app: coord serve
 
@@ -121,7 +120,7 @@ A paired device connects to the **network listener** that remote access turns on
 Every request has a declared scope, checked before anything else:
 
 - **`computer`:** every paired device has it. It covers the project list, creating and renaming projects, reading them, and their statistics.
-- **`access:manage`:** a device has it when its pairing link granted Manage access. It covers pairing links, the paired devices list, revocation, and the remote access status.
+- **`access:manage`:** a device has it when its pairing link granted **Can pair and revoke devices**. It covers pairing links, the paired devices list, revocation, and the remote access status.
 - **`owner`:** changing how the computer is reached and choosing the folders a project covers are for the owner only.
 
 The loopback listener accepts only the owner credential, and only from this computer. The network listener accepts only device credentials.
@@ -145,7 +144,7 @@ The loopback listener accepts only the owner credential, and only from this comp
 
   - through a work item's [pages](pages.md), which run in the device's window: the files of the planning folder, which a page may also write, and the Coord tools agents use (work items, steps and the rest), run there.
 
-  It cannot read other files, run programs (beyond the Git and `gh` lookups above, which only the host chooses, and the page builds) or change how the computer is reached. A lost or stolen device keeps that reach until you revoke it, so revoke it from the computer, from `coord serve` (`revoke`), or from another device with Manage access.
+  It cannot read other files, run programs (beyond the Git and `gh` lookups above, which only the host chooses, and the page builds) or change how the computer is reached. A lost or stolen device keeps that reach until you revoke it, so revoke it from the computer, from `coord serve` (`revoke`), or from another device that can pair and revoke devices.
 
 - **Identity:** before sending its token, over the WebSocket or for a file, a client checks that the address answers with the host ID it paired with, so a different Coord that now has the address does not receive the credential. The host ID is public, so this is no defence against someone deliberately impersonating the host on your network: use Tailscale, which authenticates the computers themselves.
 - **Browsers are refused:** any request that carries an `Origin` header is rejected, so no web page can call the host, and the `Host` header must be an IP address or `localhost`, which blocks DNS rebinding. Responses carry a restrictive content security policy.
@@ -177,6 +176,6 @@ What each computer keeps:
 
 - **Logs** rotate by size: 1 MB per file, with three older files kept. Revoking or forgetting a computer does not remove lines already in the log.
 
-**Copy link** and **Copy code only** put the pairing code on the clipboard, where clipboard history or sync may keep it; the code still works only once and only for five minutes.
+**Copy link** and **Copy code** put the pairing code on the clipboard, where clipboard history or sync may keep it; the code still works only once and only for five minutes.
 
 Nothing goes through an Envsemble or third-party service: devices connect to the host directly, through Tailscale when you choose its address. Coord has no telemetry, and remote access adds none.

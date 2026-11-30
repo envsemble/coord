@@ -7,7 +7,7 @@
 // installed (or trusted) meanwhile shows as it is. A connected agent's row says whether it runs Coord,
 // and in Settings each row's More menu shows the commands that connect it by hand.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Alert, Badge, Button, Checkbox, Code, Dialog, IconButton, List, Menu, Spinner } from '@envsemble/envui';
+import { Alert, Badge, Button, Card, Checkbox, Code, Dialog, Grid, IconButton, List, Menu, Spinner, Text } from '@envsemble/envui';
 import { agentIds, agentNames } from '../../shared/contract';
 import type { AgentFolder, AgentId, AgentState } from '../types';
 import { api, CoordError } from '../api';
@@ -140,6 +140,36 @@ export function AgentList({ agents: state, mode, label = 'Agents' }: { agents: A
 }
 
 /**
+ * Settings' agents: a card each, side by side where they fit, with its mark and name, its status
+ * and plugin version under them, and Connect or Disconnect beside its name; the rarer actions (choose its program,
+ * check again, connect by hand) in the More menu beside its name.
+ */
+export function AgentCards({ agents: state }: { agents: Agents }) {
+  const { agents, activity } = state;
+  const [folder, setFolder] = useState<AgentFolder | null>(null);
+  const [byHand, setByHand] = useState<AgentId | null>(null);
+  useEffect(() => { api.agentFolder().then(setFolder, () => undefined); }, []);
+  if (agents === null) return <Spinner label="Checking the agents on this computer" />;
+  const mode: AgentListMode = { kind: 'manage' };
+  const shown = [...agents].sort((a, b) => agentIds.indexOf(a.id) - agentIds.indexOf(b.id));
+  return <>
+    <Grid columns={{ min: '17rem' }} gap={4} className="agent-cards" render={<ul aria-label="Agents on this computer" />}>{shown.map(agent => {
+      const now = activity(agent.id);
+      return <li key={agent.id} className="agent-card-item">
+        <Card background="default" className="agent-card" data-agent={agent.id} data-found={agent.found} aria-busy={now.running ? true : undefined}
+          title={<span className="agent-name"><AgentLogo agent={agent.id} />{agentNames[agent.id]}</span>}
+          description={!now.running && (agent.connected || !agent.found ? <span className="agent-status" data-connected={agent.connected}><Badge tone={agent.connected ? 'success' : 'neutral'}>{agent.connected ? 'Connected' : 'Not found on this computer'}</Badge>{agent.connected && agent.version && <span className="muted">plugin {agent.version}</span>}</span>
+            : undefined)}
+          headerEnd={<span className="row-actions agent-actions">{action(agent, now, mode, state)}<MoreMenu agent={agent} activity={now} mode={mode} state={state} onByHand={folder ? () => setByHand(agent.id) : null} /></span>}>
+          {(now.running || now.failed || state.refused(agent.id) || agent.program || (agent.connected && agent.check)) && <AgentDetail agent={agent} activity={now} state={state} status={false} />}
+        </Card>
+      </li>;
+    })}</Grid>
+    {byHand && folder && <ByHand agent={byHand} folder={folder} onClose={() => setByHand(null)} />}
+  </>;
+}
+
+/**
  * What else can be done with an agent, out of the row's way: choose its program (one the PATH does
  * not have) or forget the one chosen, check again, and in Settings see the commands that connect it by hand.
  */
@@ -150,7 +180,7 @@ function MoreMenu({ agent, activity, mode, state, onByHand }: { agent: AgentStat
     agent.program ? <Menu.Item key="clear" onClick={() => state.clearProgram(agent.id)}>Forget the chosen program</Menu.Item>
       : !agent.found && <Menu.Item key="choose" onClick={() => state.chooseProgram(agent.id)}>Choose program…</Menu.Item>,
     !agent.found && <Menu.Item key="check" onClick={state.check}>Check again</Menu.Item>,
-    mode.kind === 'manage' && agent.found && onByHand && <Menu.Item key="by-hand" onClick={onByHand}>Connect by hand…</Menu.Item>,
+    mode.kind === 'manage' && agent.found && onByHand && <Menu.Item key="by-hand" onClick={onByHand}>Set up manually…</Menu.Item>,
   ].filter(Boolean);
   if (!items.length) return null;
   return <Menu.Root aria-label={'More for ' + name} align="end"
@@ -158,7 +188,7 @@ function MoreMenu({ agent, activity, mode, state, onByHand }: { agent: AgentStat
 }
 
 /** An agent's status (with, connected, whether it runs Coord), what is happening to it, or why the last change failed. */
-function AgentDetail({ agent, activity, state }: { agent: AgentState; activity: AgentActivity; state: Agents }) {
+function AgentDetail({ agent, activity, state, status = true }: { agent: AgentState; activity: AgentActivity; state: Agents; status?: boolean }) {
   // Its state as a badge, as the row's status; the plugin's version beside it.
   let line: ReactNode = <>
     <Badge tone={agent.connected ? 'success' : 'neutral'}>{agent.connected ? 'Connected' : agent.found ? 'Not connected' : 'Not found on this computer'}</Badge>
@@ -168,7 +198,7 @@ function AgentDetail({ agent, activity, state }: { agent: AgentState; activity: 
   const check = agent.connected && agent.check && !activity.running ? agentCheckLine(agent.check, agent.id) : null;
   const refused = state.refused(agent.id);
   return <span className="agent-detail">
-    <span className="agent-status" data-connected={agent.connected} role={activity.running ? 'status' : undefined}>{line}</span>
+    {(status || activity.running) && <span className="agent-status" data-connected={agent.connected} role={activity.running ? 'status' : undefined}>{line}</span>}
     {check && agent.check && <span className="agent-check" data-warning={check.warning || undefined}>
       {agent.check.status === 'ready' ? <>Ready · last session <time dateTime={agent.check.at} title={absoluteDate(agent.check.at)}>{relativeDate(agent.check.at)}</time></> : withCode(check.text)}
     </span>}
@@ -202,10 +232,10 @@ function action(agent: AgentState, now: AgentActivity, mode: AgentListMode, stat
     if (retry) return retry;
     return agent.connected ? <CheckIcon className="agent-done" aria-label={name + ' is connected'} role="img" /> : null;
   }
-  const disconnect = <Button variant="secondary" pending={now.running === 'disconnect'} disabled={Boolean(now.running)} aria-label={'Disconnect ' + name} onClick={() => state.disconnect(agent.id)}>Disconnect</Button>;
+  const disconnect = <Button variant="secondary" size={mode.kind === 'manage' ? 'sm' : undefined} pending={now.running === 'disconnect'} disabled={Boolean(now.running)} aria-label={'Disconnect ' + name} onClick={() => state.disconnect(agent.id)}>Disconnect</Button>;
   // A connect whose plugin went in but whose grant failed leaves the agent connected: it can be tried again or disconnected.
   if (retry && !now.running) return agent.connected && now.failed!.action === 'connect' ? <>{retry}{disconnect}</> : retry;
   return agent.connected
     ? disconnect
-    : <Button variant="secondary" pending={now.running === 'connect'} disabled={Boolean(now.running)} aria-label={'Connect ' + name} onClick={() => state.connect(agent.id)}>Connect</Button>;
+    : <Button variant="secondary" size={mode.kind === 'manage' ? 'sm' : undefined} pending={now.running === 'connect'} disabled={Boolean(now.running)} aria-label={'Connect ' + name} onClick={() => state.connect(agent.id)}>Connect</Button>;
 }

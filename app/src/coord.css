@@ -47,11 +47,28 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 /* The logo is only a picture: Plans goes to every plan. */
 .title-bar-logo { display: inline-flex; align-items: center; justify-content: center; inline-size: var(--env-control-height-sm); block-size: var(--env-control-height-sm); flex: none; }
 .title-bar-logo svg { inline-size: 1.25rem; block-size: 1.25rem; }
-/* A nightly build's tag: deep night blue with pale blue text, in either theme. Its own colours,
-   not envUI's tokens, which have no night blue (the user's choice). */
-/* stylelint-disable color-no-hex -- the night blue chosen for the Nightly tag */
-.build-badge-nightly { --env-badge-container: #151b33; --env-badge-content: #b8c4f5; }
-/* stylelint-enable color-no-hex */
+/* The edition beside the logo: Coord's name and Stable, Nightly or Dev, over a glow of that edition's
+   sky that fades out across the title bar. The skies' colours are Coord's own, not envUI's tokens
+   (the user's choice): gold for a stable release, Coord's green into indigo for a nightly, rose into
+   violet for Coord Dev; light-dark() gives each a light and a dark sky. */
+/* The sky comes first in the title bar and the rest is placed after it, so it paints beneath them. */
+.window-title-bar :is(.title-bar-start > :not(.edition-sky), .env-top-bar-end) { position: relative; }
+/* It starts after the window's own controls where they are at the start (macOS's traffic lights). */
+.edition-sky { position: absolute; inset-block: 0; inset-inline-start: env(titlebar-area-x, 0px); inline-size: min(34rem, 75%); pointer-events: none;
+  background: radial-gradient(ellipse 9rem 4rem at 13rem 0, var(--sky-haze), transparent), radial-gradient(ellipse 22rem 7rem at var(--sky-from), var(--sky-1), var(--sky-2) 40%, var(--sky-3) 75%, transparent);
+  mask-image: linear-gradient(to right, var(--env-color-fg-default) 35%, transparent); }
+.edition-sky:dir(rtl) { transform: scaleX(-1); }
+.edition-name { display: inline-flex; align-items: baseline; gap: 0.3em; white-space: nowrap; }
+.edition-word { font-weight: var(--env-font-weight-semibold); color: var(--env-color-fg-default); }
+.edition-label { font-weight: var(--env-font-weight-medium); color: var(--edition-color); }
+.edition { display: inline-flex; align-items: center; padding-inline: var(--env-space-1); }
+.edition-button { padding-inline: var(--env-space-1); }
+/* stylelint-disable color-no-hex, declaration-property-value-disallowed-list -- the skies' own colours */
+[data-edition='stable'] { --edition-color: light-dark(#a36f00, #ffcf5a); --sky-from: 2.5rem 130%; --sky-1: light-dark(#ffa63d, #b5701a); --sky-2: light-dark(#ffd28a, rgb(107 58 18 / 0.9)); --sky-3: light-dark(rgb(255 232 196 / 0.8), rgb(42 26 16 / 0.6)); --sky-haze: light-dark(rgb(255 192 154 / 0.8), rgb(122 58 26 / 0.65)); }
+[data-edition='nightly'] { --edition-color: light-dark(#3f4ba3, #b8c4ff); --sky-from: 2.5rem -20%; --sky-1: light-dark(#86d6bd, #0d5a57); --sky-2: light-dark(rgb(180 192 255 / 0.95), rgb(22 36 87 / 0.9)); --sky-3: light-dark(rgb(180 192 255 / 0.4), rgb(22 36 87 / 0.4)); --sky-haze: light-dark(rgb(196 176 255 / 0.8), rgb(59 42 122 / 0.65)); }
+[data-edition='dev'] { --edition-color: light-dark(#b0287a, #ff8fd0); --sky-from: 2.5rem -20%; --sky-1: light-dark(#ff9fd6, #6e1a63); --sky-2: light-dark(rgb(203 184 255 / 0.95), rgb(51 24 106 / 0.9)); --sky-3: light-dark(rgb(203 184 255 / 0.4), rgb(51 24 106 / 0.4)); --sky-haze: light-dark(rgb(255 176 224 / 0.8), rgb(138 31 90 / 0.65)); }
+/* stylelint-enable color-no-hex, declaration-property-value-disallowed-list */
+@media (forced-colors: active) { .edition-sky { display: none; } }
 /* Back and forward, close together after the logo. */
 .history-buttons { display: flex; align-items: center; }
 .computer-trigger { max-inline-size: 16rem; }
@@ -353,13 +370,13 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .parts-rail { display: grid; gap: var(--env-space-1); font-size: var(--env-font-size-body-sm); }
 .parts-rail-heading { margin: 0 0 var(--env-space-1); font-weight: 500; }
 /* A row: its place in the order, its status, its title over its number and steps. The one shown is
-   marked by a bar at its start and its title's weight. */
-.parts-rail-item { position: relative; display: grid; grid-template-columns: 1.25rem auto minmax(0, 1fr); align-items: start; gap: var(--env-space-2); padding-block: var(--env-space-1); }
-/* stylelint-disable-next-line envui/no-contrast-breaking-pairs -- the marker is a line in the primary text tone: navy in light, pale blue in dark */
-.parts-rail-item[aria-current='page']::before { content: ''; position: absolute; inset-block: var(--env-space-1); inset-inline-start: calc(-1 * var(--env-space-2)); inline-size: 0.125rem; border-radius: 0.0625rem; background: var(--env-color-fg-primary); }
+   on the neutral selected fill, as envUI marks the current item of a navigation, with its title's weight. */
+.parts-rail-item { display: grid; grid-template-columns: 1.25rem auto minmax(0, 1fr); align-items: start; gap: var(--env-space-2); margin-inline: calc(-1 * var(--env-space-2)); padding: var(--env-space-1) var(--env-space-2); border-radius: var(--env-radius-sm); }
+.parts-rail-item[aria-current='page'] { background: var(--env-color-bg-selected); }
+.parts-rail-item[aria-current='page'] :is(.parts-rail-link, .parts-rail-meta, .parts-rail-index) { color: var(--env-color-fg-on-selected); }
 .parts-rail-item[aria-current='page'] .parts-rail-link { font-weight: 500; }
 .parts-rail-item .status-icon { inline-size: 1rem; block-size: 1rem; margin-block-start: 0.125rem; }
-.parts-rail-index { color: var(--env-color-fg-muted); font-variant-numeric: tabular-nums; text-align: end; }
+.parts-rail-index { color: var(--env-color-fg-muted); font-variant-numeric: tabular-nums; text-align: start; }
 .parts-rail-text { display: grid; min-inline-size: 0; }
 .parts-rail-link { overflow: hidden; color: var(--env-color-fg-default); text-overflow: ellipsis; white-space: nowrap; }
 .parts-rail-meta { color: var(--env-color-fg-muted); font-variant-numeric: tabular-nums; }
@@ -728,49 +745,86 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .dialog-note { margin: 0; color: var(--env-color-fg-muted); font-size: var(--env-font-size-body-sm); }
 .import-diagrams { display: grid; gap: var(--env-space-1); margin: 0; padding: 0; list-style: none; }
 .import-diagrams li { display: flex; align-items: center; gap: var(--env-space-2); }
-.access-section { display: grid; gap: var(--env-space-3); }
-.access-status { margin: 0; color: var(--env-color-fg-muted); }
+.access-status { color: var(--env-color-fg-muted); font-size: var(--env-font-size-body-sm); }
 .access-status[data-state='on'] { color: var(--env-color-fg-success); }
+.env-alert .access-status { color: inherit; }
 .access-status[data-state='error'] { color: var(--env-color-fg-danger); }
+/* Remote access: the switch beside what it allows and where the computer listens; the network and
+   port under it; the paired devices below the panel, with Pair a device… beside their heading. */
+.access-switch-row { display: flex; align-items: center; justify-content: space-between; gap: var(--env-space-4); }
+.access-port { inline-size: 7rem; }
 .pairing { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--env-space-5); align-items: start; }
 /* stylelint-disable-next-line color-no-hex -- a QR code scans only as dark on white, in either theme */
-.pairing-qr { inline-size: 10rem; block-size: 10rem; padding: var(--env-space-2); border-radius: var(--env-radius-sm); background: #fff; }
-.pairing-text { display: grid; gap: var(--env-space-2); min-inline-size: 0; }
+.pairing-qr { inline-size: 11rem; block-size: 11rem; padding: var(--env-space-2); border-radius: var(--env-radius-sm); background: #fff; }
+.pairing-text { min-inline-size: 0; }
 .pairing-text p { margin: 0; }
 .pairing-link { overflow-wrap: anywhere; }
-.pairing-form { display: grid; gap: var(--env-space-3); }
 .pairing-permissions { display: grid; gap: var(--env-space-2); margin: 0; padding: 0; border: 0; }
 .field-legend { margin-block-end: var(--env-space-1); padding: 0; font-weight: 500; }
 
-/* Settings: its sections as a side list at the left, the one shown beside them; where the page is
-   narrow, a segmented control above it. A section holds its parts one under another, each with its
-   heading. */
-.settings-frame { display: grid; gap: var(--env-space-5); }
-.settings-frame[data-beside] { grid-template-columns: 11rem minmax(0, 1fr); align-items: start; gap: var(--env-space-7); }
-.settings-frame:not([data-beside]) > .settings-sections { justify-self: start; }
-/* The side list sits flush with the page's edge, its first section level with the section's first
-   heading, as the sections' tabs did; the current section is marked by a bar in the text's colour at
-   its start, with no fill, as the parts rail marks its current row. */
-.settings-sections.env-navigation-drawer { padding: 0; }
-.settings-sections .env-navigation-drawer-item { --env-navigation-drawer-item-selected: transparent; --env-navigation-drawer-item-selected-content: var(--env-color-fg-default); position: relative; }
-.settings-sections .env-navigation-drawer-item[aria-current='page']::before { content: ''; position: absolute; inset-block: var(--env-space-1); inset-inline-start: 0; border-inline-start: 0.125rem solid currentColor; }
-.settings-content { display: grid; gap: var(--env-space-8); min-inline-size: 0; max-inline-size: 46rem; }
-.settings-group { display: grid; gap: var(--env-space-3); min-inline-size: 0; }
-.settings-group-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--env-space-2) var(--env-space-3); }
-.settings-group-heading > h2 { margin: 0; }
+/* Settings: a large dialog, its pages in a side panel on the recessed fill at the left, the page
+   shown beside it under its trail and close button, scrolling on its own. Where the dialog is narrow,
+   the pages are a segmented control above the page. */
+.settings-dialog { --env-dialog-width-lg: 60rem; padding: 0; overflow: hidden; }
+/* Settings' dialogs have no edge: their shadow sets them apart (envUI's edge is a transparent border the fill shows through). */
+:is(.settings-dialog, .pair-dialog, .connect-dialog, .agent-by-hand) { border: 0; }
+/* Fields in Settings and its dialogs look as the title bar's search does: a fill, no edge. */
+.settings-search, .filled-field { --env-text-field-container: var(--env-color-bg-neutral-muted); --env-select-container: var(--env-color-bg-neutral-muted); --env-select-outline: transparent; }
+/* A switch that is off has no ring either: its thumb shows it. */
+:is(.settings-dialog, .pair-dialog, .connect-dialog) .env-switch { --env-switch-outline: transparent; }
+.settings-layout { display: grid; block-size: min(40rem, calc(100vh - 6rem)); }
+.settings-layout[data-beside] { grid-template-columns: 12.5rem minmax(0, 1fr); }
+.settings-side { --env-navigation-drawer-width: 100%; display: grid; min-inline-size: 0; min-block-size: 0; }
+.settings-search { inline-size: 100%; margin-block-end: var(--env-space-3); }
+.settings-main { display: flex; flex-direction: column; min-inline-size: 0; min-block-size: 0; background: var(--env-color-bg-page); }
+.settings-side-update { justify-self: start; }
+.settings-header { display: flex; flex: none; align-items: flex-start; justify-content: space-between; gap: var(--env-space-3); min-block-size: var(--env-control-height); padding: var(--env-space-4) var(--env-space-4) var(--env-space-3) var(--env-space-7); }
+.settings-scroll { display: grid; flex: 1; align-content: start; gap: var(--env-space-6); min-block-size: 0; overflow-y: auto; padding: var(--env-space-3) calc(var(--env-space-7) - 0.75rem) var(--env-space-7) var(--env-space-7); scrollbar-gutter: stable; }
+.settings-scroll:focus { outline: none; }
+/* What scrolls fades under the page's heading, without a line. */
+.settings-scroll[data-scrolled='true'] { mask-image: linear-gradient(to bottom, transparent, var(--env-color-fg-default) var(--env-space-4)); }
+.settings-pages-narrow { justify-self: start; }
+.settings-content { min-inline-size: 0; }
+.settings-group-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--env-space-2) var(--env-space-3); }
+.settings-group-heading h3 { margin: 0; }
 .settings-scope { display: inline-flex; align-items: center; gap: var(--env-space-2); color: var(--env-color-fg-muted); font-size: var(--env-font-size-body-sm); }
 .settings-scope svg { inline-size: 1.125rem; block-size: 1.125rem; }
-.settings-description { margin: 0; }
-/* A part within a section, such as Pair a device: the body size in medium, below the section heading. */
-.settings-subheading { margin: var(--env-space-3) 0 0; font-weight: var(--env-font-weight-medium); }
-.settings-group .section-toolbar > .settings-description { flex: 1 1 20rem; }
-/* A setting's row: its title and what it does, and its control at the end, which keeps its width
-   while the text wraps beside it. */
-.settings-row { flex-wrap: nowrap; }
-.settings-row-select { flex: none; inline-size: 13rem; }
-.access-address { inline-size: 17rem; }
-.access-port { flex: none; inline-size: 7rem; }
-.settings-group .pairing-label { max-inline-size: 36rem; }
+.settings-description, .settings-body-text { max-inline-size: 65ch; margin: 0; }
+:is(.settings-dialog, .pair-dialog, .connect-dialog) :is(p, .env-text, .env-dialog-description, .env-card-description) { text-wrap: pretty; }
+/* The network's select runs to the card's edge, with the warning above it. */
+.access-control { inline-size: 100%; }
+.access-control .access-address { inline-size: 100%; }
+/* The theme: three tiles, each a picture of the window filling it and its name under it; the
+   picture chosen is ringed in blue. The picture is drawn from the tokens of the theme it stands
+   for: a side panel of pills, a page of lines with a floating panel, and a field with its button. */
+.theme-choice { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--env-space-4); }
+.theme-tile { display: grid; gap: var(--env-space-2); justify-items: stretch; text-align: center; background: transparent; }
+/* stylelint-disable-next-line envui/no-contrast-breaking-pairs -- the ring marks the chosen picture in the primary blue, as a selected control's own mark is */
+.theme-tile[aria-pressed='true'] .theme-preview { outline: 2px solid var(--env-color-bg-primary-emphasis); outline-offset: 2px; }
+.theme-tile-name { color: var(--env-color-fg-muted); font-size: var(--env-font-size-body-sm); }
+.theme-tile[aria-pressed='true'] .theme-tile-name { color: var(--env-color-fg-default); font-weight: var(--env-font-weight-medium); }
+.theme-preview { position: relative; display: flex; overflow: hidden; aspect-ratio: 16 / 10; border-radius: var(--env-radius-md); }
+.theme-preview-window { display: flex; flex: 1; flex-direction: column; min-inline-size: 0; background: var(--env-color-bg-page); }
+/* System: the dark window over the light one, from the middle on. */
+.theme-tile[data-theme-option='system'] .theme-preview-window { position: absolute; inset: 0; }
+.theme-tile[data-theme-option='system'] .theme-preview-window:first-child { clip-path: inset(0 50% 0 0); }
+.theme-tile[data-theme-option='system'] .theme-preview-window:last-child { clip-path: inset(0 0 0 50%); }
+.theme-preview-bar { display: flex; flex: none; align-items: center; gap: 4%; block-size: 16%; padding-inline: 5%; background: var(--env-color-bg-default); }
+.theme-preview-bar > span { inline-size: 11%; block-size: 26%; border-radius: var(--env-radius-full); background: var(--env-color-bg-neutral-muted); }
+.theme-preview-bar > .is-tab { background: var(--env-color-bg-neutral-muted-hover, var(--env-color-bg-selected)); }
+.theme-preview-bar > .theme-preview-logo { inline-size: auto; block-size: 34%; aspect-ratio: 1; border-radius: 22%; background: var(--env-color-fg-success); }
+.theme-preview-bar > .theme-preview-search { inline-size: 22%; block-size: 40%; margin-inline-start: auto; background: var(--env-color-bg-neutral-muted); }
+.theme-preview-page { display: flex; flex: 1; flex-direction: column; gap: 9%; padding: 7% 8%; }
+.theme-preview-title { inline-size: 28%; block-size: 0.4375rem; border-radius: var(--env-radius-full); background: var(--env-color-fg-muted); }
+.theme-preview-row { display: flex; align-items: center; gap: 8%; }
+.theme-preview-name { flex: 1; block-size: 0.25rem; border-radius: var(--env-radius-full); background: var(--env-color-bg-neutral-muted); }
+.theme-preview-progress { flex: 0 0 30%; overflow: hidden; block-size: 0.25rem; border-radius: var(--env-radius-full); background: var(--env-color-bg-neutral-muted); }
+.theme-preview-progress > span { display: block; block-size: 100%; background: var(--env-color-bg-primary-emphasis); }
+/* Updates: the version and where its update stands, its action at the end; the channel under it. */
+.update-channel { display: grid; gap: var(--env-space-2); }
+.update-channel-select { justify-self: start; inline-size: max-content; max-inline-size: 100%; }
+.updates-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--env-space-3) var(--env-space-4); }
+.updates-status > :is(button, .env-button) { margin-inline-start: auto; }
 .updates-failure { color: var(--env-color-fg-danger); }
 /* The update button: while it downloads, its percentage, at one width as the number grows. */
 .update-progress-button { min-inline-size: 5.25rem; font-variant-numeric: tabular-nums; }
@@ -795,6 +849,11 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .agent-name { display: inline-flex; align-items: center; gap: var(--env-space-3); }
 .agent-logo { flex: none; inline-size: 1.5rem; block-size: 1.5rem; }
 .agent-row[data-found='false'] :is(.agent-name, .agent-status) { opacity: 0.55; }
+/* In Settings, a card each, side by side where they fit; the list's own bullets and spacing go. */
+.agent-cards { margin: 0; padding: 0; list-style: none; }
+.agent-card[data-found='false'] :is(.agent-name, .agent-status) { opacity: 0.55; }
+.agent-card .agent-detail { padding-inline-start: 0; }
+.agent-card .agent-actions { align-self: center; }
 .agent-detail { display: flex; flex-wrap: wrap; align-items: center; gap: var(--env-space-1) var(--env-space-3); padding-inline-start: calc(1.5rem + var(--env-space-3)); }
 .agent-status { display: inline-flex; align-items: center; gap: var(--env-space-2); }
 .agent-progress { display: inline-flex; align-items: center; gap: var(--env-space-2); color: var(--env-color-fg-muted); }
