@@ -1,7 +1,8 @@
 // The newest Coord builds, read from the GitHub Releases of envsemble/coord in the visitor's browser:
 // the newest stable release, and the newest nightly (a prerelease tagged vX.Y.Z-nightly.DATE.RUN).
 // GitHub's API answers 60 requests an hour per address without a token, so one listing serves both
-// channels and is kept for ten minutes in the session.
+// channels and is kept for ten minutes in the browser: a link to work opens the page in a tab of its
+// own each time, and those tabs share it.
 
 export const repository = 'envsemble/coord';
 export const releasesPage = `https://github.com/${repository}/releases`;
@@ -54,7 +55,7 @@ const cacheKey = 'coord-site-releases';
 const cacheTime = 10 * 60 * 1000;
 
 /** The newest stable and nightly builds; a failed request throws. */
-export async function fetchBuilds(load: typeof fetch = fetch, storage: Pick<Storage, 'getItem' | 'setItem'> | null = sessionStorage, now = Date.now()): Promise<Record<Channel, Build | null>> {
+export async function fetchBuilds(load: typeof fetch = fetch, storage: Pick<Storage, 'getItem' | 'setItem'> | null = localStorage, now = Date.now()): Promise<Record<Channel, Build | null>> {
   let releases: GitHubRelease[] | null = null;
   try {
     const kept = JSON.parse(storage?.getItem(cacheKey) ?? 'null') as { at: number; releases: GitHubRelease[] } | null;

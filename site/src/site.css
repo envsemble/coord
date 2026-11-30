@@ -35,6 +35,29 @@ a { color: inherit; }
 .quiet { color: var(--muted); text-decoration: none; font-size: 0.9375rem; }
 .quiet:hover { color: var(--text); }
 
+/* The line a link to work adds above the heading (/open#coord/0032-2): what the link opens in the
+   app, and the link again. It stands in the space the page has above its heading, which comes a
+   little lower for it. */
+.linked {
+  max-width: 100%;
+  margin: -2.25rem 0 1.5rem;
+  padding: 0.4375rem 1rem;
+  border: 1px solid var(--frame);
+  border-radius: 1.25rem;
+  background: var(--button);
+  color: var(--muted);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: balance;
+}
+.linked strong { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+.linked a { margin-left: 0.375rem; color: var(--text); text-underline-offset: 0.18em; white-space: nowrap; }
+
+main { padding-top: 1.5rem; }
+.linked strong { color: var(--text); font-weight: 600; white-space: nowrap; }
+.linked a { margin-left: 0.375rem; color: var(--text); text-underline-offset: 0.18em; white-space: nowrap; }
+
 main {
   display: flex;
   flex-direction: column;

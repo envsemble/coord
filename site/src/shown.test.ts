@@ -1,4 +1,4 @@
-// What the link page repeats of a link.
+// What the page repeats of a link to work.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { linkOfFragment } from '../../packages/coord/src/planning/work/links.ts';
