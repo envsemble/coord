@@ -10,7 +10,16 @@ import react from '@vitejs/plugin-react';
 /** Vite writes a page's script tag afresh and keeps only what it knows: the link page's gets `blocking="render"` back, so a browser that can hold its first drawing for the script does. */
 const holdDrawing: Plugin = {
   name: 'coord-hold-drawing',
-  transformIndexHtml: { order: 'post', handler: (html, context) => context.path.endsWith('open.html') ? html.replace('<script type="module" crossorigin', '<script type="module" blocking="render" crossorigin') : html },
+  transformIndexHtml: {
+    order: 'post',
+    handler(html, context) {
+      if (!context.path.endsWith('open.html')) return html;
+      const tag = '<script type="module" crossorigin';
+      // A Vite that writes the tag another way would drop the attribute without a word.
+      if (!html.includes(tag)) throw new Error('open.html: the script tag to mark with blocking="render" was not found');
+      return html.replace(tag, '<script type="module" blocking="render" crossorigin');
+    },
+  },
 };
 
 export default defineConfig({

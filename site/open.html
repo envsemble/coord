@@ -20,20 +20,26 @@
   <body>
     <main>
       <div class="card">
-        <img class="mark" src="/favicon.svg" alt="" width="64" height="64" />
+        <!-- Coord's mark (public/favicon.svg), written here so that it is drawn with the card. -->
+        <svg class="mark" xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 512 512" aria-hidden="true"><path fill="#02a878" d="m246.33 512 .768-214.714a21.34 21.34 0 0 0-9.419-17.701L34.686 139.435v221.391c0 9.63 4.941 18.589 13.087 23.727Z"/><path fill="#026248" d="m246.33 512 213.425-123.7a34.39 34.39 0 0 0 17.558-30.227l-.572-219.471-103.182 56.783 1.619 128.163a18.65 18.65 0 0 1-8.948 15.807L246.688 412.11Z"/><path fill="#58b17e" d="M373.559 195.385 264.2 127.04a16.03 16.03 0 0 0-16.962.211l-119.373 76.518-93.179-64.334L244.221 3.397a21.06 21.06 0 0 1 22.887-.034l209.633 135.239Z"/></svg>
 
         <!-- A link that names work: the app is asked at once, and the button asks again. -->
         <div id="found" hidden>
           <p class="kind">Work item</p>
           <h1 id="name" class="name"></h1>
-          <a id="open" class="open" href="/">Open in Coord</a>
-          <p class="note">Nothing happened? Press Open in Coord.</p>
+          <div id="here">
+            <a id="open" class="open" href="/">Open in Coord</a>
+            <p class="note">Nothing happened? Press Open in Coord.</p>
+          </div>
+          <!-- A phone or a Mac: Coord has no build for it, so nothing there is asked. -->
+          <p id="elsewhere" class="lead" hidden>Coord runs on Windows and Linux. Open this link on a computer that has it.</p>
         </div>
 
         <!-- Anything else: the page says so and opens nothing. -->
         <div id="none" hidden>
           <h1 class="plain">This link doesn't lead to a work item</h1>
-          <p class="lead">Check that the whole link was copied. A link to work in Coord ends like <code>#coord/0049-1</code></p>
+          <p class="lead">Check that the whole link was copied. It ends with a project and a number, like this:</p>
+          <p class="lead example"><code>#coord/0049-1</code></p>
           <a class="open quiet" href="/">About Coord</a>
         </div>
 
@@ -52,6 +58,7 @@
           <img src="../assets/coord-horizontal-on-dark.svg?no-inline" alt="Coord" width="82" height="24" />
         </picture>
       </a>
+      <span>© 2026 <a href="https://envsemble.com">envsemble</a></span>
       <a href="/privacy">Privacy</a>
       <a href="/terms">Terms</a>
     </footer>
