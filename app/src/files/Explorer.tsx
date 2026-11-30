@@ -15,6 +15,7 @@ import { documentTarget, fileTarget, isDiagramFile, slateAt, slateTarget } from 
 import { workNumber } from '../ui/format';
 import { familyLayers } from '../diagrams/layers';
 import type { DiagramEntry } from '../types';
+import { useDiagramList } from '../diagrams/useDiagramList';
 import { useWindow } from '../window/windowContext';
 
 /** The work item a place is of: a plan, its statistics or diagrams, or a file in its work folder; null for anything else. */
@@ -58,12 +59,7 @@ export function PlanFiles({ work }: { work: Work }) {
   const { width, keepWidth } = useFilesWidth();
   const index = useMemo(() => buildIndex(snapshot), [snapshot]);
   // A diagram's layers: its later captures and the proposals over it, under its first file.
-  const [diagrams, setDiagrams] = useState<DiagramEntry[]>([]);
-  useEffect(() => {
-    let current = true;
-    api.diagrams(projectId, work.id).then(next => { if (current) setDiagrams(next); }).catch(() => { if (current) setDiagrams([]); });
-    return () => { current = false; };
-  }, [projectId, work.id, files]);
+  const diagrams = useDiagramList(projectId, work.id, files) ?? noDiagrams;
   // Each layer's small tag: when the first capture and a later one were taken, or that it is a proposal.
   const { layers, tags } = useMemo(() => {
     const map = new Map<string, string[]>(), tags = new Map<string, string>();
@@ -137,6 +133,7 @@ export function PlanFiles({ work }: { work: Work }) {
 }
 
 const NO_DESTINATIONS: NavigationDrawerDestination[] = [];
+const noDiagrams: DiagramEntry[] = [];
 const DEFAULT_WIDTH = 16;
 const WIDTH_KEY = 'coord-files-width';
 /** The width the reader gave the files in this window's browser storage, if any (storage can be blocked). */

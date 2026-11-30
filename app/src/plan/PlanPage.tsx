@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, type ReactNode } from 'react';
-import { Alert, Button, Text } from '@envsemble/envui';
+import { Alert, Text } from '@envsemble/envui';
 import { EmptyState } from '../ui/EmptyState';
 import { stepCounts } from '@envsemble/coord/planning/ledger';
 import type { Document, LedgerStep, ProjectWork, Snapshot, Target, Work, WorkSession } from '../types';
@@ -18,21 +18,10 @@ import { TargetLink, useWindow, useWindowActions } from '../window/windowContext
 import { Trail } from '../ui/Trail';
 import { Page } from '../ui/Page';
 import { TagList } from './TagList';
+import { slateAsks, type SlateAsk } from './shelf';
+import { DiagramsSection, SlatesSection } from './WorkShelf';
 
 type WorkTarget = Extract<Target, { kind: 'work' }>;
-
-/** A slate of the work item that asks for the person: its folder, its name and what it asks. */
-interface SlateAsk { folder: string; name: string; text: string }
-/**
- * The work item's slates that ask for the person, as the host has them (`attention`, by folder): the
- * one its state names, or what a `page.json` from before slates asked while its state names none.
- */
-function slateAsks(work: Work, snapshot: Snapshot): SlateAsk[] {
-  return Object.entries(snapshot.attention ?? {}).flatMap(([folder, text]) => {
-    const match = folder.startsWith(work.path + '/') ? /^(?:slates|pages)\/([^/]+)$/.exec(folder.slice(work.path.length + 1)) : null;
-    return match ? [{ folder, name: match[1], text }] : [];
-  });
-}
 
 function AsideSection({ title, note, children }: { title: ReactNode; note?: ReactNode; children: ReactNode }) {
   return <section className="plan-aside-section">
@@ -67,17 +56,19 @@ function useScrollsMark<T extends HTMLElement>() {
 }
 
 /**
- * The side column: the work's progress, its sessions and its headline statistics, with the way to
- * all of them and the timeline. It stays where it is while the page scrolls, and scrolls on its own.
+ * The side column: first what there is to open (the work's slates and diagrams), then its progress,
+ * its sessions and its headline statistics, with the way to all of them and the timeline. It stays
+ * where it is while the page scrolls, and scrolls on its own; in one column, what there is to open
+ * comes before the plan and the rest after it.
  */
-function PlanAside({ work, snapshot, found, listed, sessions }: {
-  work: Work; snapshot: Snapshot; found: string | null; listed: ProjectWork | undefined; sessions: WorkSession[];
+function PlanAside({ work, snapshot, found, listed, sessions, asks }: {
+  work: Work; snapshot: Snapshot; found: string | null; listed: ProjectWork | undefined; sessions: WorkSession[]; asks: SlateAsk[];
 }) {
   const issues = snapshot.issues.filter(issue => issue.workId === work.id);
   const progress = work.progress;
   const statistics = work.statistics;
   const reported = Boolean(statistics && statistics.reports > 0);
-  const column = useScrollsMark<HTMLElement>();
+  const column = useScrollsMark<HTMLDivElement>();
   // Handoffs: the work this plan continues opens its ledger, the work continuing it ends it.
   const { projectId, go } = useWindow();
   const links = handoffs(work, projectId);
@@ -85,7 +76,9 @@ function PlanAside({ work, snapshot, found, listed, sessions }: {
   const before = links.continues.length > 0 ? <HandoffEntries items={links.continues} kind="continues" open={openHandoff} /> : null;
   const after = links.continuedIn.length > 0 ? <HandoffEntries items={links.continuedIn} kind="continuedIn" open={openHandoff} /> : null;
   const handoffList = (before || after) && <ol className="ledger-steps ledger-handoffs">{before}{after}</ol>;
-  return <aside ref={column} className="plan-aside" aria-label="About this work">
+  return <div ref={column} className="plan-side">
+    <div className="plan-shelf"><SlatesSection work={work} asks={asks} /><DiagramsSection work={work} /></div>
+    <aside className="plan-aside" aria-label="About this work">
     {issues.length > 0 && <Alert tone={issues.some(issue => issue.level === 'error') ? 'danger' : 'warning'}>{issues.map((issue, index) => <p key={index}>{issue.message}</p>)}</Alert>}
     {progress && <AsideSection title="Progress" note={progress.updated && <span title={absoluteDate(progress.updated)}>{relativeDate(progress.updated)}</span>}>
       {progress.blocked && <Alert tone="danger" className="plan-aside-blocked" title="Blocked">{progress.blocked}</Alert>}
@@ -97,7 +90,8 @@ function PlanAside({ work, snapshot, found, listed, sessions }: {
       {statistics && reported && <WorkStatisticsSummary statistics={statistics} totals={listed?.statistics} />}
       <TargetLink target={workStatisticsTarget(work.id)} className="plan-aside-statistics-link">All statistics and the timeline</TargetLink>
     </AsideSection>}
-  </aside>;
+    </aside>
+  </div>;
 }
 
 /**
@@ -142,8 +136,8 @@ function StatusLine({ work, status, projects, asks }: { work: Work; status: Stat
 /**
  * A work item: its plan (or, without one, its README or first document). The breadcrumb names its
  * project and number; then the title, under it the status line with whose turn it is and what for (with
- * the slate it asks the person to open), and the plan's summary. Beside it the work's progress, its sessions and
- * statistics. Diagrams open from their cards in the plan.
+ * the slate it asks the person to open), and the plan's summary. Beside the plan, what there is to open (its slates and diagrams), then its progress, sessions and
+ * statistics.
  */
 export function PlanPage({ work, snapshot, target }: { work: Work; snapshot: Snapshot; target: WorkTarget }) {
   const { listed } = useWindow();
@@ -158,12 +152,13 @@ export function PlanPage({ work, snapshot, target }: { work: Work; snapshot: Sna
   return <Page className="work-page" breadcrumbs={<Trail work={work.id} items={[{ label: workNumber(work.id) }]} />}
     title={work.title} toolbar={<StatusLine work={work} status={status} projects={listing?.projects} asks={asks} />} description={summary}>
     <div className="work-layout">
+      {listing?.tags?.length ? <div className="work-header"><TagList tags={listing.tags} className="work-tags" /></div> : null}
       <div className="work-main">
-        {listing?.tags?.length ? <div className="work-header"><TagList tags={listing.tags} className="work-tags" /></div> : null}
         {reading ? <div id="plan-reading"><Reader key={reading.path} file={reading} snapshot={snapshot} anchor={target.anchor ?? null} references={references} hideTitle={work.title} plan={reading === plan} /></div>
           : <EmptyState className="page-empty" title="Nothing to read here" description="This work item has no plan." />}
       </div>
-      <PlanAside work={work} snapshot={snapshot} found={target.step ?? null} listed={listing} sessions={sessions?.sessions ?? []} />
+      <PlanAside work={work} snapshot={snapshot} found={target.step ?? null} listed={listing} sessions={sessions?.sessions ?? []} asks={asks} />
     </div>
   </Page>;
 }
+
