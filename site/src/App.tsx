@@ -396,7 +396,7 @@ function Views({ channel }: { channel: Channel }) {
 
 /** How to start, in three steps, each true of the app today. */
 const steps: { title: string; text: ReactNode }[] = [
-  { title: 'Download and install', text: 'The Windows installer or the Linux AppImage. No account, and your plans stay on your computer.' },
+  { title: 'Download and install', text: 'The Windows installer or the Linux AppImage. No account: your plans are Markdown files on your computer, to read, edit and commit.' },
   { title: 'Connect your agent', text: 'Coord finds Claude Code and Codex on your computer and installs its plugin into them when you press Connect.' },
   { title: 'Plan, then build', text: <>Start a session in your repository. Your agent drafts the plan with you; once you accept it, it's <Badge start={<IconRadioButtonUnchecked />}>Ready</Badge>, and Coord tracks the steps and tells you when it's your turn.</> },
 ];

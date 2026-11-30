@@ -70,7 +70,6 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
   letter-spacing: -0.025em;
   text-wrap: balance;
 }
-.feature-captions > p { max-inline-size: 44rem; margin-inline: auto; }
 .intro-lead {
   max-inline-size: 40rem;
   margin: var(--env-space-4) auto 0;
@@ -162,6 +161,8 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
 .feature-captions { display: grid; align-items: center; margin-block-start: var(--env-space-3); text-align: center; }
 .feature-captions > p {
   grid-area: 1 / 1;
+  justify-self: center;
+  max-inline-size: 56rem;
   margin: 0;
   font-size: 1.25rem;
   font-weight: var(--env-font-weight-medium);
@@ -217,7 +218,7 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
 .feature-shot .env-graphic-image { object-position: top; }
 
 /* Two more views of the app: cards side by side, each with its screenshot cropped to what it says. */
-.views { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: var(--env-space-4); inline-size: 100%; margin-block-start: var(--env-space-8); }
+.views { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--env-space-4); inline-size: 100%; margin-block-start: var(--env-space-8); }
 .view-title { display: inline-flex; align-items: center; gap: var(--env-space-2); --env-icon-size: 1.25rem; }
 .view-text { margin: 0 0 var(--env-space-4); }
 .view-shot { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); overflow: clip; aspect-ratio: 2 / 1; border-radius: var(--env-radius-lg); box-shadow: var(--env-popup-shadow); contain: size; }
@@ -227,7 +228,9 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
 .view-shot::before { content: ''; position: absolute; z-index: calc(var(--env-z-base) + 1); inset: 0 0 auto; block-size: 16%; background: linear-gradient(var(--env-color-bg-page), transparent); pointer-events: none; }
 /* The diagram's new classes and the list of changes beside them; the statistics' four figures, whole. */
 .view-diagram .env-graphic-image { object-position: 0 40%; transform: scale(1.75); transform-origin: 92% 40%; }
-.view-statistics .env-graphic-image { object-position: 0 56%; }
+/* The narrow card is taller: its four figures whole, at a size that reads. */
+.view-statistics .view-shot { aspect-ratio: 5 / 3.4; }
+.view-statistics .env-graphic-image { object-position: 0 56%; transform: scale(1.12); transform-origin: 0 64%; }
 @media (width < 40rem) { .view-diagram .env-graphic-image { object-position: 0 84%; transform: none; } }
 
 /* The closing block under the channel's sky too, so the page ends as it opens. */
@@ -245,7 +248,7 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
 
 /* What changed at a stage, marked for a moment as it arrives: placed where the capture measured it,
    on a layer the shape of the whole app window, from the frame's top. */
-.feature-marks { --mark: var(--env-color-border-neutral-strong); position: absolute; inset: 0 0 auto; aspect-ratio: 2424 / 1512; pointer-events: none; }
+.feature-marks { --mark: var(--env-color-fg-muted); position: absolute; inset: 0 0 auto; aspect-ratio: 2424 / 1512; pointer-events: none; }
 .feature-marks[data-tone='success'] { --mark: var(--env-color-border-success); }
 .feature-marks[data-tone='warning'] { --mark: var(--env-color-border-warning); }
 .feature-mark {
@@ -254,10 +257,10 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
   padding: var(--env-space-1);
   box-sizing: content-box;
   border-radius: var(--env-radius-md);
-  background: color-mix(in oklab, var(--mark) 16%, transparent);
-  box-shadow: 0 0 0 1.5px var(--mark);
+  background: color-mix(in oklab, var(--mark) 14%, transparent);
+  box-shadow: 0 0 0 2px var(--mark);
   opacity: 0;
-  animation: feature-mark 2200ms ease 500ms;
+  animation: feature-mark 3200ms ease 400ms;
 }
 @keyframes feature-mark { 15% { opacity: 1; } 65% { opacity: 1; } to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .feature-marks { display: none; } }
@@ -378,6 +381,7 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
   .download { inline-size: 100%; }
   .features, .steps, .closing { margin-block-start: var(--env-space-8); }
   .steps-list { grid-template-columns: 1fr; gap: var(--env-space-5); }
+  .views { grid-template-columns: 1fr; }
   .step + .step::before { display: none; }
   .story { flex-direction: column; }
   .note { column-gap: var(--env-space-5); row-gap: var(--env-space-1); }
