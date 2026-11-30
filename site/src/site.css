@@ -1,10 +1,10 @@
 /* Coord's website on envUI: its tokens, type and components, in the light or dark theme the visitor's
-   system uses. The hero: the heading to the left, the actions under it, and a window showing the app
-   below, under the sky of the chosen channel, the glow the app's title bar shows for its edition. */
+   system uses. One centred column: what Coord is, the downloads, and what it does, a screenshot at a
+   time. */
 
 :root {
-  --site-width: 76rem;
-  --site-gutter: var(--env-space-6);
+  --site-width: 68rem;
+  --site-gutter: var(--env-space-5);
 }
 body { margin: 0; background: var(--env-color-bg-page); }
 
@@ -15,190 +15,164 @@ body { margin: 0; background: var(--env-color-bg-page); }
   color: var(--env-color-fg-default);
 }
 
-/* The header: the logo, and the site's links in one quiet capsule, as envUI's site has them. */
-.site-header {
+.site-header, .site-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--env-space-4);
   inline-size: min(100% - 2 * var(--site-gutter), var(--site-width));
   margin-inline: auto;
-  padding-block: var(--env-space-4);
 }
+.site-header { padding-block: var(--env-space-5); }
 .brand { display: flex; }
-.site-nav {
-  display: flex;
-  align-items: center;
-  gap: var(--env-space-1);
-  padding: var(--env-space-1);
-  border: 1px solid var(--env-color-border-muted);
-  border-radius: calc(var(--env-radius-control) + var(--env-space-1));
-  background: var(--env-color-bg-page);
-}
-
-/* The hero: the introduction, then the showcase under its sky. */
-.hero {
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  flex: 1;
-  grid-template-columns: minmax(0, var(--site-width));
-  justify-content: center;
-  row-gap: var(--env-space-8);
-  overflow: clip;
-  padding: var(--env-space-7) var(--site-gutter) var(--env-space-9);
-  container: hero / inline-size;
-}
-.hero-intro, .showcase { position: relative; }
-
-/* The sky: the edition's glow from the app's title bar (coord.css), large, rising behind the window and
-   into the space beside the heading. Its colours are Coord's own, a light and a dark sky each, and
-   change with the channel. */
-@property --sky-1 { syntax: '<color>'; inherits: true; initial-value: transparent; }
-@property --sky-2 { syntax: '<color>'; inherits: true; initial-value: transparent; }
-@property --sky-3 { syntax: '<color>'; inherits: true; initial-value: transparent; }
-@property --sky-haze { syntax: '<color>'; inherits: true; initial-value: transparent; }
-/* stylelint-disable color-no-hex, declaration-property-value-disallowed-list -- the skies' own colours, as the app's title bar has them */
-.hero[data-channel='stable'] {
-  --sky-1: light-dark(#ffa63d, #b5701a);
-  --sky-2: light-dark(#ffd28a, rgb(107 58 18 / 0.9));
-  --sky-3: light-dark(rgb(255 232 196 / 0.8), rgb(42 26 16 / 0.6));
-  --sky-haze: light-dark(rgb(255 192 154 / 0.8), rgb(122 58 26 / 0.65));
-}
-.hero[data-channel='nightly'] {
-  --sky-1: light-dark(#86d6bd, #0d5a57);
-  --sky-2: light-dark(rgb(180 192 255 / 0.95), rgb(22 36 87 / 0.9));
-  --sky-3: light-dark(rgb(180 192 255 / 0.4), rgb(22 36 87 / 0.4));
-  --sky-haze: light-dark(rgb(196 176 255 / 0.8), rgb(59 42 122 / 0.65));
-}
-/* stylelint-enable color-no-hex, declaration-property-value-disallowed-list */
-.hero { transition: --sky-1 700ms ease, --sky-2 700ms ease, --sky-3 700ms ease, --sky-haze 700ms ease; }
-.hero-stage { position: relative; display: grid; }
-.hero-sky {
-  position: absolute;
-  z-index: calc(var(--env-z-base) - 1);
-  inset: -22rem -20% 35%;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse 20% 24% at 52% 52%, var(--sky-haze), transparent),
-    radial-gradient(ellipse 34% 40% at 74% 46%, var(--sky-1), var(--sky-2) 42%, var(--sky-3) 72%, transparent),
-    radial-gradient(ellipse 60% 34% at 50% 78%, var(--sky-3), transparent);
-  filter: blur(16px);
-  /* It fades out before the hero's edge, so the page never cuts it off in a line. */
-  mask-image: linear-gradient(to bottom, var(--env-color-fg-default) 55%, transparent);
-}
-@media (prefers-reduced-motion: reduce) { .hero { transition: none; } }
-@media (forced-colors: active) { .hero-sky { display: none; } }
-
-.hero-lede {
-  max-inline-size: 50rem;
-  margin: 0;
-  font-size: clamp(2.125rem, calc(1rem + 3cqi), 3.5rem);
-  font-weight: var(--env-font-weight-medium);
-  line-height: 1.06;
-  letter-spacing: -0.035em;
-  text-wrap: balance;
-}
-.hero-lead {
-  max-inline-size: 36rem;
-  margin: var(--env-space-4) 0 0;
-  font-size: clamp(1rem, calc(0.875rem + 0.5cqi), 1.1875rem);
-  line-height: 1.5;
-  text-wrap: pretty;
-}
-.hero-start { display: grid; justify-items: start; gap: var(--env-space-4); margin-block-start: var(--env-space-6); }
-.hero-actions { display: flex; flex-wrap: wrap; gap: var(--env-space-3); }
-.hero-actions > .env-segmented-control { margin-inline-start: var(--env-space-2); }
-/* One quiet line; each part keeps the dot after it, so a narrow line breaks only after a dot. */
-.hero-facts { display: flex; flex-wrap: wrap; max-inline-size: 100%; margin: 0; font-variant-numeric: tabular-nums; }
-.hero-facts > * { white-space: nowrap; }
-.hero-facts > :not(:last-child)::after { margin-inline: var(--env-space-2); content: '·'; }
-/* The version leads the line, as envUI's component count does. */
-.hero-version a { color: var(--env-color-fg-default); font-weight: var(--env-font-weight-semibold); text-decoration: none; }
-.hero-version a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
-
-/* An agent by name with its maker's mark, in the heading. */
-.agent { display: inline-flex; align-items: baseline; gap: 0.18em; white-space: nowrap; }
-.agent-mark { position: relative; top: 0.06em; flex: none; inline-size: 0.82em; block-size: 0.82em; align-self: baseline; }
-/* stylelint-disable-next-line color-no-hex -- Anthropic's own colour, as the app's model marks have it */
-.agent-claude .agent-mark { color: light-dark(#d97757, #e3896a); }
+.site-nav { display: flex; align-items: center; gap: var(--env-space-3); }
+.site-nav > a { color: var(--env-color-fg-muted); font-size: var(--env-font-size-body); }
+.site-nav > a:hover { color: var(--env-color-fg-default); }
 
 /* The line a link to work adds above the heading (/open#coord/0032-2): what the link opens in the app,
-   and the link again. */
+   and the link again. It stands in the space the page has above its heading, which comes a little
+   lower for it. */
 .linked {
-  inline-size: fit-content;
   max-inline-size: 100%;
-  margin: 0 0 var(--env-space-5);
+  margin: calc(-1 * var(--env-space-6)) 0 var(--env-space-5);
   padding: var(--env-space-2) var(--env-space-4);
   border: 1px solid var(--env-color-border-muted);
-  border-radius: calc(var(--env-radius-control) + var(--env-space-1));
-  background: var(--env-color-bg-page);
+  border-radius: var(--env-radius-full);
+  background: var(--env-color-bg-raised);
   color: var(--env-color-fg-muted);
   font-size: var(--env-font-size-body-sm);
   line-height: 1.5;
+  text-align: center;
   text-wrap: balance;
 }
 .linked strong { color: var(--env-color-fg-default); font-weight: var(--env-font-weight-semibold); overflow-wrap: anywhere; }
 .linked a { margin-inline-start: var(--env-space-1); white-space: nowrap; }
 
-/* The showcase: a window with the features as tabs in its bar, the screenshot under them and the
-   feature's line below; raised, as envUI's site's window is. */
-.showcase {
-  --showcase-inset: var(--env-space-2);
+.home {
   display: flex;
+  flex: 1;
   flex-direction: column;
+  align-items: center;
+  inline-size: min(100% - 2 * var(--site-gutter), var(--site-width));
+  margin-inline: auto;
+  padding-block: var(--env-space-8) var(--env-space-8);
+}
+
+/* Everything above the downloads, centred: one box as wide as its longest line. */
+.intro { inline-size: fit-content; max-inline-size: 100%; text-align: center; }
+/* The heading is the loudest thing on the page. */
+.intro-heading {
+  margin: 0;
+  font-size: clamp(2rem, 1.25rem + 3vw, 3rem);
+  font-weight: var(--env-font-weight-semibold);
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.intro-lead {
+  max-inline-size: 40rem;
+  margin: var(--env-space-4) auto 0;
+  font-size: 1.125rem;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+/* An agent by name with its maker's mark, in the heading. */
+.agent { display: inline-flex; align-items: baseline; gap: 0.2em; white-space: nowrap; }
+.agent-mark { position: relative; top: 0.05em; flex: none; inline-size: 0.82em; block-size: 0.82em; align-self: baseline; }
+/* stylelint-disable-next-line color-no-hex -- Anthropic's own colour, as the app's model marks have it */
+.agent-claude .agent-mark { color: light-dark(#d97757, #e3896a); }
+
+/* Stable or Nightly, above the downloads. */
+.channels { margin-block-start: var(--env-space-7); }
+
+/* The downloads side by side, each with what its file is under it; the visitor's system first. */
+.downloads { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--env-space-4); margin-block-start: var(--env-space-4); }
+.download { display: flex; flex-direction: column; align-items: center; gap: var(--env-space-2); }
+.download > .env-button { min-inline-size: 15rem; }
+
+/* One quiet line; each part keeps the dot after it, so a narrow line breaks only after a dot. */
+.note { display: flex; flex-wrap: wrap; justify-content: center; margin: var(--env-space-4) 0 0; font-variant-numeric: tabular-nums; }
+.note > * { white-space: nowrap; }
+.note > :not(:last-child)::after { margin-inline: var(--env-space-2); content: '·'; }
+
+/* What Coord does: the screenshot in a raised frame, its caption under it, and the controls. */
+.screenshots { inline-size: 100%; margin-block-start: var(--env-space-8); }
+.screenshot {
+  display: grid;
   overflow: clip;
-  border: 1px solid var(--env-color-border-default);
-  border-radius: calc(var(--env-radius-control) + var(--showcase-inset) + 0.0625rem);
+  aspect-ratio: 2584 / 1612;
+  border: 1px solid var(--env-color-border-muted);
+  border-radius: var(--env-radius-xl);
   background: var(--env-color-bg-page);
   box-shadow: var(--env-popup-shadow);
 }
-[data-env-theme='dark'] .showcase {
-  border-color: color-mix(in oklab, var(--env-color-border-muted) 80%, transparent);
-  background: var(--env-color-bg-raised);
-}
-.showcase-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--env-space-2) var(--env-space-5);
-  padding: var(--showcase-inset);
-  border-block-end: 1px solid var(--env-color-border-muted);
-}
-[data-env-theme='dark'] .showcase-bar { border-color: color-mix(in oklab, var(--env-color-border-muted) 55%, transparent); background: var(--env-color-bg-page); }
-.showcase-shot { display: grid; aspect-ratio: 2584 / 1612; background: var(--env-color-bg-page); }
-.showcase-shot > .env-graphic {
-  grid-area: 1 / 1;
-  opacity: 0;
-  transition: opacity 500ms ease;
-}
-.showcase-shot > .env-graphic[data-shown] { opacity: 1; }
+.screenshot > .env-graphic { grid-area: 1 / 1; opacity: 0; transition: opacity 600ms ease; }
+.screenshot > .env-graphic[data-shown] { opacity: 1; }
 /* A phone's cropped frame keeps the screenshot's part that says the feature (App.tsx). */
-.showcase-shot .env-graphic-image { object-position: var(--focus, 0%) top; }
-/* The feature's line beside the tabs, under them where the bar is narrow. */
-.showcase-caption {
-  flex: 1 1 18rem;
+.screenshot .env-graphic-image { object-position: var(--focus, 0%) top; }
+
+.screenshot-captions { display: grid; align-items: center; margin-block-start: var(--env-space-5); text-align: center; }
+.screenshot-captions > p {
+  grid-area: 1 / 1;
   margin: 0;
-  padding-inline: var(--env-space-2);
-  color: var(--env-color-fg-muted);
+  font-size: 1.25rem;
   font-weight: var(--env-font-weight-medium);
-  line-height: 1.6;
-  text-align: end;
+  line-height: 1.75;
   text-wrap: balance;
+  opacity: 0;
+  transition: opacity 400ms ease;
 }
-.showcase-caption .env-badge { color: var(--env-color-fg-default); }
-.showcase-caption .env-badge { vertical-align: 0.1em; }
-@media (prefers-reduced-motion: reduce) { .showcase-shot > .env-graphic { transition: none; } }
+.screenshot-captions > p[data-shown] { opacity: 1; }
+.screenshot-captions .env-badge { vertical-align: 0.15em; }
+.nowrap { white-space: nowrap; }
+
+/* One small capsule under the caption: the dots and the pause button. */
+.screenshot-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--env-space-1);
+  inline-size: fit-content;
+  margin: var(--env-space-3) auto 0;
+  padding: var(--env-space-1) var(--env-space-1) var(--env-space-1) var(--env-space-3);
+  border-radius: var(--env-radius-full);
+  background: var(--env-color-bg-muted);
+}
+.screenshot-dots { display: flex; align-items: center; gap: var(--env-space-2); }
+.screenshot-dot {
+  position: relative;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: var(--env-radius-full);
+  background: var(--env-color-fg-muted);
+  opacity: 0.45;
+  cursor: pointer;
+  transition: inline-size 300ms ease, opacity 200ms ease;
+}
+.screenshot-dot:hover { opacity: 0.75; }
+.screenshot-dot[aria-current] { inline-size: 1.5rem; opacity: 1; background: var(--env-color-border-default); cursor: default; }
+.screenshot-dot:focus-visible { outline: 2px solid var(--env-color-border-focus); outline-offset: 2px; }
+.screenshot-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--env-color-fg-default);
+  transform-origin: left;
+  animation: screenshot-fill 6000ms linear forwards;
+}
+.screenshot-fill:dir(rtl) { transform-origin: right; }
+.screenshot-fill[data-paused] { animation: none; }
+@keyframes screenshot-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .screenshot > .env-graphic, .screenshot-captions > p, .screenshot-dot { transition: none; }
+}
 
 /* The footer: the copyright with envsemble's lockup, and the site's other pages. */
 .site-footer {
-  display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
   gap: var(--env-space-3) var(--env-space-6);
-  inline-size: min(100% - 2 * var(--site-gutter), var(--site-width));
-  margin-inline: auto;
   padding-block: var(--env-space-5) var(--env-space-7);
   color: var(--env-color-fg-muted);
   font-size: var(--env-font-size-body-sm);
@@ -228,16 +202,16 @@ body { margin: 0; background: var(--env-color-bg-page); }
 .legal a { color: var(--env-color-fg-link); text-underline-offset: 0.2em; }
 .legal code { font-size: 0.9em; color: var(--env-color-fg-default); }
 
-/* On a phone: tighter spacing, the downloads the column's width, and each screenshot cropped around
-   its feature (App.tsx), large enough to read. */
+/* On a phone: tighter spacing, the downloads the column's width, the chosen line breaks giving way,
+   and each screenshot cropped around its feature (App.tsx), large enough to read. */
 @media (width < 40rem) {
-  :root { --site-gutter: var(--env-space-5); }
-  .hero { row-gap: var(--env-space-6); padding-block: var(--env-space-5) var(--env-space-7); }
-  .hero-start { justify-items: stretch; }
-  .hero-actions > .env-button { flex: 1 1 100%; }
-  .hero-actions > .env-segmented-control { margin-inline-start: 0; }
-  /* The tabs by name alone, so all four fit across a phone. */
-  .showcase-bar .env-segmented-control-item-start { display: none; }
-  .showcase-shot { aspect-ratio: 4 / 5; }
-  .showcase-caption { text-align: start; }
+  .home { padding-block: var(--env-space-6) var(--env-space-7); }
+  .intro-heading br { display: none; }
+  .intro-lead { font-size: 1rem; }
+  .channels { margin-block-start: var(--env-space-6); }
+  .downloads { flex-direction: column; inline-size: 100%; }
+  .download > .env-button { inline-size: 100%; }
+  .screenshots { margin-block-start: var(--env-space-7); }
+  .screenshot { aspect-ratio: 4 / 5; border-radius: var(--env-radius-lg); }
+  .screenshot-captions > p { font-size: 1.0625rem; line-height: 1.7; }
 }
