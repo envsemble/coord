@@ -1,5 +1,4 @@
-/* Coord's website on envUI: its tokens, type and components, in the light or dark theme the visitor's
-   system uses. One centred column: what Coord is, the downloads, and what it does, a screenshot at a
+/* Coord's website on envUI: its tokens, type and components, in its dark theme. One centred column: what Coord is, the downloads, and what it does, a screenshot at a
    time. */
 
 :root {
@@ -79,9 +78,6 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
 .agent-mark { position: relative; top: 0.05em; flex: none; inline-size: 0.82em; block-size: 0.82em; align-self: baseline; }
 /* stylelint-disable-next-line color-no-hex -- Anthropic's own colour, as the app's model marks have it */
 .agent-claude .agent-mark { color: light-dark(#d97757, #e3896a); }
-
-/* Stable or Nightly, above the downloads. */
-
 
 /* The downloads side by side, each with what its file is under it; the visitor's system first. */
 .channels { margin-block-start: var(--env-space-7); }

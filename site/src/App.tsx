@@ -1,4 +1,4 @@
-// Coord's website, built with envUI in the theme the visitor's system uses (or the one they pick), with
+// Coord's website, built with envUI in its dark theme, with
 // its privacy and terms pages (legal.tsx). One centred column: what Coord is, a download button for
 // Windows and one for Linux under a Stable or Nightly switch (the newest build of each, read from GitHub
 // Releases in the visitor's browser by releases.ts), and what Coord does, one feature at a time under
@@ -198,13 +198,6 @@ const screenshots: { key: string; prompt: string; label: string; text: ReactNode
 ];
 const screenshotTime = 6000;
 
-/**
- * The features in turn, one every six seconds, each screenshot fading into the next (and into the other
- * channel's when the switch above changes) with its caption under it, and timed dots, kept as small as
- * the site's other controls. A dot shows its feature; pausing holds the shown one. With reduced motion
- * they start paused. All stay in the page, stacked, so a change is a fade, not a load, and the
- * captions keep the tallest one's height.
- */
 /** Whether a media query matches now, following it as it changes. */
 function useMedia(query: string) {
   const subscribe = useCallback((change: () => void) => {
@@ -215,6 +208,13 @@ function useMedia(query: string) {
   return useSyncExternalStore(subscribe, () => matchMedia(query).matches);
 }
 
+/**
+ * The features in turn, one every six seconds, each screenshot fading into the next (and into the other
+ * channel's when the switch above changes) with its caption under it, and timed bars, kept as small as
+ * the site's other controls. A bar shows its feature; pausing holds the shown one. With reduced motion
+ * they start paused. All stay in the page, stacked, so a change is a fade, not a load, and the
+ * captions keep the tallest one's height. On a phone the features are a row of slides to swipe.
+ */
 function Screenshots({ channel }: { channel: Channel }) {
   const [shown, setShown] = useState(0);
   const [playing, setPlaying] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -246,7 +246,7 @@ function Screenshots({ channel }: { channel: Channel }) {
     (dot as HTMLElement).style.setProperty('--open', String(Math.max(0, 1 - Math.abs(place - index)))));
   useEffect(() => {
     const row = slider.current;
-    if (!phone || !row || Math.round(position(row)) === shown) return;
+    if (!phone || !row || touch.current?.swipe || Math.round(position(row)) === shown) return;
     target.current = shown;
     row.scrollTo({ left: stops(row)[shown], behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }, [shown, phone]);
@@ -267,8 +267,10 @@ function Screenshots({ channel }: { channel: Channel }) {
   const swiping = () => { target.current = null; setPlaying(false); };
   const slides = (item: typeof screenshots[number], index: number) => channels.map(({ value }) => {
     const visible = (phone || index === shown) && value === channel;
-    return <Graphic key={value + '-' + item.key} src={shotOf(item.key, value)} alt={item.alt} size="fill" fit="cover"
-      style={{ '--focus': item.focus } as CSSProperties} data-shown={visible ? '' : undefined} aria-hidden={visible && (phone ? index === shown : true) ? undefined : true} />;
+    // Only the shown screenshot is named; the others have no alt, which Graphic hides from screen readers.
+    const named = visible && (phone ? index === shown : true);
+    return <Graphic key={value + '-' + item.key} src={shotOf(item.key, value)} alt={named ? item.alt : ''} size="fill" fit="cover"
+      style={{ '--focus': item.focus } as CSSProperties} data-shown={visible ? '' : undefined} />;
   });
   return <section className="screenshots" aria-label="What Coord does" aria-roledescription="carousel">
     {phone ? <div className="screenshot-slider" ref={slider} onScroll={scrolled}
@@ -291,7 +293,7 @@ function Screenshots({ channel }: { channel: Channel }) {
         const next = Math.min(screenshots.length - 1, Math.max(0, start.from + (start.moved < 0 ? 1 : -1)));
         target.current = next;
         setShown(next);
-        row.scrollTo({ left: stops(row)[next], behavior: 'smooth' });
+        row.scrollTo({ left: stops(row)[next], behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
       }}
       onWheel={event => { if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) swiping(); }}>
       {screenshots.map((item, index) => <div key={item.key} className="screenshot screenshot-slide">{slides(item, index)}</div>)}
