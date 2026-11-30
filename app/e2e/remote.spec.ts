@@ -39,7 +39,7 @@ async function computerMenu(page: Page, item: string) {
 async function computerSettings(page: Page) {
   await computerMenu(page, 'Computer settings…');
   await expect(page.getByRole('heading', { name: 'Other computers' })).toBeVisible();
-  return { others: page.getByRole('region', { name: 'Other computers' }), access: page.getByRole('region', { name: /^Remote access/ }) };
+  return { others: page.getByRole('region', { name: 'Other computers' }), access: page.getByRole('dialog', { name: 'Settings' }) };
 }
 /** Pair a device…, in remote access: its dialog. */
 async function pairDialog(page: Page, access: Locator) {
@@ -60,7 +60,7 @@ const projectIdOf = (page: Page, name: string) => bridge(page).call(async (coord
 
 /** Turn remote access on for 127.0.0.1 in Settings › Computers, shown; returns the port. */
 async function listen(owner: Page) {
-  const access = owner.getByRole('region', { name: /^Remote access/ });
+  const access = owner.getByRole('dialog', { name: 'Settings' });
   await expect(accessStatus(access)).toHaveText('Off · paired devices can’t connect');
   await access.getByLabel('Network').click();
   await owner.getByRole('option', { name: /127\.0\.0\.1/ }).click();
@@ -99,7 +99,7 @@ test('another Coord pairs with a one-time link and works on that computer\'s pro
   await expect(pairing.locator('.pairing-grant')).toHaveText('Reading laptop can use this computer and manage its access.');
   const link = await pairing.getByLabel('Pairing link', { exact: true }).inputValue();
   expect(link).toMatch(new RegExp(`^http://127\\.0\\.0\\.1:${port}/pair#token=[0-9A-Z]{4}(-[0-9A-Z]{4}){3}$`));
-  await expect(access.getByText(/^No paired devices/)).toBeVisible();
+  await expect(access.getByRole('region', { name: 'Paired devices' }).getByText(/^None yet/)).toBeVisible();
 
   // The other Coord pairs and shows that computer: its projects' plans in the hub.
   const readerData = temporaryDirectory('coord-e2e-data-');
@@ -182,7 +182,8 @@ test('another Coord pairs with a one-time link and works on that computer\'s pro
   // With Manage access, this Coord pairs and revokes devices of that computer, but cannot change how it is reached.
   await viewer.bringToFront();
   await computerSettings(viewer);
-  const remoteAccess = viewer.getByRole('region', { name: `Remote access to ${name}` });
+  const remoteAccess = viewer.getByRole('dialog', { name: 'Settings' });
+  await expect(remoteAccess.getByRole('heading', { name: `Remote access to ${name}` })).toBeVisible();
   await expect(accessStatus(remoteAccess)).toHaveText(`On · ${name} listens on 127.0.0.1:${port}`);
   await expect(remoteAccess.getByRole('switch', { name: 'Allow remote access' })).toHaveCount(0);
   await expect(remoteAccess.locator('.device-list li')).toContainText('Manage access');
@@ -245,7 +246,7 @@ test('another Coord pairs with a one-time link and works on that computer\'s pro
   // envUI's confirm button ignores a second press that comes as fast as a double click.
   await sharing.window.waitForTimeout(600);
   await access.getByRole('button', { name: 'Revoke access' }).click();
-  await expect(access.getByText(/^No paired devices/)).toBeVisible();
+  await expect(access.getByRole('region', { name: 'Paired devices' }).getByText(/^None yet/)).toBeVisible();
   await expect(reading.window.getByRole('alert')).toContainText('was revoked');
   await expect(reading.window.locator('.work-page h1')).toHaveText('Customer order notifications');
 

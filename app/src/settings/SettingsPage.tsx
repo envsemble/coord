@@ -56,7 +56,8 @@ export function SettingsDialog({ section, computer, go, onClose }: { section: Se
       { id: 'agents', title: 'Agents', form: 'lead', keywords: 'claude code codex plugin connect disconnect install hooks program', description: 'Connecting an agent installs Coord’s plugin in it, so its sessions plan with Coord and report their work here.', aside: scope, content: <AgentsSection computer={computer} /> },
     ] },
     { id: 'computers', label: 'Computers', sections: [
-      { id: 'remote-access', title: 'Remote access', form: 'bare', keywords: 'devices pair pairing link qr code tailscale network address port listen allow revoke laptop phone paired', content: <RemoteAccess key={computer.hostId ?? 'local'} computer={computer} /> },
+      { id: 'remote-access', title: 'Remote access', form: 'bare', keywords: 'allow remote network tailscale address port listen on off local', content: <RemoteAccess key={computer.hostId ?? 'local'} computer={computer} part="network" /> },
+      { id: 'paired-devices', title: 'Paired devices', form: 'bare', keywords: 'pair pairing link qr code laptop phone revoke paired devices manage access', content: <RemoteAccess key={(computer.hostId ?? 'local') + ':devices'} computer={computer} part="devices" /> },
       { id: 'other-computers', title: 'Other computers', form: 'bare', keywords: 'connect to another computer coord paired forget window', content: <OtherComputers current={computer} /> },
     ] },
   ];
@@ -92,7 +93,7 @@ export function SettingsDialog({ section, computer, go, onClose }: { section: Se
           <Text variant="headline" render={<h2 />}>{found ? 'Search' : shown.label}</Text>
           <IconButton variant="ghost" icon={<CloseIcon />} aria-label="Close settings" onClick={onClose} />
         </div>
-        <div ref={scroll} className="settings-scroll" tabIndex={-1}>
+        <div ref={scroll} className="settings-scroll" tabIndex={-1} onScroll={event => { event.currentTarget.dataset.scrolled = event.currentTarget.scrollTop > 0 ? 'true' : ''; }}>
           {!beside && search}
           {!beside && <SegmentedControl aria-label="Settings" className="settings-pages-narrow" value={found ? '' : shown.id} onValueChange={value => open(value as SettingsSection)}
             items={pages.map(page => ({ value: page.id, label: page.label }))} />}

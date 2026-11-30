@@ -770,6 +770,8 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 :is(.settings-dialog, .pair-dialog, .connect-dialog, .agent-by-hand) { border: 0; }
 /* Fields in Settings and its dialogs look as the title bar's search does: a fill, no edge. */
 .settings-search, .filled-field { --env-text-field-container: var(--env-color-bg-neutral-muted); --env-select-container: var(--env-color-bg-neutral-muted); --env-select-outline: transparent; }
+/* A switch that is off has no ring either: its thumb shows it. */
+:is(.settings-dialog, .pair-dialog, .connect-dialog) .env-switch { --env-switch-outline: transparent; }
 .settings-layout { display: grid; block-size: min(40rem, calc(100vh - 6rem)); }
 .settings-layout[data-beside] { grid-template-columns: 12.5rem minmax(0, 1fr); }
 .settings-side { --env-navigation-drawer-width: 100%; display: grid; min-inline-size: 0; min-block-size: 0; }
@@ -777,8 +779,10 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .settings-main { display: flex; flex-direction: column; min-inline-size: 0; min-block-size: 0; background: var(--env-color-bg-page); }
 .settings-side-update { justify-self: start; }
 .settings-header { display: flex; flex: none; align-items: center; justify-content: space-between; gap: var(--env-space-3); min-block-size: var(--env-control-height); padding: var(--env-space-4) var(--env-space-4) var(--env-space-3) var(--env-space-7); }
-.settings-scroll { display: grid; flex: 1; align-content: start; gap: var(--env-space-6); min-block-size: 0; overflow-y: auto; padding: var(--env-space-3) var(--env-space-7) var(--env-space-7); scrollbar-gutter: stable; }
+.settings-scroll { display: grid; flex: 1; align-content: start; gap: var(--env-space-6); min-block-size: 0; overflow-y: auto; padding: var(--env-space-3) calc(var(--env-space-7) - 0.75rem) var(--env-space-7) var(--env-space-7); scrollbar-gutter: stable; }
 .settings-scroll:focus { outline: none; }
+/* What scrolls fades under the page's heading, without a line. */
+.settings-scroll[data-scrolled='true'] { mask-image: linear-gradient(to bottom, transparent, var(--env-color-fg-default) var(--env-space-4)); }
 .settings-pages-narrow { justify-self: start; }
 .settings-content { min-inline-size: 0; }
 .settings-group-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--env-space-2) var(--env-space-3); }
