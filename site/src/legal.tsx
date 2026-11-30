@@ -3,10 +3,9 @@
 import { useEffect, type ReactNode } from 'react';
 import { releasesPage, repository, sourcePage } from './releases.ts';
 
-const updated = 'November 14, 2026';
 const issues = sourcePage + '/issues';
 
-function Legal({ title, children }: { title: string; children: ReactNode }) {
+function Legal({ title, updated, children }: { title: string; updated: string; children: ReactNode }) {
   useEffect(() => { document.title = `${title} · Coord`; }, [title]);
   return <main className="legal">
     <h1>{title}</h1>
@@ -16,7 +15,7 @@ function Legal({ title, children }: { title: string; children: ReactNode }) {
 }
 
 export function Privacy() {
-  return <Legal title="Privacy">
+  return <Legal title="Privacy" updated="November 30, 2026">
     <p>Coord is a desktop app made by envsemble. It keeps your plans on your computer. This page says what the app and this website do with your data.</p>
 
     <h2>The app</h2>
@@ -34,6 +33,7 @@ export function Privacy() {
     <ul>
       <li>No cookies, no analytics and no tracking.</li>
       <li>To show the download buttons, your browser asks GitHub for the newest releases. The answer is kept in your browser for ten minutes. GitHub sees that request.</li>
+      <li>A link to work in Coord (<code>coord.envsemble.com/open#project/0032-1</code>) opens this site's home page, which hands the link to Coord on your computer. The work it names follows the <code>#</code> of the address, which your browser keeps to itself: neither this site nor GitHub is told.</li>
       <li>The site is hosted on Cloudflare, which handles each request, your IP address included, to serve and protect the site, under Cloudflare's privacy policy.</li>
       <li>Downloads come from <a href={releasesPage}>GitHub Releases</a>.</li>
     </ul>
@@ -44,7 +44,7 @@ export function Privacy() {
 }
 
 export function Terms() {
-  return <Legal title="Terms">
+  return <Legal title="Terms" updated="November 14, 2026">
     <p>Coord is free and open source. These terms cover using the app and this website.</p>
 
     <h2>The license</h2>

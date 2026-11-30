@@ -12,19 +12,22 @@ import { Privacy, Terms } from './legal.tsx';
 import { linuxPath } from './linuxPath.ts';
 import { acceptedPath, claudePath, codexPath, diagramPath, draftPath, moonPath, pagePath, yourTurnPath } from './marks.ts';
 import { fetchBuilds, releasesPage, sourcePage, visitorPlatform, type Build, type Channel, type Platform } from './releases.ts';
+// The rules of a link to work are the app's own (packages/coord), read from the repository beside this folder.
+import { linkOfFragment } from '../../packages/coord/src/planning/work/links.ts';
+import { shownName } from './shown.ts';
 
 type Builds = Record<Channel, Build | null> | 'loading' | 'failed';
 
 /** The site: the home page, or the privacy or terms page by its path, under one header and footer. */
 export function App() {
   const path = location.pathname.replace(/\/+$/, '');
-  const Page = path === '/privacy' ? Privacy : path === '/terms' ? Terms : Home;
+  const linked = useLinkedWork(path === '/open');
   return <>
     <header className="header">
       <a href="/" className="brand"><img src={logo} alt="Coord" width={711} height={208} /></a>
       <a href={sourcePage} className="quiet">GitHub</a>
     </header>
-    <Page />
+    {path === '/privacy' ? <Privacy /> : path === '/terms' ? <Terms /> : <Home linked={linked} />}
     <footer className="footer">
       {/* Coord is made by envsemble: the copyright, with the company's lockup as its name, linking to its site. */}
       <div className="maker">
@@ -41,7 +44,59 @@ export function App() {
   </>;
 }
 
-function Home() {
+/** What a link to work adds to the page: the work's name as the page shows it, the app link, and whether this computer can have the app. */
+type Linked = { name: string; link: string; here: boolean } | 'none' | null;
+/** The app link this visit has already asked the app for, so that it is asked once. */
+let asked = '';
+const siteTitle = document.title;
+
+/** A link to work is this site's home page at /open with the work after the `#` (`/open#coord/0032-2`),
+ *  which never reaches a server. The page writes Coord's own link afresh from it
+ *  (`coord://open/coord/0032-2`, which the installed app is registered for) and goes there at once: the
+ *  app opens the work, and the page stays as it is, with one line that says what the link opens. The
+ *  page cannot tell whether the app answered, so the line never says that it did. On a system Coord
+ *  has no build for (a phone, a Mac) nothing is asked, since nothing there can answer. Returns what
+ *  the link names; 'none' when it names no work; null for a visit without one. */
+function useLinkedWork(open: boolean): Linked {
+  const read = (): Linked => {
+    if (!open || location.hash.length < 2) return null;
+    const found = linkOfFragment(location.hash);
+    if (!found) return 'none';
+    const visitor = visitorPlatform({ userAgent: navigator.userAgent, platform: navigator.platform });
+    return { name: shownName(found.name), link: found.link, here: visitor === 'windows' || visitor === 'linux' };
+  };
+  const [linked, setLinked] = useState(read);
+  useEffect(() => {
+    // Another link pasted into the same tab changes only what follows the `#`.
+    const change = () => setLinked(read());
+    addEventListener('hashchange', change);
+    return () => removeEventListener('hashchange', change);
+  }, []);
+  const work = linked && linked !== 'none' ? linked : null;
+  useEffect(() => {
+    // /open is the home page under another address: search engines keep to the home page itself.
+    if (open && !document.querySelector('meta[name="robots"]')) document.head.append(Object.assign(document.createElement('meta'), { name: 'robots', content: 'noindex' }));
+    // The tab names the work when the page shows its whole name (a project that is not one plain word is
+    // not repeated). Only at /open: the privacy and terms pages title themselves.
+    if (open) document.title = work && !work.name.startsWith('#') ? work.name + ' · Coord' : siteTitle;
+    if (!work?.here || asked === work.link) return;
+    asked = work.link;
+    location.href = work.link;
+  }, [open, work?.link, work?.name, work?.here]);
+  return linked;
+}
+
+/** The line above the heading for a visit by a link to work: what the link opens, and the link again
+ *  for a browser that asked first or did nothing. */
+function LinkedWork({ linked }: { linked: Exclude<Linked, null> }) {
+  if (linked === 'none') return <p className="linked">This link doesn't lead to a work item.</p>;
+  const what = linked.name.startsWith('#') ? <>work item <strong>{linked.name}</strong></> : <strong>{linked.name}</strong>;
+  return <p className="linked">
+    {linked.here ? <>This link opens {what} in Coord. <a href={linked.link}>Try again</a></> : <>This link opens {what} in Coord on a Windows or Linux computer.</>}
+  </p>;
+}
+
+function Home({ linked }: { linked: Linked }) {
   const [builds, setBuilds] = useState<Builds>('loading');
   useEffect(() => {
     // In development, /?sample shows sample releases (sample.ts) in place of GitHub's.
@@ -54,6 +109,7 @@ function Home() {
   // The visitor's system first.
   const platforms: Platform[] = visitor === 'linux' ? ['linux', 'windows'] : ['windows', 'linux'];
   return <main>
+      {linked && <LinkedWork linked={linked} />}
       {/* One box as wide as its longest line, centred; its lines break where they read best. */}
       <div className="intro">
         <h1>A desktop app for planning <br />with <Agent name="Claude" path={claudePath} kind="claude" /> or <Agent name="Codex" path={codexPath} kind="codex" /></h1>
