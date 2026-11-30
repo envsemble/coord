@@ -38,7 +38,7 @@ export function ComputerMenu({ current, onError, onSettings }: { current: Comput
   const [open, setOpen] = useState(false);
   const { computers } = useComputers(open, onError);
   return <Menu.Root aria-label={'Computer: ' + current.name} align="start" open={open} onOpenChange={setOpen}
-    trigger={<Button variant="ghost" className="computer-trigger" start={<ComputerIcon />} end={<UnfoldMore />} aria-label={'Computer: ' + current.name}><span className="computer-trigger-label">{current.name}</span></Button>}>
+    trigger={<Button variant="secondary" size="sm" className="computer-trigger" start={<ComputerIcon />} end={<UnfoldMore />} aria-label={'Computer: ' + current.name}><span className="computer-trigger-label">{current.name}</span></Button>}>
     {/* One line per computer: its name, and where it is at the end (This computer, or its address);
         the one this window works on keeps the selection's fill. A computer that can't be chosen says
         why under its name. */}

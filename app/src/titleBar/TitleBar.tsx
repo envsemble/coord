@@ -3,6 +3,7 @@
 // there is one. Plans goes to every plan; the hub leads on to a project's plans and the statistics.
 // The window's other commands keep their shortcuts, taken by the window and main's application menu
 // (on macOS, the system's menu bar).
+import { useState } from 'react';
 import { Button, IconButton, Menu, Tooltip } from '@envsemble/envui';
 import { IconArrowBack as ArrowBack } from '@envsemble/envui/icons/ArrowBack';
 import { IconArrowForward as ArrowForward } from '@envsemble/envui/icons/ArrowForward';
@@ -12,7 +13,7 @@ import type { SettingsSection, WindowInfo } from '../types';
 import { api, CoordError } from '../api';
 import { ComputerMenu } from '../computers/ComputerMenu';
 import { useAppActions } from '../appActions';
-import { BuildBadge } from './BuildBadge';
+import { EditionMark, EditionSky, editionOf, type Edition } from './Edition';
 import { UpdateButton } from '../settings/Updates';
 
 /** What the window adds to the title bar: back and forward, Plans and Settings. */
@@ -61,11 +62,15 @@ export function AppMenus({ menus, onError }: { menus: WindowMenus; onError(messa
   </div>;
 }
 
-/** The start of the title bar: the logo, back and forward, the commands, the computer and the update. */
+/** The start of the title bar: the edition's sky, the logo and the edition, back and forward, the commands, the computer and the update. */
 export function TitleBarStart({ info, menus, onError }: { info: WindowInfo; menus: WindowMenus; onError(message: string): void }) {
+  // The edition shown: the build's own, or in Coord Dev another one to compare its sky.
+  const [chosen, setEdition] = useState<Edition | null>(null);
+  const edition = chosen ?? editionOf(info);
   return <div className="title-bar-start">
+    <EditionSky edition={edition} />
     <CoordLogo />
-    <BuildBadge info={info} run={command => runCommand(command, onError)} />
+    <EditionMark info={info} shown={edition} onShow={setEdition} run={command => runCommand(command, onError)} />
     <HistoryButtons platform={info.platform} menus={menus} />
     <AppMenus menus={menus} onError={onError} />
     <ComputerMenu current={info.computer} onError={onError} onSettings={() => menus.settings('computers')} />
