@@ -106,6 +106,12 @@ export function AgentWarnings({ agents, action }: { agents: readonly AgentState[
   </Alert>)}</>;
 }
 
+/** What each agent is, in a line, for its card while it is not connected. */
+const agentAbout: Record<AgentId, string> = {
+  claude: 'Anthropic’s coding agent, in your terminal and editor.',
+  codex: 'OpenAI’s coding agent, in your terminal and editor.',
+};
+
 /** Open an agent's install page in the browser. */
 function InstallButton({ agent }: { agent: AgentState }) {
   return <Button variant="secondary" end={<NewWindowIcon />} onClick={() => { api.openExternal(agentInstallPages[agent.id]).catch(() => undefined); }}>Install {agentNames[agent.id]}</Button>;
@@ -158,7 +164,8 @@ export function AgentCards({ agents: state }: { agents: Agents }) {
       return <li key={agent.id} className="agent-card-item">
         <Card background="default" className="agent-card" data-agent={agent.id} data-found={agent.found} aria-busy={now.running ? true : undefined}
           title={<span className="agent-name"><AgentLogo agent={agent.id} />{agentNames[agent.id]}</span>}
-          description={!now.running && <span className="agent-status" data-connected={agent.connected}><Badge tone={agent.connected ? 'success' : 'neutral'}>{agent.connected ? 'Connected' : agent.found ? 'Not connected' : 'Not found'}</Badge>{agent.connected && agent.version && <span className="muted">plugin {agent.version}</span>}</span>}
+          description={!now.running && (agent.connected || !agent.found ? <span className="agent-status" data-connected={agent.connected}><Badge tone={agent.connected ? 'success' : 'neutral'}>{agent.connected ? 'Connected' : 'Not found on this computer'}</Badge>{agent.connected && agent.version && <span className="muted">plugin {agent.version}</span>}</span>
+            : agentAbout[agent.id])}
           headerEnd={<span className="row-actions agent-actions">{action(agent, now, mode, state)}<MoreMenu agent={agent} activity={now} mode={mode} state={state} onByHand={folder ? () => setByHand(agent.id) : null} /></span>}>
           {(now.running || now.failed || state.refused(agent.id) || agent.program || (agent.connected && agent.check)) && <AgentDetail agent={agent} activity={now} state={state} status={false} />}
         </Card>
@@ -231,10 +238,10 @@ function action(agent: AgentState, now: AgentActivity, mode: AgentListMode, stat
     if (retry) return retry;
     return agent.connected ? <CheckIcon className="agent-done" aria-label={name + ' is connected'} role="img" /> : null;
   }
-  const disconnect = <Button variant="secondary" pending={now.running === 'disconnect'} disabled={Boolean(now.running)} aria-label={'Disconnect ' + name} onClick={() => state.disconnect(agent.id)}>Disconnect</Button>;
+  const disconnect = <Button variant="secondary" size={mode.kind === 'manage' ? 'sm' : undefined} pending={now.running === 'disconnect'} disabled={Boolean(now.running)} aria-label={'Disconnect ' + name} onClick={() => state.disconnect(agent.id)}>Disconnect</Button>;
   // A connect whose plugin went in but whose grant failed leaves the agent connected: it can be tried again or disconnected.
   if (retry && !now.running) return agent.connected && now.failed!.action === 'connect' ? <>{retry}{disconnect}</> : retry;
   return agent.connected
     ? disconnect
-    : <Button variant={mode.kind === 'manage' ? 'primary' : 'secondary'} pending={now.running === 'connect'} disabled={Boolean(now.running)} aria-label={'Connect ' + name} onClick={() => state.connect(agent.id)}>Connect</Button>;
+    : <Button variant="secondary" size={mode.kind === 'manage' ? 'sm' : undefined} pending={now.running === 'connect'} disabled={Boolean(now.running)} aria-label={'Connect ' + name} onClick={() => state.connect(agent.id)}>Connect</Button>;
 }

@@ -752,7 +752,6 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 /* Remote access: the switch beside what it allows and where the computer listens; the network and
    port under it; the paired devices below the panel, with Pair a device… beside their heading. */
 .access-switch-row { display: flex; align-items: center; justify-content: space-between; gap: var(--env-space-4); }
-.access-address { inline-size: min(100%, 20rem); }
 .access-port { inline-size: 7rem; }
 .pairing { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--env-space-5); align-items: start; }
 /* stylelint-disable-next-line color-no-hex -- a QR code scans only as dark on white, in either theme */
@@ -766,17 +765,17 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 /* Settings: a large dialog, its pages in a side panel on the recessed fill at the left, the page
    shown beside it under its trail and close button, scrolling on its own. Where the dialog is narrow,
    the pages are a segmented control above the page. */
-.settings-dialog { --env-dialog-width-lg: 60rem; padding: 0; overflow: hidden; }
+.settings-dialog { --env-dialog-width-lg: 60rem; padding: 0; overflow: hidden; border: 0; }
+/* Fields in Settings and its dialogs look as the title bar's search does: a fill, no edge. */
+.settings-search, .filled-field { --env-text-field-container: var(--env-color-bg-neutral-muted); --env-select-container: var(--env-color-bg-neutral-muted); --env-select-outline: transparent; }
 .settings-layout { display: grid; block-size: min(40rem, calc(100vh - 6rem)); }
 .settings-layout[data-beside] { grid-template-columns: 12.5rem minmax(0, 1fr); }
-.settings-side { display: flex; flex-direction: column; gap: var(--env-space-4); min-block-size: 0; padding: var(--env-space-5) var(--env-space-3); background: var(--env-color-bg-default); }
+.settings-side { --env-navigation-drawer-width: 100%; display: grid; min-inline-size: 0; min-block-size: 0; }
 .settings-search { inline-size: 100%; }
-.settings-pages.env-navigation-drawer { padding: 0; background: transparent; }
 .settings-main { display: flex; flex-direction: column; min-inline-size: 0; min-block-size: 0; background: var(--env-color-bg-page); }
-.settings-side .settings-pages { flex: 1; min-block-size: 0; }
-.settings-side-footer { padding-inline: var(--env-space-3); }
-.settings-header { display: flex; flex: none; align-items: center; justify-content: space-between; gap: var(--env-space-3); padding: var(--env-space-4) var(--env-space-4) var(--env-space-3) var(--env-space-7); }
-.settings-scroll { display: grid; flex: 1; align-content: start; gap: var(--env-space-6); min-block-size: 0; overflow-y: auto; padding: var(--env-space-3) var(--env-space-7) var(--env-space-7); scrollbar-gutter: stable; scrollbar-width: thin; }
+.settings-side-update { justify-self: start; }
+.settings-header { display: flex; flex: none; align-items: center; justify-content: space-between; gap: var(--env-space-3); min-block-size: var(--env-control-height); padding: var(--env-space-4) var(--env-space-4) var(--env-space-3) var(--env-space-7); }
+.settings-scroll { display: grid; flex: 1; align-content: start; gap: var(--env-space-6); min-block-size: 0; overflow-y: auto; padding: var(--env-space-3) var(--env-space-7) var(--env-space-7); scrollbar-gutter: stable; }
 .settings-scroll:focus { outline: none; }
 .settings-pages-narrow { justify-self: start; }
 .settings-content { min-inline-size: 0; }
@@ -785,16 +784,19 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .settings-scope { display: inline-flex; align-items: center; gap: var(--env-space-2); color: var(--env-color-fg-muted); font-size: var(--env-font-size-body-sm); }
 .settings-scope svg { inline-size: 1.125rem; block-size: 1.125rem; }
 .settings-description, .settings-body-text { max-inline-size: 65ch; margin: 0; }
-.access-network .env-alert { max-inline-size: 30rem; }
+/* The network's controls share one right edge. */
+.access-control { inline-size: min(100%, 30rem); }
+.access-control .access-address { inline-size: 100%; }
 /* The theme: three tiles, each a picture of the window filling it and its name under it; the one
    chosen is ringed in the text's colour. The picture is drawn from the tokens of the theme it stands
    for: a side panel of pills, a page of lines with a floating panel, and a field with its button. */
 .theme-choice { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--env-space-4); }
 .theme-tile { display: grid; gap: var(--env-space-2); justify-items: stretch; text-align: center; }
-.theme-tile[aria-pressed='true'] { outline: 2px solid var(--env-color-fg-default); outline-offset: -2px; }
+/* stylelint-disable-next-line envui/no-contrast-breaking-pairs -- the ring marks the chosen picture in the primary blue, as a selected control's own mark is */
+.theme-tile[aria-pressed='true'] .theme-preview { outline: 2px solid var(--env-color-bg-primary-emphasis); outline-offset: 2px; }
 .theme-tile-name { padding-block-end: var(--env-space-1); color: var(--env-color-fg-muted); font-size: var(--env-font-size-body-sm); }
 .theme-tile[aria-pressed='true'] .theme-tile-name { color: var(--env-color-fg-default); font-weight: var(--env-font-weight-medium); }
-.theme-preview { position: relative; display: flex; overflow: hidden; aspect-ratio: 16 / 10; border: 1px solid var(--env-color-border-muted); border-radius: var(--env-radius-md); }
+.theme-preview { position: relative; display: flex; overflow: hidden; aspect-ratio: 16 / 10; border-radius: var(--env-radius-md); }
 .theme-preview-window { display: flex; flex: 1; flex-direction: column; min-inline-size: 0; background: var(--env-color-bg-page); }
 /* System: the dark window over the light one, from the middle on. */
 .theme-tile[data-theme-option='system'] .theme-preview-window { position: absolute; inset: 0; }
@@ -806,7 +808,7 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .theme-preview-bar > .theme-preview-search { inline-size: 22%; block-size: 40%; margin-inline-start: auto; background: var(--env-color-bg-neutral-muted); }
 .theme-preview-page { display: flex; flex: 1; flex-direction: column; gap: 9%; padding: 7% 8%; }
 .theme-preview-title { inline-size: 28%; block-size: 0.4375rem; border-radius: var(--env-radius-full); background: var(--env-color-fg-muted); }
-.theme-preview-row { display: flex; align-items: center; gap: 8%; padding-block-end: 4%; border-block-end: 1px solid var(--env-color-border-muted); }
+.theme-preview-row { display: flex; align-items: center; gap: 8%; }
 .theme-preview-name { flex: 1; block-size: 0.25rem; border-radius: var(--env-radius-full); background: var(--env-color-bg-neutral-muted); }
 .theme-preview-progress { flex: 0 0 30%; overflow: hidden; block-size: 0.25rem; border-radius: var(--env-radius-full); background: var(--env-color-bg-neutral-muted); }
 .theme-preview-progress > span { display: block; block-size: 100%; background: var(--env-color-bg-primary-emphasis); }

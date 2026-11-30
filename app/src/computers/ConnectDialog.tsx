@@ -27,9 +27,9 @@ export function ConnectDialog({ onClose }: { onClose(): void }) {
     description={<>On the other computer, open <strong>Settings › Computers</strong> (<strong>File › Settings…</strong>), turn remote access on and create a pairing link. Paste the link here, or type its address and code. The link works once, for five minutes.</>}
     closeLabel="Cancel" actions={<Button variant="primary" type="submit" form="connect-form" pending={busy} disabled={!link.trim() || (needsCode && !code.trim())}>Connect</Button>}>
     <form id="connect-form" className="dialog-form" onSubmit={event => { event.preventDefault(); void connect(); }}>
-      <TextField label="Pairing link or address" value={link} onValueChange={setLink} placeholder="http://100.64.1.2:7346/pair#token=…" autoFocus spellCheck={false} autoComplete="off" disabled={busy}
+      <TextField variant="ghost" className="filled-field" label="Pairing link or address" value={link} onValueChange={setLink} placeholder="http://100.64.1.2:7346/pair#token=…" autoFocus spellCheck={false} autoComplete="off" disabled={busy}
         description="Use the Tailscale address to connect from anywhere on your tailnet. On a local network, the connection is not encrypted." />
-      {needsCode && <TextField label="Pairing code" value={code} onValueChange={setCode} placeholder="XXXX-XXXX-XXXX-XXXX" spellCheck={false} autoComplete="off" disabled={busy} />}
+      {needsCode && <TextField variant="ghost" className="filled-field" label="Pairing code" value={code} onValueChange={setCode} placeholder="XXXX-XXXX-XXXX-XXXX" spellCheck={false} autoComplete="off" disabled={busy} />}
       {error && <Alert tone="danger" announce>{error}</Alert>}
     </form>
   </Dialog>;

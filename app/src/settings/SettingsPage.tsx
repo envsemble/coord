@@ -11,9 +11,9 @@
 // Updates are still this computer's (they say so), remote access follows the window's computer, and
 // Other computers is this computer's.
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { Alert, Column, Dialog, EmptyState, IconButton, Kbd, NavigationDrawer, SearchField, SegmentedControl, Text, useContainerSize, windowClassOf } from '@envsemble/envui';
+import { Alert, Button, Column, Dialog, EmptyState, IconButton, Kbd, NavigationDrawer, SearchField, SegmentedControl, Surface, Text, useContainerSize, windowClassOf } from '@envsemble/envui';
 import type { ComputerRef, SettingsSection } from '../types';
-import { CloseIcon, ComputerIcon, SearchIcon } from '../ui/icons';
+import { CloseIcon, ComputerIcon, SearchIcon, UpdateIcon } from '../ui/icons';
 import { AgentCards, useAgents } from './AgentList';
 import { OtherComputers } from '../computers/ComputerMenu';
 import { RemoteAccess } from '../computers/RemoteAccess';
@@ -50,7 +50,7 @@ export function SettingsDialog({ section, computer, go, onClose }: { section: Se
   const pages: PageSpec[] = [
     { id: 'general', label: 'General', sections: [
       { id: 'appearance', title: 'Theme', description: 'How Coord looks, in every window.', keywords: 'appearance light dark system mode colour color look', content: <ThemeChoice /> },
-      { id: 'updates', title: 'Updates', description: 'The version of Coord running here, and the builds it updates to.', keywords: 'version channel stable nightly download restart release check', aside: scope, content: <UpdatesSection /> },
+      { id: 'updates', title: 'Updates', description: 'The version of Coord running here.', keywords: 'version channel stable nightly download restart release check', aside: scope, content: <UpdatesSection /> },
     ] },
     { id: 'agents', label: 'Agents', sections: [
       { id: 'agents', title: 'Agents', form: 'lead', keywords: 'claude code codex plugin connect disconnect install hooks program', description: 'Connecting an agent installs Coord’s plugin in it, so its sessions plan with Coord and report their work here.', aside: scope, content: <AgentsSection computer={computer} /> },
@@ -66,10 +66,11 @@ export function SettingsDialog({ section, computer, go, onClose }: { section: Se
   const [query, setQuery] = useState('');
   const searchField = useRef<HTMLInputElement>(null);
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const found = words.length ? pages.flatMap(page => page.sections.filter(spec => {
+  const found = words.length ? pages.map(page => ({ page, sections: page.sections.filter(spec => {
     const text = [page.label, spec.title, spec.description ?? '', spec.keywords].join(' ').toLowerCase();
     return words.every(word => text.includes(word));
-  }).map(spec => ({ page, spec }))) : null;
+  }) })).filter(group => group.sections.length) : null;
+  const matches = (id: SettingsSection) => found?.find(group => group.page.id === id)?.sections.length ?? 0;
   // Choosing a page ends a search: the page shows as it is.
   const open = (id: SettingsSection) => { setQuery(''); go(id); };
   // / takes the keyboard to the search, wherever it is not typed.
@@ -79,33 +80,33 @@ export function SettingsDialog({ section, computer, go, onClose }: { section: Se
     event.preventDefault();
     searchField.current?.focus();
   };
+  const search = <SearchField ref={searchField} variant="ghost" className="settings-search" label="Search settings" placeholder="Search" value={query} onValueChange={setQuery}
+    endAction={query ? undefined : <Kbd>/</Kbd>} />;
   return <Dialog open onOpenChange={open => { if (!open) onClose(); }} aria-label="Settings" className="settings-dialog" width="lg" closeButton={false} initialFocus={scroll} onKeyDown={slash}>
     <div ref={frame} className="settings-layout" data-beside={beside || undefined}>
-      {beside && <div className="settings-side">
-        <SearchField ref={searchField} className="settings-search" label="Search settings" placeholder="Search" value={query} onValueChange={setQuery}
-          endAction={query ? undefined : <Kbd>/</Kbd>} />
-        <NavigationDrawer aria-label="Settings" className="settings-pages"
-          destinations={pages.map(page => ({ id: page.id, label: page.label, current: !found && page.id === shown.id, onClick: () => open(page.id) }))} />
-        <SideFooter />
-      </div>}
+      {beside && <Surface background="default" padding={0} radius="none" className="settings-side"><NavigationDrawer aria-label="Settings"
+        header={search} footer={<SideFooter onUpdates={() => open('general')} />}
+        destinations={pages.map(page => ({ id: page.id, label: page.label, current: !found && page.id === shown.id, onClick: () => open(page.id), ...found && { count: matches(page.id) } }))} /></Surface>}
       <div className="settings-main">
         <div className="settings-header">
           <Text variant="headline" render={<h2 />}>{found ? 'Search' : shown.label}</Text>
           <IconButton variant="ghost" icon={<CloseIcon />} aria-label="Close settings" onClick={onClose} />
         </div>
         <div ref={scroll} className="settings-scroll" tabIndex={-1}>
+          {!beside && search}
           {!beside && <SegmentedControl aria-label="Settings" className="settings-pages-narrow" value={found ? '' : shown.id} onValueChange={value => open(value as SettingsSection)}
             items={pages.map(page => ({ value: page.id, label: page.label }))} />}
           {found === null ? <Column gap={shown.sections.every(spec => spec.form === 'bare') ? 4 : 8} className="settings-content">
             {shown.sections.map(spec => <SettingsGroup key={spec.id} spec={spec} />)}
           </Column>
           : found.length ? <Column gap={8} className="settings-content">
-            {found.map(({ page, spec }) => <Column key={spec.id} gap={2}>
-              <Text variant="caption" emphasis="muted" render={<span className="settings-found-page" />}>{page.label}</Text>
-              <SettingsGroup spec={spec} />
+            {found.map(({ page, sections }) => <Column key={page.id} gap={3}>
+              <Text variant="body-sm" emphasis="default" render={<h3 className="settings-found-page" />}>{page.label}</Text>
+              <Column gap={sections.every(spec => spec.form === 'bare') ? 4 : 8}>{sections.map(spec => <SettingsGroup key={spec.id} spec={spec} />)}</Column>
             </Column>)}
           </Column>
-          : <EmptyState icon={<SearchIcon />} title="No settings match" description={<>Nothing in Settings mentions “{query.trim()}”. Try a shorter word, such as theme, agent, pair or update.</>} />}
+          : <EmptyState icon={<SearchIcon />} title="No settings match" description={<>Nothing in Settings mentions “{query.trim()}”. Try a shorter word, such as theme, agent, pair or update.</>}
+            actions={<Button variant="secondary" onClick={() => { setQuery(''); searchField.current?.focus(); }}>Clear search</Button>} />}
         </div>
       </div>
     </div>
@@ -114,15 +115,12 @@ export function SettingsDialog({ section, computer, go, onClose }: { section: Se
 
 const thisComputer = <span className="settings-scope"><ComputerIcon /> This computer</span>;
 
-/** The side panel's foot: the version running and where its update stands. */
-function SideFooter() {
-  const updates = useUpdates();
-  const status = updates?.status;
-  const state = !status ? '' : status.kind === 'available' ? ' · update available' : status.kind === 'ready' ? ' · restart to update'
-    : status.kind === 'downloading' ? ' · downloading' : status.kind === 'idle' && status.checkedAt ? ' · up to date' : '';
-  return <Column gap={2} className="settings-side-footer">
-    {updates && <Text variant="caption" emphasis="muted" tabularNumbers render={<span />}>Coord {updates.version}{state}</Text>}
-  </Column>;
+/** The side panel's foot: an update on its way, which opens General at Updates; nothing otherwise. */
+function SideFooter({ onUpdates }: { onUpdates(): void }) {
+  const status = useUpdates()?.status;
+  const label = status?.kind === 'available' ? `Coord ${status.version} is out` : status?.kind === 'downloading' ? `Downloading Coord ${status.version}`
+    : status?.kind === 'ready' ? 'Restart to update' : null;
+  return label ? <Button variant="ghost" size="sm" start={<UpdateIcon />} className="settings-side-update" onClick={onUpdates}>{label}</Button> : null;
 }
 
 /** A section of a page: its heading and what it is for over what it holds; bare, what it holds alone. */

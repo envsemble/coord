@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CommandPalette, type CommandPaletteGroup, type CommandPaletteItem } from '@envsemble/envui';
-import { DiagramIcon, FileIcon, FolderIcon, LedgerIcon, PageIcon, PlanIcon, SearchIcon, SettingsIcon, StatisticsIcon, WorkIcon } from '../ui/icons';
+import { AddIcon, DiagramIcon, FileIcon, FolderIcon, LedgerIcon, PageIcon, PlanIcon, SearchIcon, SettingsIcon, StatisticsIcon, WorkIcon } from '../ui/icons';
 import type { DiagramIndexEntry, Project, SearchKind, SearchResult, Snapshot, Target } from '../types';
 import { api } from '../api';
 import { escapeRegExp, hasWords, rankItems, type QuickItem } from './quickMatch';
@@ -61,8 +61,8 @@ const pages: GoTo[] = [
     ['channel', 'Update channel', 'updates', 'General', 'stable nightly', 'settings-update-channel'],
   ] as const).map(([id, label, section, detail, keywords, reveal]): GoTo => ({ id: 'go:settings:' + id, label, icon: <SettingsIcon />, place: settingsPlace(section), group: 'Settings', detail, keywords, reveal, updates: id === 'channel' })),
   // What a setting does, done from here.
-  { id: 'go:settings:pair', label: 'Pair a device…', icon: <SettingsIcon />, place: settingsPlace('computers'), group: 'Settings', detail: 'Computers', keywords: 'pairing link qr code laptop phone add device remote', reveal: 'settings-pair-device', click: true },
-  ...(['dark', 'light', 'system'] as const).map((theme): GoTo => ({ id: 'go:theme:' + theme, label: { dark: 'Dark theme', light: 'Light theme', system: 'Theme as the system' }[theme], icon: <SettingsIcon />,
+  { id: 'go:settings:pair', label: 'Pair a device…', icon: <AddIcon />, place: settingsPlace('computers'), group: 'Settings', detail: 'Computers', keywords: 'pairing link qr code laptop phone add device remote', reveal: 'settings-pair-device', click: true },
+  ...(['dark', 'light', 'system'] as const).map((theme): GoTo => ({ id: 'go:theme:' + theme, label: { dark: 'Dark theme', light: 'Light theme', system: 'System theme' }[theme], icon: <SettingsIcon />,
     group: 'Settings', detail: 'General', keywords: 'theme appearance mode colour color ' + theme, run: () => { void api.setTheme(theme).catch(() => undefined); } })),
   { id: 'go:settings:check', label: 'Check for updates', icon: <SettingsIcon />, place: settingsPlace('updates'), group: 'Settings', detail: 'General', keywords: 'update version new release download', reveal: 'settings-updates', updates: true,
     run: () => { void api.checkForUpdates().catch(() => undefined); } },

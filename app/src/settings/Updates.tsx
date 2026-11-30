@@ -184,7 +184,7 @@ function UpdateStatus({ state }: { state: UpdateState }) {
   }
   return <div className="updates-status">
     <Column gap={1}>
-      <Text variant="body" emphasis="default" render={<span />}>Coord {state.version}<Text variant="body-sm" emphasis="muted" render={<span />}> · {isNightlyVersion(state.version) ? 'Nightly' : 'Stable'}</Text></Text>
+      <Text variant="body" emphasis="default" render={<span />}>Coord {state.version}{status.kind !== 'off' && <Text variant="body-sm" emphasis="muted" render={<span />}> · {isNightlyVersion(state.version) ? 'Nightly' : 'Stable'}</Text>}</Text>
       <Text variant="body-sm" emphasis="muted" render={<span role="status" />}>{detail}</Text>
     </Column>
     {action}
