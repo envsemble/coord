@@ -7,9 +7,10 @@ import path from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
-/** Vite writes a page's script tag afresh and keeps only what it knows: the link page's gets `blocking="render"` back, so a browser that can hold its first drawing for the script does. */
+/** A build writes a page's script tag afresh and keeps only what it knows: the link page's gets `blocking="render"` back, so a browser that can hold its first drawing for the script does. The development server serves the tag as open.html has it. */
 const holdDrawing: Plugin = {
   name: 'coord-hold-drawing',
+  apply: 'build',
   transformIndexHtml: {
     order: 'post',
     handler(html, context) {

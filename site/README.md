@@ -9,7 +9,7 @@ Beside it, `/open` (`open.html`, `src/open.ts`, `src/open.css`) hands a link to 
 From the repository's root, after `npm ci`:
 
 - `npm run dev:site` serves it at `http://127.0.0.1:5180/` and reloads as you edit.
-- `npm run build --workspace @envsemble/coord-site` builds it into `site/dist/`; `npm run preview --workspace @envsemble/coord-site` serves that build at `http://127.0.0.1:4180/`.
+- `npm run build --workspace @envsemble/coord-site` builds it into `site/dist/`; `npm run preview --workspace @envsemble/coord-site` serves that build at `http://127.0.0.1:4180/`. Look at `/open` in this build: under `dev:site` its content security policy stops the reloading, and its typeface and footer logo, which the build takes from outside `site/`, are not found.
 
 ## Deploy it
 
