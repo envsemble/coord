@@ -1,10 +1,10 @@
-// The start of the window's title bar, one row: the logo, back and forward, Plans, Settings and
-// Help, the computer the window works on (with the computers to switch to) and Coord's update when
+// The start of the window's title bar, one row: the logo, back and forward, Plans and Settings,
+// the computer the window works on (with the computers to switch to) and Coord's update when
 // there is one. Plans goes to every plan; the hub leads on to a project's plans and the statistics.
 // The window's other commands keep their shortcuts, taken by the window and main's application menu
 // (on macOS, the system's menu bar).
 import { useState } from 'react';
-import { Button, IconButton, Menu, Tooltip } from '@envsemble/envui';
+import { Button, IconButton, Tooltip } from '@envsemble/envui';
 import { IconArrowBack as ArrowBack } from '@envsemble/envui/icons/ArrowBack';
 import { IconArrowForward as ArrowForward } from '@envsemble/envui/icons/ArrowForward';
 import { CoordMark } from '@envsemble/coord-diagrams/mark';
@@ -12,7 +12,6 @@ import type { AppCommand } from '../../shared/contract';
 import type { SettingsSection, WindowInfo } from '../types';
 import { api, CoordError } from '../api';
 import { ComputerMenu } from '../computers/ComputerMenu';
-import { useAppActions } from '../appActions';
 import { EditionMark, EditionSky, editionOf, type Edition } from './Edition';
 import { UpdateButton } from '../settings/Updates';
 
@@ -45,20 +44,14 @@ const historyKeys = (platform: string) => platform === 'darwin'
   : { back: 'Alt+←', forward: 'Alt+→', backKeys: 'Alt+ArrowLeft BrowserBack', forwardKeys: 'Alt+ArrowRight BrowserForward' };
 
 /**
- * The title bar's commands: Plans (the hub with every plan) and Settings, each a plain button, and the
- * Help menu (the logs and About Coord). The rest of the app's commands are on the page or behind
- * their shortcuts.
+ * The title bar's commands: Plans (the hub with every plan) and Settings, each a plain button. About
+ * Coord and the logs are in Settings › General; the rest of the app's commands are on the page or
+ * behind their shortcuts.
  */
 export function AppMenus({ menus, onError }: { menus: WindowMenus; onError(message: string): void }) {
-  const actions = useAppActions();
-  const run = (command: AppCommand) => () => { api.command(command).catch(error => { if ((error as CoordError).code !== 'cancelled') onError((error as Error).message); }); };
   return <div className="title-bar-commands">
     <Button variant="ghost" size="sm" aria-current={menus.showsPlans ? 'page' : undefined} onClick={() => menus.plans(null)}>Plans</Button>
     <Button variant="ghost" size="sm" aria-current={menus.showsSettings ? 'page' : undefined} onClick={() => menus.settings()}>Settings</Button>
-    <Menu.Root aria-label="Help" align="start" trigger={<Button variant="ghost" size="sm">Help</Button>}>
-      <Menu.Item onClick={run('openLogs')}>Open Logs</Menu.Item>
-      <Menu.Item onClick={actions.about}>About Coord</Menu.Item>
-    </Menu.Root>
   </div>;
 }
 

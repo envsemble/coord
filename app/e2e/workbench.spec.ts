@@ -396,7 +396,7 @@ test("the hub's project menu makes a project from a name and a folder, gives a p
   await expectHub(launched.window);
 });
 
-test('one row at the top: the logo, back and forward, Plans, Settings and Help, the computer, search and record health', async () => {
+test('one row at the top: the logo, back and forward, Plans and Settings, the computer, search and record health', async () => {
   const home = projectHome();
   homes.push(home.dataDirectory);
   addProject(home.dataDirectory, 'harbor', 'Harbor');
@@ -408,7 +408,7 @@ test('one row at the top: the logo, back and forward, Plans, Settings and Help, 
   await expect(bar.getByRole('button', { name: 'Theme' })).toHaveCount(0);
   await openPlan(window, 'Customer order notifications');
   const left = async (name: string) => (await bar.getByRole('button', { name, exact: true }).boundingBox())!.x;
-  const order = [await left('Back'), await left('Forward'), await left('Plans'), await left('Settings'), await left('Help'), (await bar.getByRole('button', { name: /^Computer:/ }).boundingBox())!.x, await left('Search')];
+  const order = [await left('Back'), await left('Forward'), await left('Plans'), await left('Settings'), (await bar.getByRole('button', { name: /^Computer:/ }).boundingBox())!.x, await left('Search')];
   expect(order).toEqual([...order].sort((a, b) => a - b));
   const regions = await window.evaluate(() => {
     const region = (element: Element | null) => element ? getComputedStyle(element).getPropertyValue('-webkit-app-region') : null;
@@ -422,15 +422,10 @@ test('one row at the top: the logo, back and forward, Plans, Settings and Help, 
     expect(sidebar.y, String(width)).toBeGreaterThanOrEqual(top.y + top.height);
   }
 
-  // Plans goes to every plan, marked while it shows; Help holds the logs and About Coord.
+  // Plans goes to every plan, marked while it shows.
   await titleButton(window, 'Plans').click();
   await expectHub(window);
   await expect(titleButton(window, 'Plans')).toHaveAttribute('aria-current', 'page');
-  await titleButton(window, 'Help').click();
-  const help = window.getByRole('menu', { name: 'Help' });
-  await expect(help.getByRole('menuitem')).toHaveText(['Open Logs', 'About Coord']);
-  await window.keyboard.press('Escape');
-  await expect(help).toHaveCount(0);
   // Settings opens a dialog over the hub at General, with the theme; Escape closes it, and the hub
   // is still there. Computer settings… opens it at Computers.
   const settings = window.getByRole('dialog', { name: 'Settings' });

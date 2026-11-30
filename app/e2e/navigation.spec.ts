@@ -235,7 +235,7 @@ test('the mouse buttons close an open menu without going back, and one press goe
   const windowReports = (command: 'browser-backward' | 'browser-forward') => app.evaluate(({ BrowserWindow }, name) => { BrowserWindow.getAllWindows()[0].emit('app-command', {}, name); }, command);
 
   // A menu open as the button goes down: the press only closes it, also when the window reports it.
-  await titleButton(window, 'Help').click();
+  await window.getByRole('button', { name: /^Computer:/ }).click();
   await expect(window.getByRole('menu')).toBeVisible();
   expect(await mouseButton(window, 3)).toBe(true);
   await windowReports('browser-backward');

@@ -9,6 +9,7 @@ import { api } from '../api';
 import { relativeDate } from '../ui/format';
 import { NewWindowIcon, UpdateIcon } from '../ui/icons';
 import { isNightlyVersion, releasePage, releaseRepository } from '../../shared/contract';
+import { CoordMark } from '@envsemble/coord-diagrams/mark';
 
 /** Coord's update as main reports it, kept current; null until it answers. */
 export function useUpdates() {
@@ -136,7 +137,7 @@ const channels: { value: UpdateChannel; label: string; description: string }[] =
  * Settings › Updates: the version running, where its update stands and the one action that moves it
  * on; then the channel, its two choices in view with what each means.
  */
-export function UpdatesSection() {
+export function UpdatesSection({ mark = false }: { mark?: boolean }) {
   const state = useUpdates();
   if (!state) return null;
   const leavingNightly = state.channel === 'stable' && /-nightly\./.test(state.version);
@@ -144,7 +145,7 @@ export function UpdatesSection() {
   // channel apply where Coord updates itself.
   const off = state.status.kind === 'off';
   return <>
-    <UpdateStatus state={state} />
+    <UpdateStatus state={state} mark={mark} />
     {!off && <div id="settings-update-channel" className="update-channel">
       <Select label="Channel" className="filled-field update-channel-select" size="sm" value={state.channel}
         onValueChange={value => { if (value) void api.setUpdateChannel(value as UpdateChannel).catch(() => {}); }}
@@ -156,7 +157,7 @@ export function UpdatesSection() {
 }
 
 /** The version, where its update stands, and the one action that moves it on. */
-function UpdateStatus({ state }: { state: UpdateState }) {
+function UpdateStatus({ state, mark }: { state: UpdateState; mark: boolean }) {
   const { status } = state;
   const checkButton = (label: string) => <Button variant="secondary" pending={status.kind === 'checking'} onClick={run(api.checkForUpdates)}>{label}</Button>;
   let detail: ReactNode = null, action: ReactNode = null;
@@ -184,8 +185,9 @@ function UpdateStatus({ state }: { state: UpdateState }) {
       break;
   }
   return <div className="updates-status">
+    {mark && <CoordMark size={44} label="" />}
     <Column gap={1}>
-      <Text variant="body" emphasis="default" render={<span />}>Coord {state.version}{status.kind !== 'off' && <Text variant="body-sm" emphasis="muted" render={<span />}> · {isNightlyVersion(state.version) ? 'Nightly' : 'Stable'}</Text>}</Text>
+      <Text variant={mark ? 'title' : 'body'} emphasis="default" render={<span />}>Coord {state.version}{status.kind !== 'off' && <Text variant="body-sm" emphasis="muted" render={<span />}> · {isNightlyVersion(state.version) ? 'Nightly' : 'Stable'}</Text>}</Text>
       <Text variant="body-sm" emphasis="muted" render={<span role="status" />}>{detail}</Text>
     </Column>
     {action}

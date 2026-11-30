@@ -823,7 +823,8 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 /* Updates: the version and where its update stands, its action at the end; the channel under it. */
 .update-channel { display: grid; gap: var(--env-space-2); }
 .update-channel-select { inline-size: min(100%, 16rem); }
-.updates-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--env-space-3); }
+.updates-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--env-space-3) var(--env-space-4); }
+.updates-status > :is(button, .env-button) { margin-inline-start: auto; }
 .updates-failure { color: var(--env-color-fg-danger); }
 /* The update button: while it downloads, its percentage, at one width as the number grows. */
 .update-progress-button { min-inline-size: 5.25rem; font-variant-numeric: tabular-nums; }

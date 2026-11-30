@@ -1,7 +1,7 @@
 // Settings, a large dialog over whatever the window shows (the title bar's Settings, Ctrl+, Computer
 // settings…, a setting found from the search): its pages in a side panel on a fill of its own, and the
 // page shown beside it under its name with the dialog's close button. The pages: General, the app's
-// theme and its version, release channel and update; Agents, the agents on this computer that Coord
+// theme; About, Coord's mark, its version, release channel and update, what it runs on and its logs; Agents, the agents on this computer that Coord
 // connects (Claude Code and Codex); and Computers, the devices that can reach the window's computer
 // (remote access) and the other computers this one connects to. The side panel's foot offers an
 // update on its way. A search at the top of the side panel (/ takes the keyboard to it) shows the sections of
@@ -18,6 +18,7 @@ import { AgentCards, useAgents } from './AgentList';
 import { OtherComputers } from '../computers/ComputerMenu';
 import { RemoteAccess } from '../computers/RemoteAccess';
 import { UpdatesSection, useUpdates } from './Updates';
+import { AboutActions, AboutFacts, useAbout } from './About';
 import { ThemeChoice } from './Appearance';
 
 /**
@@ -38,7 +39,8 @@ interface SectionSpec {
 /** A page: its name, the sentence under it, and what is this computer's (in a window on another). */
 interface PageSpec { id: SettingsSection; label: string; description?: string; aside?: ReactNode; sections: SectionSpec[] }
 
-export function SettingsDialog({ section, computer, go, onClose }: { section: SettingsSection; computer: ComputerRef; go(section: SettingsSection): void; onClose(): void }) {
+export function SettingsDialog({ section, computer, go, onClose, onError }: { section: SettingsSection; computer: ComputerRef; go(section: SettingsSection): void; onClose(): void; onError(message: string): void }) {
+  const about = useAbout();
   const frame = useRef<HTMLDivElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const size = useContainerSize(frame);
@@ -50,7 +52,6 @@ export function SettingsDialog({ section, computer, go, onClose }: { section: Se
   const pages: PageSpec[] = [
     { id: 'general', label: 'General', sections: [
       { id: 'appearance', title: 'Theme', keywords: 'appearance light dark system mode colour color look', content: <ThemeChoice /> },
-      { id: 'updates', title: 'Updates', keywords: 'version channel stable nightly download restart release check', aside: scope, content: <UpdatesSection /> },
     ] },
     { id: 'agents', label: 'Agents', description: 'Connect an agent so its sessions plan with Coord.', aside: scope, sections: [
       { id: 'agents', title: 'Agents', form: 'bare', keywords: 'claude code codex plugin connect disconnect install hooks program', description: 'Connecting an agent installs Coord’s plugin in it, so its sessions plan with Coord and report their work here.', aside: scope, content: <AgentsSection computer={computer} /> },
@@ -60,9 +61,13 @@ export function SettingsDialog({ section, computer, go, onClose }: { section: Se
       { id: 'paired-devices', title: 'Paired devices', form: 'bare', keywords: 'pair pairing link qr code laptop phone revoke paired devices manage access', content: <RemoteAccess key={(computer.hostId ?? 'local') + ':devices'} computer={computer} part="devices" /> },
       { id: 'other-computers', title: 'Other computers', form: 'bare', keywords: 'connect to another computer coord paired forget window', content: <OtherComputers current={computer} /> },
     ] },
+    { id: 'updates', label: 'About', aside: scope, sections: [
+      { id: 'updates', title: 'Updates', form: 'bare', keywords: 'about coord version updates channel stable nightly download restart release check help',
+        content: <Card background="default" render={<section id="settings-updates" aria-label="Updates" />}><UpdatesSection mark /></Card> },
+      { id: 'about', title: 'Details', keywords: 'about logs log electron chromium node system home folder details bug report help', aside: <AboutActions about={about} onError={onError} />, content: <AboutFacts about={about} /> },
+    ] },
   ];
-  // Updates is a part of General.
-  const shown = pages.find(page => page.id === (section === 'updates' ? 'general' : section)) ?? pages[0]!;
+  const shown = pages.find(page => page.id === section) ?? pages[0]!;
   // The search: while it has words, every page's sections that have them all.
   const [query, setQuery] = useState('');
   const searchField = useRef<HTMLInputElement>(null);
@@ -86,7 +91,7 @@ export function SettingsDialog({ section, computer, go, onClose }: { section: Se
   return <Dialog open onOpenChange={open => { if (!open) onClose(); }} aria-label="Settings" className="settings-dialog" width="lg" closeButton={false} initialFocus={scroll} onKeyDown={slash}>
     <div ref={frame} className="settings-layout" data-beside={beside || undefined}>
       {beside && <Surface background="default" padding={0} radius="none" className="settings-side"><NavigationDrawer aria-label="Settings"
-        header={search} footer={<SideFooter onUpdates={() => open('general')} />}
+        header={search} footer={<SideFooter onUpdates={() => open('updates')} />}
         destinations={pages.map(page => ({ id: page.id, label: page.label, current: !found && page.id === shown.id, onClick: () => open(page.id), ...found && { count: matches(page.id) } }))} /></Surface>}
       <div className="settings-main">
         <div className="settings-header">
@@ -120,7 +125,7 @@ export function SettingsDialog({ section, computer, go, onClose }: { section: Se
 
 const thisComputer = <span className="settings-scope"><ComputerIcon /> This computer</span>;
 
-/** The side panel's foot: an update on its way, which opens General at Updates; nothing otherwise. */
+/** The side panel's foot: an update on its way, which opens About; nothing otherwise. */
 function SideFooter({ onUpdates }: { onUpdates(): void }) {
   const status = useUpdates()?.status;
   const label = status?.kind === 'available' ? `Coord ${status.version} is out` : status?.kind === 'downloading' ? `Downloading Coord ${status.version}`

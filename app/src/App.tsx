@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { LoadedUi, WindowInfo } from './types';
 import { defaultUiState } from '../shared/contract';
 import { api } from './api';
@@ -28,8 +28,11 @@ export default function App() {
   const toast = useToast();
   const warn = useCallback((message: string) => { toast.show({ message, tone: 'info' }); }, [toast]);
   const actions = useMemo<AppActions>(() => ({ about: () => setAbout(true) }), []);
+  // A window that shows its projects has About in Settings (the window opens it); one starting or
+  // onboarding shows the dialog.
+  const settingsShown = useRef(false);
   useEffect(() => api.onMenu(command => {
-    if (command === 'about') actions.about();
+    if (command === 'about' && !settingsShown.current) actions.about();
   }), [actions]);
 
   useEffect(() => {
@@ -52,5 +55,6 @@ export default function App() {
     : !info || !ui || onboarding === null ? bare(<Loading label="Starting Coord" />)
     : onboarding ? bare(<Onboarding onDone={() => setOnboarding(false)} />)
     : <CoordWindow info={info} initialUi={ui} />;
+  settingsShown.current = Boolean(!failure && info && ui && onboarding === false);
   return <AppActionsContext.Provider value={actions}>{content}{about && <AboutDialog onClose={() => setAbout(false)} onError={warn} />}<HintLayer /></AppActionsContext.Provider>;
 }

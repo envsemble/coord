@@ -1,7 +1,7 @@
 import { renameSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { addProject, chooseMenu, close, expectHub, filterHub, goHome, launch, launchProject, openPlan, projectHome, removeDirectory, searchPopup, secondInstance, windowTitles, type Launched } from './app';
+import { addProject, close, expectHub, filterHub, goHome, launch, launchProject, openPlan, projectHome, removeDirectory, searchPopup, secondInstance, titleButton, windowTitles, type Launched } from './app';
 
 let launched: Launched | undefined;
 const homes: string[] = [];
@@ -141,34 +141,35 @@ test('a home without projects opens on the hub, which makes one; About Coord, fr
   await window.keyboard.press('Escape');
   await expect(create).toHaveCount(0);
 
-  // About Coord, from the Help menu.
+  // About Coord, a page of Settings: the version and what Coord runs on, the details a bug report needs.
   const version = await app.evaluate(({ app: electronApp }) => electronApp.getVersion());
-  await chooseMenu(window, 'About Coord');
-  const about = window.getByRole('dialog', { name: 'Coord' });
-  await expect(about).toContainText('Version ' + version);
-  await expect(about).toContainText('Coord works offline.');
+  await titleButton(window, 'Settings').click();
+  const settings = window.getByRole('dialog', { name: 'Settings' });
+  await settings.getByRole('navigation', { name: 'Settings' }).getByText('About', { exact: true }).click();
+  await expect(settings.getByRole('region', { name: 'Updates' })).toContainText('Coord ' + version);
+  const about = settings.getByRole('region', { name: 'Details' });
   await expect(about.locator('dt')).toHaveText(['Electron', 'Chromium', 'Node.js', 'System', 'Coord home']);
   await expect(about.locator('dd').last()).toHaveText(launched.dataDirectory);
-  // The details a bug report needs, without the home's path.
-  await about.getByRole('button', { name: 'Copy Details' }).click();
+  // The details, without the home's path.
+  await about.getByRole('button', { name: 'Copy details' }).click();
   await expect(about.getByRole('button', { name: 'Copied' })).toBeVisible();
   const copied = await app.evaluate(({ clipboard }) => clipboard.readText());
   expect(copied.split('\n')[0]).toBe('Coord ' + version);
   expect(copied).toMatch(/^Electron \S+$/m);
   expect(copied).not.toContain(launched.dataDirectory);
-  await about.getByRole('button', { name: 'Close' }).click();
-  await expect(about).toHaveCount(0);
+  await window.keyboard.press('Escape');
+  await expect(settings).toHaveCount(0);
 
-  // The application menu's About opens the same dialog in the window in front; no system dialog opens.
+  // The application menu's About opens Settings at About in the window in front; no system dialog opens.
   const help = await app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.items.find(entry => entry.label === '&Help')!.submenu!.items.map(item => item.label));
   expect(help).toEqual(['Open &Logs', '', '&About Coord']);
   await app.evaluate(({ dialog, Menu }) => {
     dialog.showMessageBox = (async () => { throw new Error('A system dialog opened.'); }) as typeof dialog.showMessageBox;
     Menu.getApplicationMenu()!.items.find(entry => entry.label === '&Help')!.submenu!.items.find(item => item.label === '&About Coord')!.click();
   });
-  await expect(about).toContainText('Version ' + version);
+  await expect(settings.getByRole('region', { name: 'Updates' })).toContainText('Coord ' + version);
   await window.keyboard.press('Escape');
-  await expect(about).toHaveCount(0);
+  await expect(settings).toHaveCount(0);
 });
 
 test('a link that names work opens it: when it starts Coord, and when Coord already runs', async () => {

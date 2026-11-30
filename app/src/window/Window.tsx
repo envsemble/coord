@@ -291,6 +291,8 @@ export function CoordWindow({ info, initialUi }: { info: WindowInfo; initialUi: 
       case 'plans': go(hubPlace()); break;
       case 'statistics': showStatistics(); break;
       case 'settings': showSettings(); break;
+      // About Coord, from the application menu: Settings at About.
+      case 'about': showSettings('updates'); break;
       case 'goBack': navigate(-1); break;
       case 'goForward': navigate(1); break;
     }
@@ -526,7 +528,7 @@ export function CoordWindow({ info, initialUi }: { info: WindowInfo; initialUi: 
       <ScrollMemory scroller={scroller} scrollKey={scrollKey(placed)} shown={placeId(placed)} anchored={anchored} entry={currentEntry(history)} content={page} positions={scrollPositions} entryPositions={entryPositions} />
     </div>
     {search !== null && projects && <SearchPopup hostId={info.computer.hostId} projects={projects} open={searchScope} query={search} setQuery={setSearch} onChoose={choose} onClose={closeSearch} />}
-    {settings !== null && <SettingsDialog section={settings} computer={info.computer} go={setSettings} onClose={() => setSettings(null)} />}
+    {settings !== null && <SettingsDialog section={settings} computer={info.computer} go={setSettings} onClose={() => setSettings(null)} onError={warn} />}
     {creatingProject && <NewProjectDialog computer={info.computer.name} local={info.computer.hostId === null} onClose={() => setCreatingProject(false)} onCreated={projectActions.created} />}
   </Scaffold>;
 }
