@@ -58,7 +58,7 @@ const noProjects = (page: Page) => expect(page.getByRole('heading', { name: 'No 
 /** A project's ID on the window's computer, by its name. */
 const projectIdOf = (page: Page, name: string) => bridge(page).call(async (coord, wanted) => { const result = await coord.projects(); return result.ok ? result.value.find(item => item.name === wanted)?.id ?? '' : ''; }, name);
 
-/** Turn remote access on for 127.0.0.1 in Settings › Computers, shown; returns the port. */
+/** Turn remote access on for 127.0.0.1 in Settings › Remote access, shown; returns the port. */
 async function listen(owner: Page) {
   const access = owner.getByRole('dialog', { name: 'Settings' });
   await expect(access.getByRole('switch', { name: 'Allow remote access' })).not.toBeChecked();
@@ -89,16 +89,16 @@ test('another Coord pairs with a one-time link and works on that computer\'s pro
   // Remote access, in Settings: the pairing step names the device and grants Manage access only when asked.
   await computerSettings(sharing.window);
   const { access, port } = await listen(owner);
+  await expect(access.getByRole('region', { name: 'Paired devices' }).getByText(/^None yet/)).toBeVisible();
   const pairing = await pairDialog(owner, access);
   await expect(pairing.getByLabel('Can pair and revoke devices')).not.toBeChecked();
   await pairing.getByLabel('Device name (optional)').fill('Reading laptop');
   await pairing.getByLabel('Can pair and revoke devices').check();
   await pairing.getByRole('button', { name: 'Create pairing link' }).click();
-  await pairing.getByText('Show QR code').click();
+  await pairing.getByText('Other ways to pair').click();
   await expect(pairing.getByRole('img', { name: 'QR code of the pairing link' })).toBeVisible();
   const link = await pairing.getByLabel('Pairing link', { exact: true }).inputValue();
   expect(link).toMatch(new RegExp(`^http://127\\.0\\.0\\.1:${port}/pair#token=[0-9A-Z]{4}(-[0-9A-Z]{4}){3}$`));
-  await expect(access.getByRole('region', { name: 'Paired devices' }).getByText(/^None yet/)).toBeVisible();
 
   // The other Coord pairs and shows that computer: its projects' plans in the hub.
   const readerData = temporaryDirectory('coord-e2e-data-');
@@ -157,7 +157,7 @@ test('another Coord pairs with a one-time link and works on that computer\'s pro
   await expect(details).toContainText(`Folders are chosen in Coord on ${name}.`);
   await viewer.keyboard.press('Escape');
   await expect(details).toHaveCount(0);
-  // (The owner's window stays on Settings › Computers, so its projects are read through its bridge.)
+  // (The owner's window stays on Settings › Remote access, so its projects are read through its bridge.)
   await expect.poll(() => projectNames(owner)).toEqual(['Northwind', 'Harbor']);
   // Renaming goes to that computer (the name is in the project's planning.json)...
   await projectAction(viewer, 'Harbor', 'Rename…');

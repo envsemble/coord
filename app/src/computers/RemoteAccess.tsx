@@ -167,7 +167,7 @@ function PairDialog({ computer, listening, network, devices, useReachable, onClo
   // Remote access turning off ends every pairing link: the dialog closes with it.
   // Unless the network is changing at its own request (Use Tailscale), when the address moves for a moment.
   const switching = useRef(false);
-  useEffect(() => { if (listening) switching.current = false; else if (!switching.current) onClose(); }, [listening]);
+  useEffect(() => { if (listening) switching.current = false; else if (!switching.current) onClose(); }, [listening, network]);
   const remaining = link ? Math.max(0, Date.parse(link.expiresAt) - now) : 0;
   const create = async () => {
     setBusy(true); setError('');
@@ -191,10 +191,10 @@ function PairDialog({ computer, listening, network, devices, useReachable, onClo
   if (link && remaining > 0) return <Dialog open onOpenChange={close} className="pair-dialog" title="Pair a device"
     description={network === 'loopback' ? 'Keep it private.' : 'Paste it into Connect to another computer… on the other device. Keep it private.'}
     closeLabel="Done" actionsStart={<Button variant="text" tone="danger" onClick={() => void revoke()}>Revoke link</Button>}
-    actions={network === 'loopback' && useReachable ? <Button variant="primary" onClick={() => { switching.current = true; useReachable.run(); void revoke(); }}>Use {useReachable.label}</Button>
-      : link.url && <CopyButton text={link.url} label="Copy link" variant="primary" />}>
+    actions={link.url && <CopyButton text={link.url} label="Copy link" variant="primary" />}>
     <Column gap={4}>
-      {network === 'loopback' && <Alert tone="warning">This link works only on this computer.</Alert>}
+      {network === 'loopback' && <Alert tone="warning" actionsPlacement="end"
+        actions={useReachable && <Button size="sm" variant="secondary" onClick={() => { switching.current = true; useReachable.run(); void revoke(); }}>Use {useReachable.label}</Button>}>This link works only on {here ? 'this computer' : computer.name}.</Alert>}
 
       {link.url && <TextField variant="ghost" label="Pairing link" className="pairing-link filled-field" value={link.url} readOnly spellCheck={false}
         description={<>Waiting for the device · expires in <Text variant="body-sm" tabularNumbers render={<span />}>{Math.floor(remaining / 60000)}:{String(Math.floor(remaining / 1000) % 60).padStart(2, '0')}</Text></>} />}
@@ -211,7 +211,7 @@ function PairDialog({ computer, listening, network, devices, useReachable, onClo
     closeLabel="Cancel" actions={<Button type="submit" form="pair-form" variant="primary" pending={busy}>Create pairing link</Button>}>
     <form id="pair-form" className="dialog-form" onSubmit={event => { event.preventDefault(); void create(); }}>
       {network === 'loopback' && <Alert tone="warning" actionsPlacement="end"
-        actions={useReachable && <Button size="sm" variant="secondary" onClick={() => { switching.current = true; useReachable.run(); }}>Use {useReachable.label}</Button>}>A link made now works only on this computer.</Alert>}
+        actions={useReachable && <Button size="sm" variant="secondary" onClick={() => { switching.current = true; useReachable.run(); }}>Use {useReachable.label}</Button>}>A link made now works only on {here ? 'this computer' : computer.name}.</Alert>}
       {link && <Alert tone="info">That pairing link expired. Create another.</Alert>}
       <TextField variant="ghost" className="filled-field" label="Device name (optional)" value={label} maxLength={80} onValueChange={setLabel} placeholder="e.g. Work laptop" spellCheck={false} autoComplete="off" disabled={busy} />
       <fieldset className="pairing-permissions">

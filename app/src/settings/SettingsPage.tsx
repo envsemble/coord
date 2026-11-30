@@ -145,9 +145,9 @@ function SettingsGroup({ spec }: { spec: SectionSpec }) {
 /** The agents on this computer: each one's status and plugin version, whether it runs Coord, connected or disconnected here. */
 function AgentsSection({ computer }: { computer: ComputerRef }) {
   const agents = useAgents();
-  return <>
+  return <Column gap={4} render={<section id="settings-agents" aria-label="Agents" />}>
     {computer.hostId !== null && <Alert tone="info">These are this computer’s agents, not {computer.name}’s.</Alert>}
     {agents.error && <Alert tone="warning" announce>{agents.error}</Alert>}
     <AgentCards agents={agents} />
-  </>;
+  </Column>;
 }
