@@ -125,7 +125,8 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
   transition: opacity 400ms ease;
 }
 .screenshot-captions > p[data-shown] { opacity: 1; }
-.screenshot-captions .env-badge { vertical-align: 0.15em; }
+/* Centred on the line's lowercase letters, as the text beside it is. */
+.screenshot-captions .env-badge { vertical-align: middle; }
 .screenshot-prompt, .screenshot-result { display: block; }
 .screenshot-result { margin-block-start: var(--env-space-1); color: var(--env-color-fg-muted); font-size: 1rem; font-weight: var(--env-font-weight-regular); }
 .nowrap { white-space: nowrap; }
