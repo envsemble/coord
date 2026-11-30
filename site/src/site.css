@@ -15,13 +15,11 @@ body { margin: 0; background: var(--env-color-bg-page); }
   color: var(--env-color-fg-default);
 }
 
-.site-header, .site-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.site-header, .site-footer-inner {
   inline-size: min(100% - 2 * var(--site-gutter), var(--site-width));
   margin-inline: auto;
 }
+.site-header { display: flex; align-items: center; justify-content: space-between; }
 .site-header { padding-block: var(--env-space-5); }
 .brand { display: flex; }
 .site-nav { display: flex; align-items: center; gap: var(--env-space-3); }
@@ -35,9 +33,8 @@ body { margin: 0; background: var(--env-color-bg-page); }
   max-inline-size: 100%;
   margin: calc(-1 * var(--env-space-6)) 0 var(--env-space-5);
   padding: var(--env-space-2) var(--env-space-4);
-  border: 1px solid var(--env-color-border-muted);
   border-radius: var(--env-radius-full);
-  background: var(--env-color-bg-raised);
+  background: var(--env-color-bg-muted);
   color: var(--env-color-fg-muted);
   font-size: var(--env-font-size-body-sm);
   line-height: 1.5;
@@ -86,9 +83,12 @@ body { margin: 0; background: var(--env-color-bg-page); }
 .channels { margin-block-start: var(--env-space-7); }
 
 /* The downloads side by side, each with what its file is under it; the visitor's system first. */
-.downloads { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--env-space-4); margin-block-start: var(--env-space-4); }
-.download { display: flex; flex-direction: column; align-items: center; gap: var(--env-space-2); }
-.download > .env-button { min-inline-size: 15rem; }
+.downloads { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--env-space-3); margin-block-start: var(--env-space-4); }
+/* A download is envUI's large Button, which grows to its content: what it downloads, and what the file is under it. */
+.download { min-inline-size: 15rem; padding-block: var(--env-space-2); }
+.download-text { display: flex; flex-direction: column; align-items: start; text-align: start; }
+.download-label { font-weight: var(--env-font-weight-semibold); }
+.download-detail { font-size: var(--env-font-size-caption); opacity: 0.8; }
 
 /* One quiet line; each part keeps the dot after it, so a narrow line breaks only after a dot. */
 .note { display: flex; flex-wrap: wrap; justify-content: center; margin: var(--env-space-4) 0 0; font-variant-numeric: tabular-nums; }
@@ -101,7 +101,6 @@ body { margin: 0; background: var(--env-color-bg-page); }
   display: grid;
   overflow: clip;
   aspect-ratio: 2584 / 1612;
-  border: 1px solid var(--env-color-border-muted);
   border-radius: var(--env-radius-xl);
   background: var(--env-color-bg-page);
   box-shadow: var(--env-popup-shadow);
@@ -169,18 +168,15 @@ body { margin: 0; background: var(--env-color-bg-page); }
   .screenshot > .env-graphic, .screenshot-captions > p, .screenshot-dot { transition: none; }
 }
 
-/* The footer: the copyright with envsemble's lockup, and the site's other pages. */
+/* The footer, as envUI's site has it: a band of the recessed fill across the page, under a soft shadow
+   instead of a line; the copyright with envsemble's lockup, and the site's other pages. */
 .site-footer {
-  flex-wrap: wrap;
-  gap: var(--env-space-3) var(--env-space-6);
-  padding-block: var(--env-space-5) var(--env-space-7);
-  color: var(--env-color-fg-muted);
-  font-size: var(--env-font-size-body-sm);
+  background: var(--env-color-bg-recessed);
+  box-shadow: 0 -0.5rem 2rem -1.5rem color-mix(in oklab, var(--env-color-fg-default) 30%, transparent);
 }
-.footer-nav { display: flex; flex-wrap: wrap; gap: var(--env-space-2) var(--env-space-5); }
-.footer-nav a { color: var(--env-color-fg-muted); }
-.footer-nav a:hover { color: var(--env-color-fg-default); }
-.maker { display: flex; align-items: center; gap: var(--env-space-2); }
+.site-footer-inner { padding-block: var(--env-space-6) var(--env-space-7); font-size: var(--env-font-size-body-sm); }
+.footer-nav .env-link { color: var(--env-color-fg-muted); }
+.footer-nav .env-link:hover { color: var(--env-color-fg-default); }
 /* envsemble's lockup, 18 px tall so it sits with the footer's small text (the owner's choice, 2026-11-15). */
 .maker-logo { display: flex; font-size: 1.125rem; }
 
@@ -210,7 +206,7 @@ body { margin: 0; background: var(--env-color-bg-page); }
   .intro-lead { font-size: 1rem; }
   .channels { margin-block-start: var(--env-space-6); }
   .downloads { flex-direction: column; inline-size: 100%; }
-  .download > .env-button { inline-size: 100%; }
+  .download { inline-size: 100%; }
   .screenshots { margin-block-start: var(--env-space-7); }
   .screenshot { aspect-ratio: 4 / 5; border-radius: var(--env-radius-lg); }
   .screenshot-captions > p { font-size: 1.0625rem; line-height: 1.7; }

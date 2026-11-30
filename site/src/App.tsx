@@ -4,7 +4,7 @@
 // Releases in the visitor's browser by releases.ts), and what Coord does, one feature at a time under
 // its screenshot.
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { Badge, Button, Graphic, Icon, IconButton, Link, SegmentedControl, Text, ThemeToggle, useTheme } from '@envsemble/envui';
+import { Badge, Button, Graphic, Icon, IconButton, Link, Row, SegmentedControl, Text, ThemeToggle, useTheme } from '@envsemble/envui';
 import { IconAccountTree } from '@envsemble/envui/icons/AccountTree';
 import { IconBedtime } from '@envsemble/envui/icons/Bedtime';
 import { IconEditNote } from '@envsemble/envui/icons/EditNote';
@@ -16,14 +16,9 @@ import logoOnDark from '../../assets/coord-horizontal-on-dark.svg';
 import logoOnLight from '../../assets/coord-horizontal-on-light.svg';
 import envsembleOnDark from '../../assets/envsemble-horizontal-on-dark.svg';
 import envsembleOnLight from '../../assets/envsemble-horizontal-on-light.svg';
-import diagramDark from './screenshots/diagram-dark.webp';
-import diagramLight from './screenshots/diagram-light.webp';
-import hubDark from './screenshots/hub-dark.webp';
-import hubLight from './screenshots/hub-light.webp';
-import planDark from './screenshots/plan-dark.webp';
-import planLight from './screenshots/plan-light.webp';
-import statisticsDark from './screenshots/statistics-dark.webp';
-import statisticsLight from './screenshots/statistics-light.webp';
+// Each feature's screenshot in each channel's title bar and each theme: screenshots/hub-nightly-dark.webp.
+const shots = import.meta.glob<string>('./screenshots/*.webp', { eager: true, import: 'default' });
+const shotOf = (feature: string, channel: Channel, dark: boolean) => shots[`./screenshots/${feature}-${channel}-${dark ? 'dark' : 'light'}.webp`]!;
 import { Privacy, Terms } from './legal.tsx';
 import { linuxPath } from './linuxPath.ts';
 import { claudePath, codexPath } from './marks.ts';
@@ -48,18 +43,21 @@ export function App() {
       </nav>
     </header>
     {path === '/privacy' ? <Privacy /> : path === '/terms' ? <Terms /> : <Home linked={linked} />}
+    {/* The footer, as envUI's site has it: a band of the recessed fill across the page, set apart by a soft shadow. */}
     <footer className="site-footer">
-      {/* Coord is made by envsemble: the copyright, with the company's lockup as its name, linking to its site. */}
-      <div className="maker">
-        <Text variant="caption" render={<span />}>© 2026</Text>
-        <a href="https://envsemble.com" className="maker-logo"><Graphic src={dark ? envsembleOnDark : envsembleOnLight} alt="envsemble" size="text" aspect={303 / 63} /></a>
-      </div>
-      <nav aria-label="Site" className="footer-nav">
-        <Link href={releasesPage} underline={false}>Releases</Link>
-        <Link href={sourcePage + '/blob/main/LICENSE'} underline={false}>MIT license</Link>
-        <Link href="/privacy" underline={false}>Privacy</Link>
-        <Link href="/terms" underline={false}>Terms</Link>
-      </nav>
+      <Row gap={5} align="center" justify="between" wrap className="site-footer-inner">
+        {/* Coord is made by envsemble: the copyright, with the company's lockup as its name, linking to its site. */}
+        <Row gap={2} align="center" className="maker">
+          <Text variant="body-sm" emphasis="muted" render={<span />}>© 2026</Text>
+          <a href="https://envsemble.com" className="maker-logo"><Graphic src={dark ? envsembleOnDark : envsembleOnLight} alt="envsemble" size="text" aspect={303 / 63} /></a>
+        </Row>
+        <Row gap={5} align="center" wrap render={<nav aria-label="Site" />} className="footer-nav">
+          <Link href={releasesPage} underline={false}>Releases</Link>
+          <Link href={sourcePage + '/blob/main/LICENSE'} underline={false}>MIT license</Link>
+          <Link href="/privacy" underline={false}>Privacy</Link>
+          <Link href="/terms" underline={false}>Terms</Link>
+        </Row>
+      </Row>
     </footer>
   </div>;
 }
@@ -148,13 +146,15 @@ function Home({ linked }: { linked: Linked }) {
     </div>
     <SegmentedControl className="channels" aria-label="Release channel" items={channels} value={channel} onValueChange={value => setChannel(value as Channel)} />
     <div className="downloads">
-      {platforms.map((platform, index) => <div key={platform} className="download">
-        <Button size="lg" variant={index === 0 ? 'primary' : 'secondary'}
-          // Without a build to offer (GitHub did not answer), the button leads to the releases page.
-          href={build?.downloads[platform]?.url ?? releasesPage} pending={builds === 'loading'}
-          start={platform === 'windows' ? <WindowsLogo /> : <LinuxLogo />}>Download for {names[platform]}</Button>
-        <Text variant="caption" emphasis="muted" render={<span />}>{details[platform]}</Text>
-      </div>)}
+      {platforms.map((platform, index) => <Button key={platform} size="lg" variant={index === 0 ? 'primary' : 'secondary'} className="download"
+        // Without a build to offer (GitHub did not answer), the button leads to the releases page.
+        href={build?.downloads[platform]?.url ?? releasesPage} pending={builds === 'loading'}
+        start={platform === 'windows' ? <WindowsLogo /> : <LinuxLogo />}>
+        <span className="download-text">
+          <span className="download-label">Download for {names[platform]}</span>
+          <span className="download-detail">{details[platform]}</span>
+        </span>
+      </Button>)}
     </div>
     {/* One quiet line: what the channel is, its version, all releases, and the licence. Each part keeps
         its words together, with the dot after it, so a narrow line breaks only after a dot. */}
@@ -164,26 +164,27 @@ function Home({ linked }: { linked: Linked }) {
       <span><Link href={releasesPage}>All releases</Link></span>
       <span>Free and open source</span>
     </Text>
-    <Screenshots />
+    <Screenshots channel={channel} />
   </main>;
 }
 
 /**
- * What Coord does, a feature at a time with its screenshot (in the page's theme). text is the caption,
+ * What Coord does, a feature at a time with its screenshot, in the page's theme and with the chosen
+ * channel's title bar (Coord Stable or Coord Nightly). text is the caption,
  * with the app's badges; label names it for a screen reader; focus is the part a phone's cropped frame
  * keeps, across the screenshot's width (site.css). The screenshots are the current app's, at 2x.
  */
-const screenshots: { key: string; label: string; text: ReactNode; light: string; dark: string; focus: string; alt: string }[] = [
-  { key: 'turn', label: 'Shows which plans are Your turn', light: hubLight, dark: hubDark, focus: '0%',
+const screenshots: { key: string; label: string; text: ReactNode; focus: string; alt: string }[] = [
+  { key: 'hub', label: 'Shows which plans are Your turn', focus: '0%',
     text: <>Shows which plans are <Badge tone="warning" start={<IconPersonAlert />}>Your turn</Badge></>,
     alt: "Coord's and envUI's own plans in the hub, each with its project's avatar: Your turn first, each saying what to do next, with a work item's parts nested under it." },
-  { key: 'plan', label: 'Grills you until the plan goes Draft to Accepted', light: planLight, dark: planDark, focus: '38%',
+  { key: 'plan', label: 'Grills you until the plan goes Draft to Accepted', focus: '38%',
     text: <>Grills you until the plan goes <span className="nowrap"><Badge start={<IconEditNote />}>Draft</Badge> → <Badge tone="success" start={<IconTaskAlt />}>Accepted</Badge></span></>,
     alt: "One of Coord's own plans, complete: what it does in short, the decisions it settled, and its steps from understanding the request to accepted and done." },
-  { key: 'diagram', label: 'Captures your code and database as a class diagram', light: diagramLight, dark: diagramDark, focus: '55%',
+  { key: 'diagram', label: 'Captures your code and database as a class diagram', focus: '55%',
     text: <>Captures your code and database as a <Badge tone="accent" start={<IconAccountTree />}>class diagram</Badge></>,
     alt: 'A proposal against captured TypeScript code: its new and changed classes marked on the diagram, and the list of changes beside it.' },
-  { key: 'statistics', label: "Counts every model's agent time and tokens", light: statisticsLight, dark: statisticsDark, focus: '38%',
+  { key: 'statistics', label: "Counts every model's agent time and tokens", focus: '38%',
     text: <>Counts every model's agent time and tokens</>,
     alt: "A project's statistics for three months: agent time, plans completed, the work over time by model, and each model's agent time, share and tokens." },
 ];
@@ -195,7 +196,7 @@ const screenshotTime = 6000;
  * pausing holds the shown one. With reduced motion they start paused. All stay in the page, stacked,
  * so the change is a fade, not a load, and the captions keep the tallest one's height.
  */
-function Screenshots() {
+function Screenshots({ channel }: { channel: Channel }) {
   const dark = useTheme().theme === 'dark';
   const [shown, setShown] = useState(0);
   const [playing, setPlaying] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -206,7 +207,7 @@ function Screenshots() {
   }, [shown, playing]);
   return <section className="screenshots" aria-label="What Coord does" aria-roledescription="carousel">
     <div className="screenshot">
-      {screenshots.map((item, index) => <Graphic key={item.key} src={dark ? item.dark : item.light} alt={item.alt} size="fill" fit="cover"
+      {screenshots.map((item, index) => <Graphic key={item.key} src={shotOf(item.key, channel, dark)} alt={item.alt} size="fill" fit="cover"
         style={{ '--focus': item.focus } as CSSProperties} data-shown={index === shown ? '' : undefined} aria-hidden={index === shown ? undefined : true} />)}
     </div>
     <div className="screenshot-captions" aria-live={playing ? 'off' : 'polite'}>
