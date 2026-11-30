@@ -19,11 +19,13 @@ const at = (value: string | null | undefined) => value ? Date.parse(value.length
 /**
  * How long the work was planned and implemented and waited for the person, in one line. Where the host
  * does not say (before its first report), the plan's dates do: created to accepted, accepted to
- * completed or now.
+ * completed or now. Work with no planning stage (`design: none`) was never planned: it is implemented
+ * from its creation.
  */
-export function timelineLine(timeline: WorkTimeline | null, work: Pick<Work, 'created' | 'accepted' | 'completed'>, now = Date.now()): string | null {
-  const planned = timeline?.plannedMs ?? (Number.isFinite(at(work.created)) && Number.isFinite(at(work.accepted)) ? Math.max(0, at(work.accepted) - at(work.created)) : null);
-  const implementing = timeline?.implementingMs ?? (Number.isFinite(at(work.accepted)) ? Math.max(0, (Number.isFinite(at(work.completed)) ? at(work.completed) : now) - at(work.accepted)) : null);
+export function timelineLine(timeline: WorkTimeline | null, work: Pick<Work, 'created' | 'accepted' | 'completed'> & { design?: string }, now = Date.now()): string | null {
+  const unplanned = work.design === 'none', began = unplanned ? work.created : work.accepted;
+  const planned = timeline?.plannedMs ?? (!unplanned && Number.isFinite(at(work.created)) && Number.isFinite(at(work.accepted)) ? Math.max(0, at(work.accepted) - at(work.created)) : null);
+  const implementing = timeline?.implementingMs ?? (Number.isFinite(at(began)) ? Math.max(0, (Number.isFinite(at(work.completed)) ? at(work.completed) : now) - at(began)) : null);
   const parts = [
     planned !== null && 'Planned ' + roughDuration(planned),
     implementing !== null && (planned !== null ? 'implementing ' : 'Implementing ') + roughDuration(implementing),

@@ -242,7 +242,7 @@ const HubRow = memo(function HubRow({ item, go, projects, waiting, waited, resol
       {/* A line cut short says itself whole once the pointer rests on it, under the row so its title stays in sight; a step says its phase. */}
       {large && (facts.blocked ? <Hint rest cut side="bottom" align="start" content={'Blocked: ' + facts.blocked}><small className="cell-note hub-row-blocked">Blocked: <Note note={facts.blocked} resolved={resolved} notify={notify} /></small></Hint>
         : facts.note ? <Hint rest cut side="bottom" align="start" content={facts.note}><small className="cell-note hub-row-note" data-status={status.key}><Note note={facts.note} resolved={resolved} notify={notify} /></small></Hint>
-        : facts.step && <Hint rest side="bottom" align="start" content={lines((facts.step.phase === 'planning' ? 'Planning step' : 'Implementation step') + (facts.step.label === 'Now' ? ', in progress' : ', next to do'), facts.step.title)}>
+        : facts.step && <Hint rest side="bottom" align="start" content={lines((facts.step.phase === 'planning' ? 'Planning step' : work.steps?.planning.total ? 'Implementation step' : 'Step') + (facts.step.label === 'Now' ? ', in progress' : ', next to do'), facts.step.title)}>
           <small className="cell-note hub-row-step" data-phase={facts.step.phase} data-status={facts.step.label === 'Now' ? 'doing' : 'todo'}>{facts.step.label + ': ' + facts.step.title}</small>
         </Hint>)}
     </Table.Cell>

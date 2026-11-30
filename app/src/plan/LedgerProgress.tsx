@@ -1,6 +1,6 @@
 // The ledger's agreed steps: a progress bar with the work left, and the steps themselves. Planning
 // steps (settling the design) and implementation steps form one list, told apart by colour, and by
-// name for assistive technology. The steps a plan proposes while it is designed follow the planning
+// name for assistive technology; work with no planning stage has only its steps, named as such. The steps a plan proposes while it is designed follow the planning
 // steps, dimmed under a "Proposed" label, outside the progress. While an agent works on the plan, the step in progress pulses, in
 // the list and in the bar; while one waits for the person, it turns amber.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -58,13 +58,15 @@ export function LedgerSteps({ steps, found = null, before = null, after = null }
   }, [found, shown]);
   const counts = stepCounts(steps);
   const planning = stepCounts(steps.filter(step => stepPhase(step) === 'planning'));
+  // Without a planning stage (nor proposed steps) there is no other phase to tell a step from.
+  const staged = steps.some(step => stepPhase(step) !== 'implementation');
   return <div className="ledger-progress">
     <StepBar counts={counts} planning={planning} />
     <p className="ledger-progress-summary">{stepSummary(counts)}</p>
     {(steps.length > 0 || before || after) && <ol ref={list} className="ledger-steps">{before}{steps.map((step, index) => {
       const phase = stepPhase(step);
       const item = <li key={step.title} className={'ledger-step ledger-step-' + step.status} data-phase={phase} data-step={step.title} data-found={marked === step.title ? '' : undefined}
-        title={phaseNames[phase] + ' step: ' + step.title + ', ' + statusLabels[step.status].toLowerCase()}>
+        title={(staged ? phaseNames[phase] + ' step: ' : 'Step: ') + step.title + ', ' + statusLabels[step.status].toLowerCase()}>
         <StepIcon status={step.status} phase={phase} /><span>{step.title}</span>
       </li>;
       return phase === 'proposed' && (index === 0 || stepPhase(steps[index - 1]) !== 'proposed') ? [<li key=" proposed" className="ledger-proposed" aria-hidden>Proposed</li>, item] : item;
