@@ -202,10 +202,11 @@ const screenshots: { key: string; label: string; text: ReactNode; focus: string;
 const screenshotTime = 6000;
 
 /**
- * The features in turn, one every six seconds, each screenshot fading into the next with its caption
- * under it, and timed dots, kept as small as the site's other controls. A dot shows its feature;
- * pausing holds the shown one. With reduced motion they start paused. All stay in the page, stacked,
- * so the change is a fade, not a load, and the captions keep the tallest one's height.
+ * The features in turn, one every six seconds, each screenshot fading into the next (and into the other
+ * channel's when the switch above changes) with its caption under it, and timed dots, kept as small as
+ * the site's other controls. A dot shows its feature; pausing holds the shown one. With reduced motion
+ * they start paused. All stay in the page, stacked, so a change is a fade, not a load, and the
+ * captions keep the tallest one's height.
  */
 function Screenshots({ channel }: { channel: Channel }) {
   const dark = useTheme().theme === 'dark';
@@ -218,8 +219,12 @@ function Screenshots({ channel }: { channel: Channel }) {
   }, [shown, playing]);
   return <section className="screenshots" aria-label="What Coord does" aria-roledescription="carousel">
     <div className="screenshot">
-      {screenshots.map((item, index) => <Graphic key={item.key} src={shotOf(item.key, channel, dark)} alt={item.alt} size="fill" fit="cover"
-        style={{ '--focus': item.focus } as CSSProperties} data-shown={index === shown ? '' : undefined} aria-hidden={index === shown ? undefined : true} />)}
+      {/* Both channels' screenshots stay in the page too, so switching Stable and Nightly fades as well. */}
+      {channels.flatMap(({ value }) => screenshots.map((item, index) => {
+        const visible = index === shown && value === channel;
+        return <Graphic key={value + '-' + item.key} src={shotOf(item.key, value, dark)} alt={item.alt} size="fill" fit="cover"
+          style={{ '--focus': item.focus } as CSSProperties} data-shown={visible ? '' : undefined} aria-hidden={visible ? undefined : true} />;
+      }))}
     </div>
     <div className="screenshot-captions" aria-live={playing ? 'off' : 'polite'}>
       {screenshots.map((item, index) => <Text key={item.key} render={<p />} data-shown={index === shown ? '' : undefined} aria-hidden={index === shown ? undefined : true}>{item.text}</Text>)}
