@@ -347,8 +347,9 @@ function Features({ channel }: { channel: Channel }) {
   </button>;
   return <section className="features" aria-label="What Coord does" aria-roledescription="carousel"
     onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)}
-    // Keyboard focus coming in stops the tour, as a carousel's should; Play starts it again.
-    onFocus={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPlaying(false); }}>
+    // Keyboard focus coming in stops the tour, as a carousel's should; Play starts it again. A press
+    // focuses what it presses too, and that press says what it wants itself.
+    onFocus={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null) && (event.target as Element).matches(':focus-visible')) setPlaying(false); }}>
     <div className="story">
       <div className="story-stages" role="tablist" aria-label="A plan in Coord" onKeyDown={keys}>
         {stages.map((item, index) => <Fragment key={item.key}>
