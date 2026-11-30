@@ -1,33 +1,32 @@
-// Devices that can reach a computer, in Settings › Computers: let your other devices use this
-// computer's projects. Off by default. The owner picks how the computer is reached (Tailscale, a
-// local network, or only this machine), creates five-minute one-time pairing links shown with a QR
-// code, and revokes paired devices. A paired device gets the whole computer; the pairing link may
-// also grant it Manage access, so it can pair and revoke devices itself. In a window on another
-// computer, the section manages that computer's pairings, when this app was granted Manage access there.
+// Settings › Remote access: let your other devices use this computer's projects. Off by default. One
+// panel says whether the computer can be reached, and how: the switch that turns it on, with where it
+// listens, and the network and port it is reached on. Below it, the paired devices, each revoked on
+// its own, and Pair a device…, which opens a dialog: name the device and choose whether it may manage
+// access, then a five-minute one-time pairing link shown with its QR code. A paired device gets the
+// whole computer; the pairing link may also grant it Manage access, so it can pair and revoke devices
+// itself. In a window on another computer, the section manages that computer's pairings, when this
+// app was granted Manage access there; only Coord on that computer changes how it is reached.
 import { useEffect, useState } from 'react';
-import { Alert, Badge, Button, Checkbox, Code, ConfirmButton, Graphic, List, Select, Spinner, Switch, Text, TextField } from '@envsemble/envui';
+import { Alert, Badge, Button, Card, Checkbox, Code, Column, ConfirmButton, DescriptionList, Dialog, Graphic, List, Select, Spinner, Switch, Text, TextField } from '@envsemble/envui';
 import type { AccessSettings, AccessState, ComputerRef, PairedDevice, PairingLinkView } from '../types';
 import { api } from '../api';
 import { absoluteDate, relativeDate } from '../ui/format';
 import { CopyButton } from '../ui/CopyButton';
+import { AddIcon } from '../ui/icons';
 
 const platforms: Record<string, string> = { win32: 'Windows', linux: 'Linux', darwin: 'macOS', android: 'Android', ios: 'iOS' };
 
-/** The heading of the section, which names the computer the devices reach. */
-export const remoteAccessTitle = (computer: ComputerRef) => 'Devices that can reach ' + computer.name;
+const cancelled = (failure: unknown) => (failure as { code?: string }).code === 'cancelled';
 
 export function RemoteAccess({ computer }: { computer: ComputerRef }) {
   const here = computer.hostId === null;
   const [state, setState] = useState<AccessState | null>(null);
   const [devices, setDevices] = useState<PairedDevice[] | null>(null);
-  const [link, setLink] = useState<PairingLinkView | null>(null);
-  const [label, setLabel] = useState('');
-  const [manageAccess, setManageAccess] = useState(false);
+  const [pairing, setPairing] = useState(false);
   const [port, setPort] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [refused, setRefused] = useState('');
-  const [now, setNow] = useState(Date.now());
 
   const refreshDevices = () => { api.devices(computer.hostId).then(setDevices).catch(() => setDevices([])); };
   useEffect(() => {
@@ -37,11 +36,6 @@ export function RemoteAccess({ computer }: { computer: ComputerRef }) {
     });
     return api.onAccessChanged(change => { if (change.hostId === computer.hostId) { setState(change.state); refreshDevices(); } });
   }, [computer.hostId]);
-  useEffect(() => {
-    if (!link) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [link]);
 
   const apply = async (change: (settings: AccessSettings) => AccessSettings) => {
     // One change at a time (Enter and then leaving the port field would otherwise apply it twice).
@@ -51,9 +45,8 @@ export function RemoteAccess({ computer }: { computer: ComputerRef }) {
       const next = await api.updateAccess(change(structuredClone(state.settings)));
       setState(next);
       setPort(String(next.settings.network.port));
-      if (!next.status.listening) setLink(null);
     } catch (failure) {
-      if ((failure as { code?: string }).code !== 'cancelled') setError((failure as Error).message);
+      if (!cancelled(failure)) setError((failure as Error).message);
       else setPort(String(state.settings.network.port));
     }
     finally { setBusy(false); }
@@ -64,22 +57,11 @@ export function RemoteAccess({ computer }: { computer: ComputerRef }) {
   // Tailscale when this computer has it; otherwise only this machine, until the owner picks a network deliberately.
   const address = settings?.network.address ?? state?.addresses.find(entry => entry.kind === 'tailscale')?.address ?? '127.0.0.1';
   const chosen = state?.addresses.find(entry => entry.address === (here ? address : state.status.address));
-  const remaining = link ? Math.max(0, Date.parse(link.expiresAt) - now) : 0;
+  const listening = Boolean(state?.status.listening);
 
-  const createLink = async () => {
-    setBusy(true); setError('');
-    try { setLink(await api.createPairing(computer.hostId, null, { label: label.trim() || null, manageAccess })); setNow(Date.now()); }
-    catch (failure) { if ((failure as { code?: string }).code !== 'cancelled') setError((failure as Error).message); }
-    finally { setBusy(false); }
-  };
-  const revokeLink = async () => {
-    if (!link) return;
-    await api.revokePairing(computer.hostId, link.code).catch(() => undefined);
-    setLink(null);
-  };
   const revokeDevice = async (deviceId: string) => {
     try { await api.revokeDevice(computer.hostId, deviceId); refreshDevices(); }
-    catch (failure) { if ((failure as { code?: string }).code !== 'cancelled') setError((failure as Error).message); }
+    catch (failure) { if (!cancelled(failure)) setError((failure as Error).message); }
   };
   // The port as committed (Enter, or leaving the field); one out of range stays in the field to correct.
   const savePort = (text: string) => {
@@ -92,83 +74,133 @@ export function RemoteAccess({ computer }: { computer: ComputerRef }) {
   };
 
   if (refused) return <Alert tone="warning" announce>{refused}</Alert>;
+  if (!state) return error ? <Alert tone="danger" announce>{error}</Alert> : <Spinner label="Loading remote access" />;
+  const status = <span className="access-status" data-state={listening ? 'on' : state.status.error ? 'error' : 'off'} role="status">
+    {listening ? (here ? 'On · listening on ' : `On · ${computer.name} listens on `) + `${state.status.address}:${state.status.port}`
+      : state.status.error ?? (here ? 'Off · paired devices can’t connect' : `Off on ${computer.name}`)}
+  </span>;
   return <>
-    <Text variant="body-sm" emphasis="muted" className="settings-description">{here
-      ? 'Pair your other devices, such as your laptop, to work on this computer from them: they work on its projects and create new ones, as Coord does here. Pair only your own devices.'
-      : `Pair your other devices with ${computer.name}, and revoke the ones that should no longer reach it. Only Coord on ${computer.name} changes how it is reached.`}</Text>
-    {!state ? (error ? <Alert tone="danger" announce>{error}</Alert> : <Spinner label="Loading remote access" />) : <>
-      {state.problem ? <Alert tone="danger" announce>{state.problem}</Alert>
-        : state.managedBy && <Alert tone="warning">Remote access on this computer is managed by {state.managedBy}. Quit it, and Coord takes over here within a few seconds.</Alert>}
+    {state.problem ? <Alert tone="danger" announce>{state.problem}</Alert>
+      : state.managedBy && <Alert tone="warning">Remote access on this computer is managed by {state.managedBy}. Quit it, and Coord takes over here within a few seconds.</Alert>}
 
-      {here ? <section className="access-section" aria-label="Network">
-        {/* Each setting applies as it changes: a row with its title and what it does, its control at the end. */}
-        <List.Root className="settings-rows" aria-label="Network">
-          <List.Item className="settings-row" label="Allow paired devices to connect to this computer"
-            description={<span className="access-status" data-state={state.status.listening ? 'on' : state.status.error ? 'error' : 'off'} role="status">
-              {state.status.listening ? `Listening on ${state.status.address}:${state.status.port}.` : state.status.error ?? 'Remote access is off.'}
-            </span>}
-            control={<Switch checked={settings!.network.enabled} disabled={busy || managed}
-              onCheckedChange={enabled => void apply(next => ({ ...next, network: { ...next.network, enabled, address: next.network.address ?? address } }))} />} />
-          <List.Item className="settings-row" label="Reach this computer via"
-            description={chosen?.kind === 'loopback' ? 'Only Coord on this same computer can connect through this address.'
-              : chosen?.kind === 'lan' ? 'A local network: the connection is not encrypted.' : 'The network paired devices find this computer on.'}
-            control={<Select className="settings-row-select access-address" value={address ?? ''} disabled={busy || managed}
+    <Card background="default" className="access-panel" render={<section aria-label="Network" />}>
+      <Column gap={4}>
+        <div className="access-switch-row">
+          <Column gap={1}>
+            <Text variant="body" emphasis="default" render={<span />}>{here ? 'Allow your devices to connect' : `Devices can reach ${computer.name}`}</Text>
+            {status}
+          </Column>
+          {here && <Switch aria-label="Allow paired devices to connect to this computer" checked={settings!.network.enabled} disabled={busy || managed}
+            onCheckedChange={enabled => void apply(next => ({ ...next, network: { ...next.network, enabled, address: next.network.address ?? address } }))} />}
+        </div>
+        {here && <DescriptionList.Root controls layout="auto" className="access-network" aria-label="How this computer is reached">
+          <DescriptionList.Item label="Network">
+            <Column gap={2}>
+              <Select className="access-address" aria-label="Reach this computer via" value={address ?? ''} disabled={busy || managed}
                 onValueChange={value => { if (value) void apply(next => ({ ...next, network: { ...next.network, address: value } })); }}
-                items={state.addresses.map(entry => ({ value: entry.address, label: `${entry.label} — ${entry.address}` }))} />} />
-          <List.Item className="settings-row" label="Port" description="From 1024 to 65535. It applies when you leave the field or press Enter."
-            control={<TextField className="access-port" inputMode="numeric" value={port} disabled={busy || managed}
-                onValueChange={value => setPort(value.replace(/[^0-9]/g, '').slice(0, 5))} onValueCommitted={savePort} />} />
-        </List.Root>
-        {chosen?.kind === 'lan' && <Alert tone="warning">On a local network, the connection is not encrypted. Prefer Tailscale, which encrypts it end to end.</Alert>}
-      </section> : <p className="access-status" data-state={state.status.listening ? 'on' : 'off'} role="status">
-        {state.status.listening ? `${computer.name} listens on ${state.status.address}:${state.status.port}.` : `Remote access is off on ${computer.name}.`}
-      </p>}
+                items={state.addresses.map(entry => ({ value: entry.address, label: `${entry.label} — ${entry.address}` }))} />
+              <Text variant="caption" emphasis="muted">{chosen?.kind === 'loopback' ? 'Only Coord on this computer can connect. Choose Tailscale or a local network to reach it from another device.'
+                : chosen?.kind === 'lan' ? 'A local network: the connection is not encrypted. Prefer Tailscale.'
+                : 'Tailscale encrypts the connection end to end, wherever your devices are.'}</Text>
+            </Column>
+          </DescriptionList.Item>
+          <DescriptionList.Item label="Port">
+            <Column gap={2}>
+              <TextField className="access-port" aria-label="Port" inputMode="numeric" value={port} disabled={busy || managed}
+                onValueChange={value => setPort(value.replace(/[^0-9]/g, '').slice(0, 5))} onValueCommitted={savePort} />
+              <Text variant="caption" emphasis="muted">From 1024 to 65535. It applies when you press Enter or leave the field.</Text>
+            </Column>
+          </DescriptionList.Item>
+        </DescriptionList.Root>}
+      </Column>
+    </Card>
 
-      <section className="access-section" aria-label="Pair a device">
-        <Text render={<h3 />} variant="body" className="settings-subheading">Pair a device</Text>
-        {link && remaining > 0 ? <div className="pairing">
-          {link.qrSvg && <span className="pairing-qr"><Graphic src={'data:image/svg+xml;utf8,' + encodeURIComponent(link.qrSvg)} alt="QR code of the pairing link" size="fill" aspect={1} fit="contain" /></span>}
-          <div className="pairing-text">
-            <p className="pairing-expiry">Expires in {Math.floor(remaining / 60000)}:{String(Math.floor(remaining / 1000) % 60).padStart(2, '0')} · works once</p>
-            <p className="pairing-grant">{link.label ? <strong>{link.label}: </strong> : null}the whole computer{link.manageAccess ? ', and Manage access' : ''}.</p>
-            <Code className="pairing-link">{link.url}</Code>
-            <div className="row-actions">
-              {link.url && <CopyButton text={link.url} label="Copy link" />}
-              <CopyButton text={link.code} label="Copy code only" />
-              <Button variant="outline" tone="danger" onClick={() => void revokeLink()}>Revoke</Button>
-            </div>
-            <Text variant="caption" emphasis="muted">In Coord on the other device, choose <strong>Connect to Another Coord…</strong> in <strong>Settings › Computers</strong> and paste the link. Treat it like a password.</Text>
-          </div>
-        </div> : !state.status.listening ? <Text variant="body-sm" emphasis="muted" className="settings-description">{here
-          ? settings!.network.enabled ? 'This computer is not listening yet: its status is above. Pairing links can be created once it listens.'
-            : 'Turn on “Allow paired devices to connect” above, and then create a one-time pairing link here.'
-          : `Remote access is off on ${computer.name}: devices can pair once Coord there turns it on.`}</Text>
-        : <form className="pairing-form" onSubmit={event => { event.preventDefault(); void createLink(); }}>
-          {link && <Text emphasis="muted">That pairing link expired.</Text>}
-          <TextField label="Device label (optional)" className="pairing-label" value={label} maxLength={80} onValueChange={setLabel} placeholder="e.g. Work laptop" spellCheck={false} autoComplete="off" disabled={busy || managed} />
-          <fieldset className="pairing-permissions">
-            <legend className="field-legend">Permissions</legend>
-            {/* Always granted: a checked box that cannot be cleared, lined up with the one below. */}
-            <Checkbox label="Use this computer" description="Work on its projects and create new ones. Every paired device can." checked disabled />
-            <Checkbox label="Manage access" description="Create pairing links, and list and revoke paired devices."
-              checked={manageAccess} disabled={busy || managed} onCheckedChange={value => setManageAccess(value === true)} />
-          </fieldset>
-          {chosen?.kind === 'lan' && <Alert tone="warning" className="access-warning">This link works over a local network, where the connection is not encrypted. Someone on that network who captures the device’s traffic could use {here ? 'this computer' : computer.name} as that device until you revoke it. Prefer Tailscale.</Alert>}
-          <div className="row-actions">
-            <Button type="submit" variant="primary" pending={busy} disabled={managed}>Create pairing link</Button>
-          </div>
-        </form>}
-      </section>
-
-      <section className="access-section" aria-label="Paired devices">
-        <Text render={<h3 />} variant="body" className="settings-subheading">Paired devices</Text>
-        {devices === null ? <Spinner label="Loading paired devices" /> : devices.length ? <List.Root className="device-list" aria-label="Paired devices">{devices.map(device => <List.Item key={device.deviceId}
-          label={<span className="row-title"><strong>{device.name}</strong>{device.scopes.includes('access:manage') && <Badge tone="primary">Manage access</Badge>}{device.connected && <Badge tone="success">Connected</Badge>}</span>}
-          description={`${platforms[device.platform] ?? device.platform} · paired ${absoluteDate(device.pairedAt)}${device.lastSeenAt && !device.connected ? ' · last seen ' + relativeDate(device.lastSeenAt) : ''}`}
-          end={<ConfirmButton variant="outline" confirmLabel="Revoke access" disabled={managed} onConfirm={() => void revokeDevice(device.deviceId)}>Revoke…</ConfirmButton>} />)}
-        </List.Root> : <Text emphasis="muted">No paired devices.</Text>}
-      </section>
-      {error && <Alert tone="danger" announce>{error}</Alert>}
-    </>}
+    <Card background="default" className="access-devices" title={here ? 'Devices that can use this computer' : `Devices that can use ${computer.name}`}
+      render={<section aria-label="Paired devices" />}
+      headerEnd={<Button variant="secondary" start={<AddIcon />} disabled={!listening || managed} onClick={() => setPairing(true)}>Pair a device…</Button>}>
+      {devices === null ? <Spinner label="Loading paired devices" /> : devices.length ? <List.Root className="device-list" aria-label="Paired devices">{devices.map(device => <List.Item key={device.deviceId}
+        label={<span className="row-title"><strong>{device.name}</strong>{device.scopes.includes('access:manage') && <Badge tone="neutral">Manage access</Badge>}{device.connected && <Badge tone="success">Connected</Badge>}</span>}
+        description={`${platforms[device.platform] ?? device.platform} · paired ${absoluteDate(device.pairedAt)}${device.lastSeenAt && !device.connected ? ' · last seen ' + relativeDate(device.lastSeenAt) : ''}`}
+        end={<ConfirmButton variant="outline" confirmLabel="Revoke access" disabled={managed} onConfirm={() => void revokeDevice(device.deviceId)}>Revoke…</ConfirmButton>} />)}
+      </List.Root> : <Text variant="body-sm" emphasis="muted">{!listening ? (here
+        ? settings!.network.enabled ? 'No paired devices. This computer is not listening yet (its status is above); devices can pair once it listens.' : 'No paired devices. Turn on remote access above to pair one.'
+        : `No paired devices. Remote access is off on ${computer.name}: devices can pair once Coord there turns it on.`)
+        : 'No paired devices yet. Pair your laptop or another computer to work on these projects from it.'}</Text>}
+    </Card>
+    {error && <Alert tone="danger" announce>{error}</Alert>}
+    {pairing && <PairDialog computer={computer} listening={listening} network={chosen?.kind ?? null} devices={devices} onClose={() => setPairing(false)} />}
   </>;
+}
+
+/**
+ * Pair a device…: name the device and choose whether it may manage access, then the one-time link,
+ * with its QR code, what it grants and how long it has left; once a device pairs with it, that it
+ * did. Remote access turning off ends the link, and the dialog closes.
+ */
+function PairDialog({ computer, listening, network, devices, onClose }: { computer: ComputerRef; listening: boolean; network: string | null; devices: PairedDevice[] | null; onClose(): void }) {
+  const here = computer.hostId === null;
+  const [link, setLink] = useState<PairingLinkView | null>(null);
+  const [label, setLabel] = useState('');
+  const [manageAccess, setManageAccess] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [now, setNow] = useState(Date.now());
+  // The devices paired when the link was made: one more is the device that used it.
+  const [before, setBefore] = useState<Set<string> | null>(null);
+  const paired = link && before && devices?.find(device => !before.has(device.deviceId));
+  useEffect(() => {
+    if (!link || paired) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [link, paired]);
+  // Remote access turning off ends every pairing link: the dialog closes with it.
+  useEffect(() => { if (!listening) onClose(); }, [listening]);
+  const remaining = link ? Math.max(0, Date.parse(link.expiresAt) - now) : 0;
+  const create = async () => {
+    setBusy(true); setError('');
+    try {
+      const created = await api.createPairing(computer.hostId, null, { label: label.trim() || null, manageAccess });
+      setBefore(new Set((devices ?? []).map(device => device.deviceId)));
+      setLink(created); setNow(Date.now());
+    }
+    catch (failure) { if (!cancelled(failure)) setError((failure as Error).message); }
+    finally { setBusy(false); }
+  };
+  const revoke = async () => {
+    if (!link) return;
+    await api.revokePairing(computer.hostId, link.code).catch(() => undefined);
+    setLink(null);
+  };
+  const close = (open: boolean) => { if (!open && !busy) onClose(); };
+  if (paired) return <Dialog open onOpenChange={close} className="pair-dialog" title="Device paired" closeLabel="Done">
+    <Text><strong>{paired.name}</strong> can now work on {here ? 'this computer' : computer.name}’s projects{paired.scopes.includes('access:manage') ? ', and manage its access' : ''}. It shows under the devices that can use {here ? 'this computer' : computer.name}, where you can revoke it.</Text>
+  </Dialog>;
+  if (link && remaining > 0) return <Dialog open onOpenChange={close} className="pair-dialog" title="Pair a device"
+    description="On the other device, open Coord’s Settings › Computers, choose Connect to Another Coord… and paste this link, or scan the code. Treat it like a password."
+    closeLabel="Done" actionsStart={<Button variant="text" tone="danger" onClick={() => void revoke()}>Revoke link</Button>}>
+    <Column gap={4}>
+      {link.qrSvg && <div className="pairing-qr-row"><span className="pairing-qr"><Graphic src={'data:image/svg+xml;utf8,' + encodeURIComponent(link.qrSvg)} alt="QR code of the pairing link" size="fill" aspect={1} fit="contain" /></span></div>}
+      {link.url && <TextField label="Pairing link" className="pairing-link" value={link.url} readOnly spellCheck={false}
+        description={<>Expires in {Math.floor(remaining / 60000)}:{String(Math.floor(remaining / 1000) % 60).padStart(2, '0')} · works once</>} />}
+      <div className="row-actions">{link.url && <CopyButton text={link.url} label="Copy link" />}<CopyButton text={link.code} label="Copy the code alone" /></div>
+      <Text variant="body-sm" render={<p className="pairing-grant" />}>{link.label ? <strong>{link.label}</strong> : 'The device'} can use {here ? 'this computer' : computer.name}{link.manageAccess ? ' and manage its access' : ''}.</Text>
+    </Column>
+  </Dialog>;
+  return <Dialog open onOpenChange={close} pending={busy} className="pair-dialog" title="Pair a device"
+    description={here ? 'Create a one-time link for one of your own devices. It works for five minutes.' : `Create a one-time link to ${computer.name} for one of your own devices. It works for five minutes.`}
+    closeLabel="Cancel" actions={<Button type="submit" form="pair-form" variant="primary" pending={busy}>Create pairing link</Button>}>
+    <form id="pair-form" className="dialog-form" onSubmit={event => { event.preventDefault(); void create(); }}>
+      {link && <Alert tone="info">That pairing link expired. Create another.</Alert>}
+      <TextField label="Device name (optional)" value={label} maxLength={80} onValueChange={setLabel} placeholder="e.g. Work laptop" spellCheck={false} autoComplete="off" disabled={busy} />
+      <fieldset className="pairing-permissions">
+        <legend className="field-legend">Permissions</legend>
+        <Text variant="body-sm" emphasis="muted">Every paired device can work on {here ? 'this computer' : computer.name}’s projects and create new ones.</Text>
+        <Checkbox label="Manage access" description="Create pairing links, and list and revoke paired devices."
+          checked={manageAccess} disabled={busy} onCheckedChange={value => setManageAccess(value === true)} />
+      </fieldset>
+      {network === 'loopback' && <Alert tone="warning">This link works only on this computer: its address is this machine’s own. To pair another device, choose Tailscale or a local network under Network first.</Alert>}
+      {network === 'lan' && <Alert tone="warning">This link works over a local network, where the connection is not encrypted. Someone on that network who captures the device’s traffic could use {here ? 'this computer' : computer.name} as that device until you revoke it. Prefer Tailscale.</Alert>}
+      {error && <Alert tone="danger" announce>{error}</Alert>}
+    </form>
+  </Dialog>;
 }

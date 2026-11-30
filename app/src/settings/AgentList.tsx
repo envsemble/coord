@@ -7,7 +7,7 @@
 // installed (or trusted) meanwhile shows as it is. A connected agent's row says whether it runs Coord,
 // and in Settings each row's More menu shows the commands that connect it by hand.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Alert, Badge, Button, Checkbox, Code, Dialog, IconButton, List, Menu, Spinner } from '@envsemble/envui';
+import { Alert, Badge, Button, Card, Checkbox, Code, Dialog, Grid, IconButton, List, Menu, Spinner } from '@envsemble/envui';
 import { agentIds, agentNames } from '../../shared/contract';
 import type { AgentFolder, AgentId, AgentState } from '../types';
 import { api, CoordError } from '../api';
@@ -140,6 +140,34 @@ export function AgentList({ agents: state, mode, label = 'Agents' }: { agents: A
 }
 
 /**
+ * Settings' agents: a card each, side by side where they fit, with its mark and name, its status
+ * and plugin version under them, and Connect or Disconnect beside its name; the rarer actions (choose its program,
+ * check again, connect by hand) in the More menu beside its name.
+ */
+export function AgentCards({ agents: state }: { agents: Agents }) {
+  const { agents, activity } = state;
+  const [folder, setFolder] = useState<AgentFolder | null>(null);
+  const [byHand, setByHand] = useState<AgentId | null>(null);
+  useEffect(() => { api.agentFolder().then(setFolder, () => undefined); }, []);
+  if (agents === null) return <Spinner label="Checking the agents on this computer" />;
+  const mode: AgentListMode = { kind: 'manage' };
+  const shown = [...agents].sort((a, b) => agentIds.indexOf(a.id) - agentIds.indexOf(b.id));
+  return <>
+    <Grid columns={{ min: '17rem' }} gap={4} className="agent-cards" render={<ul aria-label="Agents on this computer" />}>{shown.map(agent => {
+      const now = activity(agent.id);
+      return <li key={agent.id} className="agent-card-item">
+        <Card background="default" className="agent-card" data-agent={agent.id} data-found={agent.found} aria-busy={now.running ? true : undefined}
+          title={<span className="agent-name"><AgentLogo agent={agent.id} />{agentNames[agent.id]}</span>}
+          headerEnd={<span className="row-actions agent-actions">{action(agent, now, mode, state)}<MoreMenu agent={agent} activity={now} mode={mode} state={state} onByHand={folder ? () => setByHand(agent.id) : null} /></span>}>
+          <AgentDetail agent={agent} activity={now} state={state} />
+        </Card>
+      </li>;
+    })}</Grid>
+    {byHand && folder && <ByHand agent={byHand} folder={folder} onClose={() => setByHand(null)} />}
+  </>;
+}
+
+/**
  * What else can be done with an agent, out of the row's way: choose its program (one the PATH does
  * not have) or forget the one chosen, check again, and in Settings see the commands that connect it by hand.
  */
@@ -207,5 +235,5 @@ function action(agent: AgentState, now: AgentActivity, mode: AgentListMode, stat
   if (retry && !now.running) return agent.connected && now.failed!.action === 'connect' ? <>{retry}{disconnect}</> : retry;
   return agent.connected
     ? disconnect
-    : <Button variant="secondary" pending={now.running === 'connect'} disabled={Boolean(now.running)} aria-label={'Connect ' + name} onClick={() => state.connect(agent.id)}>Connect</Button>;
+    : <Button variant={mode.kind === 'manage' ? 'primary' : 'secondary'} pending={now.running === 'connect'} disabled={Boolean(now.running)} aria-label={'Connect ' + name} onClick={() => state.connect(agent.id)}>Connect</Button>;
 }

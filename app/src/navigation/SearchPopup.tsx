@@ -40,11 +40,23 @@ function narrowing(text: string): { kinds: SearchKind[] | null; prefix: string |
 }
 /** What the host is asked: the words without a narrowing prefix, tag: and all. */
 const searched = (text: string) => { const { prefix, words } = narrowing(text); return prefix ? words : text; };
-/** The pages to go to, as results like any other: they show while the field is empty, and match what is typed. */
-const pages: { id: string; label: string; icon: ReactNode; place: Place }[] = [
+/**
+ * The pages to go to, as results like any other, and the settings, each opening the page of Settings
+ * that holds it: they match what is typed, by name and by the words people look for them by.
+ */
+const pages: { id: string; label: string; icon: ReactNode; place: Place; group?: string; detail?: string; keywords?: string }[] = [
   { id: 'go:plans', label: 'Plans', icon: <WorkIcon />, place: hubPlace() },
   { id: 'go:statistics', label: 'Statistics', icon: <StatisticsIcon />, place: statisticsPlace(null) },
   { id: 'go:settings', label: 'Settings', icon: <SettingsIcon />, place: settingsPlace() },
+  ...([
+    ['theme', 'Theme', 'general', 'Settings › General', 'appearance light dark system mode colour color'],
+    ['agents', 'Agents', 'agents', 'Settings › Agents', 'claude code codex plugin connect disconnect install hooks'],
+    ['remote', 'Remote access', 'computers', 'Settings › Computers', 'allow devices network tailscale address port listen'],
+    ['pair', 'Pair a device', 'computers', 'Settings › Computers', 'pairing link qr code laptop phone revoke paired devices'],
+    ['computers', 'Other computers', 'computers', 'Settings › Computers', 'connect to another coord paired forget'],
+    ['updates', 'Updates', 'updates', 'Settings › Updates', 'version check download restart release'],
+    ['channel', 'Update channel', 'updates', 'Settings › Updates', 'stable nightly'],
+  ] as const).map(([id, label, section, detail, keywords]) => ({ id: 'go:settings:' + id, label, icon: <SettingsIcon />, place: settingsPlace(section), group: 'Settings', detail, keywords })),
 ];
 /** The text with the query's words marked where they are, so a result shows why it was found. */
 function marked(text: string, query: string): ReactNode {
@@ -194,7 +206,9 @@ export function SearchPopup({ hostId, projects, open, query, setQuery, onChoose,
     // A plan's state at the row's end, where it does not crowd where the plan is.
     end: entry.state ? <span className="search-state">{entry.state}</span> : undefined,
   });
-  const goTo = pages.filter(page => words && !kinds && rankItems([{ id: page.id, kind: 'work', label: page.label, detail: 'Go to' }], words).length);
+  // Ranked together, so the best match leads and the ones that only share letters with it drop out.
+  const goTo = words && !kinds ? rankItems(pages.map(page => ({ id: page.id, kind: 'work' as const, label: page.label, detail: page.keywords ? page.detail + ' ' + page.keywords : 'Go to' })), words)
+    .map(found => pages.find(page => page.id === found.id)!) : [];
   const items: Grouped[] = [
     ...results.map(entry => 'more' in entry
       ? { id: entry.id, label: entry.label, textValue: entry.label, start: <MoreIcon />, group: entry.group, className: 'search-more' }
@@ -202,7 +216,8 @@ export function SearchPopup({ hostId, projects, open, query, setQuery, onChoose,
       // closed, where it tells something: the open ones come first already.
       : item({ ...entry,
         icon: icons.get(entry.id) ?? (entry.key && plans.get(entry.key)?.icon) ?? kindIcons[entry.kind], state: entry.kind === 'plan' ? (entry.key ? plans.get(entry.key)?.state : null) : entry.plan && plans.get(entry.plan)?.penalty ? plans.get(entry.plan)?.state : null })),
-    ...goTo.map(page => ({ id: page.id, label: page.label, textValue: 'Go to ' + page.label, start: page.icon, group: 'Go to' })),
+    ...goTo.map(page => ({ id: page.id, label: page.label, textValue: (page.detail ?? 'Go to') + ' ' + page.label, start: page.icon, group: page.group ?? 'Go to',
+      description: page.detail ? <span className="search-where">{page.detail}</span> : undefined })),
   ];
 
   // A prefix's values, as it is typed (tag:, tag:0.9, project:): the user's tags, the most used first,

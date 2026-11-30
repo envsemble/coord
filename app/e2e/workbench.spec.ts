@@ -436,18 +436,24 @@ test('one row at the top: the logo, back and forward, Plans, Settings and Help, 
   await expect(window.locator('.settings-page h1')).toHaveText('Settings');
   const settingsTab = window.getByRole('navigation', { name: 'Settings' }).locator('[aria-current="page"]');
   await expect(settingsTab).toHaveText('General');
-  await expect(window.getByRole('combobox', { name: 'Theme' })).toHaveText(/Match the system/);
+  await expect(window.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: /^System/ })).toBeChecked();
   await bar.getByRole('button', { name: /^Computer:/ }).click();
   const computerMenu = window.getByRole('menu', { name: /^Computer/ });
   await expect(computerMenu.getByRole('menuitem')).toHaveText([/This computer/, 'Computer settings…']);
   await computerMenu.getByRole('menuitem', { name: 'Computer settings…' }).click();
   await expect(settingsTab).toHaveText('Computers');
-  await expect(window.getByRole('heading', { name: /^Devices that can reach / })).toBeVisible();
+  await expect(window.getByRole('heading', { name: 'Remote access' })).toBeVisible();
   await expect(computerMenu).toHaveCount(0);
   await window.keyboard.press('Alt+ArrowLeft');
   await expect(settingsTab).toHaveText('General');
   await window.keyboard.press('Alt+ArrowLeft');
   await expectHub(window);
+  // The search finds a setting by the words people look for it by, and opens its page.
+  await window.keyboard.press('Control+K');
+  await searchPopup(window).getByRole('combobox').fill('nightly');
+  await expect(searchPopup(window).getByRole('option').first()).toContainText('Update channel');
+  await searchPopup(window).getByRole('combobox').press('Enter');
+  await expect(settingsTab).toHaveText('Updates');
   // Main's application menu keeps the shortcuts (and is the menu bar on macOS), with Plans and Statistics in View.
   // Search shows Ctrl+K; its Ctrl+P alias is an item of its own, hidden from the menu.
   const items = await app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.items.map(entry => [entry.label, entry.submenu!.items.filter(item => item.type !== 'separator').map(item => item.accelerator ? item.label + ' ' + item.accelerator : item.label || item.role)]));

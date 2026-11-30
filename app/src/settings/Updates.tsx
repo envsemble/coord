@@ -3,7 +3,7 @@
 // is on offer, downloading or ready. Main checks on its own; downloading and restarting are the
 // person's clicks.
 import { useEffect, useId, useState, type MouseEvent, type ReactElement, type ReactNode } from 'react';
-import { Button, Column, HoverCard, Link, List, RelativeTime, Select, Spinner, Surface, Text } from '@envsemble/envui';
+import { Button, Column, HoverCard, Link, Radio, RadioGroup, RelativeTime, Spinner, Surface, Text } from '@envsemble/envui';
 import type { UpdateChange, UpdateChannel, UpdateState, UpdateStatus } from '../types';
 import { api } from '../api';
 import { relativeDate } from '../ui/format';
@@ -129,38 +129,33 @@ function ChangesLink({ state, version }: { state: UpdateState; version: string }
 
 const channels: { value: UpdateChannel; label: string; description: string }[] = [
   { value: 'stable', label: 'Stable', description: 'Releases, after they are tested. Recommended.' },
-  { value: 'nightly', label: 'Nightly', description: 'A build of the newest changes, every six hours. It can break.' },
+  { value: 'nightly', label: 'Nightly', description: 'The newest changes, built every six hours. It can break.' },
 ];
 
 /**
- * Settings › Updates, as two setting rows: the version with where its update stands and the one
- * action that moves it on, and the channel, chosen at the row's end.
+ * Settings › Updates: the version running, where its update stands and the one action that moves it
+ * on; then the channel, its two choices in view with what each means.
  */
 export function UpdatesSection() {
   const state = useUpdates();
   if (!state) return null;
-  const channel = channels.find(item => item.value === state.channel) ?? channels[0];
   const leavingNightly = state.channel === 'stable' && /-nightly\./.test(state.version);
   // A build that cannot update itself (in development, say) shows only why; the checks and the
   // channel apply where Coord updates itself.
   const off = state.status.kind === 'off';
   return <>
-    {!off && <Text variant="body-sm" emphasis="muted" className="settings-description">
-      Coord checks for a newer build of its channel when it starts and every few hours. It never downloads or installs one until you ask.
-    </Text>}
-    <List.Root className="settings-rows" aria-label="Updates">
-      <UpdateStatusRow state={state} />
-      {!off && <List.Item className="settings-row" label="Channel"
-        description={leavingNightly ? 'This is a nightly build: Coord moves to stable with the next stable release newer than it, never back to an older one.' : channel.description}
-        control={<Select className="settings-row-select" value={state.channel}
-            onValueChange={value => { if (value) void api.setUpdateChannel(value as UpdateChannel).catch(() => {}); }}
-            items={channels} />} />}
-    </List.Root>
+    <UpdateStatus state={state} />
+    {!off && <RadioGroup label="Channel" className="update-channel" value={state.channel}
+      onValueChange={value => { void api.setUpdateChannel(value as UpdateChannel).catch(() => {}); }}
+      description={leavingNightly ? 'This is a nightly build: Coord moves to stable with the next stable release newer than it, never back to an older one.'
+        : 'Coord checks for a newer build of its channel when it starts and every few hours. It never downloads or installs one until you ask.'}>
+      {channels.map(channel => <Radio key={channel.value} value={channel.value} label={channel.label} description={channel.description} />)}
+    </RadioGroup>}
   </>;
 }
 
 /** The version, where its update stands, and the one action that moves it on. */
-function UpdateStatusRow({ state }: { state: UpdateState }) {
+function UpdateStatus({ state }: { state: UpdateState }) {
   const { status } = state;
   const checkButton = (label: string) => <Button variant="secondary" pending={status.kind === 'checking'} onClick={run(api.checkForUpdates)}>{label}</Button>;
   let detail: ReactNode = null, action: ReactNode = null;
@@ -187,6 +182,11 @@ function UpdateStatusRow({ state }: { state: UpdateState }) {
       action = checkButton('Try again');
       break;
   }
-  return <List.Item className="settings-row updates-status" label={`Coord ${state.version}`}
-    description={<span role="status">{detail}</span>} end={action} />;
+  return <div className="updates-status">
+    <Column gap={1}>
+      <Text variant="body" emphasis="default" render={<span />}>Coord {state.version}<Text variant="body-sm" emphasis="muted" render={<span />}> · {isNightlyVersion(state.version) ? 'Nightly' : 'Stable'}</Text></Text>
+      <Text variant="body-sm" emphasis="muted" render={<span role="status" />}>{detail}</Text>
+    </Column>
+    {action}
+  </div>;
 }
