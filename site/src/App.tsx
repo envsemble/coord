@@ -1,12 +1,14 @@
 // Coord's website, built with envUI in the theme the visitor's system uses (or the one they pick), with
-// its privacy and terms pages (legal.tsx). One centred column: what Coord is, a download button for
-// Windows and one for Linux under a Stable or Nightly switch (the newest build of each, read from GitHub
-// Releases in the visitor's browser by releases.ts), and what Coord does, one feature at a time under
-// its screenshot.
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { Badge, Button, Graphic, Icon, IconButton, Link, Row, SegmentedControl, Text, ThemeToggle, useTheme } from '@envsemble/envui';
+// its privacy and terms pages (legal.tsx). One centred column: what Coord is; a download button for
+// Windows and one for Linux, with a Stable or Nightly switch (the newest build of each, read from GitHub
+// Releases in the visitor's browser by releases.ts); what Coord does, a feature at a time with its
+// screenshot; how to start; and the downloads again.
+import { useEffect, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { Badge, Button, Card, CopyButton, Graphic, Icon, IconButton, Link, Row, SegmentedControl, Text, ThemeToggle, useTheme } from '@envsemble/envui';
 import { IconAccountTree } from '@envsemble/envui/icons/AccountTree';
+import { IconBarChart } from '@envsemble/envui/icons/BarChart';
 import { IconBedtime } from '@envsemble/envui/icons/Bedtime';
+import { IconChecklist } from '@envsemble/envui/icons/Checklist';
 import { IconEditNote } from '@envsemble/envui/icons/EditNote';
 import { IconPause } from '@envsemble/envui/icons/Pause';
 import { IconPersonAlert } from '@envsemble/envui/icons/PersonAlert';
@@ -131,20 +133,24 @@ const channels = [
 ] as const;
 const names: Record<Platform, string> = { windows: 'Windows', linux: 'Linux' };
 const details: Record<Platform, string> = { windows: 'Windows 10 and 11 · .exe', linux: 'x86_64 · AppImage' };
+/** A release's date as the page shows it, such as Nov 10, 2026. */
+const shortDate = (iso: string | null | undefined) => iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : null;
 
-function Home({ linked }: { linked: Linked }) {
+/** The newest stable and nightly builds, read from GitHub in the visitor's browser. */
+function useBuilds(): Builds {
   const [builds, setBuilds] = useState<Builds>('loading');
   useEffect(() => {
     // In development, /?sample shows sample releases (sample.ts) in place of GitHub's.
     const builds = import.meta.env.DEV && new URLSearchParams(location.search).has('sample') ? import('./sample.ts').then(sample => sample.sampleBuilds()) : fetchBuilds();
     builds.then(setBuilds, () => setBuilds('failed'));
   }, []);
-  const visitor = visitorPlatform({ userAgent: navigator.userAgent, platform: navigator.platform });
+  return builds;
+}
+
+function Home({ linked }: { linked: Linked }) {
+  const builds = useBuilds();
   const [channel, setChannel] = useState<Channel>('stable');
-  const build = typeof builds === 'object' ? builds[channel] : null;
-  // The visitor's system first, as the main action.
-  const platforms: Platform[] = visitor === 'linux' ? ['linux', 'windows'] : ['windows', 'linux'];
-  return <main className="home">
+  return <main className="home" data-channel={channel}>
     {linked && <LinkedWork linked={linked} />}
     {/* One box as wide as its longest line, centred; its lines break where they read best. */}
     <div className="intro">
@@ -155,9 +161,36 @@ function Home({ linked }: { linked: Linked }) {
         Agents are fast, and happy to build the wrong thing. Coord gets you both on the same page, then tracks the work and tells you when it's your turn.
       </Text>
     </div>
-    <SegmentedControl className="channels" aria-label="Release channel" items={channels} value={channel} onValueChange={value => setChannel(value as Channel)} />
+    <Downloads builds={builds} channel={channel} onChannel={setChannel} />
+    <Features channel={channel} />
+    <HowItWorks />
+    {/* The page ends where a convinced visitor is: at the downloads again. */}
+    <section className="closing" aria-labelledby="closing-heading">
+      <Text render={<h2 id="closing-heading" />} variant="headline" className="closing-heading">Plan with your agent before it builds</Text>
+      <Downloads builds={builds} channel={channel} onChannel={setChannel} />
+    </section>
+  </main>;
+}
+
+/**
+ * The downloads: a button for Windows and one for Linux, the visitor's own system first, each saying
+ * what its file is; under them the Stable or Nightly switch and the facts a developer checks before
+ * running an installer. A visitor on a phone or a Mac, where Coord has no build, is told so first and
+ * can copy the link to open it on their computer.
+ */
+function Downloads({ builds, channel, onChannel }: { builds: Builds; channel: Channel; onChannel(channel: Channel): void }) {
+  const visitor = visitorPlatform({ userAgent: navigator.userAgent, platform: navigator.platform });
+  const desktop = visitor === 'windows' || visitor === 'linux';
+  const build = typeof builds === 'object' ? builds[channel] : null;
+  const platforms: Platform[] = visitor === 'linux' ? ['linux', 'windows'] : ['windows', 'linux'];
+  const released = shortDate(build?.publishedAt);
+  return <div className="get">
+    {!desktop && <div className="elsewhere">
+      <Text variant="body-sm" emphasis="muted" render={<span />}>Coord runs on Windows and Linux. Open this page on your computer:</Text>
+      <CopyButton value={location.origin} variant="primary" size="sm">Copy link</CopyButton>
+    </div>}
     <div className="downloads">
-      {platforms.map((platform, index) => <Button key={platform} size="lg" variant={index === 0 ? 'primary' : 'secondary'} className="download"
+      {platforms.map((platform, index) => <Button key={platform} size="lg" variant={desktop && index === 0 ? 'primary' : 'secondary'} className="download"
         // Without a build to offer (GitHub did not answer), the button leads to the releases page.
         href={build?.downloads[platform]?.url ?? releasesPage} pending={builds === 'loading'}
         start={platform === 'windows' ? <WindowsLogo /> : <LinuxLogo />}>
@@ -167,78 +200,109 @@ function Home({ linked }: { linked: Linked }) {
         </span>
       </Button>)}
     </div>
-    {/* One quiet line: what the channel is, its version, all releases, and the licence. Each part keeps
-        its words together, with the dot after it, so a narrow line breaks only after a dot. */}
-    <Text variant="caption" emphasis="muted" render={<p />} className="note">
-      <span>{channel === 'stable' ? 'Tested, for everyday use' : 'Built every six hours, expect rough edges'}</span>
-      {build ? <span><Link href={build.page}>Version {build.version}</Link></span> : channel === 'nightly' && builds !== 'loading' ? <span>No nightly build yet</span> : null}
-      <span><Link href={releasesPage}>All releases</Link></span>
-      <span>Free and open source</span>
-    </Text>
-    <Screenshots channel={channel} />
-  </main>;
+    <div className="get-facts">
+      <SegmentedControl size="sm" aria-label="Release channel" items={channels} value={channel} onValueChange={value => onChannel(value as Channel)} />
+      {/* One quiet line; each part keeps the dot after it, so a narrow line breaks only after a dot. */}
+      <Text variant="caption" emphasis="muted" render={<p />} className="note">
+        {build ? <span><Link href={build.page}>Version {build.version}</Link></span> : channel === 'nightly' && builds !== 'loading' ? <span>No nightly build yet</span> : null}
+        <span>{channel === 'stable' ? released ?? 'Tested, for everyday use' : 'Built every six hours'}</span>
+        <span>Works with Claude Code and Codex</span>
+        <span><Link href={sourcePage + '/blob/main/LICENSE'}>MIT licensed</Link></span>
+      </Text>
+    </div>
+  </div>;
 }
 
 /**
- * What Coord does, a feature at a time with its screenshot, in the page's theme and with the chosen
- * channel's title bar (Coord Stable or Coord Nightly). text is the caption,
- * with the app's badges; label names it for a screen reader; focus is the part a phone's cropped frame
- * keeps, across the screenshot's width (site.css). The screenshots are the current app's, at 2x.
+ * What Coord does, in the order a plan goes: a tab for each feature, its line under the tabs, and its
+ * screenshot, in the page's theme and with the chosen channel's title bar (Coord Stable or Coord
+ * Nightly), under that channel's sky. text is the line, with the app's badges; focus is the part a
+ * phone's cropped frame keeps, across the screenshot's width (site.css). The screenshots are the
+ * current app's, at 2x, of the e2e fixture's Northwind project.
  */
-const screenshots: { key: string; label: string; text: ReactNode; focus: string; alt: string }[] = [
-  { key: 'hub', label: 'Shows which plans are Your turn', focus: '0%',
-    text: <>Shows which plans are <Badge tone="warning" start={<IconPersonAlert />}>Your turn</Badge></>,
-    alt: "Coord's and envUI's own plans in the hub, each with its project's avatar: Your turn first, each saying what to do next, with a work item's parts nested under it." },
-  { key: 'plan', label: 'Grills you until the plan goes Draft to Accepted', focus: '38%',
+const features: { key: string; label: string; icon: ReactNode; text: ReactNode; focus: string; alt: string }[] = [
+  { key: 'plan', label: 'Plans', icon: <IconChecklist />, focus: '30%',
     text: <>Grills you until the plan goes <span className="nowrap"><Badge start={<IconEditNote />}>Draft</Badge> → <Badge tone="success" start={<IconTaskAlt />}>Accepted</Badge></span></>,
-    alt: "One of Coord's own plans, complete: what it does in short, the decisions it settled, and its steps from understanding the request to accepted and done." },
-  { key: 'diagram', label: 'Captures your code and database as a class diagram', focus: '55%',
-    text: <>Captures your code and database as a <Badge tone="accent" start={<IconAccountTree />}>class diagram</Badge></>,
+    alt: 'A plan, Saved payment methods: its outcome and scope, marked Your turn with what to decide, and its steps, two of seven done, with the agents that worked on it.' },
+  { key: 'hub', label: 'Your turn', icon: <IconPersonAlert />, focus: '0%',
+    text: <>Tracks the work and shows which plans are <Badge tone="warning" start={<IconPersonAlert />}>Your turn</Badge></>,
+    alt: 'The plans: one is Your turn and says what to decide, one is being worked on in three parts, and one waits on an outside approval.' },
+  { key: 'diagram', label: 'Diagrams', icon: <IconAccountTree />, focus: '62%',
+    text: <>Captures your code as a <Badge tone="accent" start={<IconAccountTree />}>class diagram</Badge> and shows what a plan changes</>,
     alt: 'A proposal against captured TypeScript code: its new and changed classes marked on the diagram, and the list of changes beside it.' },
-  { key: 'statistics', label: "Counts every model's agent time and tokens", focus: '38%',
+  { key: 'statistics', label: 'Statistics', icon: <IconBarChart />, focus: '0%',
     text: <>Counts every model's agent time and tokens</>,
     alt: "A project's statistics for three months: agent time, plans completed, the work over time by model, and each model's agent time, share and tokens." },
 ];
-const screenshotTime = 6000;
+const featureTime = 6000;
 
 /**
- * The features in turn, one every six seconds, each screenshot fading into the next (and into the other
- * channel's when the switch above changes) with its caption under it, and timed dots, kept as small as
- * the site's other controls. A dot shows its feature; pausing holds the shown one. With reduced motion
- * they start paused. All stay in the page, stacked, so a change is a fade, not a load, and the
- * captions keep the tallest one's height.
+ * The features in turn, one every six seconds: the shown tab fills with its time, and the screenshot
+ * fades into the next (and into the other channel's when the switch changes). A tab shows its feature;
+ * pausing holds the shown one, and with reduced motion they start paused. Every screenshot stays in the
+ * page, stacked, so a change is a fade, not a load.
  */
-function Screenshots({ channel }: { channel: Channel }) {
+function Features({ channel }: { channel: Channel }) {
   const dark = useTheme().theme === 'dark';
   const [shown, setShown] = useState(0);
   const [playing, setPlaying] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
   useEffect(() => {
     if (!playing) return;
-    const timer = setTimeout(() => setShown(index => (index + 1) % screenshots.length), screenshotTime);
+    const timer = setTimeout(() => setShown(index => (index + 1) % features.length), featureTime);
     return () => clearTimeout(timer);
   }, [shown, playing]);
-  return <section className="screenshots" aria-label="What Coord does" aria-roledescription="carousel">
-    <div className="screenshot">
-      {/* Both channels' screenshots stay in the page too, so switching Stable and Nightly fades as well. */}
-      {channels.flatMap(({ value }) => screenshots.map((item, index) => {
-        const visible = index === shown && value === channel;
-        return <Graphic key={value + '-' + item.key} src={shotOf(item.key, value, dark)} alt={item.alt} size="fill" fit="cover"
-          style={{ '--focus': item.focus } as CSSProperties} data-shown={visible ? '' : undefined} aria-hidden={visible ? undefined : true} />;
-      }))}
-    </div>
-    <div className="screenshot-captions" aria-live={playing ? 'off' : 'polite'}>
-      {screenshots.map((item, index) => <Text key={item.key} render={<p />} data-shown={index === shown ? '' : undefined} aria-hidden={index === shown ? undefined : true}>{item.text}</Text>)}
-    </div>
-    {/* One small capsule: a dot for each feature (the shown one a bar that fills with its time) and a pause button. */}
-    <div className="screenshot-controls">
-      <div className="screenshot-dots" role="group" aria-label="Show a feature">
-        {screenshots.map((item, index) => <button key={item.key} type="button" className="screenshot-dot" aria-label={item.label}
-          aria-current={index === shown ? 'true' : undefined} onClick={() => setShown(index)}>
-          {index === shown && <span className="screenshot-fill" data-paused={playing ? undefined : ''} />}
+  const tabs = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const next = (shown + step + features.length) % features.length;
+    setShown(next);
+    event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+  };
+  return <section className="features" aria-label="What Coord does" aria-roledescription="carousel">
+    <div className="feature-bar">
+      <div className="feature-tabs" role="tablist" aria-label="Features" onKeyDown={tabs}>
+        {features.map((item, index) => <button key={item.key} type="button" role="tab" className="feature-tab" id={'feature-' + item.key}
+          aria-selected={index === shown} aria-controls="feature-shot" tabIndex={index === shown ? 0 : -1} onClick={() => setShown(index)}>
+          {index === shown && <span className="feature-fill" data-paused={playing ? undefined : ''} aria-hidden="true" />}
+          {item.icon}<span>{item.label}</span>
         </button>)}
       </div>
       <IconButton variant="ghost" size="sm" aria-label={playing ? 'Pause' : 'Play'} icon={playing ? <IconPause /> : <IconPlayArrow />} onClick={() => setPlaying(value => !value)} />
     </div>
+    <div className="feature-captions" aria-live={playing ? 'off' : 'polite'}>
+      {features.map((item, index) => <Text key={item.key} render={<p />} data-shown={index === shown ? '' : undefined} aria-hidden={index === shown ? undefined : true}>{item.text}</Text>)}
+    </div>
+    <div className="feature-stage">
+      <div className="feature-sky" aria-hidden="true" />
+      <div className="feature-shot" id="feature-shot" role="tabpanel" aria-labelledby={'feature-' + features[shown]!.key}>
+        {channels.flatMap(({ value }) => features.map((item, index) => {
+          const visible = index === shown && value === channel;
+          return <Graphic key={value + '-' + item.key} src={shotOf(item.key, value, dark)} alt={item.alt} size="fill" fit="cover"
+            style={{ '--focus': item.focus } as CSSProperties} data-shown={visible ? '' : undefined} aria-hidden={visible ? undefined : true} />;
+        }))}
+      </div>
+    </div>
+  </section>;
+}
+
+/** How to start, in three steps, each true of the app today. */
+const steps: { title: string; text: ReactNode }[] = [
+  { title: 'Download and install', text: 'The Windows installer or the Linux AppImage. No account, and your plans stay on your computer.' },
+  { title: 'Connect your agent', text: 'Coord finds Claude Code and Codex on your computer and installs its plugin into them when you press Connect.' },
+  { title: 'Plan, then build', text: <>Start a session in your repository. Your agent drafts the plan with you; once it's <Badge tone="success" start={<IconTaskAlt />}>Accepted</Badge>, Coord tracks the steps and tells you when it's your turn.</> },
+];
+
+function HowItWorks() {
+  return <section className="steps" aria-labelledby="steps-heading">
+    <Text render={<h2 id="steps-heading" />} variant="headline" className="steps-heading">How it works</Text>
+    <ol className="steps-list">
+      {steps.map((step, index) => <li key={step.title}>
+        <Card background="default" headingLevel={3} title={<><span className="step-number">{index + 1}</span>{step.title}</>}>
+          <Text emphasis="muted" render={<p />} className="step-text">{step.text}</Text>
+        </Card>
+      </li>)}
+    </ol>
   </section>;
 }
 

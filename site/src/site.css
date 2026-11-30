@@ -80,39 +80,73 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
 /* stylelint-disable-next-line color-no-hex -- Anthropic's own colour, as the app's model marks have it */
 .agent-claude .agent-mark { color: light-dark(#d97757, #e3896a); }
 
-/* Stable or Nightly, above the downloads. */
-.channels { margin-block-start: var(--env-space-7); }
-
-/* The downloads side by side, each with what its file is under it; the visitor's system first. */
-.downloads { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--env-space-3); margin-block-start: var(--env-space-4); }
+/* The downloads: the two buttons, and under them the channel switch with the line of facts. */
+.get { display: flex; flex-direction: column; align-items: center; gap: var(--env-space-4); margin-block-start: var(--env-space-7); }
+/* A visitor without a desktop Coord runs on (a phone, a Mac) is told so first, with the link to copy. */
+.elsewhere { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--env-space-2) var(--env-space-3); text-align: center; }
+.downloads { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--env-space-3); }
 /* A download is envUI's large Button, which grows to its content: what it downloads, and what the file is under it. */
 .download { min-inline-size: 15rem; padding-block: var(--env-space-2); }
+/* The other system's button on the raised fill, so it reads as a button on the page in both themes. */
+.download[data-variant='secondary'] { --env-button-container: var(--env-color-bg-raised); }
 .download-text { display: flex; flex-direction: column; align-items: start; text-align: start; }
 .download-label { font-weight: var(--env-font-weight-semibold); }
 .download-detail { font-size: var(--env-font-size-caption); opacity: 0.8; }
+.get-facts { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--env-space-2) var(--env-space-4); }
 
 /* One quiet line; each part keeps the dot after it, so a narrow line breaks only after a dot. */
-.note { display: flex; flex-wrap: wrap; justify-content: center; margin: var(--env-space-4) 0 0; font-variant-numeric: tabular-nums; }
+.note { display: flex; flex-wrap: wrap; justify-content: center; margin: 0; font-variant-numeric: tabular-nums; }
 .note > * { white-space: nowrap; }
 .note > :not(:last-child)::after { margin-inline: var(--env-space-2); content: '·'; }
+.nowrap { white-space: nowrap; }
 
-/* What Coord does: the screenshot in a raised frame, its caption under it, and the controls. */
-.screenshots { inline-size: 100%; margin-block-start: var(--env-space-8); }
-.screenshot {
-  display: grid;
-  overflow: clip;
-  aspect-ratio: 2584 / 1612;
-  border-radius: var(--env-radius-xl);
-  background: var(--env-color-bg-page);
-  box-shadow: var(--env-popup-shadow);
+/* What Coord does: the features as tabs, the shown one's line, and its screenshot under the channel's sky. */
+.features { inline-size: 100%; margin-block-start: var(--env-space-9); }
+.feature-bar { display: flex; align-items: center; justify-content: center; gap: var(--env-space-2); }
+.feature-tabs {
+  display: flex;
+  gap: var(--env-space-1);
+  overflow-x: auto;
+  padding: var(--env-space-1);
+  border-radius: var(--env-radius-full);
+  background: var(--env-color-bg-muted);
+  scrollbar-width: none;
 }
-.screenshot > .env-graphic { grid-area: 1 / 1; opacity: 0; transition: opacity 600ms ease; }
-.screenshot > .env-graphic[data-shown] { opacity: 1; }
-/* A phone's cropped frame keeps the screenshot's part that says the feature (App.tsx). */
-.screenshot .env-graphic-image { object-position: var(--focus, 0%) top; }
+.feature-tab {
+  --env-icon-size: 1.125rem;
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--env-space-2);
+  overflow: hidden;
+  padding: var(--env-space-2) var(--env-space-4);
+  border: 0;
+  border-radius: var(--env-radius-full);
+  background: transparent;
+  color: var(--env-color-fg-muted);
+  font: var(--env-font-weight-medium) var(--env-font-size-body) / 1.2 var(--env-font-family);
+  cursor: pointer;
+  isolation: isolate;
+}
+.feature-tab:hover { color: var(--env-color-fg-default); }
+.feature-tab[aria-selected='true'] { background: var(--env-color-bg-raised); color: var(--env-color-fg-default); box-shadow: var(--env-popup-shadow); cursor: default; }
+.feature-tab:focus-visible { outline: 2px solid var(--env-color-border-focus); outline-offset: 2px; }
+/* The shown tab fills with its time, from its start. */
+.feature-fill {
+  position: absolute;
+  z-index: calc(var(--env-z-base) - 1);
+  inset: 0;
+  background: var(--env-color-bg-selected);
+  transform-origin: left;
+  animation: feature-fill 6000ms linear forwards;
+}
+.feature-fill:dir(rtl) { transform-origin: right; }
+.feature-fill[data-paused] { animation: none; transform: scaleX(0); }
+@keyframes feature-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
-.screenshot-captions { display: grid; align-items: center; margin-block-start: var(--env-space-5); text-align: center; }
-.screenshot-captions > p {
+.feature-captions { display: grid; align-items: center; margin-block-start: var(--env-space-5); text-align: center; }
+.feature-captions > p {
   grid-area: 1 / 1;
   margin: 0;
   font-size: 1.25rem;
@@ -122,52 +156,82 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
   opacity: 0;
   transition: opacity 400ms ease;
 }
-.screenshot-captions > p[data-shown] { opacity: 1; }
-.screenshot-captions .env-badge { vertical-align: 0.15em; }
-.nowrap { white-space: nowrap; }
+.feature-captions > p[data-shown] { opacity: 1; }
+.feature-captions .env-badge { vertical-align: 0.15em; }
 
-/* One small capsule under the caption: the dots and the pause button. */
-.screenshot-controls {
-  display: flex;
-  align-items: center;
-  gap: var(--env-space-1);
-  inline-size: fit-content;
-  margin: var(--env-space-3) auto 0;
-  padding: var(--env-space-1) var(--env-space-1) var(--env-space-1) var(--env-space-3);
-  border-radius: var(--env-radius-full);
-  background: var(--env-color-bg-muted);
+/* The screenshot, raised, under the chosen channel's sky: the glow the app's title bar shows for its
+   edition (coord.css), gold for Stable, green into indigo for Nightly, changing with the switch. */
+@property --sky-1 { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --sky-2 { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --sky-haze { syntax: '<color>'; inherits: true; initial-value: transparent; }
+/* stylelint-disable color-no-hex, declaration-property-value-disallowed-list -- the skies' own colours, as the app's title bar has them */
+.home[data-channel='stable'] {
+  --sky-1: light-dark(rgb(255 166 61 / 0.55), rgb(181 112 26 / 0.55));
+  --sky-2: light-dark(rgb(255 210 138 / 0.4), rgb(107 58 18 / 0.45));
+  --sky-haze: light-dark(rgb(255 192 154 / 0.45), rgb(122 58 26 / 0.4));
 }
-.screenshot-dots { display: flex; align-items: center; gap: var(--env-space-2); }
-.screenshot-dot {
-  position: relative;
-  inline-size: 0.5rem;
-  block-size: 0.5rem;
-  overflow: hidden;
-  padding: 0;
-  border: 0;
-  border-radius: var(--env-radius-full);
-  background: var(--env-color-fg-muted);
-  opacity: 0.45;
-  cursor: pointer;
-  transition: inline-size 300ms ease, opacity 200ms ease;
+.home[data-channel='nightly'] {
+  --sky-1: light-dark(rgb(134 214 189 / 0.55), rgb(13 90 87 / 0.6));
+  --sky-2: light-dark(rgb(180 192 255 / 0.5), rgb(22 36 87 / 0.6));
+  --sky-haze: light-dark(rgb(196 176 255 / 0.45), rgb(59 42 122 / 0.5));
 }
-.screenshot-dot:hover { opacity: 0.75; }
-.screenshot-dot[aria-current] { inline-size: 1.5rem; opacity: 1; background: var(--env-color-border-default); cursor: default; }
-.screenshot-dot:focus-visible { outline: 2px solid var(--env-color-border-focus); outline-offset: 2px; }
-.screenshot-fill {
+/* stylelint-enable color-no-hex, declaration-property-value-disallowed-list */
+.home { transition: --sky-1 700ms ease, --sky-2 700ms ease, --sky-haze 700ms ease; }
+.feature-stage { position: relative; margin-block-start: var(--env-space-6); }
+.feature-sky {
   position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--env-color-fg-default);
-  transform-origin: left;
-  animation: screenshot-fill 6000ms linear forwards;
+  inset: -3% -8% 10%;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 34% 38% at 22% 18%, var(--sky-1), transparent),
+    radial-gradient(ellipse 40% 42% at 80% 22%, var(--sky-2), transparent),
+    radial-gradient(ellipse 60% 40% at 50% 8%, var(--sky-haze), transparent);
+  filter: blur(28px);
 }
-.screenshot-fill:dir(rtl) { transform-origin: right; }
-.screenshot-fill[data-paused] { animation: none; }
-@keyframes screenshot-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.feature-shot {
+  position: relative;
+  display: grid;
+  overflow: clip;
+  aspect-ratio: 2424 / 1512;
+  border-radius: var(--env-radius-xl);
+  background: var(--env-color-bg-page);
+  box-shadow: var(--env-popup-shadow);
+}
+.feature-shot > .env-graphic { grid-area: 1 / 1; opacity: 0; transition: opacity 600ms ease; }
+.feature-shot > .env-graphic[data-shown] { opacity: 1; }
+/* A phone's cropped frame keeps the screenshot's part that says the feature (App.tsx). */
+.feature-shot .env-graphic-image { object-position: var(--focus, 0%) top; }
+
+/* How it works: three steps in cards. */
+.steps { inline-size: 100%; margin-block-start: var(--env-space-9); }
+.steps-heading, .closing-heading { margin: 0 0 var(--env-space-5); text-align: center; font-size: 1.75rem; letter-spacing: -0.02em; }
+.steps-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--env-space-4); margin: 0; padding: 0; list-style: none; }
+.steps-list > li { display: grid; }
+.step-number {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  margin-inline-end: var(--env-space-3);
+  border-radius: var(--env-radius-full);
+  background: var(--env-color-bg-primary-emphasis);
+  color: var(--env-color-fg-on-emphasis);
+  font-size: var(--env-font-size-body-sm);
+  font-variant-numeric: tabular-nums;
+  vertical-align: 0.1em;
+}
+.step-text { margin: 0; line-height: 1.6; }
+.step-text .env-badge { vertical-align: 0.1em; }
+
+/* The page ends at the downloads again. */
+.closing { display: flex; flex-direction: column; align-items: center; inline-size: 100%; margin-block-start: var(--env-space-9); }
+.closing .get { margin-block-start: 0; }
+
 @media (prefers-reduced-motion: reduce) {
-  .screenshot > .env-graphic, .screenshot-captions > p, .screenshot-dot { transition: none; }
+  .home { transition: none; }
+  .feature-shot > .env-graphic, .feature-captions > p { transition: none; }
 }
+@media (forced-colors: active) { .feature-sky { display: none; } }
 
 /* The footer, as envUI's site has it, on the page's own fill: Coord by envsemble, and the site's other pages. */
 .site-footer-inner { padding-block: var(--env-space-6) var(--env-space-7); }
@@ -202,10 +266,11 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
   .home { padding-block: var(--env-space-6) var(--env-space-7); }
   .intro-heading br { display: none; }
   .intro-lead { font-size: 1rem; }
-  .channels { margin-block-start: var(--env-space-6); }
   .downloads { flex-direction: column; inline-size: 100%; }
   .download { inline-size: 100%; }
-  .screenshots { margin-block-start: var(--env-space-7); }
-  .screenshot { aspect-ratio: 4 / 5; border-radius: var(--env-radius-lg); }
-  .screenshot-captions > p { font-size: 1.0625rem; line-height: 1.7; }
+  .features, .steps, .closing { margin-block-start: var(--env-space-8); }
+  .feature-tab { padding-inline: var(--env-space-3); }
+  .feature-tab > svg { display: none; }
+  .feature-shot { aspect-ratio: 4 / 5; border-radius: var(--env-radius-lg); }
+  .feature-captions > p { font-size: 1.0625rem; line-height: 1.7; }
 }
