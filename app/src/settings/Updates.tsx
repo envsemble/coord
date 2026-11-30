@@ -145,7 +145,7 @@ export function UpdatesSection() {
   const off = state.status.kind === 'off';
   return <>
     <UpdateStatus state={state} />
-    {!off && <RadioGroup label="Channel" className="update-channel" value={state.channel}
+    {!off && <RadioGroup id="settings-update-channel" label="Channel" className="update-channel" value={state.channel}
       onValueChange={value => { void api.setUpdateChannel(value as UpdateChannel).catch(() => {}); }}
       description={leavingNightly ? 'This is a nightly build: Coord moves to stable with the next stable release newer than it, never back to an older one.'
         : 'Coord checks for a newer build of its channel when it starts and every few hours. It never downloads or installs one until you ask.'}>

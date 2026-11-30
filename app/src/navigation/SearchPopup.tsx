@@ -44,19 +44,19 @@ const searched = (text: string) => { const { prefix, words } = narrowing(text); 
  * The pages to go to, as results like any other, and the settings, each opening the page of Settings
  * that holds it: they match what is typed, by name and by the words people look for them by.
  */
-const pages: { id: string; label: string; icon: ReactNode; place: Place; group?: string; detail?: string; keywords?: string }[] = [
+const pages: { id: string; label: string; icon: ReactNode; place: Place; group?: string; detail?: string; keywords?: string; reveal?: string }[] = [
   { id: 'go:plans', label: 'Plans', icon: <WorkIcon />, place: hubPlace() },
   { id: 'go:statistics', label: 'Statistics', icon: <StatisticsIcon />, place: statisticsPlace(null) },
   { id: 'go:settings', label: 'Settings', icon: <SettingsIcon />, place: settingsPlace() },
   ...([
-    ['theme', 'Theme', 'general', 'Settings › General', 'appearance light dark system mode colour color'],
-    ['agents', 'Agents', 'agents', 'Settings › Agents', 'claude code codex plugin connect disconnect install hooks'],
-    ['remote', 'Remote access', 'computers', 'Settings › Computers', 'allow devices network tailscale address port listen'],
-    ['pair', 'Pair a device', 'computers', 'Settings › Computers', 'pairing link qr code laptop phone revoke paired devices'],
-    ['computers', 'Other computers', 'computers', 'Settings › Computers', 'connect to another coord paired forget'],
-    ['updates', 'Updates', 'updates', 'Settings › Updates', 'version check download restart release'],
-    ['channel', 'Update channel', 'updates', 'Settings › Updates', 'stable nightly'],
-  ] as const).map(([id, label, section, detail, keywords]) => ({ id: 'go:settings:' + id, label, icon: <SettingsIcon />, place: settingsPlace(section), group: 'Settings', detail, keywords })),
+    ['theme', 'Theme', 'general', 'Settings › General', 'appearance light dark system mode colour color', 'settings-appearance'],
+    ['agents', 'Agents', 'agents', 'Settings › Agents', 'claude code codex plugin connect disconnect install hooks', 'settings-agents'],
+    ['remote', 'Remote access', 'computers', 'Settings › Computers', 'allow devices network tailscale address port listen', 'settings-remote-access'],
+    ['pair', 'Pair a device', 'computers', 'Settings › Computers', 'pairing link qr code laptop phone revoke paired devices', 'settings-pair-device'],
+    ['computers', 'Other computers', 'computers', 'Settings › Computers', 'connect to another computer coord paired forget', 'settings-other-computers'],
+    ['updates', 'Updates', 'updates', 'Settings › Updates', 'version check download restart release', 'settings-updates'],
+    ['channel', 'Update channel', 'updates', 'Settings › Updates', 'stable nightly', 'settings-update-channel'],
+  ] as const).map(([id, label, section, detail, keywords, reveal]) => ({ id: 'go:settings:' + id, label, icon: <SettingsIcon />, place: settingsPlace(section), group: 'Settings', detail, keywords, reveal })),
 ];
 /** The text with the query's words marked where they are, so a result shows why it was found. */
 function marked(text: string, query: string): ReactNode {
@@ -300,7 +300,8 @@ export function SearchPopup({ hostId, projects, open, query, setQuery, onChoose,
       ...(lately.length >= 3 ? [] : tryItems),
       ...take(hubGroups(all, 'open').find(group => group.id === 'your_turn')?.items ?? [], 'Your turn', 3),
       ...(lately.length >= 3 ? tryItems : []),
-      ...pages.map(page => ({ id: page.id, label: page.label, textValue: 'Go to ' + page.label, start: page.icon, group: 'Go to' })),
+      // The settings show once typed for; before that, only the pages.
+      ...pages.filter(page => !page.keywords).map(page => ({ id: page.id, label: page.label, textValue: 'Go to ' + page.label, start: page.icon, group: 'Go to' })),
     ];
   }, [projects, tries, recent, plans]);
   const suggestedGroups = useMemo(() => paletteGroups(suggestions), [suggestions]);
@@ -333,5 +334,21 @@ export function SearchPopup({ hostId, projects, open, query, setQuery, onChoose,
       else if (result && !('more' in result)) remember({ id: result.key ?? result.kind + ':' + JSON.stringify(destination), kind: result.kind, label: result.label, detail: result.detail, destination, key: result.key, plan: result.plan ?? null });
       onClose();
       onChoose(destination);
+      if (page?.reveal) reveal(page.reveal);
     }} />;
+}
+
+/**
+ * Once its page shows, bring a setting into view; a button, such as Pair a device…, also takes the
+ * keyboard. The page renders on the next frames, so it is looked for a few times.
+ */
+function reveal(id: string) {
+  let tries = 0;
+  const look = () => {
+    const found = document.getElementById(id);
+    if (!found) { if (++tries < 30) requestAnimationFrame(look); return; }
+    found.scrollIntoView({ block: 'start' });
+    if (found instanceof HTMLButtonElement) found.focus({ preventScroll: true });
+  };
+  requestAnimationFrame(look);
 }

@@ -23,6 +23,8 @@ interface SectionSpec {
   title: string;
   description?: string;
   aside?: ReactNode;
+  /** The content carries its own heading, such as a card's title: the section shows it alone. */
+  bare?: boolean;
   content: ReactNode;
 }
 interface PageSpec { id: SettingsSection; label: string; sections: SectionSpec[] }
@@ -43,9 +45,8 @@ export function SettingsPage({ section, computer, go }: { section: SettingsSecti
       { id: 'agents', title: 'Agents', description: 'Connecting an agent installs Coord’s plugin in it, so its sessions plan with Coord and report their work here.', aside: scope, content: <AgentsSection computer={computer} /> },
     ] },
     { id: 'computers', label: 'Computers', sections: [
-      { id: 'remote-access', title: elsewhere ? 'Remote access to ' + computer.name : 'Remote access',
-        description: elsewhere ? `Pair your devices with ${computer.name}, and revoke the ones that should no longer reach it.` : 'Work on this computer’s projects from your other devices, such as your laptop. Pair only your own devices.', content: <RemoteAccess key={computer.hostId ?? 'local'} computer={computer} /> },
-      { id: 'other-computers', title: 'Other computers', description: 'Computers this one connects to. On the other computer, create a pairing link in its Remote access; connect with it here, then choose that computer in the computer menu.', content: <OtherComputers current={computer} /> },
+      { id: 'remote-access', title: 'Remote access', bare: true, content: <RemoteAccess key={computer.hostId ?? 'local'} computer={computer} /> },
+      { id: 'other-computers', title: 'Other computers', bare: true, content: <OtherComputers current={computer} /> },
     ] },
     { id: 'updates', label: 'Updates', sections: [
       { id: 'updates', title: 'Updates', aside: scope, content: <UpdatesSection /> },
@@ -60,7 +61,7 @@ export function SettingsPage({ section, computer, go }: { section: SettingsSecti
           destinations={pages.map(page => ({ id: page.id, label: page.label, current: page.id === current, onClick: () => go(page.id) }))} />
         : <SegmentedControl aria-label="Settings" className="settings-pages" value={current} onValueChange={value => go(value as SettingsSection)}
           items={pages.map(page => ({ value: page.id, label: page.label }))} />}
-      <Column gap={9} className="settings-content">
+      <Column gap={shown.sections.every(spec => spec.bare) ? 4 : 9} className="settings-content">
         {shown.sections.map(spec => <SettingsGroup key={spec.id} spec={spec} />)}
       </Column>
     </div>
@@ -72,10 +73,11 @@ const thisComputer = <span className="settings-scope"><ComputerIcon /> This comp
 /** A section of a page: its heading, what it is for, and what it holds. */
 function SettingsGroup({ spec }: { spec: SectionSpec }) {
   const heading = useId();
+  if (spec.bare) return spec.content;
   return <section id={'settings-' + spec.id} className="settings-group" aria-labelledby={heading}>
     <div className="settings-group-heading">
       <Column gap={1}>
-        <Text render={<h2 />} variant="headline" id={heading}>{spec.title}</Text>
+        <Text render={<h2 />} variant="title" id={heading}>{spec.title}</Text>
         {spec.description && <Text variant="body-sm" emphasis="muted" className="settings-description">{spec.description}</Text>}
       </Column>
       {spec.aside}

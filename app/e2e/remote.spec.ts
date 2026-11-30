@@ -62,14 +62,14 @@ const projectIdOf = (page: Page, name: string) => bridge(page).call(async (coord
 async function listen(owner: Page) {
   const access = owner.getByRole('region', { name: /^Remote access/ });
   await expect(accessStatus(access)).toHaveText('Off · paired devices can’t connect');
-  await access.getByLabel('Reach this computer via').click();
+  await access.getByLabel('Network').click();
   await owner.getByRole('option', { name: /127\.0\.0\.1/ }).click();
   const port = await freePort();
   await access.getByLabel('Port').fill(String(port));
   await access.getByLabel('Port').press('Enter');
-  await expect(access.getByLabel('Allow paired devices to connect to this computer')).toBeEnabled();
-  await access.getByLabel('Allow paired devices to connect to this computer').click();
-  await expect(accessStatus(access)).toHaveText(`On · listening on 127.0.0.1:${port}`);
+  await expect(access.getByRole('switch', { name: 'Allow remote access' })).toBeEnabled();
+  await access.getByRole('switch', { name: 'Allow remote access' }).click();
+  await expect(accessStatus(access)).toHaveText(`On · this computer only, at 127.0.0.1:${port}`);
   return { access, port };
 }
 
@@ -94,9 +94,10 @@ test('another Coord pairs with a one-time link and works on that computer\'s pro
   await pairing.getByLabel('Device name (optional)').fill('Reading laptop');
   await pairing.getByLabel('Manage access').check();
   await pairing.getByRole('button', { name: 'Create pairing link' }).click();
+  await pairing.getByText('Show QR code').click();
   await expect(pairing.getByRole('img', { name: 'QR code of the pairing link' })).toBeVisible();
   await expect(pairing.locator('.pairing-grant')).toHaveText('Reading laptop can use this computer and manage its access.');
-  const link = await pairing.getByLabel('Pairing link').inputValue();
+  const link = await pairing.getByLabel('Pairing link', { exact: true }).inputValue();
   expect(link).toMatch(new RegExp(`^http://127\\.0\\.0\\.1:${port}/pair#token=[0-9A-Z]{4}(-[0-9A-Z]{4}){3}$`));
   await expect(access.getByText(/^No paired devices/)).toBeVisible();
 
@@ -106,7 +107,7 @@ test('another Coord pairs with a one-time link and works on that computer\'s pro
   reading = await launch({ dataDirectory: readerData });
   const viewer = reading.window;
   await noProjects(viewer);
-  await (await computerSettings(viewer)).others.getByRole('button', { name: 'Connect to Another Coord…' }).click();
+  await (await computerSettings(viewer)).others.getByRole('button', { name: 'Connect to another computer…' }).click();
   const connect = viewer.getByRole('dialog', { name: 'Connect to another Coord' });
   await connect.getByLabel('Pairing link or address').fill(link);
   await connect.getByRole('button', { name: 'Connect', exact: true }).click();
@@ -183,11 +184,11 @@ test('another Coord pairs with a one-time link and works on that computer\'s pro
   await computerSettings(viewer);
   const remoteAccess = viewer.getByRole('region', { name: `Remote access to ${name}` });
   await expect(accessStatus(remoteAccess)).toHaveText(`On · ${name} listens on 127.0.0.1:${port}`);
-  await expect(remoteAccess.getByLabel('Allow paired devices to connect to this computer')).toHaveCount(0);
+  await expect(remoteAccess.getByRole('switch', { name: 'Allow remote access' })).toHaveCount(0);
   await expect(remoteAccess.locator('.device-list li')).toContainText('Manage access');
   const remotePairing = await pairDialog(viewer, remoteAccess);
   await remotePairing.getByRole('button', { name: 'Create pairing link' }).click();
-  await expect(remotePairing.getByLabel('Pairing link')).toBeVisible();
+  await expect(remotePairing.getByLabel('Pairing link', { exact: true })).toBeVisible();
   await remotePairing.getByRole('button', { name: 'Revoke link' }).click();
   await remotePairing.getByRole('button', { name: 'Cancel' }).click();
   await viewer.getByRole('button', { name: 'Back', exact: true }).click();
@@ -222,7 +223,7 @@ test('another Coord pairs with a one-time link and works on that computer\'s pro
   // place (also through a save meanwhile); it comes back when the computer answers again.
   await reading.window.waitForTimeout(600);
   await close(reading);
-  const allow = access.getByLabel('Allow paired devices to connect to this computer');
+  const allow = access.getByRole('switch', { name: 'Allow remote access' });
   await allow.click();
   await expect(accessStatus(access)).toHaveText('Off · paired devices can’t connect');
   const restarted = Date.now();
@@ -234,7 +235,7 @@ test('another Coord pairs with a one-time link and works on that computer\'s pro
   await expect(reading.window.locator('.work-page')).toHaveCount(0);
   await reading.window.waitForTimeout(600);
   await allow.click();
-  await expect(accessStatus(access)).toHaveText(`On · listening on 127.0.0.1:${port}`);
+  await expect(accessStatus(access)).toHaveText(`On · this computer only, at 127.0.0.1:${port}`);
   await expect(reading.window.locator('.work-page h1')).toHaveText('Customer order notifications', { timeout: 60_000 });
 
   // Revoking the device ends its access at once; the window keeps the last view and says why.
@@ -271,7 +272,7 @@ test('turning remote access off closes the listener and expires an open pairing 
   const { access, port } = await listen(owner);
   const pairing = await pairDialog(owner, access);
   await pairing.getByRole('button', { name: 'Create pairing link' }).click();
-  await expect(pairing.getByLabel('Pairing link')).toBeVisible();
+  await expect(pairing.getByLabel('Pairing link', { exact: true })).toBeVisible();
 
   // Turned off elsewhere (another window, say) while the link shows: the link ends and its dialog closes.
   await bridge(owner).call(async coord => { const state = await coord.accessState(null); if (state.ok) await coord.updateAccess({ ...state.value.settings, network: { ...state.value.settings.network, enabled: false } }); });

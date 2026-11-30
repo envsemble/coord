@@ -642,7 +642,7 @@ function PlanFrame({ work, snapshot, children }: { work: Work | null; snapshot: 
     <Panes.Root sized="end" defaultWidth={18} className="plan-frame-panes">
       <Panes.Pane label={work.title} className="plan-frame-page">
         {!beside && <Sheet className="parts-sheet" aria-label={label} open={openFor === work.id} onOpenChange={open => setOpenFor(open ? work.id : null)}
-          trigger={<Button variant="secondary" size="sm" className="parts-trigger">Parts</Button>}>{rail}</Sheet>}
+          trigger={<Button variant="secondary" size="sm" className="parts-trigger">Part {1 + [group.id, ...group.parts ?? []].indexOf(work.id)} of {1 + (group.parts?.length ?? 0)}</Button>}>{rail}</Sheet>}
         {children}
       </Panes.Pane>
       <Panes.Pane label={label} className="plan-frame-parts" hidden={!beside}>{beside && rail}</Panes.Pane>

@@ -74,7 +74,7 @@ async function printLink(host: Host, out: ServeOutput, manageAccess: boolean): P
   out.stdout(await QRCode.toString(link.url!, { type: 'terminal', small: true, errorCorrectionLevel: 'M' }));
   out.stdout(`Pairing link (valid for 5 minutes, once${manageAccess ? '; grants Manage access' : ''}): ` + link.url);
   out.stdout('Code only: ' + link.code);
-  out.stdout('In Coord on the other computer, choose Connect to Another Coord… in the menu (☰) and paste the link. The device can then use every project on this computer.');
+  out.stdout('In Coord on the other computer, choose Connect to another computer… in Settings › Computers and paste the link. The device can then use every project on this computer.');
   return link;
 }
 

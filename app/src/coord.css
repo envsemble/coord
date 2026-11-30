@@ -372,7 +372,8 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 /* A row: its place in the order, its status, its title over its number and steps. The one shown is
    on the neutral selected fill, as envUI marks the current item of a navigation, with its title's weight. */
 .parts-rail-item { display: grid; grid-template-columns: 1.25rem auto minmax(0, 1fr); align-items: start; gap: var(--env-space-2); margin-inline: calc(-1 * var(--env-space-2)); padding: var(--env-space-1) var(--env-space-2); border-radius: var(--env-radius-sm); }
-.parts-rail-item[aria-current='page'] { background: var(--env-color-bg-neutral-muted); }
+.parts-rail-item[aria-current='page'] { background: var(--env-color-bg-selected); }
+.parts-rail-item[aria-current='page'] :is(.parts-rail-link, .parts-rail-meta, .parts-rail-index) { color: var(--env-color-fg-on-selected); }
 .parts-rail-item[aria-current='page'] .parts-rail-link { font-weight: 500; }
 .parts-rail-item .status-icon { inline-size: 1rem; block-size: 1rem; margin-block-start: 0.125rem; }
 .parts-rail-index { color: var(--env-color-fg-muted); font-variant-numeric: tabular-nums; text-align: end; }
@@ -746,6 +747,7 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .import-diagrams li { display: flex; align-items: center; gap: var(--env-space-2); }
 .access-status { color: var(--env-color-fg-muted); font-size: var(--env-font-size-body-sm); }
 .access-status[data-state='on'] { color: var(--env-color-fg-success); }
+.access-status[data-state='local'] { color: var(--env-color-fg-warning); }
 .access-status[data-state='error'] { color: var(--env-color-fg-danger); }
 /* Remote access: the switch beside what it allows and where the computer listens; the network and
    port under it; the paired devices below the panel, with Pair a device… beside their heading. */
@@ -774,7 +776,7 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .settings-group-heading h2 { margin: 0; }
 .settings-scope { display: inline-flex; align-items: center; gap: var(--env-space-2); color: var(--env-color-fg-muted); font-size: var(--env-font-size-body-sm); }
 .settings-scope svg { inline-size: 1.125rem; block-size: 1.125rem; }
-.settings-description { margin: 0; }
+.settings-description { max-inline-size: 65ch; margin: 0; }
 .settings-subheading { margin: 0; font-weight: var(--env-font-weight-medium); }
 /* The theme: three radios side by side, each with its name over a picture of the window drawn in the
    theme it stands for, from that theme's tokens; the chosen picture is ringed in the text's colour. */
