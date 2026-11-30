@@ -39,6 +39,7 @@ const api: CoordBridge = {
   references: (projectId, work, path) => call('project:references', projectId, work, path),
   diagramIndex: projectId => call('project:diagramIndex', projectId),
   slate: (projectId, path) => call('project:slate', projectId, path),
+  exportSlate: (projectId, path, request) => call('project:exportSlate', projectId, path, request),
   readText: (projectId, path) => call('project:readText', projectId, path),
   writeFile: (projectId, path, content) => call('project:write', projectId, path, content),
   tool: (projectId, name, input) => call('project:tool', projectId, name, input),

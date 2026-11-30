@@ -20,7 +20,7 @@ export type {
 export const invokeChannels = [
   'window:info',
   'projects:list', 'projects:create', 'search:query', 'projects:chooseFolder', 'projects:update', 'project:open', 'project:close',
-  'project:snapshot', 'project:work', 'project:document', 'project:diagrams', 'project:diagram', 'project:arrangement', 'project:arrange', 'project:references', 'project:diagramIndex', 'project:slate', 'project:readText', 'project:write', 'project:tool',
+  'project:snapshot', 'project:work', 'project:document', 'project:diagrams', 'project:diagram', 'project:arrangement', 'project:arrange', 'project:references', 'project:diagramIndex', 'project:slate', 'project:exportSlate', 'project:readText', 'project:write', 'project:tool',
   'project:statistics', 'projects:statistics', 'ui:load', 'ui:save',
   'references:resolve', 'work:sessions', 'work:timeline',
   'shell:reveal', 'shell:openExternal', 'shell:openReference', 'shell:copy',
@@ -228,6 +228,17 @@ export interface AboutInfo {
  * one channel and resolves to a Result; errors arrive as structured values, never as exceptions.
  * A `projectId` is a project's ID on the window's computer; a `hostId` of null means this computer.
  */
+/**
+ * What a window hands main to export a slate (`project:exportSlate`), besides its folder: the slate
+ * as its frame knows it, and what it read as it ran, by planning-folder path: files (its data and
+ * choices) and the work item's diagrams as Coord drew them.
+ */
+export interface SlateExportRequest {
+  slate: { name: string; folder: string; work: { id: string; title: string; path: string }; project: { id: string; name: string } };
+  files: Record<string, string>;
+  diagrams: Record<string, Record<string, unknown>>;
+}
+
 export interface CoordBridge {
   info(): Promise<Result<WindowInfo>>;
   /** The projects of the window's computer, in their order. */
@@ -263,6 +274,8 @@ export interface CoordBridge {
   diagramIndex(projectId: string): Promise<Result<DiagramIndexEntry[]>>;
   /** Build a slate, by its folder in the planning folder (`<work>/slates/<name>`, or `<work>/pages/<name>` from before), for its frame to run. */
   slate(projectId: string, path: string): Promise<Result<SlateBuild>>;
+  /** A slate (by its folder) as one HTML file that opens offline in a browser, from its build and what it read as it ran. */
+  exportSlate(projectId: string, path: string, request: SlateExportRequest): Promise<Result<string>>;
   /** A file of the planning folder as text, whatever its kind, for a slate. */
   readText(projectId: string, path: string): Promise<Result<string>>;
   /** Write a text file in the planning folder, for a slate. */

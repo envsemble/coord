@@ -74,6 +74,10 @@ Coord shows the ask on the hub like any other, offers the slate beside the note 
 
 Old work may have a `page.json` with `attention` in a page's folder, from before slates. Coord still shows it while the state names no slate; don't write one, and when you next ask on that work, use `state` with `slate` (you may delete the old `page.json` then).
 
+## Sharing a slate
+
+The user can export a slate from Coord as one HTML file that opens offline for someone outside Coord. It shows the slate as it is, from the files it read and its folder's data files, without the Coord tools and without saving choices: keep what a slate shows in its own files, and it exports whole.
+
 ## A slate that fails
 
 A slate that does not build shows why in its place, and one that throws shows its error; the rest of Coord carries on. When Coord's envUI changes, `coord check` flags a slate that no longer builds: bring it up to date when it is next needed.

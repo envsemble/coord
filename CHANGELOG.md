@@ -29,6 +29,7 @@
 
 - **Pages are slates:** the views an agent makes in a work item are slates, in `slates/<name>/` starting from `slate.tsx`, with the slate icon in Files, on plan links and in the search, and `@envsemble/coord-slate` to import. Work from before keeps its `pages/` folders, `page.tsx` and `@envsemble/coord-page`, which open, link, search and check as before; nothing needs moving. Where a work item has both, the slate in `slates/` wins, and a link to `pages/<name>` opens it. The hook that tells agents of choices made on a slate is `coord hook SlateChoices` (`PageChoices` still works).
 - **One ask:** a slate has no ask of its own. An agent that needs you on a slate makes the work item your turn with a note naming the slate (`state` with `slate`, the plan's `state_slate`): the hub shows it like any other ask, the plan's status line offers the slate after the note in place of the **Open** buttons under the title, and the slate is marked in Files and on its links until the next state clears it. A `page.json` with `attention` from before slates is still shown while the state names no slate; nothing writes it any more.
+- **A slate as one file:** **Export**, at the right of a slate's breadcrumb, saves it as one HTML file to send to someone outside Coord. It opens offline in any browser, with its choices and data as they were and a line saying it is a copy; nothing chosen there is saved. A slate that imports envUI's `diff` can't be exported yet.
 
 **Links to work**
 

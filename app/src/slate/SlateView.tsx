@@ -3,8 +3,9 @@
 // host, hands the build to the frame, and answers the frame's requests (its files, the Coord tools,
 // the work item's diagrams). As the agent changes the slate, it is built again and shown again, like
 // a dev server's page; a change to a file the slate only reads tells the slate, which reads it again.
+// Export saves the slate as one HTML file to send to someone outside Coord (main/slates/exportSlate.ts).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Spinner, VisuallyHidden, useThemePreference } from '@envsemble/envui';
+import { Alert, Button, Spinner, Tooltip, VisuallyHidden, useThemePreference } from '@envsemble/envui';
 import type { SlateBuild, SlateProblem, Work } from '../types';
 import { api } from '../api';
 import { diagramTarget, documentTarget, slateAt, slateTarget, workTarget } from '../navigation/targets';
@@ -12,6 +13,7 @@ import { workRelative } from '@envsemble/coord/platform/paths';
 import { Trail } from '../ui/Trail';
 import { workNumber } from '../ui/format';
 import { useWindow } from '../window/windowContext';
+import { DownloadIcon } from '../ui/icons';
 import type { FrameInit, FromFrame, SlateInfo, Request, ToFrame } from './slateMessages';
 
 /** Where the frame's document is: coord://page in the app, the dev server's in development. */
@@ -49,10 +51,12 @@ export function SlateView({ work, folder, name }: { work: Work; folder: string; 
       (error: unknown) => { if (request === asked.current) setFailure(error instanceof Error ? error.message : String(error)); });
   }, [projectId, folder, showBuild]);
 
+  // What the slate read and the diagrams it showed, by path: what an export carries.
+  const shown = useRef({ files: new Set<string>(), diagrams: new Set<string>() });
   // What the frame asks of Coord.
   const answer = useCallback(async (request: Request): Promise<unknown> => {
     switch (request.method) {
-      case 'read': return api.readText(projectId, request.params.path);
+      case 'read': shown.current.files.add(request.params.path); return api.readText(projectId, request.params.path);
       case 'write': return api.writeFile(projectId, request.params.path, request.params.content);
       case 'tool': {
         const outcome = await api.tool(projectId, request.params.name, request.params.input);
@@ -62,6 +66,7 @@ export function SlateView({ work, folder, name }: { work: Work; folder: string; 
       case 'diagram': {
         const path = request.params.path;
         if (!path.startsWith(work.path + '/')) throw new Error('A slate shows the diagrams of its own work item.');
+        shown.current.diagrams.add(path);
         return api.diagram(projectId, work.id, workRelative(path, work.path));
       }
       case 'open': {
@@ -103,7 +108,7 @@ export function SlateView({ work, folder, name }: { work: Work; folder: string; 
   useEffect(() => () => { port.current?.close(); }, []);
   useEffect(() => { send({ type: 'theme', theme }); }, [theme, send]);
   // Another slate than before starts afresh.
-  useEffect(() => { latest.current = { build: null, stamps: fileStamps(snapshot.documents) }; setBuild(null); setFailure(null); if (port.current) rebuild(); }, [folder]);
+  useEffect(() => { latest.current = { build: null, stamps: fileStamps(snapshot.documents) }; shown.current = { files: new Set(), diagrams: new Set() }; setBuild(null); setFailure(null); if (port.current) rebuild(); }, [folder]);
   // Live: the files it is built from changed, it is built again; the slate hears of every change.
   useEffect(() => {
     const stamps = fileStamps(snapshot.documents);
@@ -117,11 +122,21 @@ export function SlateView({ work, folder, name }: { work: Work; folder: string; 
     send({ type: 'changed', paths: changed });
   }, [files]);
 
+  // The slate as one HTML file, as it shows now: what it read again, its folder's data and choices, its diagrams.
+  const exportSlate = async () => {
+    const paths = new Set([...shown.current.files, folder + '/choices.json',
+      ...snapshot.documents.filter(document => document.path.startsWith(folder + '/') && exportedData.test(document.path) && document.size <= 1_000_000).map(document => document.path)]);
+    const read = await Promise.all([...paths].map(path => api.readText(projectId, path).then(text => text.length <= 1_000_000 ? [path, text] as const : null, () => null)));
+    const diagrams = await Promise.all([...shown.current.diagrams].map(path => api.diagram(projectId, work.id, workRelative(path, work.path)).then(payload => [path, payload] as const, () => null)));
+    const html = await api.exportSlate(projectId, folder, { slate: info, files: Object.fromEntries(read.filter(entry => entry !== null)),
+      diagrams: Object.fromEntries(diagrams.filter(entry => entry !== null)) as Record<string, Record<string, unknown>> });
+    downloadText(html, name + '.html', 'text/html;charset=utf-8');
+  };
   const trail = <Trail work={work.id} items={[{ label: workNumber(work.id), target: workTarget(work.id) }, { label: name }]} />;
   const problems = build && !build.ok ? build.problems : null;
   return <section className="slate-view" aria-label={name}>
     <VisuallyHidden render={<h1 />}>{name}</VisuallyHidden>
-    <div className="slate-view-trail">{trail}</div>
+    <div className="slate-view-trail">{trail}<ExportSlate disabled={!build?.ok} save={() => exportSlate()} /></div>
     <div className="slate-view-body">
       <iframe ref={frame} className="slate-frame" title={name} src={frameUrl()} onLoad={started} sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-downloads allow-popups"
         hidden={Boolean(problems)} />
@@ -139,4 +154,34 @@ function Problems({ problems }: { problems: SlateProblem[] }) {
       {problem.file && <code>{problem.file}{problem.line ? ':' + problem.line : ''}</code>} {problem.text}
     </li>)}</ul>
   </Alert>;
+}
+
+/** The files of a slate's folder an export carries as they are: its data, not its code. */
+const exportedData = /\.(?:json|md|txt|csv|tsv|ya?ml|puml)$/i;
+
+/** Hands the browser text to save under a name: the save dialog says where. */
+function downloadText(text: string, filename: string, type: string) {
+  const href = URL.createObjectURL(new Blob([text], { type }));
+  const link = document.createElement('a');
+  link.href = href;
+  link.download = filename;
+  link.hidden = true;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  // The browser reads the blob after the click returns.
+  setTimeout(() => URL.revokeObjectURL(href), 10_000);
+}
+
+/** The slate's Export action, at the right of its trail: while it runs it says so, and what went wrong shows as a notice. */
+function ExportSlate({ disabled, save }: { disabled: boolean; save(): Promise<void> }) {
+  const { notify } = useWindow();
+  const [pending, setPending] = useState(false);
+  const run = () => {
+    setPending(true);
+    save().catch((error: unknown) => notify(error instanceof Error ? error.message : String(error), 'warning')).finally(() => setPending(false));
+  };
+  return <Tooltip content="Save it as one HTML file, which opens in any browser">
+    <Button variant="ghost" size="sm" className="slate-export" start={<DownloadIcon />} disabled={disabled} pending={pending} onClick={run}>Export</Button>
+  </Tooltip>;
 }

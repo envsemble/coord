@@ -42,6 +42,7 @@ export const api: Omit<Unwrapped, 'snapshot'> & { snapshot(projectId: string): P
   references: (projectId, work, path) => unwrap(bridge().references(projectId, work, path)),
   diagramIndex: projectId => unwrap(bridge().diagramIndex(projectId)),
   slate: (projectId, path) => unwrap(bridge().slate(projectId, path)),
+  exportSlate: (projectId, path, request) => unwrap(bridge().exportSlate(projectId, path, request)),
   readText: (projectId, path) => unwrap(bridge().readText(projectId, path)),
   writeFile: (projectId, path, content) => unwrap(bridge().writeFile(projectId, path, content)),
   tool: (projectId, name, input) => unwrap(bridge().tool(projectId, name, input)),

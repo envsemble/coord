@@ -37,6 +37,14 @@ When a file the slate is built from changes, the window builds it again and the 
 
 `useChoice` and `useChoices` save the user's choices in the slate's `choices.json`. As the user sends a message, the plugin's `SlateChoices` hook tells the agent the choices still open on the slates of the session's projects that changed since the session last heard, and to close each once it is settled (`"closed": true`, with an optional `"note"`). What a session has heard is kept in the home's `cache/slate-choices` (`cache/page-choices` before slates, still read).
 
+## Exporting
+
+**Export**, at the right of a slate's breadcrumb, saves the slate as one HTML file to send to someone outside Coord. The file opens in any browser, from disk and offline: its script and styles are inside it, with their fonts and images, and its content security policy lets it fetch nothing.
+
+The slate's host builds it as it does for the window; the main process bundles that build, with esbuild, together with the parts of Coord's stack it imports. The stack is built once with the app (`out/slate-stack`: React, React DOM, envUI with its `code`, `markdown` and `messages` entries, envUI's icons as one module of which an export keeps those the slate imports, the diagram viewer, and the runtime that runs an exported slate). envUI's `diff` entry, with every language it highlights, is not in it: a slate that imports it can't be exported yet, and says so.
+
+The file carries the slate as it showed when exported: the files it read and its folder's data files (`.json`, `.md`, `.txt`, `.csv`, `.tsv`, `.yaml`, `.puml`), its `choices.json`, and the diagrams it showed, as Coord drew them. A line above the slate says it is a copy from Coord. Nothing in it is saved: a choice made there is refused, the Coord tools and `open` say the copy is not in Coord, and a file the slate did not read when exported is not there. It follows the browser's light or dark theme.
+
 ## No guards
 
 A slate is code the user's agents wrote for them, so Coord does not limit what it reaches:

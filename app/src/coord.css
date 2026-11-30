@@ -538,8 +538,8 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .work-page.is-diagrams, .work-page.is-slate { flex: 1; display: flex; flex-direction: column; min-block-size: 0; }
 /* A slate: its frame fills the body below the plan's breadcrumb, on the page's own background. */
 .slate-view { display: flex; flex: 1; flex-direction: column; min-block-size: 22rem; }
-/* The breadcrumbs of every page, in the top left of the window, not in the page's centred column. */
-.slate-view-trail { padding: calc(var(--env-space-3) - var(--env-space-1)) var(--env-space-3) 0; }
+/* The breadcrumbs of every page, in the top left of the window, not in the page's centred column; a slate's Export at the right of its row. */
+.slate-view-trail { display: flex; align-items: center; justify-content: space-between; gap: var(--env-space-3); padding: calc(var(--env-space-3) - var(--env-space-1)) var(--env-space-3) 0; }
 /* A page's trail stays at the top of the body as the page scrolls under it, on one line, floating on
    its pill (.breadcrumb, below) rather than on a band across the window, so the page shows around
    it; the band lets clicks through to the page. What else sticks on the page (the plan's side column,

@@ -1,8 +1,8 @@
 // Validators for the messages the window sends to the main process. The generic validators and the
 // planning shapes are the host's (packages/coord/src/host/validate.ts); this module adds what only the
 // desktop window sends. Unknown object keys are dropped.
-import { agentIds, appCommands, fullPath, limits, settingsSections, themePreferences, updateChannels, type PagePlace, type Place, type Project, type ProjectPlace, type ReferenceInput, type SettingsSection, type Target, type UiState } from './contract.ts';
-import { array, diagramPath, integer, nullable, object, oneOf, optional, projectId, relativePath, string, workId, type Validator } from '@envsemble/coord/host/validate';
+import { agentIds, appCommands, fullPath, limits, settingsSections, themePreferences, updateChannels, type PagePlace, type Place, type Project, type ProjectPlace, type ReferenceInput, type SettingsSection, type SlateExportRequest, type Target, type UiState } from './contract.ts';
+import { array, diagramPath, fileContent, integer, nullable, object, oneOf, optional, projectId, relativePath, slatePath, string, toolInput, ValidationError, workId, type Validator } from '@envsemble/coord/host/validate';
 
 export {
   ValidationError, argumentsOf, array, boolean, diagramPath, diagramPositions, fileContent, integer, ipAddress, nullable, object, oneOf, optional, slatePath, pairingCode,
@@ -64,3 +64,23 @@ export function isProjectListing(value: unknown): value is Project[] {
   };
   return Array.isArray(value) && value.every(project);
 }
+
+/** A record by planning-folder path, of at most `limit` entries, each value checked. */
+function byPath<T>(value: Validator<T>, limit: number): Validator<Record<string, T>> {
+  return (input, at = '') => {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) throw new ValidationError(`${at || 'value'} must be an object.`);
+    const entries = Object.entries(input as Record<string, unknown>);
+    if (entries.length > limit) throw new ValidationError(`${at || 'value'} has more than ${limit} entries.`);
+    return Object.fromEntries(entries.map(([key, item]) => [relativePath(key, at + ' key'), value(item, at + '.' + key)]));
+  };
+}
+/** What a window hands main to export a slate: the slate as its frame knows it, and the files and diagrams it read. */
+export const slateExportRequest: Validator<SlateExportRequest> = object<SlateExportRequest>({
+  slate: object<SlateExportRequest['slate']>({
+    name: string({ min: 1, max: 200 }), folder: slatePath,
+    work: object<SlateExportRequest['slate']['work']>({ id: workId, title: string({ min: 0, max: 1000 }), path: relativePath }),
+    project: object<SlateExportRequest['slate']['project']>({ id: projectId, name: string({ min: 0, max: 200 }) }),
+  }),
+  files: byPath(fileContent, 500),
+  diagrams: byPath(toolInput, 50),
+});

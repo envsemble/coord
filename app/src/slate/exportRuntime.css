@@ -1,0 +1,2 @@
+/* An exported slate says what it is above the slate: a copy from Coord, on a line of its own. */
+.slate-export-note { padding: var(--env-space-2) var(--env-space-5); border-block-end: var(--env-control-border-width) solid var(--env-color-border-muted); }

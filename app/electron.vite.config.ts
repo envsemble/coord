@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react';
 import { defaultClientConditions, searchForWorkspaceRoot, type Plugin } from 'vite';
 import { coordTheme, coordThemeStorage } from './shared/theme';
 import { pagePolicy } from './shared/pagePolicy';
+import { buildSlateStack } from './main/slates/slateStack';
 
 // The production policy is also sent as a header by the coord:// protocol (main/windows/protocol.ts).
 // Development allows the Vite client (inline React refresh preamble, HMR socket) on localhost only.
@@ -71,6 +72,20 @@ function staticIcons(): Plugin {
   };
 }
 
+// The stack exported slates run on (main/slates/slateStack.ts), built beside the renderer as it is
+// built, and once as the development server starts, in out/slate-stack, where main finds it.
+function slateStack(): Plugin {
+  const outDir = resolve(import.meta.dirname, 'out', 'slate-stack');
+  let building = false;
+  return {
+    name: 'coord-slate-stack',
+    configResolved(config) { building = config.command === 'build'; },
+    configureServer(server) { buildSlateStack(outDir, import.meta.dirname).catch(error => server.config.logger.error('The slate stack did not build: ' + (error as Error).message)); },
+    // Vite also ends a development server's bundle as it closes: only a build builds it here.
+    async closeBundle() { if (building) await buildSlateStack(outDir, import.meta.dirname); },
+  };
+}
+
 // `npm run dev:envui` links a local envUI checkout and sets ENVUI_SOURCE: the renderer then reads
 // envUI's source through its `envui-source` export condition, so library edits reload at once.
 const envUISource = process.env.ENVUI_SOURCE === '1';
@@ -126,6 +141,6 @@ export default defineConfig({
     resolve: { dedupe: ['react', 'react-dom'], ...(envUISource && { conditions: ['envui-source', ...defaultClientConditions] }) },
     ...(envUISource && { optimizeDeps: { exclude: ['@envsemble/envui'] } }),
     ...(envUIRoot && { server: { fs: { allow: [searchForWorkspaceRoot(import.meta.dirname), envUIRoot] } } }),
-    plugins: [react(), contentSecurityPolicy(), themeStartup(), staticIcons()],
+    plugins: [react(), contentSecurityPolicy(), themeStartup(), staticIcons(), slateStack()],
   },
 });

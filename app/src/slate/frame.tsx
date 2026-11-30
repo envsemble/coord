@@ -8,12 +8,12 @@ import * as reactDOM from 'react-dom';
 import * as reactDOMClient from 'react-dom/client';
 import { createRoot, type Root } from 'react-dom/client';
 import * as envui from '@envsemble/envui';
-import { Alert, Theme } from '@envsemble/envui';
+import { Theme } from '@envsemble/envui';
 import * as coordSlate from './coordSlate';
 import type { ColorScheme, FrameInit, FromFrame, SlateInfo, ToFrame } from './slateMessages';
+import { evaluateSlate, SlateBoundary, SlateFailed, type Module } from './run';
 import './frame.css';
 
-type Module = Record<string, unknown>;
 /** What every slate has at hand (`@envsemble/coord-page` is `@envsemble/coord-slate`'s name from before slates). */
 const ready: Record<string, Module> = {
   react: React as unknown as Module, 'react/jsx-runtime': jsxRuntime as unknown as Module, 'react/jsx-dev-runtime': jsxRuntime as unknown as Module,
@@ -57,34 +57,18 @@ let requests = 0;
 
 function post(message: FromFrame) { port?.postMessage(message); }
 
-/** The slate, or why it failed, inside envUI's theme. */
-class Boundary extends React.Component<{ build: number; children: React.ReactNode }, { error: Error | null }> {
-  state = { error: null as Error | null };
-  static getDerivedStateFromError(error: Error) { return { error }; }
-  componentDidCatch(error: Error) { post({ type: 'failed', message: error.message }); }
-  componentDidUpdate(previous: { build: number }) { if (previous.build !== this.props.build && this.state.error) this.setState({ error: null }); }
-  render() { return this.state.error ? <Failed message={this.state.error.message} /> : this.props.children; }
-}
-function Failed({ message }: { message: string }) {
-  return <div className="slate-failed"><Alert tone="danger" title="This slate failed">{message}</Alert></div>;
-}
-
 function render() {
   root ??= createRoot(document.getElementById('root')!);
   document.documentElement.dataset.theme = theme;
   root.render(<Theme theme={theme} className="slate-theme">
-    {failure ? <Failed message={failure} /> : shown ? <Boundary build={shown.build}><shown.Component key={shown.build} /></Boundary> : null}
+    {failure ? <SlateFailed message={failure} /> : shown ? <SlateBoundary build={shown.build} onError={message => post({ type: 'failed', message })}><shown.Component key={shown.build} /></SlateBoundary> : null}
   </Theme>);
 }
 
 async function run(message: Extract<ToFrame, { type: 'build' }>) {
   try {
     await Promise.all(message.imports.map(load));
-    const module = { exports: {} as Module };
-    // The build is one CommonJS module: its imports of the stack are require calls.
-    new Function('require', 'module', 'exports', message.code + '\n//# sourceURL=coord-slate/' + encodeURIComponent(info?.name ?? 'slate') + '.js')(require, module, module.exports);
-    const Component = (module.exports.default ?? module.exports.Slate ?? module.exports.Page) as React.ComponentType | undefined;
-    if (typeof Component !== 'function') throw new Error('A slate exports its component as the default: export default function Slate() { … }.');
+    const Component = evaluateSlate(message.code, require, info?.name ?? 'slate');
     let style = document.getElementById('slate-style');
     if (!style) { style = document.createElement('style'); style.id = 'slate-style'; document.head.append(style); }
     style.textContent = message.css;
