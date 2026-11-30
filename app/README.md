@@ -89,7 +89,7 @@ Every plan is a row; a click anywhere on it but on a link opens the plan. A row 
 
 ## A plan
 
-![A plan in Coord, dark: Order fulfilment model, #0002-1 of Northwind, a draft being grilled, with its decisions marked Settled or Proposed; at the left the plan's files, in the middle Progress at Settle the design (1 of 4 steps done), and at the right the work item's three parts](../assets/plan.png)
+![A plan in Coord, dark: Order fulfilment model, #0002-1 of Northwind, marked Your turn with what to decide (whether a failed delivery is retried or refunded); at the left the plan's files, at the right Progress (5 of 7 steps done) with its steps](../assets/plan.png)
 
 A plan's page shows:
 

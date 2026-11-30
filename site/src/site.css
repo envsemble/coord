@@ -105,45 +105,54 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
 .nowrap { white-space: nowrap; }
 
 /* What Coord does: the features as tabs, the shown one's line, and its screenshot under the channel's sky. */
-.features { inline-size: 100%; margin-block-start: var(--env-space-8); }
-.feature-bar { display: flex; align-items: center; justify-content: center; gap: var(--env-space-2); }
-.feature-tabs {
-  display: flex;
-  gap: var(--env-space-1);
-  overflow-x: auto;
-  padding: var(--env-space-1);
-  border-radius: var(--env-radius-full);
-  background: var(--env-color-bg-muted);
-  scrollbar-width: none;
-}
-.feature-tab {
+.features { inline-size: 100%; margin-block-start: var(--env-space-7); }
+.story { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--env-space-3) var(--env-space-6); }
+.story-stages { display: flex; align-items: stretch; gap: var(--env-space-1); padding: var(--env-space-1); border-radius: var(--env-radius-xl); background: var(--env-color-bg-muted); }
+.story-views { display: flex; align-items: center; gap: var(--env-space-1); }
+.stage-arrow { align-self: center; color: var(--env-color-fg-muted); }
+/* A stage: its badge as the app shows it, made larger, and in a word what it means. */
+.stage-tab {
   --env-icon-size: 1.125rem;
   position: relative;
   display: inline-flex;
-  flex: none;
+  flex-direction: column;
   align-items: center;
-  gap: var(--env-space-2);
+  gap: var(--env-space-1);
   overflow: hidden;
-  padding: var(--env-space-2) var(--env-space-4);
+  padding: var(--env-space-2) var(--env-space-3);
+  border: 0;
+  border-radius: var(--env-radius-lg);
+  background: transparent;
+  color: var(--env-color-fg-muted);
+  font: inherit;
+  cursor: pointer;
+  isolation: isolate;
+}
+.stage-tab .env-badge { font-size: var(--env-font-size-body); padding-block: var(--env-space-1); opacity: 0.6; transition: opacity 300ms ease; }
+.stage-tab:hover .env-badge, .stage-tab[aria-selected='true'] .env-badge { opacity: 1; }
+.stage-tab[aria-selected='true'] { background: var(--env-color-bg-raised); color: var(--env-color-fg-default); box-shadow: var(--env-popup-shadow); cursor: default; }
+.stage-gloss { font-size: var(--env-font-size-caption); white-space: nowrap; }
+.view-tab {
+  padding: var(--env-space-2) var(--env-space-3);
   border: 0;
   border-radius: var(--env-radius-full);
   background: transparent;
   color: var(--env-color-fg-muted);
   font: var(--env-font-weight-medium) var(--env-font-size-body) / 1.2 var(--env-font-family);
   cursor: pointer;
-  isolation: isolate;
 }
-.feature-tab:hover { color: var(--env-color-fg-default); }
-.feature-tab[aria-selected='true'] { background: var(--env-color-bg-raised); color: var(--env-color-fg-default); box-shadow: var(--env-popup-shadow); cursor: default; }
-.feature-tab:focus-visible { outline: 2px solid var(--env-color-border-focus); outline-offset: 2px; }
+.view-tab:hover { color: var(--env-color-fg-default); }
+.view-tab[aria-selected='true'] { background: var(--env-color-bg-raised); color: var(--env-color-fg-default); box-shadow: var(--env-popup-shadow); cursor: default; }
+.stage-tab:focus-visible, .view-tab:focus-visible { outline: 2px solid var(--env-color-border-focus); outline-offset: 2px; }
 /* The shown tab fills with its time, from its start. */
 .feature-fill {
   position: absolute;
   z-index: calc(var(--env-z-base) - 1);
-  inset: 0;
-  background: var(--env-color-bg-selected);
+  inset: auto 0 0;
+  block-size: 0.1875rem;
+  background: var(--env-color-fg-muted);
   transform-origin: left;
-  animation: feature-fill 6000ms linear forwards;
+  animation: feature-fill 5000ms linear forwards;
 }
 .feature-fill:dir(rtl) { transform-origin: right; }
 .feature-fill[data-paused] { animation: none; transform: scaleX(0); }
@@ -249,41 +258,21 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
   filter: blur(36px);
   opacity: 0.55;
 }
+[data-env-theme='light'] .home-sky { opacity: 0.9; }
 @media (forced-colors: active) { .home-sky { display: none; } }
 
-/* A plan's life, as its badges say it, lit one after another (App.tsx). */
-.lifecycle {
-  inline-size: fit-content;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: var(--env-space-2);
-  margin: var(--env-space-5) 0 0;
-  padding: var(--env-space-2) var(--env-space-3);
-  border-radius: var(--env-radius-full);
-  background: color-mix(in oklab, var(--env-color-bg-raised) 70%, transparent);
-  box-shadow: var(--env-popup-shadow);
-}
-.lifecycle-stage { display: inline-flex; opacity: 0.3; transition: opacity 400ms ease; }
-.lifecycle-stage[data-lit] { opacity: 1; }
-.lifecycle-steps { align-items: center; gap: var(--env-space-2); }
-.lifecycle-steps .env-progress { inline-size: 5.5rem; }
-.lifecycle-arrow { color: var(--env-color-fg-muted); }
-@media (prefers-reduced-motion: reduce) { .lifecycle-stage { transition: none; } }
-
-/* The header's download, once the page's own are out of view: a small capsule at the top. */
+/* A small download, once the page's own are out of view: a capsule at the foot of the window. */
 .floating-get {
   position: fixed;
   z-index: var(--env-z-sticky);
-  inset-block-start: var(--env-space-3);
+  inset-block-end: var(--env-space-5);
   inset-inline-end: var(--env-space-5);
   padding: var(--env-space-1);
   border-radius: calc(var(--env-radius-control) + var(--env-space-1));
   background: var(--env-color-bg-raised);
   box-shadow: var(--env-popup-shadow);
   opacity: 0;
-  transform: translateY(-0.5rem);
+  transform: translateY(0.5rem);
   pointer-events: none;
   transition: opacity 200ms ease, transform 200ms ease;
 }
@@ -327,9 +316,9 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
   .downloads { flex-direction: column; inline-size: 100%; }
   .download { inline-size: 100%; }
   .features, .steps, .closing { margin-block-start: var(--env-space-8); }
-  .feature-tab { padding-inline: var(--env-space-3); }
-  .feature-tab > svg { display: none; }
+  .story-stages { max-inline-size: 100%; overflow-x: auto; scrollbar-width: none; }
+  .stage-gloss, .stage-arrow { display: none; }
+  .elsewhere-copy { inline-size: 100%; }
   .feature-shot { aspect-ratio: 1304 / 1452; border-radius: var(--env-radius-lg); }
-  .lifecycle { border-radius: var(--env-radius-xl); }
   .feature-captions > p { font-size: 1.0625rem; line-height: 1.7; }
 }

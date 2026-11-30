@@ -3,14 +3,13 @@
 // Windows and one for Linux, with a Stable or Nightly switch (the newest build of each, read from GitHub
 // Releases in the visitor's browser by releases.ts); what Coord does, a feature at a time with its
 // screenshot; how to start; and the downloads again.
-import { useEffect, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
-import { Badge, Button, Card, CopyButton, Graphic, Icon, IconButton, Link, Progress, Row, SegmentedControl, Text, ThemeToggle, useTheme } from '@envsemble/envui';
+import { Fragment, useEffect, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
+import { Badge, Button, Card, CopyButton, Graphic, Icon, Link, Row, SegmentedControl, Text, ThemeToggle, useTheme } from '@envsemble/envui';
 import { IconAccountTree } from '@envsemble/envui/icons/AccountTree';
-import { IconBarChart } from '@envsemble/envui/icons/BarChart';
 import { IconBedtime } from '@envsemble/envui/icons/Bedtime';
-import { IconChecklist } from '@envsemble/envui/icons/Checklist';
 import { IconEditNote } from '@envsemble/envui/icons/EditNote';
 import { IconPause } from '@envsemble/envui/icons/Pause';
+import { IconPending } from '@envsemble/envui/icons/Pending';
 import { IconPersonAlert } from '@envsemble/envui/icons/PersonAlert';
 import { IconPlayArrow } from '@envsemble/envui/icons/PlayArrow';
 import { IconTaskAlt } from '@envsemble/envui/icons/TaskAlt';
@@ -188,7 +187,6 @@ function Home({ linked }: { linked: Linked }) {
         Agents are fast, and happy to build the wrong thing. Coord gets you both on the same page, then tracks the work and tells you when it's your turn.
       </Text>
     </div>
-    <Lifecycle />
     <Downloads builds={builds} channel={channel} onChannel={setChannel} />
     <Features channel={channel} />
     <HowItWorks />
@@ -201,33 +199,6 @@ function Home({ linked }: { linked: Linked }) {
       <DownloadButton platform={visitor as Platform} build={typeof builds === 'object' ? builds[channel] : null} loading={builds === 'loading'} primary size="sm" tabbable={offscreen} />
     </div>}
   </main>;
-}
-
-/**
- * A plan's life in Coord, as its badges say it, lit one after another: drafted, accepted, worked
- * through its steps, and back to you. With reduced motion every stage shows at once.
- */
-function Lifecycle() {
-  const still = useMedia('(prefers-reduced-motion: reduce)');
-  const [stage, setStage] = useState(3);
-  useEffect(() => {
-    if (still) { setStage(3); return; }
-    const timer = setInterval(() => setStage(value => (value + 1) % 5), 1400);
-    return () => clearInterval(timer);
-  }, [still]);
-  const lit = (index: number) => (still || index <= stage ? '' : undefined);
-  return <div role="group" className="lifecycle" aria-label="A plan in Coord: Draft, then Accepted, then its steps, then Your turn">
-    <span className="lifecycle-stage" data-lit={lit(0)}><Badge start={<IconEditNote />}>Draft</Badge></span>
-    <span className="lifecycle-arrow" aria-hidden="true">→</span>
-    <span className="lifecycle-stage" data-lit={lit(1)}><Badge tone="success" start={<IconTaskAlt />}>Accepted</Badge></span>
-    <span className="lifecycle-arrow" aria-hidden="true">→</span>
-    <span className="lifecycle-stage lifecycle-steps" data-lit={lit(2)}>
-      <Progress value={stage >= 2 || still ? 3 : 0} max={7} segments={7} aria-label="Steps done" aria-valuetext="3 of 7 steps" />
-      <Text variant="caption" render={<span />}>3 of 7</Text>
-    </span>
-    <span className="lifecycle-arrow" aria-hidden="true">→</span>
-    <span className="lifecycle-stage" data-lit={lit(3)}><Badge tone="warning" start={<IconPersonAlert />}>Your turn</Badge></span>
-  </div>;
 }
 
 /** One download: what it downloads, and what the file is (and its size, once known) under it. */
@@ -258,7 +229,7 @@ function Downloads({ builds, channel, onChannel, compact = false }: { builds: Bu
   return <div className="get">
     {!desktop && <div className="elsewhere">
       <Text variant="body-sm" emphasis="muted" render={<span />}>Coord runs on Windows and Linux. Open this page on your computer:</Text>
-      <CopyButton value={location.origin} variant="primary">Copy link</CopyButton>
+      <CopyButton value={location.origin} variant="primary" size="lg" className="elsewhere-copy">Copy link</CopyButton>
     </div>}
     <div className="downloads">
       {platforms.map((platform, index) => <DownloadButton key={platform} platform={platform} build={build} loading={builds === 'loading'} primary={desktop && index === 0} />)}
@@ -266,6 +237,7 @@ function Downloads({ builds, channel, onChannel, compact = false }: { builds: Bu
     {compact ? <Text variant="caption" emphasis="muted" render={<p />} className="note">
       {build && <span>{channel === 'stable' ? 'Stable' : 'Nightly'} {build.version}</span>}
       <span>Free and open source</span>
+      <span>Coord is planned in Coord</span>
     </Text> : <div className="get-facts">
       <SegmentedControl size="sm" aria-label="Release channel" items={channels} value={channel} onValueChange={value => onChannel(value as Channel)} />
       {/* One quiet line; each part keeps the dot after it, so a narrow line breaks only after a dot. */}
@@ -280,32 +252,44 @@ function Downloads({ builds, channel, onChannel, compact = false }: { builds: Bu
 }
 
 /**
- * What Coord does, in the order a plan goes: a tab for each feature, its line under the tabs, and its
- * screenshot, in the page's theme and with the chosen channel's title bar (Coord Stable or Coord
- * Nightly), under that channel's sky; a phone gets the app at a phone's width. text is the line, with
- * the app's badges. The screenshots are the current app's, at 2x, of the e2e fixture's Northwind project.
+ * What Coord does: one plan through its life, a tab for each stage as the app's badge says it (drafted
+ * and grilled, accepted, its steps worked through, back to you), and two more views beside them. Each
+ * shows its screenshot, in the page's theme and with the chosen channel's title bar (Coord Stable or
+ * Coord Nightly), under that channel's sky; a phone gets the app at a phone's width. The stages are real
+ * states of one plan of the e2e fixture's Northwind project, moved along with Coord's own command.
  */
-const features: { key: string; label: string; icon: ReactNode; text: ReactNode; alt: string }[] = [
-  { key: 'plan', label: 'Plans', icon: <IconChecklist />,
-    text: <>Grills you until the plan goes <span className="nowrap"><Badge start={<IconEditNote />}>Draft</Badge> → <Badge tone="success" start={<IconTaskAlt />}>Accepted</Badge></span></>,
-    alt: 'A draft plan, Order fulfilment model, being settled: its decisions marked Settled or Proposed, and its steps up to Accepted.' },
-  { key: 'hub', label: 'Your turn', icon: <IconPersonAlert />,
-    text: <>Tracks the work and shows which plans are <Badge tone="warning" start={<IconPersonAlert />}>Your turn</Badge></>,
-    alt: 'The plans: one is Your turn and says what to decide, one is being worked on in three parts, and one waits on an outside approval.' },
-  { key: 'diagram', label: 'Diagrams', icon: <IconAccountTree />,
+type Feature = { key: string; label: string; badge?: ReactNode; gloss?: string; text: ReactNode; alt: string };
+const stages: Feature[] = [
+  { key: 'stage-draft', label: 'Draft', badge: <Badge start={<IconEditNote />}>Draft</Badge>, gloss: 'you agree',
+    text: <>Your agent drafts the plan and grills you until every decision is settled</>,
+    alt: 'A draft plan, Order fulfilment model, at Settle the design: one of four planning steps done.' },
+  { key: 'stage-accepted', label: 'Accepted', badge: <Badge tone="success" start={<IconTaskAlt />}>Accepted</Badge>, gloss: 'nothing built yet',
+    text: <>Nothing is built until you accept the plan</>,
+    alt: 'The same plan, accepted: its four planning steps done.' },
+  { key: 'stage-working', label: 'Working', badge: <Badge tone="success" start={<IconPending />}>Working</Badge>, gloss: 'agent builds',
+    text: <>Coord tracks each step as your agent builds it</>,
+    alt: 'The same plan, working: five of seven steps done, the agent on Split shipments by warehouse.' },
+  { key: 'stage-turn', label: 'Your turn', badge: <Badge tone="warning" start={<IconPersonAlert />}>Your turn</Badge>, gloss: 'you decide',
+    text: <>And tells you when it's your turn, and what to decide</>,
+    alt: 'The same plan, back to you: Your turn, choose whether a failed delivery is retried or refunded.' },
+];
+const views: Feature[] = [
+  { key: 'diagram', label: 'Diagrams',
     text: <>Captures your code as a <Badge tone="accent" start={<IconAccountTree />}>class diagram</Badge> and shows what a plan changes</>,
     alt: 'A proposal against captured TypeScript code: its new and changed classes marked on the diagram, and the list of changes beside it.' },
-  { key: 'statistics', label: 'Statistics', icon: <IconBarChart />,
+  { key: 'statistics', label: 'Statistics',
     text: <>Counts every model's agent time and tokens</>,
     alt: "A project's statistics for three months: agent time, plans completed, the work over time by model, and each model's agent time, share and tokens." },
 ];
-const featureTime = 6000;
+const features = [...stages, ...views];
+const featureTime = 5000;
 
 /**
- * The features in turn, one every six seconds: the shown tab fills with its time, and the screenshot
- * fades into the next (and into the other channel's when the switch changes). Picking a tab stops the
- * turn; pointing at the features holds it, and with reduced motion it starts stopped. Every screenshot
- * stays in the page, stacked, so a change is a fade, not a load.
+ * The plan's stages in turn, five seconds each: the shown tab fills with its time, and the screenshot
+ * fades into the next (and into the other channel's when the switch changes). The tour goes through
+ * the stages and stops on Your turn. Picking a tab stops it; pointing at the features holds it, and
+ * with reduced motion it starts stopped. Every screenshot stays in the page, stacked, so a change is a
+ * fade, not a load.
  */
 function Features({ channel }: { channel: Channel }) {
   const dark = useTheme().theme === 'dark';
@@ -316,11 +300,11 @@ function Features({ channel }: { channel: Channel }) {
   const moving = playing && !held;
   useEffect(() => {
     if (!moving) return;
-    const timer = setTimeout(() => setShown(index => (index + 1) % features.length), featureTime);
+    const timer = setTimeout(() => setShown(index => index + 1 < stages.length ? index + 1 : 0), featureTime);
     return () => clearTimeout(timer);
   }, [shown, moving]);
   const pick = (index: number) => { setShown(index); setPlaying(false); };
-  const tabs = (event: KeyboardEvent<HTMLDivElement>) => {
+  const keys = (event: KeyboardEvent<HTMLDivElement>) => {
     const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
     if (!step) return;
     event.preventDefault();
@@ -328,17 +312,26 @@ function Features({ channel }: { channel: Channel }) {
     pick(next);
     event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
   };
+  const tab = (item: Feature, index: number) => <button key={item.key} type="button" role="tab" id={'feature-' + item.key}
+    className={item.badge ? 'stage-tab' : 'view-tab'} aria-selected={index === shown} aria-controls="feature-shot"
+    tabIndex={index === shown ? 0 : -1} onClick={() => pick(index)}>
+    {index === shown && item.badge && <span className="feature-fill" data-paused={moving ? undefined : ''} aria-hidden="true" />}
+    {item.badge ?? item.label}
+    {item.gloss && <span className="stage-gloss">{item.gloss}</span>}
+  </button>;
   return <section className="features" aria-label="What Coord does" aria-roledescription="carousel"
     onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)}>
-    <div className="feature-bar">
-      <div className="feature-tabs" role="tablist" aria-label="Features" onKeyDown={tabs}>
-        {features.map((item, index) => <button key={item.key} type="button" role="tab" className="feature-tab" id={'feature-' + item.key}
-          aria-selected={index === shown} aria-controls="feature-shot" tabIndex={index === shown ? 0 : -1} onClick={() => pick(index)}>
-          {index === shown && <span className="feature-fill" data-paused={moving ? undefined : ''} aria-hidden="true" />}
-          {item.icon}<span>{item.label}</span>
-        </button>)}
+    <div className="story" role="tablist" aria-label="A plan in Coord, and more" onKeyDown={keys}>
+      <div className="story-stages">
+        {stages.map((item, index) => <Fragment key={item.key}>
+          {index > 0 && <span className="stage-arrow" aria-hidden="true">→</span>}
+          {tab(item, index)}
+        </Fragment>)}
       </div>
-      <IconButton variant="ghost" size="sm" aria-label={playing ? 'Pause' : 'Play'} icon={playing ? <IconPause /> : <IconPlayArrow />} onClick={() => setPlaying(value => !value)} />
+      <div className="story-views">
+        {views.map((item, index) => tab(item, stages.length + index))}
+        <Button variant="ghost" size="sm" start={playing ? <IconPause /> : <IconPlayArrow />} onClick={() => setPlaying(value => !value)}>{playing ? 'Pause' : 'Play'}</Button>
+      </div>
     </div>
     <div className="feature-captions" aria-live={moving ? 'off' : 'polite'}>
       {features.map((item, index) => <Text key={item.key} render={<p />} data-shown={index === shown ? '' : undefined} aria-hidden={index === shown ? undefined : true}>{item.text}</Text>)}
@@ -358,7 +351,7 @@ function Features({ channel }: { channel: Channel }) {
 
 /** How to start, in three steps, each true of the app today. */
 const steps: { title: string; text: ReactNode }[] = [
-  { title: 'Download and install', text: 'The Windows installer or the Linux AppImage. No account, and your plans stay on your computer.' },
+  { title: 'Download and install', text: 'The Windows installer or the Linux AppImage. No account, and your plans stay on your computer. The installer is not code-signed yet, so Windows asks first: choose More info, then Run anyway.' },
   { title: 'Connect your agent', text: 'Coord finds Claude Code and Codex on your computer and installs its plugin into them when you press Connect.' },
   { title: 'Plan, then build', text: <>Start a session in your repository. Your agent drafts the plan with you; once it's <Badge tone="success" start={<IconTaskAlt />}>Accepted</Badge>, Coord tracks the steps and tells you when it's your turn.</> },
 ];

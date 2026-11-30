@@ -31,7 +31,7 @@ Coord fixes that without changing how you work with your agent:
 2. **Implement.** Say "coord implement". The agent starts the accepted plan with its steps, marks each one as it goes, reviews its work, and delivers it the way the plan says: commits, a branch, or a pull request that passes CI. When the work is done, it closes it, asking you first unless you handed it over to finish without you.
 3. **Follow along.** Coord shows the plan with its summary, its steps and what is left, the diagrams under the headings they explain, the sessions that worked on it, and what it cost.
 
-![A plan in Coord, dark: Order fulfilment model, #0002-1 of Northwind, a draft being grilled, with its decisions marked Settled or Proposed; at the left the plan's files, in the middle Progress at Settle the design (1 of 4 steps done), and at the right the work item's three parts](assets/plan.png)
+![A plan in Coord, dark: Order fulfilment model, #0002-1 of Northwind, marked Your turn with what to decide (whether a failed delivery is retried or refunded); at the left the plan's files, at the right Progress (5 of 7 steps done) with its steps](assets/plan.png)
 
 Coord works with **Claude Code** and **Codex** through its plugin: tools for the planning state, three skills (`coord`, `coord-grill` and `coord-implement`) with the delivery skills beside them (full send, full stop, babysitting and reviewing a PR), and hooks that check every planning edit and measure the session as it works. You never have to tell the agent to update its plan or report its time.
 
