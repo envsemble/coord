@@ -24,11 +24,11 @@ export function ConnectDialog({ onClose }: { onClose(): void }) {
   const close = (open: boolean) => { if (!open && !busy) onClose(); };
   if (paired) return <Paired computer={paired} onClose={onClose} />;
   return <Dialog open onOpenChange={close} pending={busy} className="connect-dialog" title="Connect to another computer"
-    description={<>On the other computer, open <strong>Settings › Computers</strong> (Settings in the title bar, or Ctrl+,), turn remote access on and pair a device. Paste the link here, or type its address and code. The link works once, for five minutes.</>}
+    description="Paste the link from Pair a device… on the other computer, or type its address and code."
     closeLabel="Cancel" actions={<Button variant="primary" type="submit" form="connect-form" pending={busy} disabled={!link.trim() || (needsCode && !code.trim())}>Connect</Button>}>
     <form id="connect-form" className="dialog-form" onSubmit={event => { event.preventDefault(); void connect(); }}>
       <TextField variant="ghost" className="filled-field" label="Pairing link or address" value={link} onValueChange={setLink} placeholder="http://100.64.1.2:7346/pair#token=…" autoFocus spellCheck={false} autoComplete="off" disabled={busy}
-        description="Use the Tailscale address to connect from anywhere on your tailnet. On a local network, the connection is not encrypted." />
+        />
       {needsCode && <TextField variant="ghost" className="filled-field" label="Pairing code" value={code} onValueChange={setCode} placeholder="XXXX-XXXX-XXXX-XXXX" spellCheck={false} autoComplete="off" disabled={busy} />}
       {error && <Alert tone="danger" announce>{error}</Alert>}
     </form>
@@ -41,7 +41,7 @@ function Paired({ computer, onClose }: { computer: Computer; onClose(): void }) 
   const show = () => { api.switchComputer(computer.hostId, false).then(onClose, failure => setError((failure as Error).message)); };
   return <Dialog open onOpenChange={open => { if (!open) onClose(); }} className="connect-dialog" title="Connect to another computer"
     actions={<Button variant="primary" start={<ComputerIcon />} onClick={show}>Show {computer.name}</Button>}>
-    <Text>This computer is paired with <strong>{computer.name}</strong>. Choose <strong>{computer.name}</strong> in the computer menu at the top of a window to work on its projects{computer.manageAccess ? '; you can also pair and revoke its devices' : ''}.</Text>
+    <Text>Paired with <strong>{computer.name}</strong>. Choose it in the computer menu to work on its projects.</Text>
     {error && <Alert tone="danger" announce>{error}</Alert>}
   </Dialog>;
 }

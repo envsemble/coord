@@ -49,10 +49,10 @@ export function SettingsDialog({ section, computer, go, onClose }: { section: Se
   const scope = elsewhere ? thisComputer : undefined;
   const pages: PageSpec[] = [
     { id: 'general', label: 'General', sections: [
-      { id: 'appearance', title: 'Theme', description: 'How Coord looks, in every window.', keywords: 'appearance light dark system mode colour color look', content: <ThemeChoice /> },
+      { id: 'appearance', title: 'Theme', keywords: 'appearance light dark system mode colour color look', content: <ThemeChoice /> },
       { id: 'updates', title: 'Updates', keywords: 'version channel stable nightly download restart release check', aside: scope, content: <UpdatesSection /> },
     ] },
-    { id: 'agents', label: 'Agents', description: 'Connecting an agent installs Coord’s plugin in it, so its sessions plan with Coord and report their work here.', aside: scope, sections: [
+    { id: 'agents', label: 'Agents', description: 'Connect an agent so its sessions plan with Coord.', aside: scope, sections: [
       { id: 'agents', title: 'Agents', form: 'bare', keywords: 'claude code codex plugin connect disconnect install hooks program', description: 'Connecting an agent installs Coord’s plugin in it, so its sessions plan with Coord and report their work here.', aside: scope, content: <AgentsSection computer={computer} /> },
     ] },
     { id: 'computers', label: 'Computers', sections: [
@@ -110,7 +110,7 @@ export function SettingsDialog({ section, computer, go, onClose }: { section: Se
               <Column gap={4}>{sections.map(spec => <SettingsGroup key={spec.id} spec={spec} />)}</Column>
             </Column>)}
           </Column>
-          : <EmptyState icon={<SearchIcon />} title="No settings match" description={<>Nothing in Settings mentions “{query.trim()}”. Try a shorter word, such as theme, agent, pair or update.</>}
+          : <EmptyState icon={<SearchIcon />} title={<>No settings match “{query.trim()}”</>}
             actions={<Button variant="secondary" onClick={() => { setQuery(''); searchField.current?.focus(); }}>Clear search</Button>} />}
         </div>
       </div>
@@ -140,7 +140,7 @@ function SettingsGroup({ spec }: { spec: SectionSpec }) {
 function AgentsSection({ computer }: { computer: ComputerRef }) {
   const agents = useAgents();
   return <>
-    {computer.hostId !== null && <Alert tone="info">These are the agents on this computer, not on {computer.name}: connecting one installs Coord’s plugin here. Agents on {computer.name} are connected in Coord there.</Alert>}
+    {computer.hostId !== null && <Alert tone="info">These are this computer’s agents, not {computer.name}’s.</Alert>}
     {agents.error && <Alert tone="warning" announce>{agents.error}</Alert>}
     <AgentCards agents={agents} />
   </>;

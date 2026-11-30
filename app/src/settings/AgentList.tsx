@@ -106,12 +106,6 @@ export function AgentWarnings({ agents, action }: { agents: readonly AgentState[
   </Alert>)}</>;
 }
 
-/** What each agent is, in a line, for its card while it is not connected. */
-const agentAbout: Record<AgentId, string> = {
-  claude: 'Anthropic’s coding agent.',
-  codex: 'OpenAI’s coding agent.',
-};
-
 /** Open an agent's install page in the browser. */
 function InstallButton({ agent }: { agent: AgentState }) {
   return <Button variant="secondary" end={<NewWindowIcon />} onClick={() => { api.openExternal(agentInstallPages[agent.id]).catch(() => undefined); }}>Install {agentNames[agent.id]}</Button>;
@@ -165,7 +159,7 @@ export function AgentCards({ agents: state }: { agents: Agents }) {
         <Card background="default" className="agent-card" data-agent={agent.id} data-found={agent.found} aria-busy={now.running ? true : undefined}
           title={<span className="agent-name"><AgentLogo agent={agent.id} />{agentNames[agent.id]}</span>}
           description={!now.running && (agent.connected || !agent.found ? <span className="agent-status" data-connected={agent.connected}><Badge tone={agent.connected ? 'success' : 'neutral'}>{agent.connected ? 'Connected' : 'Not found on this computer'}</Badge>{agent.connected && agent.version && <span className="muted">plugin {agent.version}</span>}</span>
-            : <Text variant="body-sm" emphasis="muted" render={<span />}>{agentAbout[agent.id]}</Text>)}
+            : undefined)}
           headerEnd={<span className="row-actions agent-actions">{action(agent, now, mode, state)}<MoreMenu agent={agent} activity={now} mode={mode} state={state} onByHand={folder ? () => setByHand(agent.id) : null} /></span>}>
           {(now.running || now.failed || state.refused(agent.id) || agent.program || (agent.connected && agent.check)) && <AgentDetail agent={agent} activity={now} state={state} status={false} />}
         </Card>

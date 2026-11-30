@@ -85,12 +85,12 @@ export function OtherComputers({ current }: { current: ComputerRef }) {
   }, [computers]);
   const paired = computers?.filter(computer => computer.hostId !== null) ?? null;
   return <>
-    <Card background="default" className="other-computers" headingLevel={3} title="Other computers" description={paired?.length ? <Text variant="body-sm" emphasis="muted" render={<span />}>Computers this one connects to, to work on their projects from here.</Text> : undefined}
+    <Card background="default" className="other-computers" headingLevel={3} title="Other computers"
       render={<section id="settings-other-computers" aria-label="Other computers" />}
       headerEnd={<Button size="sm" variant="secondary" className="other-computers-connect" start={<AddIcon />} onClick={() => setConnecting(true)}>Connect to another computer…</Button>}>
     <Column gap={3}>
     {paired === null ? <Spinner label="Checking computers" />
-      : !paired.length ? <Text variant="body-sm" emphasis="muted" className="settings-body-text">None yet. Pair this computer from Coord on the other one, then paste the link it gives here.</Text>
+      : !paired.length ? <Text variant="body-sm" emphasis="muted" className="settings-body-text">None yet.</Text>
       : <List.Root ref={rows} className="computer-rows" aria-label="Other computers">{paired.map(computer => {
         const status = statusLabels[computer.status];
         const pending = forgetting !== null && computer.hostId === forgetting;
@@ -104,7 +104,6 @@ export function OtherComputers({ current }: { current: ComputerRef }) {
             <ConfirmButton variant="text" disabled={pending} confirmLabel={'Forget ' + computer.name} onConfirm={() => forget(computer)}>Forget</ConfirmButton>
           </span>} />;
       })}</List.Root>}
-    {paired !== null && paired.length > 0 && <Text variant="caption" emphasis="muted">Windows that show a forgotten computer show this one instead. This computer must pair again to reach it.</Text>}
     {error && <Alert tone="danger" announce className="dialog-error">{error}</Alert>}
     </Column>
     </Card>

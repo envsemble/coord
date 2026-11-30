@@ -128,8 +128,8 @@ function ChangesLink({ state, version }: { state: UpdateState; version: string }
 }
 
 const channels: { value: UpdateChannel; label: string; description: string }[] = [
-  { value: 'stable', label: 'Stable', description: 'Releases, after they are tested. Recommended.' },
-  { value: 'nightly', label: 'Nightly', description: 'The newest changes, built every six hours. It can break.' },
+  { value: 'stable', label: 'Stable', description: 'Tested releases.' },
+  { value: 'nightly', label: 'Nightly', description: 'The newest changes, every six hours. Can break.' },
 ];
 
 /**
@@ -149,8 +149,8 @@ export function UpdatesSection() {
       <Select label="Channel" className="filled-field update-channel-select" size="sm" value={state.channel}
         onValueChange={value => { if (value) void api.setUpdateChannel(value as UpdateChannel).catch(() => {}); }}
         items={channels.map(channel => ({ value: channel.value, label: channel.label }))} />
-      <Text variant="caption" emphasis="muted">{leavingNightly ? 'This is a nightly build: Coord moves to stable with the next stable release newer than it, never back to an older one.'
-        : (channels.find(channel => channel.value === state.channel) ?? channels[0]!).description + ' Coord checks for a newer build when it starts and every few hours, and never installs one until you ask.'}</Text>
+      <Text variant="caption" emphasis="muted">{leavingNightly ? 'Moves to stable with the next stable release.'
+        : (channels.find(channel => channel.value === state.channel) ?? channels[0]!).description}</Text>
     </div>}
   </>;
 }
