@@ -1,72 +1,49 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/coord-horizontal-on-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="assets/coord-horizontal-on-light.svg">
-  <img alt="Coord" src="assets/coord-horizontal-on-light.svg" width="560">
+  <img alt="Coord" src="assets/coord-horizontal-on-light.svg" width="180">
 </picture>
 
 [![CI](https://github.com/envsemble/coord/actions/workflows/ci.yml/badge.svg)](https://github.com/envsemble/coord/actions/workflows/ci.yml)
 [![Version 0.10.0](https://img.shields.io/badge/version-0.10.0-blue)](CHANGELOG.md)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-**Coord is where your coding agents' plans live.** When you design something with an agent, the plan, its steps, the decisions behind it and the diagrams that explain it are written into a planning folder on your computer instead of disappearing with the chat. Every agent session that works in your project finds them again, keeps them current as it works, and you follow all of it in one desktop app.
+Coord is a desktop app and a plugin for Claude Code and Codex that keeps your agents' plans. The plan, its steps, the decisions behind it and its diagrams are Markdown in a Git repository on your computer, so every session, agent and model starts from what was agreed. The app shows all of it, across every project, sorted by whose turn it is.
 
-![The Coord hub, dark, on the computer Workstation: the open plans of the projects Coord and envUI, each with its project's avatar, grouped as Your turn (five plans, each saying what the agent waits on you for, such as merging envsemble/envUI#70 and releasing 1.1.0), Working, Waiting (on CI and review bots for a PR) and Later; each row with its steps done, its agents with their time, tokens and subagents, and when it changed; the title bar holds the Coord mark, Plans, Settings and Help, the computer menu and the search, and the heading line the project menu, Statistics and the Open, Closed and All filter](assets/hub.png)
-
-## Why bother
-
-Coding agents are good at doing work and bad at remembering it. A plan agreed in one conversation is gone in the next; decisions end up scattered across chats, PR descriptions and your memory; and with several agents at once you lose track of what each one is doing and what is waiting for you.
-
-Coord fixes that without changing how you work with your agent:
-
-- **Plans that survive the session.** A work item is a plan, its steps and its glossary, in a Git repository of its own. The next session, the next agent or the next model starts from what was agreed, not from scratch.
-- **One place to see everything.** The hub lists every plan of every project by whose turn it is: **Your turn** first, each saying what you are to do (merge this PR, try that), then what agents work on, what waits on something else, and what comes later. Agents keep it true: they say whose turn it is as they start and stop, and point out work you forgot.
-- **An agent that plans before it codes.** For work big enough to plan, the agent asks before opening a work item, questions you one decision at a time until the design is settled, and only then implements it, step by step, through pull requests and review.
-- **Diagrams that match the code.** Coord captures TypeScript and Java code and SQLite, PostgreSQL and D1 databases as class and entity diagrams, draws agents' proposals against them, and compares the system before and after a plan.
-- **Numbers on how agents work.** For every work item, Coord measures agent time, tokens, models and subagents, for planning and for implementation, so you can see what a feature cost and how a new model does on your work.
-- **Yours, on your computer.** Plans are Markdown in Git, in your home folder. No account, no service and no API key; nothing leaves your computer unless you pair another device of yours.
+![The Coord hub, dark: the open plans of the projects Coord and envUI, Your turn first, each saying what to do next, with its project, its steps done and how long it has waited](assets/hub.png)
 
 ## How it works
 
-1. **Plan.** Tell your agent what you want. When it is big enough to plan, it asks to open a work item, interviews you ("grill me" for a thorough round), and writes the plan as the answers settle. You accept it.
-2. **Implement.** Say "coord implement". The agent starts the accepted plan with its steps, marks each one as it goes, reviews its work, and delivers it the way the plan says: commits, a branch, or a pull request that passes CI. When the work is done, it closes it, asking you first unless you handed it over to finish without you.
-3. **Follow along.** Coord shows the plan with its summary, its steps and what is left, the diagrams under the headings they explain, the sessions that worked on it, and what it cost.
+- **The planning folder.** Each project has one in `~/.coord/planning`: a work item is a folder with `plan.md`, a ledger of its steps and state, and whatever else the work needs (diagrams, pages, references).
+- **The plugin.** Skills teach your agent to plan before it codes and to keep the plan true while it builds: `coord`, `coord-grill` (agree on the plan) and `coord-implement` (build the accepted plan). Delivery skills take a change to the end: `full-send` until it is merged, `full-stop` until its pull request is ready for you, with `council`, `opus-loop` and `babysit-pr` for review and CI. Tools change the planning state; hooks check every planning edit and measure each session's time, tokens, models and subagents.
+- **The app.** The hub, each plan with its steps and sessions, diagrams, statistics and the pages agents make, read from the same folder and updated as agents write to it.
 
-![A plan in Coord, dark: Run a development Coord beside the installed one, #0043 of Coord, under the breadcrumb Plans › Coord › #0043, with its summary and marked Your turn with what to do: say whether to close it; its tags, its folded request and the decisions it settled. At the left the plan's files; at the right Progress (all 10 steps done) with its steps, the sessions that worked on it and its statistics](assets/plan.png)
+No account, no service and no API key. Nothing leaves your computer unless you pair another device of yours.
 
-Coord works with **Claude Code** and **Codex** through its plugin: tools for the planning state, three skills (`coord`, `coord-grill` and `coord-implement`) with the delivery skills beside them (full send, full stop, babysitting and reviewing a PR), and hooks that check every planning edit and measure the session as it works. You never have to tell the agent to update its plan or report its time.
+## Ways to use it
 
-## What else it does
+- **Run several projects at once.** Accept a plan and hand it off with "coord implement" (add "full send" to have it merged too), then work from the hub's Your turn list, which says what each plan needs from you.
+- **Get second opinions.** "Council" has three reviewers (Claude Opus, or the models you name) look at a change or a decision side by side; "opus loop" reviews a change in rounds before its pull request.
+- **Hill-climb a design.** Have models judge rounds against apps you admire, with each round's screenshots on a page you look through.
+- **Compare models on your own work.** Each plan's statistics show agent time and tokens by model and effort, and a timeline of every subagent.
+- **Map a codebase before changing it.** Capture TypeScript, Java or a database as a class diagram, and see a proposal marked on it.
+- **Find past work.** Search `tag:0.8.0`, or ask your agent what was done for a release and why.
+- **Work from your laptop** on your workstation's projects, paired over Tailscale.
 
-- **Statistics.** Agent time, completed plans and the time they took, the work over time by model, and the models and reasoning effort used, per project or for every project.
+<p>
+  <img alt="A plan's statistics, dark: agent time, tokens, and a timeline with a lane for the session and each subagent, Fable and Opus reviewers taking turns" src="assets/statistics.png" width="49%">
+  <img alt="A page an agent made for envUI's landing page, dark: reference sites grouped by their idea, each with its screenshot and score" src="assets/research.png" width="49%">
+</p>
 
-  ![A project's statistics for the last three months, dark: agent time, plans completed, median time to complete and time waited on you, the work over time by model, and agent time by model and effort](assets/statistics.png)
+## Install
 
-- **Diagrams.** Coord's own PlantUML subset, laid out and drawn by Coord, with a change view for proposals and comparisons.
+Download the Windows installer or the Linux AppImage from [coord.envsemble.com](https://coord.envsemble.com) or the [releases](https://github.com/envsemble/coord/releases). On its first start, Coord installs its plugin into Claude Code, Codex or both, and puts the `coord` command on your PATH. Then open an agent session in a repository and ask "What is Coord and how do I use it?"
 
-  ![An agent's proposal in the change view, dark: new and changed classes and relations marked on the canvas, unchanged ones faded, the list of changes beside it, and the plan's files with the captured diagram and its two proposals](assets/comparison-dark.png)
-
-- **Find past work by tag.** Agents tag each work item with the release it ships in and the areas it touches, so `tag:0.8.0` in the search, or asking an agent, lists everything done for 0.8.0.
-- **Share a plan** as one offline HTML file that anyone can open in a browser, and import it into another project.
-- **Work from another computer.** Pair your laptop with your workstation over Tailscale and switch between their projects in the title bar.
-
-## Get started
-
-Coord runs on **Windows** and **Linux**, with **Claude Code** or **Codex**.
-
-1. **Install the app**: the Windows installer or the Linux AppImage from a [GitHub Release](https://github.com/envsemble/coord/releases). See [installing the app](app/README.md#install). The app brings everything else: the `coord` command, which it puts on your PATH, and the Coord plugin for your agents.
-2. **Connect your agents.** On its first start, Coord asks which of Claude Code and Codex to connect and installs its plugin into them; **Settings › Agents** does it later.
-3. **Start planning.** Open a new agent session in one of your repositories and ask "What is Coord and how do I use it?", or describe what you want to build. The agent creates a project for the folder when you plan there.
-
-To work on Coord itself, or to run the command from a checkout instead, see [the coord command](docs/command.md#install) and [CONTRIBUTING](CONTRIBUTING.md#set-up-and-run).
+To work on Coord itself, see [CONTRIBUTING](CONTRIBUTING.md#set-up-and-run).
 
 ## Learn more
 
-- [App guide](app/README.md): the hub, plans, projects, statistics, diagrams and windows.
-- [Agent interface](docs/agent-interface.md): the plugin, its tools, skills and hooks.
-- [Progress and statistics](docs/progress-and-statistics.md): steps, and what Coord measures and how.
-- [Diagrams](docs/diagrams.md): the PlantUML subset, captures, proposals and comparisons.
-- [Remote access](docs/remote-access.md): work on another computer's projects.
-- [The coord command](docs/command.md) and [all documentation](docs/README.md).
-- [Contributing](CONTRIBUTING.md), the [changelog](CHANGELOG.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
+- [App guide](app/README.md), [agent interface](docs/agent-interface.md), [diagrams](docs/diagrams.md), [pages](docs/pages.md), [progress and statistics](docs/progress-and-statistics.md), [remote access](docs/remote-access.md), [the coord command](docs/command.md) and [all documentation](docs/README.md).
+- The [changelog](CHANGELOG.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
 
 Coord is open source under the [MIT license](LICENSE). It covers the code, not the Coord and envsemble names, logos or icons, which remain envsemble's.
