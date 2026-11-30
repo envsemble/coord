@@ -396,7 +396,7 @@ test("the hub's project menu makes a project from a name and a folder, gives a p
   await expectHub(launched.window);
 });
 
-test('one row at the top: the logo, back and forward, Plans, Settings and Help, the computer, search and record health', async () => {
+test('one row at the top: the logo, back and forward, Plans and Settings, the computer, search and record health', async () => {
   const home = projectHome();
   homes.push(home.dataDirectory);
   addProject(home.dataDirectory, 'harbor', 'Harbor');
@@ -408,7 +408,7 @@ test('one row at the top: the logo, back and forward, Plans, Settings and Help, 
   await expect(bar.getByRole('button', { name: 'Theme' })).toHaveCount(0);
   await openPlan(window, 'Customer order notifications');
   const left = async (name: string) => (await bar.getByRole('button', { name, exact: true }).boundingBox())!.x;
-  const order = [await left('Back'), await left('Forward'), await left('Plans'), await left('Settings'), await left('Help'), (await bar.getByRole('button', { name: /^Computer:/ }).boundingBox())!.x, await left('Search')];
+  const order = [await left('Back'), await left('Forward'), await left('Plans'), await left('Settings'), (await bar.getByRole('button', { name: /^Computer:/ }).boundingBox())!.x, await left('Search')];
   expect(order).toEqual([...order].sort((a, b) => a - b));
   const regions = await window.evaluate(() => {
     const region = (element: Element | null) => element ? getComputedStyle(element).getPropertyValue('-webkit-app-region') : null;
@@ -422,31 +422,36 @@ test('one row at the top: the logo, back and forward, Plans, Settings and Help, 
     expect(sidebar.y, String(width)).toBeGreaterThanOrEqual(top.y + top.height);
   }
 
-  // Plans goes to every plan, marked while it shows; Help holds the logs and About Coord.
+  // Plans goes to every plan, marked while it shows.
   await titleButton(window, 'Plans').click();
   await expectHub(window);
   await expect(titleButton(window, 'Plans')).toHaveAttribute('aria-current', 'page');
-  await titleButton(window, 'Help').click();
-  const help = window.getByRole('menu', { name: 'Help' });
-  await expect(help.getByRole('menuitem')).toHaveText(['Open Logs', 'About Coord']);
-  await window.keyboard.press('Escape');
-  await expect(help).toHaveCount(0);
-  // Settings opens Settings at General, with the theme; Computer settings… opens it at Computers.
+  // Settings opens a dialog over the hub at General, with the theme; Escape closes it, and the hub
+  // is still there. Remote access… opens it at Remote access.
+  const settings = window.getByRole('dialog', { name: 'Settings' });
   await titleButton(window, 'Settings').click();
-  await expect(window.locator('.settings-page h1')).toHaveText('Settings');
-  const settingsTab = window.getByRole('navigation', { name: 'Settings' }).locator('[aria-current="page"]');
-  await expect(settingsTab).toHaveText('General');
-  await expect(window.getByRole('combobox', { name: 'Theme' })).toHaveText(/Match the system/);
+  const settingsTab = settings.getByRole('navigation', { name: 'Settings' }).locator('[aria-current="page"]');
+  await expect(settingsTab).toHaveText('Appearance');
+  await expect(settings.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'System' })).toHaveAttribute('aria-pressed', 'true');
+  await window.keyboard.press('Escape');
+  await expect(settings).toHaveCount(0);
+  await expectHub(window);
   await bar.getByRole('button', { name: /^Computer:/ }).click();
   const computerMenu = window.getByRole('menu', { name: /^Computer/ });
-  await expect(computerMenu.getByRole('menuitem')).toHaveText([/This computer/, 'Computer settings…']);
-  await computerMenu.getByRole('menuitem', { name: 'Computer settings…' }).click();
-  await expect(settingsTab).toHaveText('Computers');
-  await expect(window.getByRole('heading', { name: /^Devices that can reach / })).toBeVisible();
+  await expect(computerMenu.getByRole('menuitem')).toHaveText([/This computer/, 'Remote access…']);
+  await computerMenu.getByRole('menuitem', { name: 'Remote access…' }).click();
+  await expect(settingsTab).toHaveText('Remote access');
+  await expect(settings.getByRole('heading', { name: 'Allow connections' })).toBeVisible();
   await expect(computerMenu).toHaveCount(0);
-  await window.keyboard.press('Alt+ArrowLeft');
-  await expect(settingsTab).toHaveText('General');
-  await window.keyboard.press('Alt+ArrowLeft');
+  await settings.getByRole('button', { name: 'Close settings' }).click();
+  await expect(settings).toHaveCount(0);
+  // The search finds a setting by the words people look for it by, and opens Settings at its page.
+  await window.keyboard.press('Control+K');
+  await searchPopup(window).getByRole('combobox').fill('pair a device');
+  await expect(searchPopup(window).getByRole('option').first()).toContainText('Pair a device…');
+  await searchPopup(window).getByRole('combobox').press('Enter');
+  await expect(settingsTab).toHaveText('Remote access');
+  await window.keyboard.press('Escape');
   await expectHub(window);
   // Main's application menu keeps the shortcuts (and is the menu bar on macOS), with Plans and Statistics in View.
   // Search shows Ctrl+K; its Ctrl+P alias is an item of its own, hidden from the menu.

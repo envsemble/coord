@@ -208,13 +208,8 @@ export async function openPlan(window: Page, title: string) {
 }
 /** The window's title bar: envUI's TopBar, one row above the page. */
 export const titleBar = (window: Page) => window.locator('.window-title-bar');
-/** One of the title bar's buttons: Plans, Settings or Help, which opens its menu. */
-export const titleButton = (window: Page, name: 'Plans' | 'Settings' | 'Help') => titleBar(window).getByRole('button', { name, exact: true });
-/** Choose an item of the title bar's Help menu. */
-export async function chooseMenu(window: Page, item: string) {
-  await titleButton(window, 'Help').click();
-  await window.getByRole('menu', { name: 'Help' }).getByRole('menuitem', { name: item, exact: true }).click();
-}
+/** One of the title bar's buttons: Plans or Settings. */
+export const titleButton = (window: Page, name: 'Plans' | 'Settings') => titleBar(window).getByRole('button', { name, exact: true });
 /** Go to the hub of every project: the title bar's Plans. */
 export async function goHome(window: Page) {
   await titleButton(window, 'Plans').click();

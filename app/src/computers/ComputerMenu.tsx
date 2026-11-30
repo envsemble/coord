@@ -1,9 +1,9 @@
 // Choosing where to work: the computer menu in the title bar (this computer and the paired ones, and
-// Computer settings…), and Settings' list of the other computers behind it. Choosing in the menu shows
+// Remote access…), and Settings' list of the other computers behind it. Choosing in the menu shows
 // that computer's projects in this window; the list also opens a computer in a new window, pairs with
 // another computer and forgets computers.
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Badge, Button, ConfirmButton, IconButton, List, Menu, Spinner, Text, Tooltip } from '@envsemble/envui';
+import { Alert, Badge, Button, Card, Column, ConfirmButton, IconButton, List, Menu, Spinner, Text, Tooltip } from '@envsemble/envui';
 import { IconUnfoldMore as UnfoldMore } from '@envsemble/envui/icons/UnfoldMore';
 import { AddIcon, ComputerIcon, NewWindowIcon, SettingsIcon } from '../ui/icons';
 import type { Computer, ComputerRef } from '../types';
@@ -50,13 +50,13 @@ export function ComputerMenu({ current, onError, onSettings }: { current: Comput
           end={<span className="computer-menu-where">{describe(computer)}</span>} onClick={() => switchTo(computer, current, false, onError)}>{computer.name}</Menu.Item>;
       })}
     <Menu.Separator />
-    <Menu.Item start={<SettingsIcon />} onClick={onSettings}>Computer settings…</Menu.Item>
+    <Menu.Item start={<SettingsIcon />} onClick={onSettings}>Remote access…</Menu.Item>
   </Menu.Root>;
 }
 
 /**
- * Settings › Computers › Other computers: the computers this one is paired with, each opened in a new
- * window or forgotten, and Connect to Another Coord… to pair with one more.
+ * Settings › Remote access › Other computers: the computers this one is paired with, each opened in a new
+ * window or forgotten, and Connect to another computer… to pair with one more.
  */
 export function OtherComputers({ current }: { current: ComputerRef }) {
   const [error, setError] = useState('');
@@ -85,12 +85,12 @@ export function OtherComputers({ current }: { current: ComputerRef }) {
   }, [computers]);
   const paired = computers?.filter(computer => computer.hostId !== null) ?? null;
   return <>
-    <div className="section-toolbar">
-      <Text variant="body-sm" emphasis="muted" className="settings-description">The computers this one is paired with. Choose one in the computer menu to work on it in this window.</Text>
-      <Button variant="secondary" className="other-computers-connect" start={<AddIcon />} onClick={() => setConnecting(true)}>Connect to Another Coord…</Button>
-    </div>
+    <Card background="default" className="other-computers" headingLevel={3} title="Other computers"
+      render={<section id="settings-other-computers" aria-label="Other computers" />}
+      headerEnd={<Button size="sm" variant="secondary" className="other-computers-connect" start={<AddIcon />} onClick={() => setConnecting(true)}>Connect to another computer…</Button>}>
+    <Column gap={3}>
     {paired === null ? <Spinner label="Checking computers" />
-      : !paired.length ? <Text emphasis="muted">Not paired with another computer yet.</Text>
+      : !paired.length ? <Text variant="body-sm" emphasis="muted" className="settings-body-text">None yet.</Text>
       : <List.Root ref={rows} className="computer-rows" aria-label="Other computers">{paired.map(computer => {
         const status = statusLabels[computer.status];
         const pending = forgetting !== null && computer.hostId === forgetting;
@@ -100,12 +100,13 @@ export function OtherComputers({ current }: { current: ComputerRef }) {
           label={<span className="row-title"><span className="row-link-title">{computer.name}</span>{status && <Badge tone={computer.status === 'connecting' ? 'neutral' : 'warning'}>{status}</Badge>}{here && <Badge tone="primary">This window</Badge>}</span>}
           description={computer.detail ?? describe(computer)}
           end={<span className="row-actions">
-            <Tooltip content="Open in a new window"><IconButton variant="text" icon={<NewWindowIcon />} aria-label={'Open ' + computer.name + ' in a new window'} disabled={!usable} onClick={() => switchTo(computer, current, true, setError)} /></Tooltip>
+            <Tooltip content="Open in a new window"><IconButton variant="ghost" icon={<NewWindowIcon />} aria-label={'Open ' + computer.name + ' in a new window'} disabled={!usable} onClick={() => switchTo(computer, current, true, setError)} /></Tooltip>
             <ConfirmButton variant="text" disabled={pending} confirmLabel={'Forget ' + computer.name} onConfirm={() => forget(computer)}>Forget</ConfirmButton>
           </span>} />;
       })}</List.Root>}
-    {paired !== null && paired.length > 0 && <p className="dialog-note">Windows that show a forgotten computer show this one instead. This computer must pair again to reach it.</p>}
     {error && <Alert tone="danger" announce className="dialog-error">{error}</Alert>}
+    </Column>
+    </Card>
     {connecting && <ConnectDialog onClose={() => { setConnecting(false); reload(); }} />}
   </>;
 }
