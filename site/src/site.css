@@ -6,7 +6,8 @@
   --site-width: 68rem;
   --site-gutter: var(--env-space-5);
 }
-body { margin: 0; background: var(--env-color-bg-page); }
+/* The page a step off the app's own fill, so the screenshots stand apart from it. */
+body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(--env-color-bg-recessed) 35%); }
 
 .site {
   display: flex;
@@ -168,17 +169,14 @@ body { margin: 0; background: var(--env-color-bg-page); }
   .screenshot > .env-graphic, .screenshot-captions > p, .screenshot-dot { transition: none; }
 }
 
-/* The footer, as envUI's site has it: a band of the recessed fill across the page, under a soft shadow
-   instead of a line; the copyright with envsemble's lockup, and the site's other pages. */
-.site-footer {
-  background: var(--env-color-bg-recessed);
-  box-shadow: 0 -0.5rem 2rem -1.5rem color-mix(in oklab, var(--env-color-fg-default) 30%, transparent);
-}
-.site-footer-inner { padding-block: var(--env-space-6) var(--env-space-7); font-size: var(--env-font-size-body-sm); }
-.footer-nav .env-link { color: var(--env-color-fg-muted); }
-.footer-nav .env-link:hover { color: var(--env-color-fg-default); }
-/* envsemble's lockup, 18 px tall so it sits with the footer's small text (the owner's choice, 2026-11-15). */
-.maker-logo { display: flex; font-size: 1.125rem; }
+/* The footer, as envUI's site has it, on the page's own fill: Coord by envsemble, and the site's other pages. */
+.site-footer-inner { padding-block: var(--env-space-6) var(--env-space-7); }
+/* Coord's lockup at the width of envUI's in its footer, and envsemble's at a line of small text. */
+.footer-brand { display: flex; font-size: 1.3rem; }
+.footer-maker { display: inline-flex; align-items: center; gap: var(--env-space-2); color: inherit; text-decoration: none; font-size: 1rem; }
+.footer-links { margin: 0; padding: 0; list-style: none; }
+.footer-links .env-link { color: var(--env-color-fg-muted); }
+.footer-links .env-link:hover { color: var(--env-color-fg-default); }
 
 /* The privacy and terms pages: one readable column. */
 .legal {

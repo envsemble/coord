@@ -43,24 +43,35 @@ export function App() {
       </nav>
     </header>
     {path === '/privacy' ? <Privacy /> : path === '/terms' ? <Terms /> : <Home linked={linked} />}
-    {/* The footer, as envUI's site has it: a band of the recessed fill across the page, set apart by a soft shadow. */}
+    {/* The footer, as envUI's site has it: Coord by envsemble, each lockup linking home, and the site's other pages. */}
     <footer className="site-footer">
       <Row gap={5} align="center" justify="between" wrap className="site-footer-inner">
-        {/* Coord is made by envsemble: the copyright, with the company's lockup as its name, linking to its site. */}
-        <Row gap={2} align="center" className="maker">
-          <Text variant="body-sm" emphasis="muted" render={<span />}>© 2026</Text>
-          <a href="https://envsemble.com" className="maker-logo"><Graphic src={dark ? envsembleOnDark : envsembleOnLight} alt="envsemble" size="text" aspect={303 / 63} /></a>
+        <Row gap={4} align="center" wrap>
+          <Link href="/" underline={false} className="footer-brand" aria-label="Coord home">
+            <Graphic src={dark ? logoOnDark : logoOnLight} alt="" size="text" aspect={711 / 208} />
+          </Link>
+          <a href="https://envsemble.com" className="footer-maker">
+            <Text variant="body-sm" emphasis="muted" render={<span />}>by</Text>
+            <Graphic src={dark ? envsembleOnDark : envsembleOnLight} alt="envsemble" size="text" aspect={303 / 63} />
+          </a>
         </Row>
-        <Row gap={5} align="center" wrap render={<nav aria-label="Site" />} className="footer-nav">
-          <Link href={releasesPage} underline={false}>Releases</Link>
-          <Link href={sourcePage + '/blob/main/LICENSE'} underline={false}>MIT license</Link>
-          <Link href="/privacy" underline={false}>Privacy</Link>
-          <Link href="/terms" underline={false}>Terms</Link>
-        </Row>
+        <nav aria-label="Footer">
+          <Row render={<ul />} gap={5} align="center" wrap className="footer-links">
+            {footerLinks.map(link => <li key={link.label}><Text variant="body-sm"><Link href={link.href} underline={false}>{link.label}</Link></Text></li>)}
+          </Row>
+        </nav>
       </Row>
     </footer>
   </div>;
 }
+
+const footerLinks = [
+  { label: 'Releases', href: releasesPage },
+  { label: 'Source', href: sourcePage },
+  { label: 'License', href: sourcePage + '/blob/main/LICENSE' },
+  { label: 'Privacy', href: '/privacy' },
+  { label: 'Terms', href: '/terms' },
+];
 
 /** What a link to work adds to the page: the work's name as the page shows it, the app link, and whether this computer can have the app. */
 type Linked = { name: string; link: string; here: boolean } | 'none' | null;
