@@ -192,8 +192,9 @@ const screenshots: { key: string; label: string; text: ReactNode; focus: string;
   { key: 'statistics', label: 'Shows every agent and subagent at work, over time', focus: '30%',
     text: <>Shows every agent and subagent at work, over time</>,
     alt: "One of Coord's own plans, its statistics: agent time, tokens, and a timeline with a lane for the session and for each subagent, Claude Opus and Claude Fable reviewers taking turns." },
-  { key: 'research', label: 'Lays out research as a page you can browse', focus: '30%',
-    text: <>Lays out research as a page you can browse</>,
+  { key: 'research', label: 'Ask for anything: research interesting hero sections and make a page out of them', focus: '30%',
+    // What the user asked for, in their words: a page shows whatever they think to ask for.
+    text: <>“Research interesting hero sections and make a page out of them”</>,
     alt: "A page an agent made for envUI's landing page: reference sites grouped by their idea, each with its screenshot, score and what to take from it." },
 ];
 const screenshotTime = 6000;
