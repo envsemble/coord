@@ -74,7 +74,7 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
   text-wrap: pretty;
 }
 
-/* An agent by name with its maker's mark, in the heading. */
+/* An agent by name with its maker's mark, in the lead. */
 .agent { display: inline-flex; align-items: baseline; gap: 0.2em; white-space: nowrap; }
 .agent-mark { position: relative; top: 0.05em; flex: none; inline-size: 0.82em; block-size: 0.82em; align-self: baseline; }
 /* stylelint-disable-next-line color-no-hex -- Anthropic's own colour, as the app's model marks have it */
@@ -138,27 +138,36 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
   margin: var(--env-space-3) auto 0;
   /* As tall as envUI's small controls, its pause button filling the end. */
   block-size: var(--env-control-height-sm);
-  padding-inline-start: var(--env-space-3);
+  padding-inline-start: var(--env-space-2);
   border-radius: var(--env-radius-control);
   background: var(--env-color-bg-muted);
 }
-.screenshot-dots { display: flex; align-items: center; gap: var(--env-space-2); }
+.screenshot-dots { display: flex; align-items: center; block-size: 100%; }
+/* Each bar's button is as tall as the capsule and reaches halfway to its neighbours, so it is easy to hit. */
 .screenshot-dot {
+  display: grid;
+  place-items: center;
+  block-size: 100%;
+  padding: 0 var(--env-space-1);
+  border: 0;
+  background: none;
+  opacity: 0.45;
+  cursor: pointer;
+  transition: opacity 200ms ease;
+}
+.screenshot-dot:hover { opacity: 0.75; }
+.screenshot-dot[aria-current] { opacity: 1; cursor: default; }
+.screenshot-dot:focus-visible { outline: 2px solid var(--env-color-border-focus); outline-offset: -2px; border-radius: var(--env-radius-xs); }
+.screenshot-bar {
   position: relative;
   inline-size: 1rem;
   block-size: 0.25rem;
   overflow: hidden;
-  padding: 0;
-  border: 0;
   border-radius: var(--env-radius-xs);
   background: var(--env-color-fg-muted);
-  opacity: 0.45;
-  cursor: pointer;
-  transition: inline-size 300ms ease, opacity 200ms ease;
+  transition: inline-size 300ms ease;
 }
-.screenshot-dot:hover { opacity: 0.75; }
-.screenshot-dot[aria-current] { inline-size: 2rem; opacity: 1; background: var(--env-color-border-default); cursor: default; }
-.screenshot-dot:focus-visible { outline: 2px solid var(--env-color-border-focus); outline-offset: 2px; }
+.screenshot-dot[aria-current] .screenshot-bar { inline-size: 2rem; background: var(--env-color-border-default); }
 .screenshot-fill {
   position: absolute;
   inset: 0;
@@ -171,7 +180,7 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
 .screenshot-fill[data-paused] { animation: none; }
 @keyframes screenshot-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @media (prefers-reduced-motion: reduce) {
-  .screenshot > .env-graphic, .screenshot-captions > p, .screenshot-dot { transition: none; }
+  .screenshot > .env-graphic, .screenshot-captions > p, .screenshot-dot, .screenshot-bar { transition: none; }
 }
 
 /* The footer, as envUI's site has it, on the page's own fill: Coord by envsemble, and the site's other pages. */
@@ -227,10 +236,7 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
   .screenshot-slider::-webkit-scrollbar { display: none; }
   .screenshot-slide { flex: 0 0 86%; scroll-snap-align: start; }
   /* The bars move with the slider as it scrolls: --open is how far each one's slide is in view. */
-  .screenshot-dot, .screenshot-dot[aria-current] {
-    inline-size: calc(1rem + 1rem * var(--open, 0));
-    opacity: calc(0.45 + 0.55 * var(--open, 0));
-    transition: none;
-  }
+  .screenshot-dot, .screenshot-dot[aria-current] { opacity: calc(0.45 + 0.55 * var(--open, 0)); transition: none; }
+  .screenshot-bar, .screenshot-dot[aria-current] .screenshot-bar { inline-size: calc(1rem + 1rem * var(--open, 0)); transition: none; }
   .screenshot-captions > p { font-size: 1.0625rem; line-height: 1.7; }
 }

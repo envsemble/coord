@@ -144,10 +144,10 @@ function Home({ linked }: { linked: Linked }) {
     {/* One box as wide as its longest line, centred; its lines break where they read best. */}
     <div className="intro">
       <Text render={<h1 />} variant="display" className="intro-heading">
-        A desktop app for planning <br />with <Agent name="Claude" path={claudePath} kind="claude" /> or <Agent name="Codex" path={codexPath} kind="codex" />
+        Hand off the work, <br />not the decisions.
       </Text>
       <Text render={<p />} emphasis="muted" className="intro-lead">
-        Agents are fast, and happy to build the wrong thing. Coord gets you both on the same page, then tracks the work and tells you when it's your turn.
+        Agree on the plan with <Agent name="Claude" path={claudePath} kind="claude" /> or <Agent name="Codex" path={codexPath} kind="codex" />, let them build it, and Coord tells you when it's your turn, across every project.
       </Text>
     </div>
     <SegmentedControl className="channels" aria-label="Release channel" items={channels} value={channel} onValueChange={value => setChannel(value as Channel)} />
@@ -288,7 +288,7 @@ function Screenshots({ channel }: { channel: Channel }) {
       <div className="screenshot-dots" ref={dots} role="group" aria-label="Show a feature">
         {screenshots.map((item, index) => <button key={item.key} type="button" className="screenshot-dot" aria-label={item.label}
           aria-current={index === shown ? 'true' : undefined} onClick={() => setShown(index)}>
-          {index === shown && <span className="screenshot-fill" data-paused={playing ? undefined : ''} />}
+          <span className="screenshot-bar">{index === shown && <span className="screenshot-fill" data-paused={playing ? undefined : ''} />}</span>
         </button>)}
       </div>
       <IconButton variant="ghost" size="sm" aria-label={playing ? 'Pause' : 'Play'} icon={playing ? <IconPause /> : <IconPlayArrow />} onClick={() => setPlaying(value => !value)} />
