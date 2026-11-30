@@ -70,6 +70,7 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
   letter-spacing: -0.025em;
   text-wrap: balance;
 }
+.feature-captions > p { max-inline-size: 44rem; margin-inline: auto; }
 .intro-lead {
   max-inline-size: 40rem;
   margin: var(--env-space-4) auto 0;
@@ -219,13 +220,15 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
 .views { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: var(--env-space-4); inline-size: 100%; margin-block-start: var(--env-space-8); }
 .view-title { display: inline-flex; align-items: center; gap: var(--env-space-2); --env-icon-size: 1.25rem; }
 .view-text { margin: 0 0 var(--env-space-4); }
-.view-shot { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); overflow: clip; aspect-ratio: 16 / 10; border-radius: var(--env-radius-lg); box-shadow: var(--env-popup-shadow); contain: size; }
+.view-shot { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); overflow: clip; aspect-ratio: 2 / 1; border-radius: var(--env-radius-lg); box-shadow: var(--env-popup-shadow); contain: size; }
 /* Each card zooms into what it says: the diagram's list of changes, the statistics' figures and chart. */
 /* A crop never starts mid-line: its top fades in from the page. */
 .view-shot { position: relative; }
 .view-shot::before { content: ''; position: absolute; z-index: calc(var(--env-z-base) + 1); inset: 0 0 auto; block-size: 16%; background: linear-gradient(var(--env-color-bg-page), transparent); pointer-events: none; }
-.view-diagram .env-graphic-image { object-position: 0 84%; }
-.view-statistics .env-graphic-image { object-position: 0 64%; }
+/* The diagram's new classes and the list of changes beside them; the statistics' four figures, whole. */
+.view-diagram .env-graphic-image { object-position: 0 40%; transform: scale(1.75); transform-origin: 92% 40%; }
+.view-statistics .env-graphic-image { object-position: 0 56%; }
+@media (width < 40rem) { .view-diagram .env-graphic-image { object-position: 0 84%; transform: none; } }
 
 /* The closing block under the channel's sky too, so the page ends as it opens. */
 .closing { position: relative; isolation: isolate; }

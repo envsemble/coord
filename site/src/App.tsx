@@ -236,7 +236,10 @@ function Downloads({ builds, channel, onChannel, compact = false }: { builds: Bu
   const [started, setStarted] = useState<Platform | null>(null);
   const platforms: Platform[] = visitor === 'linux' ? ['linux', 'windows'] : ['windows', 'linux'];
   return <div className="get">
-    {visitor === 'mac' ? <Text variant="body-sm" emphasis="muted" render={<p />} className="elsewhere">Coord runs on Windows and Linux; there is no macOS build yet.</Text>
+    {visitor === 'mac' ? <div className="elsewhere">
+      <Text variant="body-sm" emphasis="muted" render={<span />}>Coord runs on Windows and Linux; there is no macOS build yet.</Text>
+      <Button variant="secondary" href={releasesPage}>Follow releases on GitHub</Button>
+    </div>
       : !desktop && <div className="elsewhere">
       <Text variant="body-sm" emphasis="muted" render={<span />}>Coord runs on Windows and Linux. Open this page on your computer:</Text>
       <CopyButton value={location.origin} variant="primary" size="lg" className="elsewhere-copy">Copy link</CopyButton>
@@ -278,7 +281,7 @@ function Downloads({ builds, channel, onChannel, compact = false }: { builds: Bu
 type Feature = { key: string; label: string; badge?: ReactNode; gloss?: string; text: ReactNode; alt: string };
 const stages: Feature[] = [
   { key: 'stage-draft', label: 'Draft', badge: <Badge start={<IconEditNote />}>Draft</Badge>, gloss: 'you agree',
-    text: <>In your Claude Code or Codex session, your agent drafts the plan and grills you until every decision is settled</>,
+    text: <>Your agent drafts the plan in its session and grills you until every decision is settled</>,
     alt: 'A draft plan, Order fulfilment model, at Settle the design: one of four planning steps done.' },
   { key: 'stage-accepted', label: 'Ready', badge: <Badge start={<IconRadioButtonUnchecked />}>Ready</Badge>, gloss: 'accepted, not built',
     text: <>Nothing is built until you accept the plan; then it's ready</>,
@@ -374,7 +377,7 @@ function useSoon(delay = 3000) {
 const views: { key: string; title: ReactNode; text: string; alt: string }[] = [
   { key: 'diagram', title: <><IconAccountTree /> Diagrams</>,
     text: 'Captures your code as a class diagram, and shows what a plan would change in it.',
-    alt: 'A proposal against captured TypeScript code: its new and changed classes listed beside the diagram.' },
+    alt: 'A proposal against captured TypeScript code: its new classes, SavedPaymentMethod, CardBrand and PaymentToken, outlined in green on the diagram, and the list of changes beside them.' },
   { key: 'statistics', title: <><IconBarChart /> Statistics</>,
     text: "Counts every model's agent time and tokens, and how long plans take.",
     alt: "A project's statistics: agent time, plans completed, the median time to complete, and the work over time by model." },
@@ -382,10 +385,11 @@ const views: { key: string; title: ReactNode; text: string; alt: string }[] = [
 
 function Views({ channel }: { channel: Channel }) {
   const dark = useTheme().theme === 'dark';
+  const phone = useMedia(phoneQuery);
   return <section className="views" aria-label="More of Coord">
     {views.map(view => <Card key={view.key} headingLevel={3} title={<span className="view-title">{view.title}</span>} className={'view view-' + view.key}>
       <Text emphasis="muted" render={<p />} className="view-text">{view.text}</Text>
-      <div className="view-shot"><Graphic src={shotOf(view.key + '-phone', channel, dark)} alt={view.alt} size="fill" fit="cover" /></div>
+      <div className="view-shot"><Graphic src={shotOf(view.key === 'diagram' && !phone ? 'diagram' : view.key + '-phone', channel, dark)} alt={view.alt} size="fill" fit="cover" /></div>
     </Card>)}
   </section>;
 }
