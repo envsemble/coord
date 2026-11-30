@@ -145,6 +145,9 @@ test('work is tagged, its tags written well formed and counted, and found by tag
   assert.deepEqual((await tagWork(root, invoices.workId, { remove: ['tag-search'] }, today)).tags, ['0.8.0']);
   assert.deepEqual((await tagWork(root, invoices.workId, { add: ['0.8.0'], remove: ['nothing'] }, { today: '2026-10-20' })).changed, [], 'nothing to change writes nothing');
   await assert.rejects(tagWork(root, invoices.workId, { add: ['!!'] }, today), /Not tags: "!!"/);
+  // work_update checks every change before writing any: a refused one leaves the tags as they were.
+  await assert.rejects(updateWork(root, invoices.workId, { addTags: ['refused'], continues: ['work-9999'] }, today), /names no work item/);
+  assert.deepEqual((await workStatus(root, invoices.workId)).tags, ['0.8.0']);
   assert.deepEqual(await projectTags(root), { '0.8.0': 2, payments: 1 });
   assert.deepEqual(errorsOf(root), []);
   // Found by every tag given and every word, active and archived alike.

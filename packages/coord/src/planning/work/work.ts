@@ -598,11 +598,8 @@ export async function setContinues(input: string, workId: string, continues: str
 export async function joinWork(input: string, name: string, into: string, options: OperationOptions = {}) {
   const today = dateOf(options);
   const loaded = await load(input, name);
-  if (!isWorkId(into)) throw new WorkError(`${JSON.stringify(into)} is not a work item of this project: write work-0034 (a part is always in its work item's project).`);
-  const whole = firstPartId((await load(loaded.root, into)).entry.id)!;
+  const whole = await joinTarget(loaded, into);
   const old = loaded.entry.id, number = parseWorkId(whole)!.number;
-  if (parseWorkId(old)!.number === number) throw new WorkError(`${old} is a part of ${whole} already.`);
-  if (partsAmong(loaded.registered, old).length > 1) throw new WorkError(`${old} is one of several parts: only a work item of one part joins another.`);
   const registry = await registryOf(loaded.root);
   const former = formerIds(registry.registry.former_ids);
   const workId = partId(number, nextPart([...loaded.registered, ...former.values()], number));
@@ -626,6 +623,16 @@ export async function joinWork(input: string, name: string, into: string, option
     } catch { /* Its statistics stay under the former ID. */ }
   }
   return { ...await result(loaded.root, workId, [loaded.plan, ledger, 'planning.json']), partOf: whole, formerly: old };
+}
+
+/** The work item a work item may join as its next part (by its first part's ID), or refused with why it cannot. */
+async function joinTarget(loaded: Loaded, into: unknown) {
+  if (!isWorkId(into)) throw new WorkError(`${JSON.stringify(into)} is not a work item of this project: write work-0034 (a part is always in its work item's project).`);
+  const whole = firstPartId((await load(loaded.root, into)).entry.id)!;
+  const old = loaded.entry.id;
+  if (parseWorkId(old)!.number === parseWorkId(whole)!.number) throw new WorkError(`${old} is a part of ${whole} already.`);
+  if (partsAmong(loaded.registered, old).length > 1) throw new WorkError(`${old} is one of several parts: only a work item of one part joins another.`);
+  return whole;
 }
 
 /**
@@ -659,19 +666,41 @@ export async function setState(root: string, workId: string, request: { kind: st
   return result(loaded.root, workId, changed);
 }
 
-/** Change a work item's tags, the work it continues, the work item it is a part of and the projects it is in, each only when given. */
-export async function updateWork(root: string, workId: string, request: { addTags?: string[]; removeTags?: string[]; continues?: string[]; partOf?: string; projects?: string[] }, options: OperationOptions = {}): Promise<WorkResult & { projectTags?: Record<string, number> }> {
+/**
+ * Change a work item's tags, the work it continues, the work item it is a part of and the projects it
+ * is in, each only when given. Every change is checked before any is written, so a refused one leaves
+ * the work as it was.
+ */
+export async function updateWork(root: string, workId: string, request: { addTags?: string[]; removeTags?: string[]; continues?: string[]; partOf?: string; projects?: string[] }, options: OperationOptions = {}): Promise<WorkResult & { projectTags?: Record<string, number>; continues?: string[]; projects?: string[]; partOf?: string; formerly?: string }> {
   const { addTags, removeTags, continues, partOf, projects } = request;
   if (addTags === undefined && removeTags === undefined && continues === undefined && partOf === undefined && projects === undefined) throw new WorkError('Give what changes: tags to add or remove, the work it continues, the work item it is a part of, or the projects it is in.');
-  const changed = new Set<string>();
-  let last: (WorkResult & { projectTags?: Record<string, number> }) | null = null;
-  if (addTags !== undefined || removeTags !== undefined) last = await tagWork(root, workId, { add: addTags, remove: removeTags }, options);
-  for (const item of last?.changed ?? []) changed.add(item);
-  if (continues !== undefined) { const done = await setContinues(root, workId, continues, options); for (const item of done.changed) changed.add(item); last = { ...done, projectTags: last?.projectTags }; }
-  if (projects !== undefined) { const done = await setProjects(root, workId, projects, options); for (const item of done.changed) changed.add(item); last = { ...done, projectTags: last?.projectTags }; }
+  const today = dateOf(options);
+  const loaded = await load(root, workId);
+  const tagged = addTags !== undefined || removeTags !== undefined;
+  const add = checkedTags(addTags ?? []), remove = new Set(checkedTags(removeTags ?? []));
+  if (tagged && !add.length && !remove.size) throw new WorkError('Give tags to add or remove.');
+  const handoffs = continues === undefined ? undefined : checkedHandoffs(loaded.root, continues, loaded.entry.id);
+  const inProjects = projects === undefined ? undefined : checkedProjects(loaded.root, projects);
+  if (partOf !== undefined) await joinTarget(loaded, partOf);
+  // Everything passed: the plan's header changes at once, then the work joins its work item.
+  const fields: Record<string, string[]> = {};
+  if (tagged) {
+    const before = tagsOf(loaded.planMetadata.tags);
+    const tags = [...new Set([...before, ...add])].filter(tag => !remove.has(tag));
+    // Adding tags it has and removing ones it lacks changes nothing.
+    if (JSON.stringify(tags) !== JSON.stringify(before)) fields.tags = tags;
+  }
+  if (handoffs) fields.continues = handoffs;
+  // A plan that never listed projects stays without the field when none are given.
+  if (inProjects && (inProjects.length || loaded.planMetadata.projects !== undefined)) fields.projects = inProjects;
+  const changed = Object.keys(fields).length ? [await writePlan(loaded, fields, today)] : [];
+  const extra = { ...handoffs && { continues: handoffs }, ...inProjects && { projects: inProjects }, ...tagged && { projectTags: await projectTags(loaded.root) } };
   // Last: it changes the work's ID, which the answer then carries.
-  if (partOf !== undefined) { const done = await joinWork(root, workId, partOf, options); for (const item of done.changed) changed.add(item); last = { ...done, projectTags: last?.projectTags }; }
-  return { ...last!, changed: [...changed] };
+  if (partOf !== undefined) {
+    const joined = await joinWork(loaded.root, loaded.entry.id, partOf, options);
+    return { ...joined, ...extra, changed: [...new Set([...changed, ...joined.changed])] };
+  }
+  return { ...await result(loaded.root, loaded.entry.id, changed), ...extra };
 }
 
 /** What keeps a work item open: agreed steps not done, and `blocked`; proposed steps only preview. */
