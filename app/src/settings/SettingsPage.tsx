@@ -11,7 +11,7 @@
 // Updates are still this computer's (they say so), remote access follows the window's computer, and
 // Other computers is this computer's.
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { Alert, Button, Column, Dialog, EmptyState, IconButton, Kbd, NavigationDrawer, SearchField, SegmentedControl, Surface, Text, useContainerSize, windowClassOf } from '@envsemble/envui';
+import { Alert, Button, Card, Column, Dialog, EmptyState, IconButton, Kbd, NavigationDrawer, SearchField, SegmentedControl, Surface, Text, useContainerSize, windowClassOf } from '@envsemble/envui';
 import type { ComputerRef, SettingsSection } from '../types';
 import { CloseIcon, ComputerIcon, SearchIcon, UpdateIcon } from '../ui/icons';
 import { AgentCards, useAgents } from './AgentList';
@@ -20,7 +20,11 @@ import { RemoteAccess } from '../computers/RemoteAccess';
 import { UpdatesSection, useUpdates } from './Updates';
 import { ThemeChoice } from './Appearance';
 
-/** A part of a page: its heading, what it is for, and what it holds. */
+/**
+ * A part of a page. Only a page's name, and the sentence under it, sit on the page; every part is a
+ * card: by default one with its title and description over what it holds, or (bare) what it holds,
+ * which brings its own cards.
+ */
 interface SectionSpec {
   id: string;
   title: string;
@@ -28,15 +32,11 @@ interface SectionSpec {
   /** Words the search finds it by, beside its title, description and page. */
   keywords: string;
   aside?: ReactNode;
-  /**
-   * How the section shows: plain (the default), its heading and description over what it holds;
-   * lead, its description alone over what it holds (the page's name is its heading); bare, its
-   * content alone, which carries its own cards and titles.
-   */
-  form?: 'plain' | 'lead' | 'bare';
+  form?: 'card' | 'bare';
   content: ReactNode;
 }
-interface PageSpec { id: SettingsSection; label: string; sections: SectionSpec[] }
+/** A page: its name, the sentence under it, and what is this computer's (in a window on another). */
+interface PageSpec { id: SettingsSection; label: string; description?: string; aside?: ReactNode; sections: SectionSpec[] }
 
 export function SettingsDialog({ section, computer, go, onClose }: { section: SettingsSection; computer: ComputerRef; go(section: SettingsSection): void; onClose(): void }) {
   const frame = useRef<HTMLDivElement>(null);
@@ -52,8 +52,8 @@ export function SettingsDialog({ section, computer, go, onClose }: { section: Se
       { id: 'appearance', title: 'Theme', description: 'How Coord looks, in every window.', keywords: 'appearance light dark system mode colour color look', content: <ThemeChoice /> },
       { id: 'updates', title: 'Updates', keywords: 'version channel stable nightly download restart release check', aside: scope, content: <UpdatesSection /> },
     ] },
-    { id: 'agents', label: 'Agents', sections: [
-      { id: 'agents', title: 'Agents', form: 'lead', keywords: 'claude code codex plugin connect disconnect install hooks program', description: 'Connecting an agent installs Coord’s plugin in it, so its sessions plan with Coord and report their work here.', aside: scope, content: <AgentsSection computer={computer} /> },
+    { id: 'agents', label: 'Agents', description: 'Connecting an agent installs Coord’s plugin in it, so its sessions plan with Coord and report their work here.', aside: scope, sections: [
+      { id: 'agents', title: 'Agents', form: 'bare', keywords: 'claude code codex plugin connect disconnect install hooks program', description: 'Connecting an agent installs Coord’s plugin in it, so its sessions plan with Coord and report their work here.', aside: scope, content: <AgentsSection computer={computer} /> },
     ] },
     { id: 'computers', label: 'Computers', sections: [
       { id: 'remote-access', title: 'Remote access', form: 'bare', keywords: 'allow remote network tailscale address port listen on off local', content: <RemoteAccess key={computer.hostId ?? 'local'} computer={computer} part="network" /> },
@@ -90,20 +90,24 @@ export function SettingsDialog({ section, computer, go, onClose }: { section: Se
         destinations={pages.map(page => ({ id: page.id, label: page.label, current: !found && page.id === shown.id, onClick: () => open(page.id), ...found && { count: matches(page.id) } }))} /></Surface>}
       <div className="settings-main">
         <div className="settings-header">
-          <Text variant="headline" render={<h2 />}>{found ? 'Search' : shown.label}</Text>
+          <Column gap={1}>
+            <Text variant="headline" render={<h2 />}>{found ? 'Search' : shown.label}</Text>
+            {!found && shown.description && <Text variant="body-sm" emphasis="muted" className="settings-description">{shown.description}</Text>}
+          </Column>
+          {!found && shown.aside}
           <IconButton variant="ghost" icon={<CloseIcon />} aria-label="Close settings" onClick={onClose} />
         </div>
         <div ref={scroll} className="settings-scroll" tabIndex={-1} onScroll={event => { event.currentTarget.dataset.scrolled = event.currentTarget.scrollTop > 0 ? 'true' : ''; }}>
           {!beside && search}
           {!beside && <SegmentedControl aria-label="Settings" className="settings-pages-narrow" value={found ? '' : shown.id} onValueChange={value => open(value as SettingsSection)}
             items={pages.map(page => ({ value: page.id, label: page.label }))} />}
-          {found === null ? <Column gap={shown.sections.every(spec => spec.form === 'bare') ? 4 : 8} className="settings-content">
+          {found === null ? <Column gap={4} className="settings-content">
             {shown.sections.map(spec => <SettingsGroup key={spec.id} spec={spec} />)}
           </Column>
-          : found.length ? <Column gap={8} className="settings-content">
+          : found.length ? <Column gap={7} className="settings-content">
             {found.map(({ page, sections }) => <Column key={page.id} gap={3}>
               <Text variant="body-sm" emphasis="default" render={<h3 className="settings-found-page" />}>{page.label}</Text>
-              <Column gap={sections.every(spec => spec.form === 'bare') ? 4 : 8}>{sections.map(spec => <SettingsGroup key={spec.id} spec={spec} />)}</Column>
+              <Column gap={4}>{sections.map(spec => <SettingsGroup key={spec.id} spec={spec} />)}</Column>
             </Column>)}
           </Column>
           : <EmptyState icon={<SearchIcon />} title="No settings match" description={<>Nothing in Settings mentions “{query.trim()}”. Try a shorter word, such as theme, agent, pair or update.</>}
@@ -124,26 +128,12 @@ function SideFooter({ onUpdates }: { onUpdates(): void }) {
   return label ? <Button variant="ghost" size="sm" start={<UpdateIcon />} className="settings-side-update" onClick={onUpdates}>{label}</Button> : null;
 }
 
-/** A section of a page: its heading and what it is for over what it holds; bare, what it holds alone. */
+/** A section of a page: a card with its title and description over what it holds; bare, what it holds alone. */
 function SettingsGroup({ spec }: { spec: SectionSpec }) {
   if (spec.form === 'bare') return spec.content;
-  if (spec.form === 'lead') return <Column gap={4} render={<section id={'settings-' + spec.id} aria-label={spec.title} />}>
-    <div className="settings-group-heading">
-      {spec.description && <Text variant="body-sm" emphasis="muted" className="settings-description">{spec.description}</Text>}
-      {spec.aside}
-    </div>
-    {spec.content}
-  </Column>;
-  return <Column gap={4} render={<section id={'settings-' + spec.id} aria-label={spec.title} />}>
-    <div className="settings-group-heading">
-      <Column gap={1}>
-        <Text variant="title" render={<h3 />}>{spec.title}</Text>
-        {spec.description && <Text variant="body-sm" emphasis="muted" className="settings-description">{spec.description}</Text>}
-      </Column>
-      {spec.aside}
-    </div>
-    {spec.content}
-  </Column>;
+  return <Card background="default" headingLevel={3} title={spec.title} headerEnd={spec.aside}
+    description={spec.description && <Text variant="body-sm" emphasis="muted" render={<span />}>{spec.description}</Text>}
+    render={<section id={'settings-' + spec.id} aria-label={spec.title} />}>{spec.content}</Card>;
 }
 
 /** The agents on this computer: each one's status and plugin version, whether it runs Coord, connected or disconnected here. */

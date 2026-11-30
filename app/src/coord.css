@@ -778,7 +778,7 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .settings-search { inline-size: 100%; margin-block-end: var(--env-space-3); }
 .settings-main { display: flex; flex-direction: column; min-inline-size: 0; min-block-size: 0; background: var(--env-color-bg-page); }
 .settings-side-update { justify-self: start; }
-.settings-header { display: flex; flex: none; align-items: center; justify-content: space-between; gap: var(--env-space-3); min-block-size: var(--env-control-height); padding: var(--env-space-4) var(--env-space-4) var(--env-space-3) var(--env-space-7); }
+.settings-header { display: flex; flex: none; align-items: flex-start; justify-content: space-between; gap: var(--env-space-3); min-block-size: var(--env-control-height); padding: var(--env-space-4) var(--env-space-4) var(--env-space-3) var(--env-space-7); }
 .settings-scroll { display: grid; flex: 1; align-content: start; gap: var(--env-space-6); min-block-size: 0; overflow-y: auto; padding: var(--env-space-3) calc(var(--env-space-7) - 0.75rem) var(--env-space-7) var(--env-space-7); scrollbar-gutter: stable; }
 .settings-scroll:focus { outline: none; }
 /* What scrolls fades under the page's heading, without a line. */
@@ -798,10 +798,10 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
    picture chosen is ringed in blue. The picture is drawn from the tokens of the theme it stands
    for: a side panel of pills, a page of lines with a floating panel, and a field with its button. */
 .theme-choice { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--env-space-4); }
-.theme-tile { display: grid; gap: var(--env-space-2); justify-items: stretch; text-align: center; }
+.theme-tile { display: grid; gap: var(--env-space-2); justify-items: stretch; text-align: center; background: transparent; }
 /* stylelint-disable-next-line envui/no-contrast-breaking-pairs -- the ring marks the chosen picture in the primary blue, as a selected control's own mark is */
 .theme-tile[aria-pressed='true'] .theme-preview { outline: 2px solid var(--env-color-bg-primary-emphasis); outline-offset: 2px; }
-.theme-tile-name { padding-block-end: var(--env-space-1); color: var(--env-color-fg-muted); font-size: var(--env-font-size-body-sm); }
+.theme-tile-name { color: var(--env-color-fg-muted); font-size: var(--env-font-size-body-sm); }
 .theme-tile[aria-pressed='true'] .theme-tile-name { color: var(--env-color-fg-default); font-weight: var(--env-font-weight-medium); }
 .theme-preview { position: relative; display: flex; overflow: hidden; aspect-ratio: 16 / 10; border-radius: var(--env-radius-md); }
 .theme-preview-window { display: flex; flex: 1; flex-direction: column; min-inline-size: 0; background: var(--env-color-bg-page); }
