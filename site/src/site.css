@@ -102,7 +102,8 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
 .screenshot {
   display: grid;
   overflow: clip;
-  /* The window as Windows draws it, its own corners: no rounding added. */
+  /* The slight rounding of a Windows 11 window, as the app shows on the desktop. */
+  border-radius: var(--env-radius-sm);
   aspect-ratio: 2558 / 1600;
   background: var(--env-color-bg-page);
   box-shadow: var(--env-popup-shadow);
