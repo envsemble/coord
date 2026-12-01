@@ -8,7 +8,8 @@ Make a slate when it clearly helps, without asking first, and say it is there:
 
 - the user is deciding something visual (layouts, palettes, wording, which of several options);
 - there is data the user should see rather than read about (measurements, a comparison across runs, a before and after);
-- you need answers you will act on: a slate can collect them as choices.
+- you need answers you will act on: a slate can collect them as choices;
+- you report on work for the user to review: what was built and how it was proved, with screenshots, scores or measurements. Make it a slate on the work item it reports on (the first part's, or each part's own), not a page published anywhere else, such as a hosted artifact or an HTML file in a temporary folder: there it is cut off from the work, and the user has to be told where it is.
 
 A plan, a table or a diagram does the job more often. Make no slate for something one sentence says.
 
