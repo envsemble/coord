@@ -1,7 +1,6 @@
 // A project's roadmap, a page of its own beside its statistics: all its work in the order it
 // happened, top to bottom, the oldest at the top, then today, then the work not started yet. The work
-// goes down in lanes side by side. Each work item is a node drawn as the parts strip draws a part
-// (plan/WorkNode), joined by quiet lines that run between the lanes, never under a node: a work
+// goes down in lanes side by side. Each work item is a node (plan/WorkNode), joined by quiet lines that run between the lanes, never under a node: a work
 // item's parts in their order (the heavier line), and each handoff to the work that continues it
 // (dashed). The other end of a handoff in another project is a node with its project's avatar in place
 // of the status icon and its work's name, quiet. Closed work is quieter than open; nothing pulses here (the hub and the plan page point at

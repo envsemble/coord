@@ -501,8 +501,8 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 
 /* The side column stays in view while the page scrolls, below the title bar and the trail, with no
    scrollbar of its own: one taller than the window scrolls with the page until its end shows, then
-   stays (useStickyColumn sets --sticky-top). */
-.plan-side { position: sticky; inset-block-start: var(--sticky-top, calc(var(--coord-sticky-top) + var(--env-space-6))); display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--env-space-6); padding-block-end: var(--env-space-6); }
+   stays (useStickyColumn moves its offset as the page scrolls). */
+.plan-side { position: sticky; inset-block-start: calc(var(--coord-sticky-top) + var(--env-space-6)); display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--env-space-6); padding-block-end: var(--env-space-6); }
 .plan-aside { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--env-space-6); }
 .plan-aside-section { display: grid; align-content: start; gap: var(--env-space-2); }
 .plan-aside-heading { display: block; }
@@ -546,7 +546,7 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 @container work-page (min-width: 68rem) {
   .work-layout:has(> .plan-shelf:not(:empty)) { grid-template-columns: minmax(0, 1fr) 20rem var(--coord-shelf); }
   /* Its own column, in view while the page scrolls as the side column is. */
-  .work-layout > .plan-shelf:not(:empty) { grid-area: 1 / 3 / span 3; position: sticky; inset-block-start: var(--sticky-top, calc(var(--coord-sticky-top) + var(--env-space-6))); display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--env-space-6); padding-block-end: var(--env-space-6); }
+  .work-layout > .plan-shelf:not(:empty) { grid-area: 1 / 3 / span 3; position: sticky; inset-block-start: calc(var(--coord-sticky-top) + var(--env-space-6)); display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--env-space-6); padding-block-end: var(--env-space-6); }
 }
 /* What is new to the user (seen/marks.ts): envUI's neutral Badge, static, at the end of its line,
    so it takes and gives back its room without moving what comes before it. What changed in a plan
@@ -595,11 +595,12 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .work-part-fold > summary, .part-ledger > summary { width: 100%; }
 .work-part-fold > summary > .env-disclosure-indicator { block-size: 1.75rem; }
 :is(.work-part-fold, .part-ledger) > summary > :last-child { flex: 1; min-inline-size: 0; }
-.work-part-heading { display: flex; align-items: center; gap: var(--env-space-2); min-inline-size: 0; margin: 0; }
-.work-part-heading .status-icon { flex: none; inline-size: 1.25rem; block-size: 1.25rem; }
+/* A title that wraps keeps its icon, chevron and count on its first line. */
+.work-part-heading { display: flex; align-items: flex-start; gap: var(--env-space-2); min-inline-size: 0; margin: 0; line-height: 1.75rem; }
+.work-part-heading .status-icon { flex: none; inline-size: 1.25rem; block-size: 1.25rem; margin-block: 0.25rem; }
 .work-part-name { min-inline-size: 0; }
 .work-part-number { color: var(--env-color-fg-muted); font-weight: 400; }
-.work-part-count { flex: none; margin-inline-start: auto; color: var(--env-color-fg-muted); font-size: var(--env-font-size-body-sm); font-weight: 400; font-variant-numeric: tabular-nums; }
+.work-part-count { flex: none; margin-inline-start: auto; color: var(--env-color-fg-muted); font-size: var(--env-font-size-body-sm); font-weight: 400; line-height: 1.75rem; font-variant-numeric: tabular-nums; }
 .work-part-body { display: grid; gap: var(--env-space-4); padding-block: var(--env-space-2) var(--env-space-6); }
 .work-part-summary { margin: 0; }
 .work-part-missing { margin: 0; padding-block: var(--env-space-1); color: var(--env-color-fg-muted); }
@@ -789,7 +790,7 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
    as the plan page's side column; in one column where the page is narrow, the figures first. */
 .statistics-layout { display: grid; grid-template-columns: minmax(0, 1fr) 18rem; gap: var(--env-space-7); align-items: start; }
 .statistics-main { display: grid; gap: var(--env-space-6); min-inline-size: 0; }
-.statistics-rail { position: sticky; inset-block-start: var(--sticky-top, calc(var(--coord-sticky-top) + var(--env-space-6))); display: grid; align-content: start; gap: var(--env-space-5); }
+.statistics-rail { position: sticky; inset-block-start: calc(var(--coord-sticky-top) + var(--env-space-6)); display: grid; align-content: start; gap: var(--env-space-5); padding-block-end: var(--env-space-6); }
 .statistics-rail .stat-value { font-size: var(--env-font-size-title); }
 .statistics-rail-section { display: grid; gap: var(--env-space-2); }
 .statistics-models { display: grid; gap: var(--env-space-2); margin: 0; padding: 0; list-style: none; font-size: var(--env-font-size-body-sm); }

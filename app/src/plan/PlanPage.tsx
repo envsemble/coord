@@ -127,7 +127,8 @@ function PartsProgress({ partsAside: { parts, unfolded }, work, found, finished 
     <div className="part-ledgers">
       {known.map(part => {
         const { counts } = partCounts(part.work), opened = part.work.id === work.id;
-        return <Disclosure key={part.id} className="part-ledger" defaultOpen={unfolded.has(part.id) || (opened && Boolean(found || finished?.size))} title={<span className="part-ledger-title">
+        // Its finished steps are known after the page opens: the ledger is drawn again then, open.
+        return <Disclosure key={part.id + (opened && finished?.size ? ' finished' : '')} className="part-ledger" defaultOpen={unfolded.has(part.id) || (opened && Boolean(found || finished?.size))} title={<span className="part-ledger-title">
           <StatusIcon status={statusOf(part.work)} />
           <span className="part-ledger-name">{part.number}. {part.work.title}</span>
           {counts.total > 0 && <span className="part-ledger-count">{counts.done}/{counts.total}</span>}
@@ -269,21 +270,38 @@ function PartSections({ parts, unfolded, snapshot, target, changes, readsPlan }:
   };
   // Opened at a part other than the first, the page starts at it, unless it comes back where it was
   // left (a step back, or where the plan was last read); a heading asked for scrolls on from there.
+  // The plans unfolded above it come in after, so it is put back at the top as they grow, until the
+  // person moves the page or a few seconds pass.
+  const parted = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const element = section.current;
-    if (parts.open > 0 && !target.anchor && element && scrollParent(element)?.scrollTop === 0) element.scrollIntoView({ block: 'start' });
+    const element = section.current, list = parted.current, scroller = element && scrollParent(element);
+    if (parts.open === 0 || target.anchor || !element || !list || !scroller || scroller.scrollTop !== 0) return;
+    const place = () => element.scrollIntoView({ block: 'start' });
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(list);
+    const stop = () => { observer.disconnect(); window.clearTimeout(timer); for (const kind of moves) scroller.removeEventListener(kind, stop); };
+    const moves = ['wheel', 'pointerdown', 'keydown', 'touchstart'] as const;
+    for (const kind of moves) scroller.addEventListener(kind, stop, { passive: true });
+    const timer = window.setTimeout(stop, 3000);
+    return stop;
   }, []);
-  // Steps of the part opened that finished since its plan was last read unfold it.
-  const finished = changes?.steps.size ?? 0;
-  useEffect(() => { if (finished) toggle(opened.id, true); }, [finished > 0]);
+  // Steps of the part opened that finished since its plan was last read unfold it, once, as the page opens.
+  const unfoldedFinished = useRef(false);
+  useEffect(() => {
+    if (!changes || unfoldedFinished.current) return;
+    unfoldedFinished.current = true;
+    if (changes.steps.size) toggle(opened.id, true);
+  }, [changes]);
   // A part unfolded counts as opened: it is no longer New on the hub.
   const subjects = snapshot.work;
   useEffect(() => {
     if (record === undefined) return;
     const at = new Date().toISOString();
-    for (const part of parts.parts) if (part.work && open.has(part.id) && workMark(record, workSubject(part.work)) === 'new') rememberWork(projectId, part.id, openedPatch(record, part.id, at), subjects.map(workSubject));
+    // The part opened is recorded by its visit (usePlanSeen).
+    for (const part of parts.parts) if (part.work && part !== opened && open.has(part.id) && workMark(record, workSubject(part.work)) === 'new') rememberWork(projectId, part.id, openedPatch(record, part.id, at), subjects.map(workSubject));
   }, [open, record === undefined]);
-  return <div className="work-parts">
+  return <div ref={parted} className="work-parts">
     {parts.parts.map(part => {
       if (!part.work) return <p key={part.id} className="work-part-missing"><span className="work-part-number">Part {part.number} · </span>{part.id} is not in this project</p>;
       const work = part.work, isOpened = part === opened, { counts } = partCounts(work);
