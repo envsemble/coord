@@ -23,24 +23,26 @@ type MarkOf = (path: string, revision?: string) => SeenMarkKind | null;
 const markWords = { new: 'not opened yet', updated: 'changed since you last opened it' } as const;
 
 /**
- * A square card: the icon of what it opens on a tile, a mark at the other end of its top, and at its
- * foot its name (up to two lines, the rest in its hint) and a diagram's layer. Pointed at, it says what it opens
- * (`hint`, a line each).
+ * An item, as an app launcher draws one: the icon of what it opens, large, on its kind's tint, and
+ * its name centred under it (up to two lines, the rest in its hint) with a diagram's layer and a
+ * New or Updated mark. No card around it: envUI's interactive Card on the page's own fill, its name a link
+ * stretched over it, so pointing fills it. The slate asked about breathes around its icon. Pointed at,
+ * it says what it opens (`hint`, a line each).
  */
 function ShelfCard({ kind, name, layer, hint, asked, mark, onOpen }: { kind: 'slate' | 'diagram'; name: string; layer?: string | null; hint: string[]; asked?: boolean; mark?: SeenMarkKind | null; onOpen(): void }) {
   const Icon = kind === 'slate' ? SlateIcon : DiagramIcon;
   const open = (event: MouseEvent) => { event.preventDefault(); onOpen(); };
-  const card = <Card interactive padding={0} className="shelf-card" data-kind={kind} data-asked={asked ? '' : undefined}>
-    <span className="shelf-card-head">
-      <span className="shelf-card-icon"><Icon /></span>
+  const icon = <span className="shelf-card-icon"><Icon /></span>;
+  return <li className="shelf-item">
+    <Card interactive padding={0} background="page" className="shelf-card" data-kind={kind} data-asked={asked ? '' : undefined}>
+      <span className="shelf-card-head">{asked ? <Halo render={<span />} className="shelf-halo">{icon}</Halo> : icon}</span>
+      <Hint rest content={lines(...hint, mark && (mark === 'new' ? 'New' : 'Updated') + ': ' + markWords[mark])}>
+        <Link href="#" underline={false} data-row-target draggable={false} className="shelf-card-name" onClick={open}><span className="shelf-card-name-text">{name}</span></Link>
+      </Hint>
+      {layer && <span className="shelf-card-layer">{layer}</span>}
       {mark && <SeenMark mark={mark} className="shelf-card-mark" />}
-    </span>
-    <Hint rest content={lines(...hint, mark && (mark === 'new' ? 'New' : 'Updated') + ': ' + markWords[mark])}>
-      <Link href="#" underline={false} data-row-target draggable={false} className="shelf-card-name" onClick={open}><span className="shelf-card-name-text">{name}</span></Link>
-    </Hint>
-    {layer && <span className="shelf-card-layer">{layer}</span>}
-  </Card>;
-  return <li className="shelf-item">{asked ? <Halo render={<div />} className="shelf-halo">{card}</Halo> : card}</li>;
+    </Card>
+  </li>;
 }
 
 function ShelfSection({ title, count, children }: { title: string; count: number; children: ReactNode }) {

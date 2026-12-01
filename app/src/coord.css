@@ -530,12 +530,12 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .facts > div { display: contents; }
 .facts dt { color: var(--env-color-fg-muted); }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
-/* What there is to open: a heading with its count, then a grid of square cards (envUI's muted fill,
-   no outline), two to a row in the column, its icon on a tile in its kind's colour (as in Files), its
-   name at its foot on up to two lines (its hint says it whole), and a diagram's layer, muted, under
-   that; a diagram's later layers follow its first. Its name is a link stretched over the card, so
-   the card shows hover and press by its fill alone. The slate asked about breathes with the Halo in
-   the colour of Your turn. Over the plan, Slates and Diagrams stand side by side where they fit. */
+/* What there is to open: a heading with its count, then its items two to a row, as an app launcher
+   draws them (Jacob's choice on the card-designs slate): a large icon on its kind's tint (as in Files),
+   the name centred under it on up to two lines (its hint says it whole) and a diagram's layer, muted;
+   a diagram's later layers follow its first. No card until pointed at: the name is a link stretched
+   over the item, which shows hover and press by its fill alone. The slate asked about breathes around
+   its icon in the colour of Your turn. Over the plan, Slates and Diagrams stand side by side. */
 .plan-aside-count { color: var(--env-color-fg-muted); font-weight: 400; }
 .plan-shelf { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--coord-shelf)), 1fr)); align-items: start; gap: var(--env-space-5) var(--env-space-7); }
 .plan-shelf:empty { display: none; }
@@ -543,17 +543,17 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .shelf-list { display: grid; grid-template-columns: repeat(auto-fill, var(--coord-tile)); gap: var(--env-space-2); margin: 0; padding: 0; list-style: none; }
 .shelf-item { display: grid; }
 .shelf-item[data-placeholder] { visibility: hidden; }
-/* A square tile: its icon on a tinted tile at the top, a mark at the other end of that line, and at
-   its foot its name on up to two lines and a diagram's layer. */
-.shelf-card { display: flex; flex-direction: column; justify-content: space-between; gap: var(--env-space-1); aspect-ratio: 1; padding: var(--env-space-2); border-radius: var(--env-radius-control); font-size: var(--env-font-size-caption); line-height: 1rem; }
-.shelf-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--env-space-1); margin-block-end: auto; }
-.shelf-card-icon { display: grid; flex: none; place-items: center; inline-size: 2rem; block-size: 2rem; border-radius: var(--env-radius-sm); }
-.shelf-card-icon > svg { inline-size: 1.125rem; block-size: 1.125rem; }
+.shelf-card { display: flex; flex-direction: column; align-items: center; gap: var(--env-space-1); padding: var(--env-space-3) var(--env-space-1) var(--env-space-2); border-radius: var(--env-radius-control); font-size: var(--env-font-size-caption); line-height: 1rem; text-align: center; }
+/* The icon, large on its kind's tint. */
+.shelf-card-head { display: grid; margin-block-end: var(--env-space-1); }
+.shelf-card-icon { display: grid; place-items: center; inline-size: 3.25rem; block-size: 3.25rem; border-radius: var(--env-radius-lg); }
+.shelf-card-icon > svg { inline-size: 1.75rem; block-size: 1.75rem; }
 .shelf-card[data-kind='slate'] .shelf-card-icon { background: var(--env-color-bg-avatar-seafoam); color: var(--env-color-fg-avatar-seafoam); }
 .shelf-card[data-kind='diagram'] .shelf-card-icon { background: var(--env-color-bg-accent-muted); color: var(--env-color-fg-accent); }
-.shelf-card-name { position: static; min-inline-size: 0; color: var(--env-color-fg-default); font-size: var(--env-font-size-body-sm); font-weight: var(--env-font-weight-medium); line-height: 1.125rem; }
+.shelf-card-mark { margin-block-start: var(--env-space-1); }
+.shelf-card-name { position: static; max-inline-size: 100%; color: var(--env-color-fg-default); font-size: var(--env-font-size-body-sm); font-weight: var(--env-font-weight-medium); line-height: 1.125rem; }
 .shelf-card-name-text { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.shelf-card-layer { margin-block-start: calc(-1 * var(--env-space-1)); overflow: hidden; color: var(--env-color-fg-muted); text-overflow: ellipsis; white-space: nowrap; }
+.shelf-card-layer { max-inline-size: 100%; overflow: hidden; color: var(--env-color-fg-muted); text-overflow: ellipsis; white-space: nowrap; }
 @container work-page (min-width: 68rem) {
   .work-layout:has(> .plan-shelf:not(:empty)) { grid-template-columns: minmax(0, 1fr) 20rem var(--coord-shelf); }
   /* Its own column, held still as the side column is, and scrolling on its own when taller than the window. */
@@ -585,7 +585,7 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
    whose darker token is meant). */
 .shelf-halo, .work-node-halo { --env-halo-indicator: var(--env-color-bg-warning-emphasis); }
 .env-theme:not([data-env-theme='dark'], [data-env-contrast='high']) :is(.shelf-halo, .work-node-halo) { --env-halo-indicator: oklch(from var(--env-color-bg-warning-emphasis) 0.74 calc(c * 1.4) h); }
-.shelf-halo { display: grid; --env-halo-radius: var(--env-radius-control); }
+.shelf-halo { display: grid; --env-halo-radius: var(--env-radius-lg); }
 .work-node-halo { --env-halo-radius: var(--env-radius-control); }
 @media (max-width: 62rem) {
   .work-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; row-gap: var(--env-space-6); }
