@@ -4,7 +4,8 @@
 // open and where projects are made and managed, a plan, a diagram or a file of a project, a
 // project's statistics or roadmap, or Settings. A plan and its pages have the plan's own files at their left.
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Alert, Breadcrumbs, Button, Popover, Scaffold, TopBar, useToast } from '@envsemble/envui';
+import { Alert, Breadcrumbs, Button, IconButton, Popover, Scaffold, Tooltip, TopBar, useToast } from '@envsemble/envui';
+import { FilesCloseIcon, FilesOpenIcon } from '../ui/icons';
 import { EmptyState } from '../ui/EmptyState';
 import { Loading } from '../ui/Loading';
 import { ErrorIcon, WarningIcon } from '../ui/icons';
@@ -45,6 +46,8 @@ const toastTones = { info: 'neutral', warning: 'info', danger: 'danger' } as con
 
 /** Keys handled in the window; the same shortcuts in the application menu are the fallback. */
 // Ctrl+K opens the search, and Ctrl+P too, as editors have it.
+/** Where this computer remembers whether the plan's files show. */
+const FILES_OPEN_KEY = 'coord.files.open';
 const shortcuts: Record<string, MenuCommand> = { 'ctrl+k': 'quickOpen', 'ctrl+p': 'quickOpen', 'ctrl+shift+e': 'focusFiles', 'ctrl+,': 'settings' };
 /** Where the back and forward keys stay: fields, and open menus, lists and dialogs. */
 const keepsHistoryKeys = 'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="searchbox"], [role="combobox"], [role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"]';
@@ -246,6 +249,12 @@ export function CoordWindow({ info, initialUi }: { info: WindowInfo; initialUi: 
 
   // ---- The open plan's files ----------------------------------------------------------------------
   const [expanded, setExpanded] = useState<Record<string, string[]>>({});
+  // Whether the plan's files show at the left: closed unless asked for, as this computer last had it.
+  const [filesOpen, setFilesOpenState] = useState(() => { try { return localStorage.getItem(FILES_OPEN_KEY) === '1'; } catch { return false; } });
+  const setFilesOpen = useCallback((open: boolean) => {
+    setFilesOpenState(open);
+    try { localStorage.setItem(FILES_OPEN_KEY, open ? '1' : '0'); } catch { /* It lasts while the window does. */ }
+  }, []);
   const readSnapshot = readFolder?.snapshot ?? null;
   const node = projectPlace && readSnapshot ? nodeForTarget(projectPlace.target, readSnapshot) : null;
   // The plan whose files the Files card lists: the one shown, or the one whose file or diagram is,
@@ -291,7 +300,7 @@ export function CoordWindow({ info, initialUi }: { info: WindowInfo; initialUi: 
   const runCommand = useCallback((command: MenuCommand) => {
     switch (command) {
       // The plan's files take the keyboard.
-      case 'focusFiles': focusPlanFiles(); break;
+      case 'focusFiles': setFilesOpen(true); requestAnimationFrame(() => focusPlanFiles()); break;
       case 'quickOpen': openSearch(); break;
       case 'newProject': setCreatingProject(true); break;
       case 'plans': go(hubPlace()); break;
@@ -517,17 +526,21 @@ export function CoordWindow({ info, initialUi }: { info: WindowInfo; initialUi: 
     pageTrail={<Breadcrumbs className="breadcrumb" wrap={false} items={[{ label: 'Plans', onClick: () => go(hubPlace()) }, { label: projectOf(reading) ? <><ProjectAvatar project={projectOf(reading)!} />{projectOf(reading)!.name}</> : 'Project', onClick: projectOf(reading)?.state === 'archived' ? undefined : () => go(hubPlace(reading)) }, { label: pageTitle(placed) }]} />} />;
 
   // The plan's files, in the Scaffold's navigation region at the left from a medium width up, while a
-  // plan, its pages or one of its files show.
+  // plan, its pages or one of its files show and the person has opened them (the title bar's toggle,
+  // or Ctrl+Shift+E); closed, the page has the window's width.
   const files = filesWork && scope && read ? <WindowContext.Provider value={scope}><ReadingContext.Provider value={read}>
     <FilesContext.Provider value={filesState}><PlanFiles work={filesWork} /></FilesContext.Provider>
   </ReadingContext.Provider></WindowContext.Provider> : null;
   return <Scaffold className="coord-window" scroll="body" topBarSpan="full" bodyRef={setScroller}
-    navigation={files ? { drawer: files } : undefined} navigationForms={files ? { compact: 'none', medium: 'drawer', expanded: 'drawer', large: 'drawer' } : { compact: 'none', medium: 'none', expanded: 'none', large: 'none' }}
+    navigation={files ? { drawer: files } : undefined} navigationForms={files && filesOpen ? { compact: 'none', medium: 'drawer', expanded: 'drawer', large: 'drawer' } : { compact: 'none', medium: 'none', expanded: 'none', large: 'none' }}
     topBar={<TopBar titleBar className="window-title-bar"
       start={<TitleBarStart info={info} menus={menus} onError={warn} />}
+      center={<SearchButton platform={info.platform} onClick={() => runCommand('quickOpen')} />}
       end={<>
-        <SearchButton platform={info.platform} onClick={() => runCommand('quickOpen')} />
         {scope && read && <Health issues={read.snapshot.issues} open={work => go({ projectId: scope.projectId, target: workTarget(work) })} />}
+        {files && <Tooltip content={(filesOpen ? 'Hide' : 'Show') + " the plan's files (Ctrl+Shift+E)"} side="bottom">
+          <IconButton variant="ghost" size="sm" className="files-toggle" icon={filesOpen ? <FilesCloseIcon /> : <FilesOpenIcon />} aria-label="Files" aria-pressed={filesOpen} aria-keyshortcuts="Control+Shift+E" onClick={() => setFilesOpen(!filesOpen)} />
+        </Tooltip>}
       </>} />}>
     <div className={'window-body' + (fills ? ' is-filled' : '')}>
       <div ref={page} className="window-page">{content}</div>

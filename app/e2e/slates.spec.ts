@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
-import { close, hubRows, launchProject, openPlan, projectHome, removeDirectory, searchPopup, type Launched } from './app';
+import { close, hubRows, launchProject, openPlan, projectHome, removeDirectory, searchPopup, showFiles, type Launched } from './app';
 
 let launched: Launched | undefined;
 let folder: string;
@@ -16,6 +16,7 @@ test('a slate opens in place from its plan link, Files and search, saves a choic
   // Its hub row names the slate its ask is on, after what it asks.
   await expect(hubRows(window, 'Saved payment methods').first().locator('.hub-row-slate')).toHaveText('Choosing a saved card');
   await openPlan(window, 'Saved payment methods');
+  await showFiles(window);
   // The work item is the person's turn at the slate: its status line offers it, and its link and Files mark it.
   const row = window.locator('.plan-files [role="treeitem"][data-id="d:active/0001-saved-payment-methods/slates/card-picker"]');
   await expect(window.locator('.work-status .work-status-slate .slate-link')).toHaveText('Choosing a saved card');

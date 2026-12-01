@@ -247,6 +247,8 @@ test("the plan's files are beside its pages with the plan's own folder, open a f
   // Not on the hub.
   await expect(sidebar).toHaveCount(0);
   await openPlan(window, 'Saved payment methods');
+  // Closed until asked for: the title bar's toggle opens them, and the window remembers it.
+  await expect(sidebar).toHaveCount(0);
   const files = await showFiles(window);
   await expect(sidebar.getByRole('heading', { name: 'Files' })).toBeVisible();
   // Only the plan's folder: its plan (marked, it is shown), ledger, context, diagrams and evidence, never its .coord folder or another plan.
@@ -400,7 +402,7 @@ test("the hub's project menu makes a project from a name and a folder, gives a p
   await expectHub(launched.window);
 });
 
-test('one row at the top: the logo, back and forward, Plans and Settings, the computer, search and record health', async () => {
+test('one row at the top: the logo, back and forward, Plans and Settings, the computer, search in the middle, record health and the Files toggle', async () => {
   const home = projectHome();
   homes.push(home.dataDirectory);
   addProject(home.dataDirectory, 'harbor', 'Harbor');
@@ -412,14 +414,15 @@ test('one row at the top: the logo, back and forward, Plans and Settings, the co
   await expect(bar.getByRole('button', { name: 'Theme' })).toHaveCount(0);
   await openPlan(window, 'Customer order notifications');
   const left = async (name: string) => (await bar.getByRole('button', { name, exact: true }).boundingBox())!.x;
-  const order = [await left('Back'), await left('Forward'), await left('Plans'), await left('Settings'), (await bar.getByRole('button', { name: /^Computer:/ }).boundingBox())!.x, await left('Search')];
+  const order = [await left('Back'), await left('Forward'), await left('Plans'), await left('Settings'), (await bar.getByRole('button', { name: /^Computer:/ }).boundingBox())!.x, await left('Search'), await left('Files')];
   expect(order).toEqual([...order].sort((a, b) => a - b));
   const regions = await window.evaluate(() => {
     const region = (element: Element | null) => element ? getComputedStyle(element).getPropertyValue('-webkit-app-region') : null;
     return { bar: region(document.querySelector('.window-title-bar')), search: region(document.querySelector('.search-button')) };
   });
   expect(regions).toEqual({ bar: 'drag', search: 'no-drag' });
-  // The plan's Files sidebar is below the title bar, never over a part of the window that drags it, at any width.
+  // The plan's Files sidebar, opened from its toggle, is below the title bar, never over a part of the window that drags it, at any width.
+  await showFiles(window);
   for (const width of [1440, 900]) {
     await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setContentSize(size, 800), width);
     const sidebar = (await filesSidebar(window).boundingBox())!, top = (await bar.boundingBox())!;

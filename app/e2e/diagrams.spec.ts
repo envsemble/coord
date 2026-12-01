@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { close, launch, launchProject, openPlan, projectHome, removeDirectory, searchPopup, type Launched } from './app';
+import { close, launch, launchProject, openPlan, projectHome, removeDirectory, searchPopup, showFiles, type Launched } from './app';
 
 let launched: Launched | undefined;
 let folder: string;
@@ -39,6 +39,7 @@ test('a capture, its later captures and its proposals are one diagram with layer
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1720, 900));
   // A proposal opens with its changes beside it, which stay open across its family's proposals.
   await openDiagrams(window, 'Checkout · proposed payment methods');
+  await showFiles(window);
   // The Files tree lists the layers under the capture, the proposals by title, the one shown marked; no picker, no card over the canvas.
   const tree = window.locator('.plan-files');
   const layer = (file: string) => tree.locator(`[role="treeitem"][data-id="f:active/0001-saved-payment-methods/diagrams/${file}"]`);
@@ -233,6 +234,7 @@ test('a class diagram opens from its link with its scenarios as its guide; a lin
   await link.hover();
   await expect(window.locator('.env-tooltip')).toHaveText('Fulfilment · conceptual model · Agent-authored');
   await link.click();
+  await showFiles(window);
   // The diagram is named by its heading, its row in the Files tree, marked there, and the breadcrumb; no bar over the canvas names it again.
   await expect(window.locator('.diagrams .diagram-title')).toHaveText('Fulfilment · conceptual model');
   await expect(window.locator('.plan-files [role="treeitem"][data-id$="/diagrams/fulfilment.puml"]')).toHaveAttribute('aria-selected', 'true');

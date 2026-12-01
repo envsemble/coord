@@ -56,18 +56,18 @@ The window's other commands (New Window, zoom, full screen) keep their shortcuts
 
 **New Window** opens another window on the same computer; Ctrl+Shift+W closes one. Windows open at quit come back at the next start, each with its size, position and place; so does the last window closed. A window whose paired computer does not answer at the start shows the hub at once and its place when the computer answers.
 
-**The search** (Ctrl+K or Ctrl+P, or **Search** in the title bar) searches every active project of the computer: plans, ledger steps, documents with their headings and text, diagrams and their elements, glossary terms and projects. A plan's tags match as words, and `tag:0.8.0` keeps only the plans tagged `0.8.0` (with words, those that also match them); plans show their tags. Results come grouped by kind, each with its project and plan, and open where they are: a plan, a document at its heading, a diagram at its element, a project's plans in the hub.
+**The search** (Ctrl+K or Ctrl+P, or **Search** in the middle of the title bar) searches every active project of the computer: plans, ledger steps, documents with their headings and text, diagrams and their elements, glossary terms and projects. A plan's tags match as words, and `tag:0.8.0` keeps only the plans tagged `0.8.0` (with words, those that also match them); plans show their tags. Results come grouped by kind, each with its project and plan, and open where they are: a plan, a document at its heading, a diagram at its element, a project's plans in the hub.
 
-| Shortcut                 | Action                                 |
-| ------------------------ | -------------------------------------- |
-| Alt+← / Alt+→            | Back / forward                         |
-| Ctrl+K, Ctrl+P           | Search                                 |
-| Ctrl+Shift+E             | Bring the keyboard to the plan's Files |
-| Ctrl+,                   | Settings                               |
-| Ctrl+Shift+N             | New window                             |
-| Ctrl+Shift+W             | Close the window                       |
-| Ctrl++ / Ctrl+- / Ctrl+0 | Zoom in / out / actual size            |
-| F11                      | Full screen                            |
+| Shortcut                 | Action                                               |
+| ------------------------ | ---------------------------------------------------- |
+| Alt+← / Alt+→            | Back / forward                                       |
+| Ctrl+K, Ctrl+P           | Search                                               |
+| Ctrl+Shift+E             | Open the plan's Files and bring the keyboard to them |
+| Ctrl+,                   | Settings                                             |
+| Ctrl+Shift+N             | New window                                           |
+| Ctrl+Shift+W             | Close the window                                     |
+| Ctrl++ / Ctrl+- / Ctrl+0 | Zoom in / out / actual size                          |
+| F11                      | Full screen                                          |
 
 ## The hub
 
@@ -99,7 +99,7 @@ A plan's page shows:
 - **The plan** itself. A section headed **Request** (or **Request (…)**), where the plan keeps the user's words, shows folded; its heading opens it. A link to a diagram shows as the diagram's, with a purple diagram icon (see [Diagrams](#diagrams)); tables keep columns wide enough to read, and scroll sideways when they have more than fit. What the plan references opens from it: other plans and documents in the window, PRs with their state (open, draft, merged or closed, and failing or running checks), commits and files.
 - **What there is to open**, in a column of its own at the right where the window has room (over the plan where it has less): **Slates** and **Diagrams**, two to a row in the column, drawn as an app launcher draws them: a large icon on its kind's tint and the name centred under it, a slate by its title, a diagram by the start of the title its layers share, its later layers after it without that start, each with its layer under its name: **Captured**, a date, **Proposal**; a click opens it; the slate the work item asks you about breathes with a soft amber halo while the ask stands, still where the system asks for reduced motion; one you have not opened says **New**, a diagram changed since you opened it **Updated**.
 - **The side column**, which scrolls on its own: **Progress** (a bar with the steps done and left, then the steps themselves, planning steps in their own colour before the work's own steps (work with no planning stage has only its own, and a plan with no text says so), the one in progress pulsing while agents work), any blocker, **handoffs** (the work it continues above the steps, the work that continues it below them), **Sessions** (the agent sessions that worked on it by their titles, the latest first, marked while one works) and **Statistics** (the main model and effort with the others, agent time counting up while agents work, tokens, and **All statistics and the timeline**).
-- **Files**, at the left of a plan and its pages, with the plan's own work folder as a tree, the file shown marked. It stays in view as the page scrolls and scrolls on its own. A click opens a file in the window, a diagram file as its diagram; its context menu offers **Open** (**Open Diagram**), **Open as Text**, **Show in Folder** and **Collapse All Folders**. Arrow keys, Home and End, type-ahead and Enter work in the tree; Ctrl+Shift+E brings the keyboard to it. Drag its right edge (or use the arrow keys on it) to make it wider or narrower; a double click returns it to its width, and the width is kept. A narrow window leaves it out.
+- **Files**, at the left of a plan and its pages when you open them (the panel button at the right end of the title bar, or Ctrl+Shift+E; closed, the page has the window's width, and the window remembers which), with the plan's own work folder as a tree, the file shown marked. It stays in view as the page scrolls and scrolls on its own. A click opens a file in the window, a diagram file as its diagram; its context menu offers **Open** (**Open Diagram**), **Open as Text**, **Show in Folder** and **Collapse All Folders**. Arrow keys, Home and End, type-ahead and Enter work in the tree; Ctrl+Shift+E brings the keyboard to it. Drag its right edge (or use the arrow keys on it) to make it wider or narrower; a double click returns it to its width, and the width is kept. A narrow window leaves it out.
 - **Parts**: a work item of several parts is titled as the whole (with its number and how many parts it has), and under the title its parts stand in a strip, in their numbers' order, joined by arrows, each with its number, status, title and steps; the part open is selected, a part that is your turn breathes with the amber halo, and one you have never opened says **New**. A click opens one; where they are more than fit, the strip scrolls sideways (with the wheel, or the arrow button at an end with more beyond it), starting with the open part wholly in view, and fades at an edge with more beyond it. The open part's heading (**Part 2 · Refund to the original payment method**), summary and status line follow, and the end of its plan offers the next part (**Next: part 3**). The breadcrumb names the work item, then the part: Plans › Coord › #0046 › Part 2.
 - **A narrow window** puts the plan in one column: the tags, the slates and diagrams, the plan, then the side column.
 
