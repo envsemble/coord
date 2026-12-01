@@ -1,6 +1,6 @@
 // A work item's parts under its title: a strip of nodes in their numbers' order, joined by edges,
 // the open part selected; and at the end of a part's plan, the part after it.
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { IconButton, Pager } from '@envsemble/envui';
 import { IconArrowForward } from '@envsemble/envui/icons/ArrowForward';
 import { IconChevronBackward } from '@envsemble/envui/icons/ChevronBackward';
@@ -20,6 +20,9 @@ function partLabel(part: Part, count: number, title: string, facts: ReturnType<t
   return 'Part ' + part.number + ' of ' + count + ': ' + title + ', ' + facts.status.label + steps + (fresh ? ', new' : '');
 }
 
+/** How far the strip fades at an end where it has more parts, in rem; the button that scrolls on stands in the clear start of it. */
+const fadeRem = 4.5;
+
 /**
  * The strip: every part of the work item as a node, joined by edges, the open one selected and the
  * others waiting on the person breathing; a part the user has not opened yet is marked New. It
@@ -31,23 +34,27 @@ export function PartsStrip({ parts }: { parts: Parts }) {
   const record = useSeenRecord(projectId);
   const strip = useRef<HTMLOListElement>(null);
   const count = parts.parts.length;
-  // The open part in view: the strip scrolls itself sideways, never the page.
-  useLayoutEffect(() => {
+  // While its parts are more than fit, the strip fades where parts are out of sight, and a ghost
+  // button over each end that has more scrolls on; the buttons take no room, so the strip is as wide
+  // whether they show or not. A wheel turned over the strip moves it sideways while it has parts that
+  // way, then the page.
+  const [more, setMore] = useState({ start: false, end: false });
+  /** The open part wholly in view, clear of the fades: the strip scrolls itself sideways, never the page. */
+  const reveal = () => {
     const list = strip.current, item = list?.children[parts.open] as HTMLElement | undefined;
-    if (!list || !item || list.scrollWidth <= list.clientWidth) return;
-    const start = item.offsetLeft - list.offsetLeft, end = start + item.offsetWidth;
-    if (start < list.scrollLeft || end > list.scrollLeft + list.clientWidth) list.scrollLeft = Math.max(0, start - (list.clientWidth - item.offsetWidth) / 2);
-  }, [parts.open, count]);
-  // While its parts are more than fit, a ghost button at each end scrolls on, unavailable at the end
-  // reached, and the strip fades where parts are out of sight. A wheel turned over the strip moves it
-  // sideways while it has parts that way, then the page.
-  const [more, setMore] = useState({ overflows: false, start: false, end: false });
+    if (!list || !item || list.scrollWidth <= list.clientWidth + 1) return;
+    const fade = fadeRem * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
+    const start = item.offsetLeft - list.offsetLeft, end = start + item.offsetWidth, last = list.scrollWidth - list.clientWidth;
+    const from = list.scrollLeft + (list.scrollLeft > 1 ? fade : 0), to = list.scrollLeft + list.clientWidth - (list.scrollLeft < last - 1 ? fade : 0);
+    if (start < from || end > to) list.scrollLeft = Math.min(last, Math.max(0, start - (list.clientWidth - item.offsetWidth) / 2));
+  };
+  useLayoutEffect(reveal, [parts.open, count]);
   useEffect(() => {
     const list = strip.current;
     if (!list) return;
     const mark = () => {
-      const overflows = list.scrollWidth > list.clientWidth + 1, start = list.scrollLeft > 1, end = list.scrollLeft + list.clientWidth < list.scrollWidth - 1;
-      setMore(was => was.overflows === overflows && was.start === start && was.end === end ? was : { overflows, start, end });
+      const start = list.scrollLeft > 1, end = list.scrollLeft + list.clientWidth < list.scrollWidth - 1;
+      setMore(was => was.start === start && was.end === end ? was : { start, end });
     };
     const wheel = (event: WheelEvent) => {
       if (event.ctrlKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
@@ -56,17 +63,18 @@ export function PartsStrip({ parts }: { parts: Parts }) {
       event.preventDefault();
       list.scrollLeft += event.deltaY;
     };
-    const observer = new ResizeObserver(mark);
+    // As the strip changes size (the window, or its parts' titles as they are drawn), the open part comes back into view.
+    const observer = new ResizeObserver(() => { reveal(); mark(); });
     observer.observe(list);
     list.addEventListener('scroll', mark, { passive: true });
     list.addEventListener('wheel', wheel, { passive: false });
     mark();
     return () => { observer.disconnect(); list.removeEventListener('scroll', mark); list.removeEventListener('wheel', wheel); };
-  }, [count]);
+  }, [count, parts.open]);
   const scroll = (way: -1 | 1) => { const list = strip.current; list?.scrollBy({ left: way * list.clientWidth * 0.75, behavior: 'smooth' }); };
   const moreAt = [more.start && 'start', more.end && 'end'].filter(Boolean).join(' ') || undefined;
-  return <nav className="parts-strip" aria-label={'Parts of ' + wholeNumber(parts.whole.id)} data-more={moreAt}>
-    {more.overflows && <IconButton variant="ghost" size="sm" className="parts-strip-scroll" icon={<IconChevronBackward />} aria-label="Earlier parts" disabled={!more.start} onClick={() => scroll(-1)} />}
+  return <nav className="parts-strip" aria-label={'Parts of ' + wholeNumber(parts.whole.id)} data-more={moreAt} style={{ '--parts-strip-fade': fadeRem + 'rem' } as CSSProperties}>
+    {more.start && <IconButton variant="ghost" size="sm" className="parts-strip-scroll" data-end="start" icon={<IconChevronBackward />} aria-label="Earlier parts" onClick={() => scroll(-1)} />}
     <ol ref={strip} className="parts-strip-list">
       {parts.parts.map((part, index) => {
         let node: ReactNode;
@@ -84,7 +92,7 @@ export function PartsStrip({ parts }: { parts: Parts }) {
         return <li key={part.id} className="parts-strip-item">{index > 0 && <WorkEdge />}{node}</li>;
       })}
     </ol>
-    {more.overflows && <IconButton variant="ghost" size="sm" className="parts-strip-scroll" icon={<IconChevronForward />} aria-label="Later parts" disabled={!more.end} onClick={() => scroll(1)} />}
+    {more.end && <IconButton variant="ghost" size="sm" className="parts-strip-scroll" data-end="end" icon={<IconChevronForward />} aria-label="Later parts" onClick={() => scroll(1)} />}
   </nav>;
 }
 
