@@ -18,6 +18,12 @@ export function cutShort(element: Element | null, within: Element | null = eleme
   return element.scrollWidth > element.clientWidth + 1 || (getComputedStyle(element).webkitLineClamp !== 'none' && element.scrollHeight > element.clientHeight + 1);
 }
 
+/** A hint's lines, one under the other; those with nothing to say are left out. */
+export function lines(...items: (string | null | false | undefined)[]): ReactNode {
+  const said = items.filter(Boolean);
+  return said.length ? said.map((line, index) => <span key={index} className="hint-line">{line}</span>) : null;
+}
+
 /** What has a hint of its own inside an element with one: a link, a button, a mark. */
 const inner = 'a, button, [data-hint]';
 

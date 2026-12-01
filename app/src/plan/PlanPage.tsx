@@ -86,13 +86,13 @@ function PlanAside({ work, snapshot, found, listed, sessions, asks, finished }: 
     <WorkShelf work={work} asks={asks} />
     <aside className="plan-aside" aria-label="About this work">
     {issues.length > 0 && <Alert tone={issues.some(issue => issue.level === 'error') ? 'danger' : 'warning'}>{issues.map((issue, index) => <p key={index}>{issue.message}</p>)}</Alert>}
-    {progress && <AsideSection title="Progress" note={progress.updated && <span title={absoluteDate(progress.updated)}>{relativeDate(progress.updated)}</span>}>
+    {progress && <AsideSection title="Progress" note={progress.updated && <Hint content={absoluteDate(progress.updated)}><span>{relativeDate(progress.updated)}</span></Hint>}>
       {progress.blocked && <Alert tone="danger" className="plan-aside-blocked" title="Blocked">{progress.blocked}</Alert>}
       <LedgerSteps steps={progress.steps} found={found} before={before} after={after} finished={finished} />
     </AsideSection>}
     {!progress && handoffList && <AsideSection title="Handoffs">{handoffList}</AsideSection>}
     {sessions.length > 0 && <AsideSection title="Sessions"><SessionsList sessions={sessions} /></AsideSection>}
-    {(reported || sessions.length > 0) && <AsideSection title="Statistics" note={statistics?.lastReport && <span title={absoluteDate(statistics.lastReport)}>reported {relativeDate(statistics.lastReport)}</span>}>
+    {(reported || sessions.length > 0) && <AsideSection title="Statistics" note={statistics?.lastReport && <Hint content={absoluteDate(statistics.lastReport)}><span>reported {relativeDate(statistics.lastReport)}</span></Hint>}>
       {statistics && reported && <WorkStatisticsSummary statistics={statistics} totals={listed?.statistics} />}
       <TargetLink target={workStatisticsTarget(work.id)} className="plan-aside-statistics-link">All statistics and the timeline</TargetLink>
     </AsideSection>}
@@ -106,7 +106,8 @@ function PlanAside({ work, snapshot, found, listed, sessions, asks, finished }: 
  * the steps done of work under way, the planning step of a draft, when closed work ended; and whether
  * it is archived. Work that is in other projects than the one that keeps it names them. A slate that
  * asks for the user (the state's `slate`, or a `page.json` from before slates) follows the note, as
- * a link that opens it; what an old slate asks follows it when the note says something else.
+ * a link that opens it, named by its title; what it asks is in the link's hint, and follows the
+ * link only when the state has no note of its own (a `page.json` asking on work that declares no state).
  */
 function StatusLine({ work, status, projects, asks }: { work: Work; status: StatusLook; projects?: ProjectWork['projects']; asks: SlateAsk[] }) {
   const steps = work.progress?.steps ?? null;
@@ -123,18 +124,18 @@ function StatusLine({ work, status, projects, asks }: { work: Work; status: Stat
   switch (status.key) {
     case 'working': case 'nostate': fact = counts && counts.done + ' of ' + counts.total + ' steps'; break;
     case 'draft': case 'planning': fact = (planning('doing') ?? planning('todo'))?.title; break;
-    case 'complete': case 'partial': case 'superseded': case 'abandoned': fact = ended && <span title={absoluteDate(ended)}>{shortDate(ended)}</span>; break;
+    case 'complete': case 'partial': case 'superseded': case 'abandoned': fact = ended && <Hint content={absoluteDate(ended)}><span>{shortDate(ended)}</span></Hint>; break;
   }
   return <div className="work-status" data-status={status.key}>
     <StatusBadge status={status} />
     {note ? <span className="work-status-note"><StateNote note={note} /></span> : fact && <span className="work-status-fact">{fact}</span>}
     {asks.map(ask => <Fragment key={ask.folder}>
-      <span className="work-status-slate"><DiagramLink slate title={'Slate · ' + ask.name + '\nNeeds you: ' + ask.text} onOpen={() => open(slateTarget(ask.folder))}>{ask.name}</DiagramLink></span>
-      {ask.text !== note && <span className="work-status-ask">{ask.text}</span>}
+      <span className="work-status-slate"><DiagramLink slate hint={['Slate · ' + ask.name, 'Needs you: ' + ask.text]} onOpen={() => open(slateTarget(ask.folder))}>{ask.title}</DiagramLink></span>
+      {!note && <span className="work-status-ask">{ask.text}</span>}
     </Fragment>)}
-    {state?.since && <span className="work-status-fact" title={'Since ' + absoluteDate(state.since)}>{relativeDate(state.since)}</span>}
+    {state?.since && <Hint content={'Since ' + absoluteDate(state.since)}><span className="work-status-fact">{relativeDate(state.since)}</span></Hint>}
     {continued.length > 0 && <span className="work-status-fact"><ContinuedIn items={continued} open={to => go({ projectId: to.projectId, target: workTarget(to.work) })} /></span>}
-    {projects && projects.length > 0 && <span className="work-status-fact" title="The projects this work is in">in {projects.map(project => project.projectName).join(', ')}</span>}
+    {projects && projects.length > 0 && <Hint content="The projects this work is in"><span className="work-status-fact">in {projects.map(project => project.projectName).join(', ')}</span></Hint>}
     {work.location === 'archived' && <span className="work-status-fact">archived</span>}
   </div>;
 }

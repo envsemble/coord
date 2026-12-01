@@ -14,14 +14,14 @@ test('a slate opens in place from its plan link, Files and search, saves a choic
   const { window } = launched;
   const slate = path.join(folder, 'active/0001-saved-payment-methods/slates/card-picker');
   // Its hub row names the slate its ask is on, after what it asks.
-  await expect(hubRows(window, 'Saved payment methods').first().locator('.hub-row-slate')).toHaveText('card-picker');
+  await expect(hubRows(window, 'Saved payment methods').first().locator('.hub-row-slate')).toHaveText('Choosing a saved card');
   await openPlan(window, 'Saved payment methods');
   // The work item is the person's turn at the slate: its status line offers it, and its link and Files mark it.
   const row = window.locator('.plan-files [role="treeitem"][data-id="d:active/0001-saved-payment-methods/slates/card-picker"]');
-  await expect(window.locator('.work-status .work-status-slate .slate-link')).toHaveText('card-picker');
+  await expect(window.locator('.work-status .work-status-slate .slate-link')).toHaveText('Choosing a saved card');
   // The side column lists its slates, the one asked about breathing.
   const asked = window.locator('.plan-shelf .shelf-row[data-asked]');
-  await expect(asked).toHaveText('card-picker');
+  await expect(asked).toHaveText('Choosing a saved card');
   await expect(window.locator('.plan-shelf .shelf-halo')).toHaveCount(1);
   await expect(window.locator('.prose .slate-link .attention-dot')).toBeVisible();
   await expect(window.locator('.plan-files [role="treeitem"][data-id="d:active/0001-saved-payment-methods/slates"] .attention-dot')).toBeVisible();
@@ -55,7 +55,7 @@ test('a slate opens in place from its plan link, Files and search, saves a choic
   await window.locator('.plan-files [role="treeitem"]', { hasText: 'plan.md' }).click();
   await expect(window.locator('.plan-shelf .shelf-row')).toHaveCount(4);
   await expect(window.locator('.plan-shelf .shelf-halo')).toHaveCount(0);
-  await window.locator('.plan-shelf').getByRole('link', { name: 'card-picker', exact: true }).click();
+  await window.locator('.plan-shelf').getByRole('link', { name: 'Choosing a saved card', exact: true }).click();
   await expect(window.locator('.slate-view .breadcrumb')).toContainText('#0001-1');
 
   // Its code breaks: why shows in its place; Files and the breadcrumb still work.

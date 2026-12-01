@@ -532,9 +532,12 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .shelf-row-icon { flex: none; inline-size: 1.125rem; block-size: 1.125rem; }
 .shelf-row[data-kind='slate'] .shelf-row-icon { color: var(--env-color-fg-avatar-seafoam); }
 .shelf-row[data-kind='diagram'] .shelf-row-icon { color: var(--env-color-fg-accent); }
-.shelf-row-name { position: static; display: block; flex: 0 1 auto; min-inline-size: 0; overflow: hidden; color: var(--env-color-fg-default); text-overflow: ellipsis; white-space: nowrap; }
+/* A name too long for one line takes two, then is cut: the words that tell two layers of a diagram apart come last. */
+.shelf-row-name { position: static; display: -webkit-box; flex: 0 1 auto; min-inline-size: 0; overflow: hidden; color: var(--env-color-fg-default); overflow-wrap: break-word; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 .shelf-row-after { flex: none; margin-inline-start: auto; color: var(--env-color-fg-muted); }
 .shelf-row[data-asked] .shelf-row-name { font-weight: var(--env-font-weight-medium); }
+/* A diagram's later layers, under its first, as Files nests a folder's files. */
+.shelf-row[data-nested] { padding-inline-start: calc(var(--env-space-2) + 1.125rem + var(--env-space-2)); }
 /* What is new to the user (seen/marks.ts): envUI's neutral Badge, static, at the end of its line,
    so it takes and gives back its room without moving what comes before it. What changed in a plan
    since it was last read is a thin bar in the margin beside its heading or step, in the neutral
@@ -555,6 +558,10 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .plan-changes-mark { flex: none; }
 .plan-changes-clear { vertical-align: baseline; }
 .shelf-halo, .work-node-halo { --env-halo-indicator: var(--env-color-bg-warning-emphasis); }
+/* envUI's ring mixes its colour at 40% in light and 75% in dark: in light, amber at 40% is a cream
+   line on white, the faintest thing on the page. The ring takes dark's strength in both themes, so
+   the ask is as clear in light as in dark. */
+:is(.shelf-halo, .work-node-halo) .env-halo-ring { background: color-mix(in srgb, var(--env-color-bg-warning-emphasis) 75%, transparent); }
 .shelf-halo { --env-halo-radius: var(--env-radius-sm); }
 .work-node-halo { --env-halo-radius: var(--env-radius-control); }
 @media (max-width: 62rem) {

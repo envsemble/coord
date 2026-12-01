@@ -8,7 +8,8 @@ import { api, fileUrl } from '../api';
 import { resolveLink, siblingReference } from './links';
 import { findHeadingId, rehypeFoldRequests, rehypeHeadingIds } from './headings';
 import { AttentionDot } from '../ui/AttentionDot';
-import { documentTarget, slateTarget, workTarget } from '../navigation/targets';
+import { documentTarget, slateAt, slateTarget, workTarget } from '../navigation/targets';
+import { Hint, lines } from '../ui/Hint';
 import { bytes } from '../ui/format';
 import { useWindow, useWindowActions } from '../window/windowContext';
 import { appSchemes, fromUrl, referenceKey, rehypeReferences, type Found } from './references';
@@ -40,14 +41,16 @@ function diagramNames(references: DiagramReference[]) {
 
 /**
  * A link to a diagram, inline in the text as the author wrote it: a purple diagram icon before its
- * words, in the accent colour, so it reads as a diagram; its tooltip names the diagram and where it
- * came from.
+ * words, in the accent colour, so it reads as a diagram; its hint names the diagram and where it
+ * came from (`hint`, a line each), and what a slate asks (`attention`).
  */
-export function DiagramLink({ id, title, onOpen, children, slate = false, attention }: { id?: string; title: string; onOpen(): void; children?: ReactNode; slate?: boolean; attention?: string }) {
+export function DiagramLink({ id, hint, onOpen, children, slate = false, attention }: { id?: string; hint: string[]; onOpen(): void; children?: ReactNode; slate?: boolean; attention?: string }) {
   const Icon = slate ? SlateIcon : DiagramIcon;
-  return <Link id={id} href="#" underline={false} className={'diagram-link' + (slate ? ' slate-link' : '')} title={title + (attention ? '\nNeeds you: ' + attention : '')} onClick={event => { event.preventDefault(); onOpen(); }}>
-    <Icon className="diagram-link-icon" />{children}{attention && <AttentionDot text={attention} />}
-  </Link>;
+  return <Hint content={lines(...hint, attention && 'Needs you: ' + attention)}>
+    <Link id={id} href="#" underline={false} className={'diagram-link' + (slate ? ' slate-link' : '')} onClick={event => { event.preventDefault(); onOpen(); }}>
+      <Icon className="diagram-link-icon" />{children}{attention && <AttentionDot text={attention} />}
+    </Link>
+  </Hint>;
 }
 
 /** A Markdown document's text without its level-one heading and comments: empty when it says nothing but its title. */
@@ -207,11 +210,11 @@ export function Reader({ file, snapshot, anchor, references = noReferences, hide
           : target.work ? workTarget(target.work.id, target.anchor ?? null) : null;
         if (href.startsWith('#') && target.anchor !== undefined) return <Link id={id} href="#" onClick={event => { event.preventDefault(); scrollToHeading(target.anchor!); }}>{children}</Link>;
         // A work item's slate reads as a diagram does: it opens in place.
-        if (target.slate) return <DiagramLink id={id} slate title={'Slate · ' + target.slate.slice(target.slate.lastIndexOf('/') + 1)} attention={snapshotRef.current.attention?.[target.slate]} onOpen={() => open(slateTarget(target.slate!))}>{children}</DiagramLink>;
+        if (target.slate) return <DiagramLink id={id} slate hint={['Slate · ' + (slateAt(target.slate, snapshotRef.current)?.title ?? target.slate.slice(target.slate.lastIndexOf('/') + 1))]} attention={snapshotRef.current.attention?.[target.slate]} onOpen={() => open(slateTarget(target.slate!))}>{children}</DiagramLink>;
         if (route?.kind === 'diagram') {
           const named = names.get(route.work + ':' + route.path);
           const title = (named ? named.title + (named.provenance ? ' · ' + named.provenance : '') : 'Diagram') + (route.element ? ' · ' + route.element : '');
-          return <DiagramLink id={id} title={title} onOpen={() => open(route)}>{children}</DiagramLink>;
+          return <DiagramLink id={id} hint={[title]} onOpen={() => open(route)}>{children}</DiagramLink>;
         }
         if (route) return <Link id={id} href="#" onClick={event => {
           event.preventDefault();

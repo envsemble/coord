@@ -12,6 +12,8 @@ import { useWindow, useWindowActions } from '../window/windowContext';
 import { useDiagramList } from '../diagrams/useDiagramList';
 import { diagramRows, shelfFiles, slateKey, type SlateAsk } from './shelf';
 import { SeenMark, type SeenMarkKind } from '../ui/badges';
+import { Hint, lines } from '../ui/Hint';
+import { slateTitle } from '../ui/format';
 import { fileMark, filesPatch, workSubject } from '../seen/marks';
 import { recordOrStart, rememberWork, useSeenRecord } from '../seen/seenStore';
 
@@ -19,13 +21,18 @@ import { recordOrStart, rememberWork, useSeenRecord } from '../seen/seenStore';
 type MarkOf = (path: string, revision?: string) => SeenMarkKind | null;
 const markWords = { new: 'not opened yet', updated: 'changed since you last opened it' } as const;
 
-/** A row: the icon of what it opens, its name and a word after it (a diagram's layer). */
-function ShelfRow({ kind, name, after, hint, asked, mark, onOpen }: { kind: 'slate' | 'diagram'; name: string; after?: string | null; hint: string; asked?: boolean; mark?: SeenMarkKind | null; onOpen(): void }) {
+/**
+ * A row: the icon of what it opens, its name and a word after it (a diagram's layer); a later layer of
+ * a diagram is nested under its first. Pointed at, it says what it opens (`hint`, a line each).
+ */
+function ShelfRow({ kind, name, after, hint, asked, mark, nested, onOpen }: { kind: 'slate' | 'diagram'; name: string; after?: string | null; hint: string[]; asked?: boolean; mark?: SeenMarkKind | null; nested?: boolean; onOpen(): void }) {
   const Icon = kind === 'slate' ? SlateIcon : DiagramIcon;
   const open = (event: MouseEvent) => { event.preventDefault(); onOpen(); };
-  const row = <div className="shelf-row" data-kind={kind} data-asked={asked ? '' : undefined}>
+  const row = <div className="shelf-row" data-kind={kind} data-asked={asked ? '' : undefined} data-nested={nested ? '' : undefined}>
     <Icon className="shelf-row-icon" />
-    <Link href="#" underline={false} data-row-target draggable={false} className="shelf-row-name" title={hint + (mark ? '\n' + (mark === 'new' ? 'New' : 'Updated') + ': ' + markWords[mark] : '')} onClick={open}>{name}</Link>
+    <Hint rest content={lines(...hint, mark && (mark === 'new' ? 'New' : 'Updated') + ': ' + markWords[mark])}>
+      <Link href="#" underline={false} data-row-target draggable={false} className="shelf-row-name" onClick={open}>{name}</Link>
+    </Hint>
     {after && <span className="shelf-row-after">{after}</span>}
     {mark && <SeenMark mark={mark} className="shelf-row-mark" />}
   </div>;
@@ -68,7 +75,7 @@ function SlatesSection({ work, asks, mark }: { work: Work; asks: SlateAsk[]; mar
   return <ShelfSection title="Slates" count={slates.length}>
     {slates.map(slate => {
       const ask = asks.find(item => item.folder === slate.path);
-      return <ShelfRow key={slate.path} kind="slate" name={slate.name} asked={Boolean(ask)} mark={mark(slateKey(work, slate))} hint={'Open the slate ' + slate.name + (ask ? '\nNeeds you: ' + ask.text : '')} onOpen={() => open(slateTarget(slate.path))} />;
+      return <ShelfRow key={slate.path} kind="slate" name={slateTitle(slate)} asked={Boolean(ask)} mark={mark(slateKey(work, slate))} hint={['Open the slate · ' + slateKey(work, slate), ...ask ? ['Needs you: ' + ask.text] : []]} onOpen={() => open(slateTarget(slate.path))} />;
     })}
   </ShelfSection>;
 }
@@ -85,7 +92,7 @@ function DiagramsSection({ work, listed, mark }: { work: Work; listed: DiagramEn
   const rows = listed ? diagramRows(listed) : null;
   const revisions = new Map(listed?.map(entry => [entry.path, entry.revision]));
   return <ShelfSection title="Diagrams" count={count}>
-    {rows ? rows.map(row => <ShelfRow key={row.path} kind="diagram" name={row.title} after={row.layer} mark={mark(row.path, revisions.get(row.path))} hint={'Open the diagram ' + row.title + (row.layer ? ' · ' + row.layer : '')} onOpen={() => open(diagramTarget(work.id, row.path))} />)
+    {rows ? rows.map(row => <ShelfRow key={row.path} kind="diagram" name={row.name} after={row.layer} nested={row.nested} mark={mark(row.path, revisions.get(row.path))} hint={['Open the diagram ' + row.title + (row.layer ? ' · ' + row.layer : '')]} onOpen={() => open(diagramTarget(work.id, row.path))} />)
       : Array.from({ length: count }, (_, index) => <li key={index} className="shelf-item" data-placeholder="" aria-hidden="true"><div className="shelf-row"><DiagramIcon className="shelf-row-icon" /><span className="shelf-row-name">{' '}</span></div></li>)}
   </ShelfSection>;
 }
