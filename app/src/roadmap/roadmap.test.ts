@@ -14,6 +14,20 @@ const work = (id: string, created: number, more: Partial<Work> = {}) => ({
 }) as unknown as Work;
 const now = Date.parse('2026-11-30T12:00:00');
 const at = (map: ReturnType<typeof roadmap>, key: string) => map.nodes.find(node => node.key === key)!;
+/**
+ * Every node of this project's work stands whole in one column, clear of its edges: the column of the
+ * week it started (today's, from today), or a later one where it follows work that started after it.
+ */
+function inTheirWeeks(map: ReturnType<typeof roadmap>, nodeWidth = 7) {
+  const edges = [...map.weeks.map(week => week.x), map.today, map.later ?? map.width];
+  const today = new Date(now).setHours(0, 0, 0, 0);
+  for (const node of map.nodes.filter(item => item.kind === 'work' && item.start !== null)) {
+    const started = node.start! >= today ? map.weeks.length : map.weeks.filter(week => week.at <= node.start!).length - 1;
+    const column = edges.findLastIndex(edge => edge < node.x);
+    const follows = map.edges.some(edge => edge.to === node.key);
+    assert.ok((follows ? column >= started : column === started) && node.x + nodeWidth < edges[column + 1], node.key + ' stands in its week');
+  }
+}
 
 test('a chain of handoffs and a work item\'s parts each stay in one lane, in order, joined by edges', () => {
   const map = roadmap([
@@ -39,6 +53,7 @@ test('a chain of handoffs and a work item\'s parts each stay in one lane, in ord
   const spans = map.weeks.slice(1).map((week, index) => week.x - map.weeks[index].x);
   assert.ok(spans.every(span => span >= 7) && spans.some(span => span > 7));
   assert.ok(map.nodes.findIndex(node => node.key === 'work-0005-3') > map.nodes.findIndex(node => node.key === 'work-0005-2'));
+  inTheirWeeks(map);
   assert.equal(at(map, 'work-0010').closed, true);
 });
 
@@ -51,13 +66,14 @@ test('unconnected work is placed by its time in the first free lane, and the lay
   const map = roadmap(items, own, { now });
   // 0001 and 0002 overlap in time, so take two lanes; 0003 starts after 0001 ends and reuses its lane, 0004 after 0002.
   assert.deepEqual(map.nodes.map(node => [node.key, node.lane]), [['work-0001', 0], ['work-0002', 1], ['work-0003', 0], ['work-0004', 1]]);
-  assert.equal(at(map, 'work-0003').x - at(map, 'work-0001').x, 10);
+  inTheirWeeks(map);
   assert.equal(at(map, 'work-0004').end! > at(map, 'work-0004').start!, true);
   assert.deepEqual(roadmap([...items].reverse(), own, { now }), map);
   // With one lane to fill, the axis stretches to take them all in it, in their order.
   const one = roadmap(items, own, { now, lanes: 1 });
   assert.deepEqual(one.nodes.map(node => node.lane), [0, 0, 0, 0]);
   assert.ok(one.nodes.every((node, index) => index === 0 || node.x >= one.nodes[index - 1].x + 8));
+  inTheirWeeks(one);
   // The axis starts on a Monday (2 November 2026) and runs past today.
   assert.equal(new Date(map.origin).getDay(), 1);
   assert.ok(map.width > map.today);

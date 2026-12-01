@@ -1035,7 +1035,11 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
    than a handoff. */
 .window-body.is-filled .roadmap-page { display: flex; flex: 1; flex-direction: column; min-block-size: 0; padding-block-end: var(--env-space-5); }
 .roadmap-page > .env-page-content, .roadmap-page > .env-page-content > * { display: flex; flex: 1; flex-direction: column; min-block-size: 0; }
-.roadmap { flex: 1 1 auto; min-block-size: 0; overflow: auto; scroll-padding: calc(var(--roadmap-axis) + var(--env-space-4)) var(--env-space-6) var(--env-space-4); border: 1px solid var(--env-color-border-muted); border-radius: var(--env-radius-lg); background: var(--env-color-bg-page); overscroll-behavior: contain; }
+/* The frame's own background repeats the axis band at its top, so the band runs on under the scrollbar's rail. */
+.roadmap { flex: 1 1 auto; min-block-size: 0; overflow: auto; scroll-padding: calc(var(--roadmap-axis) + var(--env-space-4)) var(--env-space-6) var(--env-space-4); border: 1px solid var(--env-color-border-muted); border-radius: var(--env-radius-lg); overscroll-behavior: contain;
+  --roadmap-rule: 0.0625rem;
+  background: linear-gradient(var(--env-color-bg-neutral-muted), var(--env-color-bg-neutral-muted)) 0 0 / 100% calc(var(--roadmap-axis) - var(--roadmap-rule)) no-repeat,
+    linear-gradient(var(--env-color-border-muted), var(--env-color-border-muted)) 0 calc(var(--roadmap-axis) - var(--roadmap-rule)) / 100% var(--roadmap-rule) no-repeat, var(--env-color-bg-page); }
 .roadmap::-webkit-scrollbar-thumb { background-color: transparent; }
 .roadmap:is(:hover, :focus-within)::-webkit-scrollbar-thumb { background-color: var(--env-color-border-default); }
 .roadmap:is(:hover, :focus-within)::-webkit-scrollbar-thumb:is(:hover, :active) { background-color: var(--env-color-border-default-pressed); }
@@ -1050,9 +1054,16 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .roadmap-today-label { color: var(--env-color-fg-default); font-weight: var(--env-font-weight-medium); }
 .roadmap-later-label { inset-block: 0; display: flex; align-items: center; color: var(--env-color-fg-default); font-size: var(--env-font-size-body-sm); font-weight: var(--env-font-weight-medium); border-inline-start-style: dashed; line-height: normal; }
 .roadmap-edges { position: absolute; inset-block-start: 0; inset-inline-start: 0; overflow: visible; pointer-events: none; }
-.roadmap-edges path { fill: none; stroke: var(--env-color-border-default); stroke-width: 1px; }
-.roadmap-edges path[data-kind='part'] { stroke-width: 2px; }
+/* Handoffs are hairlines in the outline colour; a work item's parts, a heavier line in the muted text
+   colour. Pointing at a node (or moving to it with the keys) brings its lines forward in the text
+   colour and sets the rest back, so a long line can be followed to its end. */
+.roadmap-edges path { fill: none; stroke: var(--env-color-border-default); stroke-width: 1px; transition: opacity var(--env-motion-duration-fast) var(--env-motion-ease), stroke var(--env-motion-duration-fast) var(--env-motion-ease); }
+.roadmap-edges path[data-kind='part'] { stroke: var(--env-color-fg-muted); stroke-width: 2px; }
+.roadmap-edges[data-lit] path:not([data-lit]) { opacity: 0.3; }
+.roadmap-edges path[data-lit] { stroke: var(--env-color-fg-default); }
 .roadmap-edges marker path { fill: var(--env-color-border-default); stroke: none; }
+.roadmap-edges marker[data-look='part'] path { fill: var(--env-color-fg-muted); }
+.roadmap-edges marker[data-look='lit'] path { fill: var(--env-color-fg-default); }
 .roadmap-nodes { margin: 0; padding: 0; list-style: none; }
 .roadmap-node { position: absolute; display: flex; }
 .roadmap-node > * { flex: 1; min-inline-size: 0; }
