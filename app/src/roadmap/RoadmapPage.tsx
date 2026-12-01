@@ -1,20 +1,24 @@
 // A project's roadmap, a page of its own beside its statistics: all its work in the order it
-// happened, left to right on a time axis of months and weeks, each work item a node drawn as the
-// parts strip draws a part (plan/WorkNode), joined by quiet arrows: a work item's parts in their
-// order, and each handoff to the work that continues it. The other end of a handoff in another
-// project is a dashed node naming that project's work. Closed work is quieter than open; nothing
-// pulses here (the hub and the plan page point at what waits on the person); work new since the
-// user's last visit of the roadmap is marked New, until they leave it. The canvas fills the
-// window below the header and scrolls both ways, opening at its newest end. Its nodes are a list in
-// time order, each a link that says what it is and what it is joined to; the arrow keys move along
-// a lane and between lanes. The layout is roadmap.ts's.
+// happened, left to right on an axis of months and weeks, each week a column as wide as its work
+// needs, then the work not started yet. Each work item is a node drawn as the parts strip draws a
+// part (plan/WorkNode), joined by quiet lines that run between the lanes, never under a node: a
+// work item's parts in their order (the heavier line), and each handoff to the work that continues
+// it. The other end of a handoff in another project is a dashed node naming that project's work.
+// Closed work is quieter than open; nothing pulses here (the hub and the plan page point at what
+// waits on the person); work new since the user's last visit of the roadmap is marked New, until
+// they leave it. The canvas fills the window below the header and scrolls both ways, opening at
+// its newest end. Its nodes are a list in time order, each a link that says what it is and what it
+// is joined to, and one stop for Tab: the arrow keys move along a lane and between lanes. The
+// layout is roadmap.ts's, the lines routes.ts's.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { Button, Card, IconButton, Link, Popover, SegmentedControl } from '@envsemble/envui';
-import { neighbour, roadmap, type Roadmap, type RoadmapEdge, type RoadmapMove, type RoadmapNode, type RoadmapShow } from './roadmap';
+import { neighbour, roadmap, type Roadmap, type RoadmapMove, type RoadmapNode, type RoadmapShow } from './roadmap';
+import { pathOf, routes, type Box } from './routes';
 import { nodeFacts } from '../plan/parts';
-import { WorkNode } from '../plan/WorkNode';
+import { MissingNode, WorkNode } from '../plan/WorkNode';
 import { statuses } from '../plan/status';
 import { SeenMark, StatusIcon } from '../ui/badges';
+import { Hint } from '../ui/Hint';
 import { roadmapNew, workSubject } from '../seen/marks';
 import { rememberSeen, useSeenRecord } from '../seen/seenStore';
 import type { SeenRecord } from '../../shared/seen';
@@ -28,17 +32,25 @@ import { useWindow } from '../window/windowContext';
 import type { Snapshot } from '../types';
 
 /**
- * The canvas' measures in rem: a day of the axis where time runs evenly, a node's width and height,
- * the least gap between two nodes in a lane, a lane, the axis band and the inset around the nodes.
+ * The canvas' measures in rem: a day of the axis where time runs evenly, a node's width and height
+ * (a title of up to two lines, then its facts), the least gap between two nodes in a lane, a lane (a
+ * node and the channel under it, where lines run), the axis band and the inset around the nodes.
  */
-const measures = { day: 2, node: 13, gap: 1.75, height: 3.5, lane: 4.75, axis: 3.25, inset: 1.5 };
+const measures = { day: 2, node: 14, gap: 1.75, height: 4.375, lane: 5.625, axis: 3.25, inset: 1.5 };
 type Metrics = Record<keyof typeof measures, number>;
 /** The lanes the roadmap fills before it grows along time instead: about a window's height of them. */
-const laneLimit = 7;
-/** The measures in pixels, at the root's font size. */
-function metrics(): Metrics {
-  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-  return Object.fromEntries(Object.entries(measures).map(([key, value]) => [key, value * rem])) as Metrics;
+const laneLimit = 6;
+
+/** The root's font size in pixels, followed as it changes (a zoom resizes the window). */
+function useRem(): number {
+  const read = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const [rem, setRem] = useState(read);
+  useEffect(() => {
+    const follow = () => setRem(read());
+    window.addEventListener('resize', follow);
+    return () => window.removeEventListener('resize', follow);
+  }, []);
+  return rem;
 }
 
 const showLabels: Record<RoadmapShow, string> = { open: 'Open', closed: 'Closed', all: 'All' };
@@ -46,33 +58,14 @@ const monthName = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'num
 const iso = (time: number) => new Date(time).toISOString();
 
 /** A node's box on the canvas, in pixels. */
-interface Box { left: number; top: number; right: number; bottom: number; middle: number }
 const boxOf = (node: RoadmapNode, m: Metrics): Box => {
   const left = m.inset + node.x, top = m.axis + m.inset + node.lane * m.lane;
   return { left, top, right: left + m.node, bottom: top + m.height, middle: top + m.height / 2 };
 };
 
-/**
- * An edge's path: straight along a lane; an S-curve between lanes when the next node starts after
- * this one ends; else down (or up) from this node's edge into the next node's top (or bottom), when
- * the two overlap in time. It stops short of the node, where its arrowhead's tip goes.
- */
-export function edgePath(from: Box, to: Box): string {
-  const reach = 2;
-  if (to.left >= from.right + 8) {
-    if (Math.abs(to.middle - from.middle) < 1) return `M ${from.right} ${from.middle} H ${to.left - reach}`;
-    const bend = Math.max(16, (to.left - from.right) / 2);
-    return `M ${from.right} ${from.middle} C ${from.right + bend} ${from.middle}, ${to.left - bend} ${to.middle}, ${to.left - reach} ${to.middle}`;
-  }
-  const down = to.top > from.top;
-  const startX = Math.min(Math.max(to.left + 24, from.left + 16), from.right - 16), endX = to.left + 24;
-  const startY = down ? from.bottom : from.top, endY = down ? to.top - reach : to.bottom + reach;
-  const bend = Math.max(12, Math.abs(endY - startY) / 2) * (down ? 1 : -1);
-  return `M ${startX} ${startY} C ${startX} ${startY + bend}, ${endX} ${endY - bend}, ${endX} ${endY}`;
-}
-
 /** When a node's work happened, as its label says it. */
 function when(node: RoadmapNode): string {
+  if (node.later) return 'not started yet';
   if (node.start === null) return '';
   const start = shortDate(iso(node.start)), end = shortDate(iso(node.end ?? node.start));
   return start === end ? 'worked on ' + start : 'worked on from ' + start + ' to ' + end;
@@ -95,26 +88,31 @@ function labelOf(node: RoadmapNode, map: Roadmap, byKey: Map<string, RoadmapNode
 }
 
 /** The other end of a handoff in another project: dashed, its project's avatar and name; it opens there when Coord has that work. */
-function ElsewhereNode({ node, label, onOpen }: { node: RoadmapNode; label: string; onOpen: (() => void) | null }) {
+function ElsewhereNode({ node, label, tabIndex, onOpen }: { node: RoadmapNode; label: string; tabIndex: number; onOpen: (() => void) | null }) {
   const link = node.link!;
   const ended = link.state === 'closed' && link.outcome ? statuses[link.outcome].label : null;
+  const title = <Hint content={link.title} rest cut><span className="work-node-title-text">{link.title ?? workNumber(link.workId)}</span></Hint>;
   const head = <span className="work-node-head">
     {link.projectId ? <ProjectAvatar project={{ id: link.projectId, name: link.projectName }} /> : <StatusIcon status={statuses.unknown} decorative />}
-    {onOpen ? <Link href="#" underline={false} data-row-target draggable={false} className="work-node-title" aria-label={label} title={link.title ?? undefined}
-      onClick={(event: MouseEvent) => { event.preventDefault(); onOpen(); }}>{link.title ?? workNumber(link.workId)}</Link>
-      : <span className="work-node-title">{link.title ?? workNumber(link.workId)}</span>}
+    {onOpen ? <Link href="#" underline={false} data-row-target draggable={false} className="work-node-title" aria-label={label} tabIndex={tabIndex}
+      onClick={(event: MouseEvent) => { event.preventDefault(); onOpen(); }}>{title}</Link>
+      : <span className="work-node-title" aria-hidden="true">{title}</span>}
   </span>;
-  const facts = <span className="work-node-facts" aria-hidden={onOpen ? true : undefined}>{link.projectName} {workNumber(link.workId)}{ended && ' · ' + ended}</span>;
+  const facts = <span className="work-node-facts" aria-hidden="true">{link.projectName} {workNumber(link.workId)}{ended && ' · ' + ended}</span>;
   return onOpen ? <Card interactive padding={0} background="page" className="work-node work-node-elsewhere" data-quiet={node.closed ? '' : undefined}>{head}{facts}</Card>
-    : <div className="work-node work-node-elsewhere" tabIndex={-1} aria-label={label}>{head}{facts}</div>;
+    : <div className="work-node work-node-elsewhere" tabIndex={tabIndex} aria-label={label}>{head}{facts}</div>;
 }
 
-/** The canvas: the axis, the edges under the nodes, and the nodes as a list in time order. */
+/** The canvas: the weeks and the work not started, the axis, the lines between the lanes, and the nodes as a list in time order. */
 function RoadmapCanvas({ map, m, projectName, scrollKey, fresh }: { map: Roadmap; m: Metrics; projectName: string; scrollKey: string; fresh: ReadonlySet<string> }) {
   const { open } = useWindow();
   const scroller = useRef<HTMLDivElement>(null);
   const byKey = useMemo(() => new Map(map.nodes.map(node => [node.key, node])), [map]);
   const width = m.inset * 2 + map.width, height = m.axis + m.inset * 2 + map.lanes * m.lane - (m.lane - m.height);
+  const lines = useMemo(() => routes(map.nodes, map.edges, node => boxOf(node, m), { top: m.axis + m.inset, pitch: m.lane, height: m.height }), [map, m]);
+  // One stop for Tab: the node last moved to, else the newest; the arrow keys move from there.
+  const [active, setActive] = useState<string | null>(null);
+  const stop = active !== null && byKey.has(active) ? active : map.nodes.at(-1)?.key ?? null;
   // Open at the newest end: scrolled to the right, and down to the lane of the latest work when it is out of sight.
   useLayoutEffect(() => {
     const element = scroller.current;
@@ -134,44 +132,49 @@ function RoadmapCanvas({ map, m, projectName, scrollKey, fresh }: { map: Roadmap
     event.preventDefault();
     if (to) event.currentTarget.querySelector<HTMLElement>(`[data-key="${CSS.escape(to)}"] :is(a, [tabindex])`)?.focus();
   };
-  // A week's label gives way to Today's when they would meet.
-  const nearToday = (x: number) => Math.abs(x - map.today) < 3 * m.day;
+  // Each week is a column, every other one shaded, so their widths show; a week gives way to Today where their labels would meet.
+  const weeks = map.weeks.filter(week => map.today - week.x >= 3.5 * m.day);
+  const datedEnd = map.later === null ? map.width : map.later - m.gap / 2;
+  const columns = [...weeks.map(week => week.x), map.today, datedEnd];
   return <div ref={scroller} className="roadmap" style={{ '--roadmap-axis': m.axis + 'px' } as CSSProperties}>
-    <div className="roadmap-canvas" style={{ inlineSize: width, blockSize: height }}>
-      {map.weeks.map(week => <div key={week.at} className="roadmap-gridline" aria-hidden="true" style={{ insetInlineStart: m.inset + week.x }} />)}
+    <div className="roadmap-canvas" style={{ inlineSize: width, minBlockSize: `max(100%, ${height}px)` }}>
+      {columns.slice(0, -1).map((x, index) => <div key={x} className="roadmap-column" data-shaded={(columns.length - 2 - index) % 2 ? '' : undefined} aria-hidden="true"
+        style={{ insetInlineStart: m.inset + x, inlineSize: columns[index + 1] - x }} />)}
+      {map.later !== null && <div className="roadmap-later" aria-hidden="true" style={{ insetInlineStart: m.inset + datedEnd }} />}
       <div className="roadmap-axis" aria-hidden="true">
         {map.months.map((month, index) => {
-          const end = map.months[index + 1]?.x ?? map.width;
+          const end = Math.min(map.months[index + 1]?.x ?? datedEnd, datedEnd);
           // A month's name where its days have room for it; the weeks' dates say the rest.
           return <div key={month.at} className="roadmap-month" style={{ insetInlineStart: m.inset + month.x, inlineSize: end - month.x }}>{end - month.x >= 8 * m.day && <span className="roadmap-month-label">{monthName.format(month.at)}</span>}</div>;
         })}
-        {map.weeks.map(week => !nearToday(week.x) && <span key={week.at} className="roadmap-week" style={{ insetInlineStart: m.inset + week.x }}>{shortDate(iso(week.at))}</span>)}
+        {weeks.map(week => <span key={week.at} className="roadmap-week" style={{ insetInlineStart: m.inset + week.x }}>{shortDate(iso(week.at))}</span>)}
         <span className="roadmap-week roadmap-today-label" style={{ insetInlineStart: m.inset + map.today }}>Today</span>
+        {map.later !== null && <span className="roadmap-later-label" style={{ insetInlineStart: m.inset + datedEnd }}>Not started</span>}
       </div>
-      <div className="roadmap-today" aria-hidden="true" style={{ insetInlineStart: m.inset + map.today }} />
       <svg className="roadmap-edges" width={width} height={height} aria-hidden="true">
-        <defs><marker id="roadmap-arrow" viewBox="0 0 5 8" refX="5" refY="4" markerWidth="5" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 0 L 5 4 L 0 8 Z" /></marker></defs>
-        {map.edges.map((edge: RoadmapEdge) => <path key={edge.from + '>' + edge.to} d={edgePath(boxOf(byKey.get(edge.from)!, m), boxOf(byKey.get(edge.to)!, m))} markerEnd="url(#roadmap-arrow)" />)}
+        <defs><marker id="roadmap-arrow" viewBox="0 0 6 8" refX="6" refY="4" markerWidth="6" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 0 L 6 4 L 0 8 Z" /></marker></defs>
+        {lines.map(({ edge, points }) => <path key={edge.from + '>' + edge.to} data-kind={edge.kind} d={pathOf(points)} markerEnd="url(#roadmap-arrow)" />)}
       </svg>
       {/* A node reached by the keyboard comes wholly into view, clear of the axis. */}
       <ol className="roadmap-nodes" aria-label={'Work of ' + projectName + ', in the order it started'} onKeyDown={move}
-        onFocus={event => event.target.closest('.roadmap-node')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })}>
+        onFocus={event => {
+          const item = event.target.closest<HTMLElement>('.roadmap-node');
+          item?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          if (item?.dataset.key) setActive(item.dataset.key);
+        }}>
         {map.nodes.map(node => {
           const isNew = node.kind === 'work' && fresh.has(node.workId);
-          const box = boxOf(node, m), label = labelOf(node, map, byKey, isNew);
+          const box = boxOf(node, m), label = labelOf(node, map, byKey, isNew), tabIndex = node.key === stop ? 0 : -1;
           let content: ReactNode;
           if (node.kind === 'work') {
             const work = node.work!, facts = nodeFacts(work);
-            content = <WorkNode number={workNumber(work.id)} title={work.title} status={facts.status} counts={facts.counts} planning={facts.planning} quiet={node.closed}
-              mark={isNew && <SeenMark mark="new" />} label={label} onOpen={() => open(workTarget(work.id))} />;
+            content = <WorkNode reference={workNumber(work.id)} title={work.title} status={facts.status} counts={facts.counts} planning={facts.planning} quiet={node.closed}
+              mark={isNew && <SeenMark mark="new" />} label={label} tabIndex={tabIndex} onOpen={() => open(workTarget(work.id))} />;
           } else if (node.kind === 'elsewhere') {
             const link = node.link!;
-            content = <ElsewhereNode node={node} label={label} onOpen={link.projectId && link.title !== null ? () => open(workTarget(link.workId), { projectId: link.projectId! }) : null} />;
+            content = <ElsewhereNode node={node} label={label} tabIndex={tabIndex} onOpen={link.projectId && link.title !== null ? () => open(workTarget(link.workId), { projectId: link.projectId! }) : null} />;
           } else {
-            content = <div className="work-node work-node-missing" tabIndex={-1} aria-label={label}>
-              <span className="work-node-head"><span className="work-node-number" aria-hidden="true">{workNumber(node.workId)}</span><StatusIcon status={statuses.unknown} decorative /></span>
-              <span className="work-node-facts">Not in this project</span>
-            </div>;
+            content = <MissingNode workId={node.workId} label={label} tabIndex={tabIndex} />;
           }
           return <li key={node.key} data-key={node.key} className="roadmap-node" style={{ insetInlineStart: box.left, insetBlockStart: box.top, inlineSize: box.right - box.left, blockSize: m.height }}>{content}</li>;
         })}
@@ -190,7 +193,7 @@ function useRoadmapVisit(projectId: string, work: Snapshot['work']): ReadonlySet
   const [before, setBefore] = useState<{ projectId: string; roadmap: SeenRecord['roadmap'] } | null>(null);
   // The work as last shown, by project: leaving one roadmap for another's, the one left is remembered with its own.
   const shown = useRef(new Map<string, Snapshot['work']>());
-  shown.current.set(projectId, work);
+  useLayoutEffect(() => { shown.current.set(projectId, work); }, [projectId, work]);
   const loaded = record !== undefined;
   useEffect(() => {
     if (!loaded) return;
@@ -215,15 +218,17 @@ export function RoadmapPage({ trail }: { trail: ReactNode }) {
   const { projectId, projectName, snapshot } = useWindow();
   const [show, setShow] = useState<RoadmapShow>('all');
   const fresh = useRoadmapVisit(projectId, snapshot.work);
-  const m = useMemo(metrics, []);
+  const rem = useRem();
+  const m = useMemo(() => Object.fromEntries(Object.entries(measures).map(([key, value]) => [key, value * rem])) as Metrics, [rem]);
   const map = useMemo(() => roadmap(snapshot.work, projectId, { show, dayWidth: m.day, nodeWidth: m.node, gap: m.gap, lanes: laneLimit }), [snapshot.work, projectId, show, m]);
   return <Page title="Roadmap" className="roadmap-page" breadcrumbs={trail} controlSize="sm"
     actions={snapshot.work.length > 0 && <SegmentedControl aria-label="Work shown" size="sm" value={show} onValueChange={value => setShow(value as RoadmapShow)}
       items={(['open', 'closed', 'all'] as const).map(value => ({ value, label: showLabels[value], count: map.counts[value] }))} />}
     meta={<Popover aria-label="About the roadmap" title="About the roadmap" width="lg" trigger={<IconButton variant="ghost" icon={<InfoIcon />} aria-label="About the roadmap" />}>
       <div className="info-body">
-        <p>Every work item of the project, at the day its work started: its first agent report, or when it was made. Work joined to work before it goes on in the same lane, a little later where the lane is taken, so the order is the order the work happened.</p>
-        <p>Arrows join a work item’s parts in their order, and a handoff to the work that continues it. Work in another project is dashed; it opens there. Closed work is quieter. The arrow keys move along a lane and between lanes.</p>
+        <p>Every work item of the project, in the week its work started (its first agent report, or when it was made), in the order it started. Each week is a column as wide as its work needs, so a busy week is wider than a quiet one. Work joined to work before it goes on in the same lane.</p>
+        <p>Work nobody has started yet has no date: it stands after today, under Not started, in the order it is to be done.</p>
+        <p>The heavier lines join a work item’s parts in their order; the thin ones, a handoff to the work that continues it. Work in another project is dashed; it opens there. Closed work is quieter. The arrow keys move along a lane and between lanes.</p>
         <p>Work that is new since you last left the roadmap is marked New, until you leave it again.</p>
       </div>
     </Popover>}>

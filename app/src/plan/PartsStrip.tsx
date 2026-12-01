@@ -5,13 +5,12 @@ import { Pager } from '@envsemble/envui';
 import { IconArrowForward } from '@envsemble/envui/icons/ArrowForward';
 import { nextPart, nodeFacts, type Part, type Parts } from './parts';
 import { workTarget } from '../navigation/targets';
-import { wholeNumber, workNumber } from '../ui/format';
+import { wholeNumber } from '../ui/format';
 import { useWindowActions } from '../window/windowContext';
-import { WorkEdge, WorkNode } from './WorkNode';
-import { SeenMark, StatusIcon } from '../ui/badges';
+import { MissingNode, WorkEdge, WorkNode } from './WorkNode';
+import { SeenMark } from '../ui/badges';
 import { workMark, workSubject } from '../seen/marks';
 import { useSeenRecord } from '../seen/seenStore';
-import { statuses } from './status';
 
 /** A part as its node's link says it: its place, title, status and steps, and whether it is new to the user. */
 function partLabel(part: Part, count: number, title: string, facts: ReturnType<typeof nodeFacts>, fresh: boolean) {
@@ -63,10 +62,7 @@ export function PartsStrip({ parts }: { parts: Parts }) {
             current={index === parts.open} asked={asked} label={partLabel(part, count, work.title, facts, fresh)} onOpen={() => open(workTarget(work.id))} />;
         } else {
           // A part this project does not have: its number, and why it does not open.
-          node = <div className="work-node work-node-missing">
-            <span className="work-node-head"><span className="work-node-number" aria-hidden="true">{part.number}</span><StatusIcon status={statuses.unknown} decorative /><span className="work-node-title">{workNumber(part.id)}</span></span>
-            <span className="work-node-facts">Not in this project</span>
-          </div>;
+          node = <MissingNode number={part.number} workId={part.id} />;
         }
         return <li key={part.id} className="parts-strip-item">{index > 0 && <WorkEdge />}{node}</li>;
       })}

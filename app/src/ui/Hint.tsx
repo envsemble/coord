@@ -11,10 +11,11 @@ export const restDelay = 500;
 /** How long a hint that closed stays in the page, for envUI's fade. */
 const fadeOut = 200;
 
-/** Whether an element's text is cut short: it runs past its own box, or past the box that clips it (`within`). */
+/** Whether an element's text is cut short: it runs past its own box (its last line, where it is clamped to a few), or past the box that clips it (`within`). */
 export function cutShort(element: Element | null, within: Element | null = element): boolean {
   if (!element || !within) return false;
-  return element === within ? element.scrollWidth > element.clientWidth + 1 : element.getBoundingClientRect().right > within.getBoundingClientRect().right + 1;
+  if (element !== within) return element.getBoundingClientRect().right > within.getBoundingClientRect().right + 1;
+  return element.scrollWidth > element.clientWidth + 1 || (getComputedStyle(element).webkitLineClamp !== 'none' && element.scrollHeight > element.clientHeight + 1);
 }
 
 /** What has a hint of its own inside an element with one: a link, a button, a mark. */

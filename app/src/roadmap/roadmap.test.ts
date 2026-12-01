@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { neighbour, roadmap } from './roadmap.ts';
+import { neighbour, roadmap, type RoadmapNode } from './roadmap.ts';
+import { routes, type Box } from './routes.ts';
 import type { Work } from '../types.ts';
 import type { HandoffLink } from '@envsemble/coord/planning/types';
 
@@ -93,4 +94,58 @@ test('the keys move along a lane, to the nearest node of the lanes above and bel
   assert.equal(neighbour(map, 'work-0002', 'up'), 'work-0001');
   assert.equal(neighbour(map, 'work-0002', 'down'), null);
   assert.equal(neighbour(map, 'work-0003', 'last'), 'work-0004');
+});
+
+test('work nobody has started stands after today, in its order, unless work after it has started', () => {
+  const items = [
+    work('work-0001', 2, { parts: ['work-0001-2', 'work-0001-3'] }),
+    // Made ahead and not started: after today, in their order.
+    work('work-0001-2', 3, { partOf: 'work-0001', implementation: 'not_started' }),
+    work('work-0001-3', 1, { partOf: 'work-0001', implementation: 'not_started' }),
+    // Not started, but the work continuing it has: it stays at its time.
+    work('work-0002', 4, { implementation: 'not_started' }),
+    work('work-0003', 20, { continues: [link('work-0002')] }),
+  ];
+  const map = roadmap(items, own, { now });
+  assert.deepEqual(map.nodes.filter(node => node.later).map(node => node.key), ['work-0001-2', 'work-0001-3']);
+  assert.ok(map.later !== null && map.later > map.today);
+  for (const node of map.nodes) assert.equal(node.later, node.x >= map.later!, node.key);
+  assert.equal(at(map, 'work-0001-2').start, null);
+  assert.equal(at(map, 'work-0001-3').lane, at(map, 'work-0001').lane);
+  assert.equal(roadmap(items.slice(3), own, { now }).later, null);
+});
+
+test('no edge runs under a node it does not join', () => {
+  // A busy project: fan-outs and chains across lanes, with work between their ends.
+  const items = [
+    work('work-0004', 1, { continuedIn: [] }),
+    ...Array.from({ length: 14 }, (_, index) => work('work-00' + String(10 + index), 2 + index % 6)),
+    work('work-0030', 9, { continues: [link('work-0004')] }),
+    work('work-0031', 12, { continues: [link('work-0004'), link('work-0012')] }),
+    work('work-0032', 16, { continues: [link('work-0004'), link('work-0030')] }),
+    work('work-0033', 17, { continues: [link('work-0031')], parts: ['work-0033-2'] }),
+    work('work-0033-2', 17, { partOf: 'work-0033' }),
+  ];
+  for (const lanes of [Infinity, 3]) {
+    const map = roadmap(items, own, { now, dayWidth: 32, nodeWidth: 208, gap: 28, lanes });
+    const geometry = { top: 24, pitch: 76, height: 56 };
+    const boxOf = (node: RoadmapNode): Box => {
+      const top = geometry.top + node.lane * geometry.pitch;
+      return { left: node.x, right: node.x + 208, top, bottom: top + 56, middle: top + 28 };
+    };
+    const drawn = routes(map.nodes, map.edges, boxOf, geometry);
+    assert.equal(drawn.length, map.edges.length);
+    assert.ok(drawn.some(route => route.points.length > 2), 'some edges bend');
+    for (const { edge, points } of drawn) {
+      for (const node of map.nodes) {
+        if (node.key === edge.from || node.key === edge.to) continue;
+        const box = boxOf(node);
+        points.slice(1).forEach((point, index) => {
+          const before = points[index];
+          const crosses = Math.max(before.x, point.x) > box.left && Math.min(before.x, point.x) < box.right && Math.max(before.y, point.y) > box.top && Math.min(before.y, point.y) < box.bottom;
+          assert.ok(!crosses, edge.from + ' → ' + edge.to + ' runs under ' + node.key);
+        });
+      }
+    }
+  }
 });
