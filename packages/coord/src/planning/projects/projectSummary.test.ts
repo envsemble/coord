@@ -10,6 +10,9 @@ import { projectSummary } from './projectSummary.ts';
 import { handoffsByWork, linkHandoffs } from '../handoffs/crossProject.ts';
 import { workTimeline } from '../reports/workSessions.ts';
 import { projectStatistics } from '../reports/projectStatistics.ts';
+import { loadPlanning } from '../reading/planningIndex.ts';
+import { workStarted } from '../work/started.ts';
+import { header } from '../testing.ts';
 
 function temporary(t: TestContext) {
   const directory = realpathSync.native(mkdtempSync(path.join(tmpdir(), 'coord-summary-')));
@@ -49,23 +52,29 @@ function planningFolder(root: string) {
   write(path.join(root, 'active/0008/plan.md'), plan('not_started', 'title: Gift cards\ndesign_status: draft\ncontinues: [work-0001, "app:work-0002"]\n'));
   write(path.join(root, 'active/0009/plan.md'), plan('partial', 'title: Returns\ndesign_status: draft\n'));
   write(path.join(root, 'archive/0007/ledger.md'), ledger('Blocked long ago'));
+  // Slates: a slate and a page from before slates on open work; closed work's are not listed.
+  write(path.join(root, 'active/0001/slates/card-picker/slate.tsx'), 'export default () => null;');
+  write(path.join(root, 'active/0001/pages/receipt/page.tsx'), 'export default () => null;');
+  write(path.join(root, 'archive/0010/slates/wishes/slate.tsx'), 'export default () => null;');
 }
 
 test('a project\'s summary lists its active work with where each item stands', async t => {
   const root = path.join(temporary(t), 'shop');
   planningFolder(root);
-  const none = { summary: null, tags: [], steps: null, updated: null, outcome: null, step: null, completed: null, statistics: null, continues: [], continuedIn: [], parts: [], partOf: null };
+  const none = { summary: null, tags: [], steps: null, updated: null, outcome: null, step: null, completed: null, statistics: null, continues: [], continuedIn: [], parts: [], partOf: null, started: true };
+  // Not started: implementation not started, no state declared, no report and no step done (work/started.ts).
+  const waiting = { started: false };
   // The work a plan continues, as its header names it: linked to its project and title by the host's listing.
   const handoff = (project: string, workId: string) => ({ projectId: null, project, projectName: '', workId, title: null, state: null, outcome: null });
   const unstepped = { steps: { done: 0, total: 0, planning: { done: 0, total: 0 } } };
   const other = (id: string, title = id.slice(-4), more = {}) => ({ id, title, state: 'other', blocked: null, ...none, ...more });
   assert.deepEqual(await projectSummary(root), {
     active: [
-      { id: 'work-0001', title: 'Saved cards', state: 'implementing', blocked: null, summary: 'Cards saved at checkout. Half done.', tags: [], steps: { done: 2, total: 3, planning: { done: 1, total: 1 } }, updated: '2026-10-03', outcome: null, step: { title: 'Show', status: 'doing', phase: 'implementation' }, completed: null, statistics: null, continues: [], continuedIn: [], parts: [], partOf: null },
+      { id: 'work-0001', title: 'Saved cards', state: 'implementing', blocked: null, summary: 'Cards saved at checkout. Half done.', tags: [], steps: { done: 2, total: 3, planning: { done: 1, total: 1 } }, updated: '2026-10-03', outcome: null, step: { title: 'Show', status: 'doing', phase: 'implementation' }, completed: null, statistics: null, continues: [], continuedIn: [], parts: [], partOf: null, started: true, slates: [{ name: 'card-picker', path: 'active/0001/slates/card-picker' }, { name: 'receipt', path: 'active/0001/pages/receipt' }] },
       { id: 'work-0002', title: '0002', state: 'blocked', blocked: 'Waiting for the acquirer', ...none, ...unstepped },
-      { id: 'work-0003', title: '0003', state: 'blocked', blocked: 'Waiting for review', ...none, ...unstepped },
-      other('work-0004', '0004', unstepped), other('work-0005'), other('work-0006'),
-      { id: 'work-0009-2', title: 'Gift cards', state: 'draft', blocked: null, ...none, continues: [handoff('', 'work-0001'), handoff('app', 'work-0002')], partOf: 'work-0009' },
+      { id: 'work-0003', title: '0003', state: 'blocked', blocked: 'Waiting for review', ...none, ...unstepped, ...waiting },
+      other('work-0004', '0004', { ...unstepped, ...waiting }), other('work-0005'), other('work-0006'),
+      { id: 'work-0009-2', title: 'Gift cards', state: 'draft', blocked: null, ...none, continues: [handoff('', 'work-0001'), handoff('app', 'work-0002')], partOf: 'work-0009', ...waiting },
       // A work item's parts share its number: the first knows the others, in their numbers' order, and each of them the first.
       other('work-0009', 'Returns', { parts: ['work-0009-2', 'work-0009-3'] }),
     ],
@@ -76,7 +85,7 @@ test('a project\'s summary lists its active work with where each item stands', a
     ],
     updated: null,
     former: { 'work-0008': 'work-0009-2' },
-  }, 'blocked comes first, then implementing, then a draft plan (one done in part is not a draft); a blank blocker, a header that does not parse, a missing ledger and a plan outside the folder leave an item as other; closed work comes latest changed first (completed_at without updated), with how it ended and never blocked; outside Git there is no last change');
+  }, 'blocked comes first, then implementing, then a draft plan (one done in part is not a draft); a blank blocker, a header that does not parse, a missing ledger and a plan outside the folder leave an item as other; closed work comes latest changed first (completed_at without updated), with how it ended and never blocked, and without its slates; outside Git there is no last change');
 });
 
 test('a project\'s last change is its planning folder\'s last commit', async t => {
@@ -97,7 +106,7 @@ test('a folder without a readable registry has no summary, and odd entries in on
   write(path.join(root, 'list', 'planning.json'), '[]');
   await assert.rejects(projectSummary(path.join(root, 'list')), /not an object/);
   write(path.join(root, 'odd', 'planning.json'), JSON.stringify({ folders: 'shop', work_items: [null, { path: 7 }, { path: 'active/0001' }, { id: 'work-0001', path: 'active/0001', current_plan: 'C:\\plan.md' }] }));
-  assert.deepEqual(await projectSummary(path.join(root, 'odd')), { active: [{ id: 'work-0001', title: '0001', state: 'other', blocked: null, summary: null, tags: [], steps: null, updated: null, outcome: null, step: null, completed: null, statistics: null, continues: [], continuedIn: [], parts: [], partOf: null }], closed: [], updated: null });
+  assert.deepEqual(await projectSummary(path.join(root, 'odd')), { active: [{ id: 'work-0001', title: '0001', state: 'other', blocked: null, summary: null, tags: [], steps: null, updated: null, outcome: null, step: null, completed: null, statistics: null, continues: [], continuedIn: [], parts: [], partOf: null, started: true }], closed: [], updated: null });
 });
 
 test('each work item has the step being worked on or next, and what agents spent on it, from all the project\'s reports at once', async t => {
@@ -147,6 +156,25 @@ async function reported(database: HomeDatabase, home: string, root: string) {
   assert.deepEqual(['work-0002', 'work-0003', 'work-0004'].map(id => brief(id).statistics), [null, null, null], 'work without reports has none');
   assert.equal((await projectSummary(root)).active[0].statistics, null, 'without the database, none');
 }
+
+
+test('the project list and the plan page agree on whether work has started', async t => {
+  const root = temporary(t);
+  const steps = (id: string, first: string) => `---\nschema_version: 2\nkind: ledger\nwork_id: ${id}\nupdated: "2026-10-06"\nblocked: null\nsteps:\n  - title: "Understand the request"\n    status: ${first}\n    phase: planning\n  - title: "Build"\n    status: todo\n---\n\n# Ledger\n`;
+  // A new draft, an accepted plan nobody picked up (each with its first step written as under way),
+  // a draft whose state says it is the user's turn, a draft with a step done, and work under way.
+  const cases = [['draft', 'not_started', 'doing', '', false], ['accepted', 'not_started', 'doing', '', false], ['draft', 'not_started', 'doing', 'state: your_turn\n', true], ['draft', 'not_started', 'done', '', true], ['accepted', 'in_progress', 'doing', '', true]] as const;
+  write(path.join(root, 'planning.json'), JSON.stringify({ schema_version: 3, name: 'Shop', folders: [], work_items: cases.map((_, index) => item('active/000' + (index + 1))) }));
+  cases.forEach(([design, implementation, first, more], index) => {
+    const id = 'work-000' + (index + 1), folder = path.join(root, 'active/000' + (index + 1));
+    write(path.join(folder, 'plan.md'), header(id, design, implementation).replace('---\n# Original plan', more + '---\n# Original plan'));
+    write(path.join(folder, 'ledger.md'), steps(id, first));
+  });
+  const expected = cases.map(([, , , , started]) => started);
+  const [summary, index] = await Promise.all([projectSummary(root), loadPlanning(root)]);
+  assert.deepEqual(summary.active.map(work => work.started), expected, 'the hub, by the host');
+  assert.deepEqual(index.work.map(workStarted), expected, 'the plan page and the roadmap');
+});
 
 test('what agents do now: sessions in a turn, seen lately, and those waiting for the person until someone works on it, each on the work it touched last', t => {
   const home = temporary(t);

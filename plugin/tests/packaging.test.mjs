@@ -45,7 +45,7 @@ const FRONTMATTER_KEYS = new Set([
 // it loads by default, and Codex's hooks/codex.json, which its manifest names instead.
 const HOOK_EVENTS = {
   SessionStart: ["SessionStart"],
-  UserPromptSubmit: ["UserPromptSubmit", "PageChoices"],
+  UserPromptSubmit: ["UserPromptSubmit", "SlateChoices"],
   PostToolUse: ["PostToolUse", "ToolUse"],
   Stop: ["Stop"],
   StopFailure: ["StopFailure"],

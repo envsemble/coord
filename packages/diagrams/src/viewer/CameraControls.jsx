@@ -1,36 +1,62 @@
 import { useSyncExternalStore } from "react";
-import { Button, ButtonGroup, Kbd, Tooltip } from "@envsemble/envui";
-import { ToolButton } from "../ui/ToolButton";
-import { FitIcon, ZoomInIcon, ZoomOutIcon } from "../ui/icons";
+import { Button, Menu, Surface } from "@envsemble/envui";
+import { ExpandUpIcon } from "../ui/icons";
 
-function ZoomReadout({ zoom, onReset }) {
+function ZoomMenu({ zoom, onZoom, onReset, onFit }) {
   return (
-    <Tooltip content="Reset to 100%" side="bottom">
-      <Button
-        id="zoom-value"
-        variant="secondary"
-        className="zoom-readout"
-        aria-label={`Zoom ${zoom}%; reset to 100%`}
-        onClick={onReset}
+    <Menu.Root
+      aria-label="Zoom"
+      side="top"
+      align="end"
+      trigger={
+        <Button
+          variant="ghost"
+          size="sm"
+          id="zoom-value"
+          className="zoom-readout"
+          end={<ExpandUpIcon />}
+          aria-label={`Zoom, ${zoom}%`}
+        >
+          {zoom}%
+        </Button>
+      }
+    >
+      <Menu.Item shortcut="+" closeOnClick={false} onClick={() => onZoom(1.25)}>
+        Zoom in
+      </Menu.Item>
+      <Menu.Item
+        shortcut="−"
+        closeOnClick={false}
+        onClick={() => onZoom(1 / 1.25)}
       >
-        {zoom}%
-      </Button>
-    </Tooltip>
+        Zoom out
+      </Menu.Item>
+      <Menu.Item onClick={onReset}>Zoom to 100%</Menu.Item>
+      {onFit && (
+        <Menu.Item shortcut="0" onClick={onFit}>
+          Zoom to fit
+        </Menu.Item>
+      )}
+    </Menu.Root>
   );
 }
 
-function ObservedZoomReadout({ store, onReset }) {
+function ObservedZoomMenu({ store, ...props }) {
   const zoom = useSyncExternalStore(
     store.subscribe,
     store.getSnapshot,
     store.getSnapshot,
   );
-  return <ZoomReadout zoom={zoom} onReset={onReset} />;
+  return <ZoomMenu zoom={zoom} {...props} />;
 }
 
 /**
- * Connected zoom controls. `compact` drops the step buttons; wheel, pinch,
- * the keyboard and the readout still zoom.
+ * The zoom control in the canvas's bottom corner (also a host's, as
+ * ZoomControl: it carries its own styles, `.coord-zoom`, and the host places
+ * it): the zoom level alone, which
+ * opens a menu to zoom in, out, to 100% and to fit, with their keys. The
+ * wheel, a pinch and the keys zoom without it. `zoomStore` (subscribe,
+ * getSnapshot) or `zoom` gives the level; without `onFit`, no fitting.
  */
 export function CameraControls({
   zoom,
@@ -38,55 +64,20 @@ export function CameraControls({
   onZoom,
   onReset,
   onFit,
-  compact = false,
+  className = "",
 }) {
+  const props = { onZoom, onReset, onFit };
   return (
-    <ButtonGroup aria-label="Zoom" className="camera-controls">
-      {!compact && (
-        <ToolButton
-          id="zoom-out"
-          label="Zoom out"
-          tooltip={
-            <>
-              Zoom out <Kbd>−</Kbd>
-            </>
-          }
-          aria-keyshortcuts="-"
-          icon={<ZoomOutIcon />}
-          onClick={() => onZoom(1 / 1.25)}
-        />
-      )}
+    <Surface
+      radius="sm"
+      padding={1}
+      className={`coord-zoom camera-controls${className ? ` ${className}` : ""}`}
+    >
       {zoomStore ? (
-        <ObservedZoomReadout store={zoomStore} onReset={onReset} />
+        <ObservedZoomMenu store={zoomStore} {...props} />
       ) : (
-        <ZoomReadout zoom={zoom} onReset={onReset} />
+        <ZoomMenu zoom={zoom} {...props} />
       )}
-      {!compact && (
-        <ToolButton
-          id="zoom-in"
-          label="Zoom in"
-          tooltip={
-            <>
-              Zoom in <Kbd>+</Kbd>
-            </>
-          }
-          aria-keyshortcuts="+"
-          icon={<ZoomInIcon />}
-          onClick={() => onZoom(1.25)}
-        />
-      )}
-      <ToolButton
-        id="fit"
-        label="Fit diagram"
-        tooltip={
-          <>
-            Fit diagram <Kbd>0</Kbd>
-          </>
-        }
-        aria-keyshortcuts="0"
-        icon={<FitIcon />}
-        onClick={onFit}
-      />
-    </ButtonGroup>
+    </Surface>
   );
 }

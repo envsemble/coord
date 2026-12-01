@@ -59,6 +59,12 @@ export function workNumber(id: string) { return shownWorkId(id).replace('work-',
 /** A work item as a whole, by its number alone: #0032. */
 export function wholeNumber(id: string) { return '#' + (parseWorkId(id)?.number ?? id.replace('work-', '')); }
 export function plural(count: number, word: string, many = word + 's') { return count + ' ' + (count === 1 ? word : many); }
+/** What a slate is called: the title its source gives it, else its folder's name in words ("card-picker" → "Card picker"). */
+export function slateTitle(slate: { name: string; title?: string | null }) {
+  if (slate.title) return slate.title;
+  const words = slate.name.replace(/[-_.]+/g, ' ').trim();
+  return words ? words[0].toUpperCase() + words.slice(1) : slate.name;
+}
 /** A count compactly, for tokens: 950, 12.9K, 1.2M. */
 export function compactNumber(value: number) {
   return new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(value);

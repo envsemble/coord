@@ -1,7 +1,8 @@
 import { renameSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { addProject, close, expectHub, filterHub, goHome, launch, launchProject, openPlan, projectHome, removeDirectory, searchPopup, secondInstance, titleButton, windowTitles, type Launched } from './app';
+import { createWork } from '@envsemble/coord/planning';
+import { addProject, close, expectHub, filterHub, goHome, hubRows, launch, launchProject, openPlan, projectHome, removeDirectory, searchPopup, secondInstance, titleButton, windowTitles, type Launched } from './app';
 
 let launched: Launched | undefined;
 const homes: string[] = [];
@@ -61,6 +62,34 @@ test('a second launch brings the running app forward, and windows open again sho
   await expect(launched.window.locator('.work-page h1')).toHaveText('Order fulfilment model');
   await launched.window.keyboard.press('Control+K');
   await expect(searchPopup(launched.window).locator('.env-command-palette-group', { hasText: 'Recent' })).toContainText('Order fulfilment model');
+});
+
+test('what the user has seen is remembered across restarts: nothing is new at first, work that appears is New until its plan is opened', async () => {
+  const home = projectHome();
+  homes.push(home.dataDirectory);
+  launched = await launchProject(home);
+  const { app, window } = launched;
+  await filterHub(window, 'Northwind');
+  // The first run takes what is there as seen.
+  await expect(hubRows(window, 'Order fulfilment model')).toBeVisible();
+  await expect(window.locator('.hub .seen-mark')).toHaveCount(0);
+  await createWork(home.folder, { title: 'Gift wrapping' });
+  await createWork(home.folder, { title: 'Store pickup' });
+  const mark = (title: string) => hubRows(window, title).locator('.seen-mark');
+  await expect(mark('Gift wrapping')).toHaveText('New');
+  await expect(mark('Store pickup')).toHaveText('New');
+  await openPlan(window, 'Gift wrapping');
+  await goHome(window);
+  await expect(hubRows(window, 'Store pickup')).toBeVisible();
+  await expect(mark('Gift wrapping')).toHaveCount(0);
+  await expect(mark('Store pickup')).toHaveText('New');
+  await app.evaluate(({ app: electronApp }) => electronApp.quit()).catch(() => undefined);
+  await app.waitForEvent('close').catch(() => undefined);
+
+  launched = await launch({ dataDirectory: home.dataDirectory });
+  const again = launched.window;
+  await expect(hubRows(again, 'Store pickup').locator('.seen-mark')).toHaveText('New');
+  await expect(hubRows(again, 'Gift wrapping').locator('.seen-mark')).toHaveCount(0);
 });
 
 test('a plan of a project whose folder is not a planning folder at the start shows again when it is', async () => {

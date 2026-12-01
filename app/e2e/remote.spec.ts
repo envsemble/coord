@@ -133,8 +133,8 @@ test('another Coord pairs with a one-time link and works on that computer\'s pro
   // A page of a plan there runs here, built there, with the Coord tools of that computer.
   await goHome(viewer);
   await openPlan(viewer, 'Saved payment methods');
-  await viewer.locator('.prose .page-link').first().click();
-  await expect(viewer.frameLocator('iframe.page-frame').getByText('the plan has 7 steps')).toBeVisible();
+  await viewer.locator('.prose .slate-link').first().click();
+  await expect(viewer.frameLocator('iframe.slate-frame').getByText('the plan has 7 steps')).toBeVisible();
 
   // Its plans are in the hub here.
   await goHome(viewer);

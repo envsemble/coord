@@ -671,7 +671,7 @@ export function rollupChanges(comparison, model, views) {
     navigable: ordered.filter((r) => r.target),
     conflicts,
     total: ordered.length,
-    // What the Changes button counts: every listed change, and conflicts.
+    // What the band's summary counts: every listed change, and conflicts.
     count: ordered.length + conflicts.length,
     names,
   };
@@ -680,7 +680,7 @@ export function rollupChanges(comparison, model, views) {
 const rollups = new WeakMap();
 /**
  * A comparison's rolled-up changes, computed once per comparison and shared by
- * everything that reads them (the Changes button's count and the viewer's
+ * everything that reads them (the band's summary and the viewer's
  * review). The cached rollup is reused while it was built from the same model
  * and views.
  */
@@ -694,7 +694,7 @@ export function cachedRollup(comparison, model, views) {
 }
 
 /**
- * How many changes a proposal's payload lists, as its Changes button counts
+ * How many changes a proposal's payload lists, as the band's summary counts
  * them; null for a payload that is not a proposal. Counted once per comparison.
  */
 export function changeCount(payload) {

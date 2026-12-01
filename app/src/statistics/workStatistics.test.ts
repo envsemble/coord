@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { agentTimeNote, effortRows, modelShare, otherModels, timeSource } from './workStatistics.ts';
+import { agentTimeNote, effortRows, otherModels, timeSource } from './workStatistics.ts';
 import { absoluteDate, compactNumber, duration, median } from '../ui/format.ts';
 import type { WorkStatistics } from '../types.ts';
 
@@ -28,8 +28,6 @@ test('the other models are those that did something besides the primary one', ()
   const usage = (model: string, agentMs: number, tokens: number | null, reports = 0) => ({ model, reports, sessions: 1, agentMs, tokens, tokenKinds: null, efforts: [] });
   const models = [usage('claude-opus-5-5', 9480000, 13243850, 3), usage('claude-sonnet-4-5', 5400000, 120000, 2), usage('claude-haiku-5-5', 1080000, 451650), usage('idle-model', 0, 0)];
   assert.deepEqual(otherModels({ models, primaryModel: 'claude-opus-5-5' }).map(model => model.model), ['claude-sonnet-4-5', 'claude-haiku-5-5']);
-  assert.equal(modelShare(models[2]), '18 min, ' + compactNumber(451650) + ' tokens');
-  assert.equal(modelShare(usage('model-a', 0, null, 1)), '', 'a model that only reported did nothing to show');
 });
 
 test('formats', () => {

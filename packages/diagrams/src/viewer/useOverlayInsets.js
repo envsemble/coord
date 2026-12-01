@@ -1,25 +1,9 @@
-import { useCallback, useLayoutEffect } from "react";
+import { useCallback } from "react";
 
-const GAP = 8;
-
-// Floating toolbars cover parts of the full-bleed canvas. This hook keeps a
-// CSS variable for panels placed under the top toolbar rows and reports the
-// covered edges so camera fit and reveal use the visible area.
-export function useOverlayInsets(viewerRef, topRef) {
-  useLayoutEffect(() => {
-    const viewer = viewerRef.current,
-      top = topRef.current;
-    if (!viewer || !top || typeof ResizeObserver !== "function") return;
-    const update = () =>
-      viewer.style.setProperty(
-        "--coord-top-inset",
-        `${Math.round(top.offsetTop + top.offsetHeight + GAP)}px`,
-      );
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(top);
-    return () => observer.disconnect();
-  }, [viewerRef, topRef]);
+// The band and the docked panel cover parts of the full-bleed canvas. This
+// hook reports the covered edges so camera fit and reveal use the visible
+// area.
+export function useOverlayInsets(viewerRef) {
   // The camera fits during its own layout effect, before this component's ref
   // is attached, so it passes the canvas whose parent is the viewer.
   return useCallback(

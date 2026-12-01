@@ -1,5 +1,4 @@
-import { Menu } from "@envsemble/envui";
-import { ToolButton } from "./ToolButton";
+import { Menu, Toolbar } from "@envsemble/envui";
 import { DownloadIcon } from "./icons";
 
 /** Starts a download of a URL (such as a blob URL) under a file name. */
@@ -25,18 +24,13 @@ export function downloadData(
   setTimeout(() => URL.revokeObjectURL(href), 10_000);
 }
 
-/** The standalone viewer's downloads: `{ key, label, description, icon, onSelect }` items, each icon at the start of its row. */
+/** The standalone viewer's downloads, a menu on its bar: `{ key, label, description, icon, onSelect }` items, each icon at the start of its row. */
 export function ExportMenu({ items }) {
   return (
     <Menu.Root
       aria-label="Export"
       trigger={
-        <ToolButton
-          id="export"
-          label="Export"
-          tooltip="Export the diagram or model"
-          icon={<DownloadIcon />}
-        />
+        <Toolbar.Button id="export" label="Export" icon={<DownloadIcon />} />
       }
     >
       {items.map((item) => (

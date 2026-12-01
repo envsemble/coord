@@ -29,12 +29,12 @@ export const DiagramPanel: ComponentType<{
   payload: ViewerPayload;
   theme?: "dark" | "light";
   focus?: InspectionTarget | { kind: "view"; id: string };
-  /** Host content rendered at the start of the floating top-left toolbar island (e.g. a family's layer marker). */
+  /** Host content rendered at the start of the diagram's tools bar, at the top left (e.g. a family's layer marker). */
   leading?: ReactNode;
   /**
-   * The host's own navigation (such as a work item's sections), shown first
-   * at the top left with the tools on the same row; the diagram's navigation
-   * island moves to a row below it.
+   * The host's own navigation (such as its breadcrumbs), on a bar of its own
+   * first at the top left, on one band with the diagram's tools and zoom; it
+   * gives way (ending in an ellipsis) when the band is short of room.
    */
   sections?: ReactNode;
   /**
@@ -51,7 +51,7 @@ export const DiagramPanel: ComponentType<{
    */
   onArrange?(positions: Record<string, [number, number]> | null): void;
 }>;
-/** How many changes a proposal's payload lists, as its Changes button counts them; null for other payloads. */
+/** How many changes a proposal's payload lists, as the band's summary of them counts them; null for other payloads. */
 export function changeCount(
   payload: ViewerPayload | null | undefined,
 ): number | null;
@@ -136,4 +136,22 @@ export const ScenarioPanel: ComponentType<{
   model: ViewerModel;
   scenarios?: DiagramScenarios | null;
   onInspect(id: string): void;
+}>;
+/**
+ * The zoom control of the canvas's bottom corner: the zoom level, which opens
+ * a menu to zoom in, out, to 100% and to fit. Give the level as `zoom`, or a
+ * store to follow (`zoomStore`). Load `@envsemble/coord-diagrams/embedded.css`;
+ * the host places the control.
+ */
+export const ZoomControl: ComponentType<{
+  zoom?: number;
+  zoomStore?: {
+    subscribe(listener: () => void): () => void;
+    getSnapshot(): number;
+  };
+  onZoom(factor: number): void;
+  onReset(): void;
+  /** Fitting the whole: without it, the menu offers no Zoom to fit. */
+  onFit?(): void;
+  className?: string;
 }>;

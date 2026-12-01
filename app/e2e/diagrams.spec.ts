@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { close, launch, launchProject, openPlan, projectHome, removeDirectory, searchPopup, type Launched } from './app';
+import { close, launch, launchProject, openPlan, projectHome, removeDirectory, searchPopup, showFiles, type Launched } from './app';
 
 let launched: Launched | undefined;
 let folder: string;
@@ -39,6 +39,7 @@ test('a capture, its later captures and its proposals are one diagram with layer
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1720, 900));
   // A proposal opens with its changes beside it, which stay open across its family's proposals.
   await openDiagrams(window, 'Checkout · proposed payment methods');
+  await showFiles(window);
   // The Files tree lists the layers under the capture, the proposals by title, the one shown marked; no picker, no card over the canvas.
   const tree = window.locator('.plan-files');
   const layer = (file: string) => tree.locator(`[role="treeitem"][data-id="f:active/0001-saved-payment-methods/diagrams/${file}"]`);
@@ -75,11 +76,12 @@ test('a capture, its later captures and its proposals are one diagram with layer
     await expect(node(window, 'CheckoutService')).toHaveAttribute('aria-pressed', 'true');
   }
   await expect(layer('checkout-alternative.puml')).toHaveAttribute('aria-selected', 'true');
-  // A proposal lists and fades its changes; the capture has none.
-  await expect(window.getByRole('button', { name: /^Changes, \d+$/ })).toBeVisible();
+  // A proposal sums up its changes on the band, and fades what stays; the capture has none.
+  const changesShown = window.getByRole('button', { name: /^Changes: / });
+  await expect(changesShown).toBeVisible();
   await layer('checkout-capture.puml').click();
   await expect(title).toHaveText('Checkout · captured TypeScript');
-  await expect(window.getByRole('button', { name: /^Changes, \d+$/ })).toHaveCount(0);
+  await expect(changesShown).toHaveCount(0);
   await expect(window.locator('.diagrams .viewer.fade-unchanged')).toHaveCount(0);
   await expect(window.getByRole('button', { name: 'Show changes' })).toHaveCount(0);
   // Each switch is a step: Back returns to the layer before.
@@ -88,21 +90,27 @@ test('a capture, its later captures and its proposals are one diagram with layer
   expect((await placement()).samePanel).toBe(true);
 });
 
-test('a proposal opens on its changes: a change chosen or stepped to is selected on the canvas, and the keyboard steps through them without losing focus or entering a folded list', async () => {
+test('a proposal sums up its changes on the band; listed in a popover, a change chosen or stepped to is selected on the canvas, and the keyboard steps through them without losing focus or entering a folded list', async () => {
   launched = await launchProject({ dataDirectory, folder });
   const { window, app } = launched;
-  // A typical window leaves room for the changes beside the diagram.
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
   await openDiagrams(window, 'Checkout · proposed payment methods');
-  const changes = window.getByRole('button', { name: /^Changes, \d+$/ });
-  await expect(changes).toHaveAttribute('aria-pressed', 'true');
-  const overview = window.getByRole('complementary', { name: 'Changes in this proposal' });
-  const row = (name: string) => overview.locator('button.change-row', { has: window.locator('.change-row-name', { hasText: new RegExp(`^${name}$`) }) });
+  // The band says the changes in brief (+11 ~4); nothing covers the diagram until they are asked for, in a popover titled with how many.
+  const changes = window.getByRole('button', { name: /^Changes: 11 new, 4 changed/ });
+  const overview = window.getByRole('dialog', { name: 'Changes in this proposal' });
+  await expect(changes).toContainText('+11');
+  await expect(overview).toHaveCount(0);
+  await changes.click();
+  await expect(overview).toBeVisible();
+  await expect(overview.locator('.changes-popover-title')).toHaveText('15 changes');
+  // A change's row, and its name, the row's button.
+  const item = (name: string) => overview.locator('li.change-row-item', { has: window.locator('.change-row-name', { hasText: new RegExp(`^${name}$`) }) });
+  const row = (name: string) => item(name).locator('button.change-row');
   await expect(overview).toContainText('Compared with the code captured Sep 14, 2026.');
   // Changes are marked on the canvas, and what stays the same fades.
   await expect(window.locator('.diagrams .node[data-change="added"][data-name="SavedPaymentMethod"]').first()).toBeVisible();
   await expect(window.locator('.diagrams .viewer.fade-unchanged')).toHaveCount(1);
-  await expect(row('CheckoutService')).toContainText('vault');
+  await expect(item('CheckoutService')).toContainText('vault');
   // A change chosen is selected on the canvas, and the stepper says which it is.
   await row('CheckoutService').click();
   await expect(node(window, 'CheckoutService')).toHaveAttribute('aria-pressed', 'true');
@@ -114,25 +122,32 @@ test('a proposal opens on its changes: a change chosen or stepped to is selected
   await expect(node(window, 'CheckoutService')).toHaveAttribute('aria-pressed', 'false');
   // No element details open.
   await expect(window.getByRole('complementary', { name: 'Model details' })).toHaveCount(0);
-  // The Changes button hides the changes and shows them again.
-  await changes.click();
-  await expect(overview).toBeHidden();
+  // Escape closes the list; the summary opens it again.
+  await window.keyboard.press('Escape');
+  await expect(overview).toHaveCount(0);
   await changes.click();
   await expect(overview).toBeVisible();
-  // With its changes off, the proposal shows plainly where it stood: no marks, no removed elements, no Changes.
+  await window.keyboard.press('Escape');
+  // With its changes off (View › Show changes), the proposal shows plainly where it stood: no marks, no removed elements, no Changes.
   const added = node(window, 'SavedPaymentMethod').first();
   const place = await added.getAttribute('transform');
-  const shown = window.getByRole('button', { name: 'Show changes' });
+  const view = window.locator('.diagrams').getByRole('button', { name: 'View', exact: true });
+  const shown = window.getByRole('menuitemcheckbox', { name: 'Show changes' });
+  await view.click();
   await shown.click();
-  await expect(shown).toHaveAttribute('aria-pressed', 'false');
+  await window.keyboard.press('Escape');
   await expect(window.locator('.diagrams [data-change]:not([data-change="unchanged"])')).toHaveCount(0);
   await expect(changes).toHaveCount(0);
   await expect(overview).toHaveCount(0);
   await expect(window.locator('.diagrams .viewer.fade-unchanged')).toHaveCount(0);
   await expect(added).toHaveAttribute('transform', place ?? '');
+  await view.click();
+  await expect(shown).toHaveAttribute('aria-checked', 'false');
   await shown.click();
-  await expect(changes).toHaveAttribute('aria-pressed', 'true');
+  await window.keyboard.press('Escape');
   await expect(window.locator('.diagrams .node[data-change="added"][data-name="SavedPaymentMethod"]').first()).toBeVisible();
+  await changes.click();
+  await expect(overview).toBeVisible();
 
   // Down from the last new type reaches the folded relations' summary, not a hidden row inside.
   await row('SavedPaymentMethod').focus();
@@ -216,12 +231,14 @@ test('a class diagram opens from its link with its scenarios as its guide; a lin
   await openPlan(window, 'Order fulfilment model');
   // A link to a diagram shows as the diagram's, its tooltip naming it and where it came from.
   const link = window.locator('.prose .diagram-link', { hasText: 'class diagram' });
-  await expect(link).toHaveAttribute('title', 'Fulfilment · conceptual model · Agent-authored');
+  await link.hover();
+  await expect(window.locator('.env-tooltip')).toHaveText('Fulfilment · conceptual model · Agent-authored');
   await link.click();
-  // The diagram is named by its heading and its row in the Files tree, marked there; nothing floats over the canvas to name it.
+  await showFiles(window);
+  // The diagram is named by its heading, its row in the Files tree, marked there, and the breadcrumb; no bar over the canvas names it again.
   await expect(window.locator('.diagrams .diagram-title')).toHaveText('Fulfilment · conceptual model');
   await expect(window.locator('.plan-files [role="treeitem"][data-id$="/diagrams/fulfilment.puml"]')).toHaveAttribute('aria-selected', 'true');
-  await expect(window.locator('.diagrams .island-start')).toHaveCount(0);
+  await expect(window.locator('.diagrams .coord-bar-identity')).toHaveCount(0);
   await expect(window.locator('.diagrams .node').first()).toBeVisible();
   // No full view, search, attributes toggle or details toggle; attributes show.
   for (const name of [/full ?screen|full view/i, /^Fields$/, /^Search/, /details$/]) await expect(window.locator('.diagrams').getByRole('button', { name })).toHaveCount(0);
@@ -229,7 +246,7 @@ test('a class diagram opens from its link with its scenarios as its guide; a lin
   // No stereotype is drawn.
   await expect(window.locator('.diagrams .diagram-base')).not.toContainText('«');
   // Its examples guide the model.
-  const understand = window.getByRole('button', { name: 'Understand the model' });
+  const understand = window.getByRole('button', { name: 'Model guide' });
   await understand.click();
   const guide = window.getByRole('complementary', { name: 'Model guide' });
   await expect(guide).toContainText('Order 1042 split across Berlin and Leeds');
@@ -310,11 +327,11 @@ test('node names stay centred in their boxes below 100% zoom', async () => {
   await window.emulateMedia({ colorScheme: 'dark' });
   // A diagram without layers, so nothing floats over the measured node.
   await openDiagrams(window, 'Fulfilment · conceptual model');
-  const zoom = window.getByRole('button', { name: /^Zoom \d+%/ });
+  const zoom = window.getByRole('button', { name: /^Zoom, \d+%/ });
   for (const step of ['fit', 'out'] as const) {
     // The canvas's own zoom-out key (the toolbar may fold its zoom buttons away in a narrow window).
     if (step === 'out') await window.keyboard.press('-');
-    const percent = Number(/Zoom (\d+)%/.exec((await zoom.getAttribute('aria-label')) ?? '')?.[1]);
+    const percent = Number(/Zoom, (\d+)%/.exec((await zoom.getAttribute('aria-label')) ?? '')?.[1]);
     expect(percent).toBeLessThan(100);
     // Let the camera settle before measuring paint.
     await cameraSettled(window);

@@ -104,6 +104,11 @@ test('work in progress shows its progress, the step being worked on, and what ag
   // What its state is for says more than the step: it takes the step's place.
   const turn = hubRowFacts(work('work-0023', 'implementing', { steps, step: { title: 'Build the hub', status: 'doing', phase: 'implementation' }, turn: { kind: 'your_turn', note: 'Merge example/shop#12', since: null } }));
   assert.deepEqual([turn.size, turn.note, turn.step], ['large', 'Merge example/shop#12', null]);
+  // A slate the user's turn is on is named beside the note; another state names none.
+  const picker = { name: 'card-picker', path: 'active/0023/slates/card-picker' }, rates = { name: 'rates', path: 'active/0023/slates/rates' };
+  const onSlate = hubRowFacts(work('work-0023', 'implementing', { slates: [picker, rates], turn: { kind: 'your_turn', note: 'Pick a layout', since: null, slate: 'card-picker' } }));
+  assert.deepEqual([onSlate.slates.length, onSlate.asked], [2, picker]);
+  assert.equal(hubRowFacts(work('work-0023', 'implementing', { slates: [picker], turn: { kind: 'working', note: 'Building it', since: null, slate: 'card-picker' } })).asked, null);
 });
 
 test('work that waits says since when its state stands; a note names its PRs and commits apart from its text', () => {
@@ -143,6 +148,9 @@ test('drafts show their planning progress, other open work all its steps, and mo
   assert.deepEqual([draft.step, draft.subagents, draft.tokens], [null, null, null]);
   assert.deepEqual(draft.time, { total: '3 h 20 min', planning: null, implementation: null });
   assert.equal(draft.model!.others, 0);
+  // A draft nobody has started (the host says so: work/started.ts): the step written as under way from its making is still to do.
+  const untouched = hubRowFacts(work('work-0027', 'draft', { steps: { done: 0, total: 4, planning: { done: 0, total: 4 } }, step: { title: 'Understand the request', status: 'doing', phase: 'planning' }, started: false }));
+  assert.deepEqual(untouched.progress, { done: 0, doing: 0, total: 4, planning: { done: 0, doing: 0 }, text: '0 of 4 planning' });
   // Work under way that says nobody's turn shows all its steps, not its planning ones.
   assert.equal(hubRowFacts(work('work-0026', 'implementing', { steps: { done: 9, total: 10, planning: { done: 4, total: 4 } } })).progress!.text, '9 of 10');
   // A draft without planning steps shows all its steps.

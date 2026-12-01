@@ -143,7 +143,7 @@ function Benchmark() {
   return (
     <>
       <header className="coord-overlay-top">
-        <div className="coord-island">
+        <div className="coord-bar">
           <span>
             {count} classes · {diagram.edges.length} relations
           </span>

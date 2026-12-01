@@ -21,7 +21,7 @@ Every planning folder has its own `AGENTS.md` (what is true, what to keep), whic
 
 Plan when the user is designing something, or asks for work whose requirements, boundaries or tradeoffs need settling, or that must survive across sessions. Small, clear tasks stay plain coding: no work item, no interview.
 
-When work qualifies, **ask before opening a work item** (follow-ups of work the user handed you to finish without them you open yourself, and say so), then call `work_create` with a `summary`: two or three plain sentences on what the work is, why, and where it stands. Continue existing work only as the user selects it or the registry's `current_plan` points, never by the newest file or the highest number.
+When work qualifies, **ask before opening a work item** (follow-ups of work the user handed you to finish without them you open yourself, and say so), then call `work_create` with a `summary`, two or three plain sentences on what the work is, why, and where it stands, and the `steps` that fit the work: research, a release chore and a feature need different ones. It starts in progress on them and closes as complete once they are done; there is nothing to accept. Give it a **planning stage** (`planning: true`) only when a design is to be settled with the user and accepted before it is built, as [coord-grill](../coord-grill/SKILL.md) does: its plan is then a draft, its ledger starts with the planning steps, and the steps you give are proposed until `work_start`. Continue existing work only as the user selects it or the registry's `current_plan` points, never by the newest file or the highest number.
 
 When one task is better thought of as several ordered pieces, each with its own plan and steps (a migration in stages, a feature built layer by layer), plan it **in parts**: a work item has a number and is made of parts, each with its own plan and steps. The first part (`work-0034`, shown `#0034-1`) says what the parts add up to; each further part is made with `work_create` and `partOf` naming the work item, and gets its number with its own (`work-0034-2`). Work that exists becomes a part with `work_update` (`partOf`): it takes the work item's number, and its old ID still names it. A part's number never changes. A task one plan covers stays one work item; work that goes on after other work (follow-ups moved off work that is closing, a next phase) continues it (`continues`) rather than being its part.
 
@@ -35,7 +35,7 @@ Record as understanding settles, not only at the end:
 
 - **The plan's `summary`:** keep it saying what the work is and where it stands, when the design settles, at acceptance and as the work moves. The body does not repeat the header.
 - **`plan.md`:** the outcome, scope, decisions with their reasons, dependencies, edge cases and completion checks, in whatever shape the work needs. Label proposals and open questions; never present your recommendation as the user's decision.
-- **The ledger's steps:** the planning steps exist from creation; keep them true with the `step` tool. Once the plan names its implementation steps, propose them (action `propose`), so they show before the work starts. The ledger holds nothing else but, during implementation, its final-review list.
+- **The ledger's steps:** keep them true with the `step` tool as the work moves. Work with a planning stage has its planning steps from creation; once its plan names its implementation steps, propose them (action `propose`), so they show before the work starts. The ledger holds nothing else but, during implementation, its final-review list.
 - **Follow-ups:** more work asked for on a work item already under way or delivered (a change after the user tried it, feedback on a PR) goes in its ledger like the work before it. Add a step for it (action `add`) and keep it `doing`, then `done`, as you work. When it changes what was agreed, add a short amendment to the plan saying what and why. A step is a deliverable the size of the plan's other steps: fold review findings, small fixes and tests into the step they belong to rather than giving each a step.
 - **Tags** (`work_create`, `work_update`): what the work will be searched for later. Give the areas it touches (`search`, `hub`, `performance`, not activities like `fix`), at most about five, reusing the project's tags before inventing one; keep them true as the work changes. Add the release it ships in: where the project versions its releases, the version its manifest names (`package.json`); when that version is already tagged as released (`v<version>` in Git), ask the user which release the work goes in (in work handed over to finish without them, take the next version and record it as your decision).
 - **`CONTEXT.md`:** the work's glossary, updated the moment a term resolves ([format](../coord-grill/references/CONTEXT-FORMAT.md)).
@@ -48,7 +48,7 @@ Write PRs, issues and commits in full, naming the repository from the checkout y
 
 Keep one record per thing, and update it rather than adding summaries. Skip transcripts and command logs. Lessons that outlive the work belong in the repository's own `AGENTS.md` or documentation, not in Coord.
 
-When the user agrees to the plan, record it with `work_accept` and update the summary. Accepting a plan does not start it.
+When the user agrees to the plan of work with a planning stage, record it with `work_accept` and update the summary. Accepting a plan does not start it. Work without a planning stage has nothing to accept.
 
 ## State and files
 
@@ -62,7 +62,7 @@ Coord measures time, tokens and models for the work items a session touches; not
 
 Every open work item says whose turn it is, and Coord shows the user exactly that: it never guesses it from what sessions do, so a state nobody keeps up misleads them. Set it with `state` whenever it changes, in the same turn as the change:
 
-- **`working`** as you start working on the work (`work_start` sets it), and **`planning`** while you design it with the user (`work_create` sets it).
+- **`working`** as you start working on the work (`work_create` without a planning stage and `work_start` set it), and **`planning`** while you design it with the user (`work_create` with a planning stage sets it).
 - **`your_turn`** whenever you stop for the user, with what they are to do, as an action they can take: "Merge owner/repo#12", "Try the new hub and say if the groups read right", "Answer round 3 of the grilling". A PR left for them to merge is their turn.
 - **`waiting`** while the work waits on something that is no one's move here: a PR's checks or reviews ("CI on owner/repo#12"), another team, a date.
 - **`blocked`** with why, while the work cannot go on.
@@ -89,9 +89,9 @@ When the work settles domain concepts, boundaries or data structure and a diagra
 
 When work in a work item changes a database's schema or a model's structure in a major way (tables or entities added, removed, split or merged, or the relations between them changed, not a column or a field alone), capture it before the change and after it, the second comparing with the first, also when nobody asked for a diagram: the pair is how the user later sees what happened.
 
-## Pages
+## Slates
 
-When the user should see something rather than read it (a visual choice to make, data worth looking at, a before and after), make a page: a small React view in the work item's `pages/`, on Coord's stack (envUI and the diagram viewer), which Coord shows in place. Make one without asking when it clearly helps, link it from the plan as a diagram is linked, and say it is there; most work needs none. A page can save the user's choices for you: act on them, and close each once it is settled. While a page waits on the user, say so in its `page.json` (`attention`), and clear it once nothing does. [Pages](references/pages.md) says how to write one.
+When the user should see something rather than read it (a visual choice to make, data worth looking at, a before and after, a report of work done with its proof, screenshots and scores), make a slate (what the user may call an app, a dashboard or a page): a small React view in the work item's `slates/`, on Coord's stack (envUI and the diagram viewer), which Coord shows in place. Make one without asking when it clearly helps, link it from the plan as a diagram is linked, and say it is there; most work needs none. For work Coord keeps, a slate is the page: never publish such a page elsewhere instead (a hosted artifact, an HTML file in a temporary folder), where it is cut off from its work item. A slate can save the user's choices for you: act on them, and close each once it is settled. While a slate waits on the user, it is their turn: `state` `your_turn` with the note and the slate's name as `slate`; your next state clears it. [Slates](references/slates.md) says how to write one.
 
 ## Close
 

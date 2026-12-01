@@ -10,13 +10,13 @@
 
 Coord is a desktop app and a plugin for Claude Code and Codex that keeps your agents' plans. The plan, its steps, the decisions behind it and its diagrams are Markdown in a Git repository on your computer, so every session, agent and model starts from what was agreed. The app shows all of it, across every project, sorted by whose turn it is.
 
-![The Coord hub, dark: the open plans of the projects Coord and envUI, Your turn first, each saying what to do next, with its project, its steps done and how long it has waited](assets/hub.png)
+![The Coord hub, dark, showing every plan: a work item of three parts at Your turn, saying what to do next, its parts nested under it, then Coord's own finished work, each with its project, its steps or how it ended, and its agents](assets/hub.png)
 
 ## How it works
 
-- **The planning folder.** Each project has one in `~/.coord/planning`: a work item is a folder with `plan.md`, a ledger of its steps and state, and whatever else the work needs (diagrams, pages, references).
+- **The planning folder.** Each project has one in `~/.coord/planning`: a work item is a folder with `plan.md`, a ledger of its steps and state, and whatever else the work needs (diagrams, slates, references).
 - **The plugin.** Skills teach your agent to plan before it codes and to keep the plan true while it builds: `coord`, `coord-grill` (agree on the plan) and `coord-implement` (build the accepted plan). Delivery skills take a change to the end: `full-send` until it is merged, `full-stop` until its pull request is ready for you, with `council`, `opus-loop` and `babysit-pr` for review and CI. Tools change the planning state; hooks check every planning edit and measure each session's time, tokens, models and subagents.
-- **The app.** The hub, each plan with its steps and sessions, diagrams, statistics and the pages agents make, read from the same folder and updated as agents write to it.
+- **The app.** The hub, each plan with its steps and sessions, diagrams, statistics, a roadmap of each project's work and the slates agents make, read from the same folder and updated as agents write to it.
 
 No account, no service and no API key. Nothing leaves your computer unless you pair another device of yours.
 
@@ -31,7 +31,7 @@ No account, no service and no API key. Nothing leaves your computer unless you p
 - **Work from your laptop** on your workstation's projects, paired over Tailscale.
 
 <p>
-  <img alt="A plan's statistics, dark: agent time, tokens, and a timeline with a lane for the session and each subagent, Fable and Opus reviewers taking turns" src="assets/statistics.png" width="49%">
+  <img alt="A work item's statistics at the end of its page, dark: a timeline with idle time folded, a lane for each of its nine parts and for each session, beside its agent time, tokens and models" src="assets/statistics.png" width="49%">
   <img alt="A page an agent made for envUI's landing page, dark: reference sites grouped by their idea, each with its screenshot and score" src="assets/research.png" width="49%">
 </p>
 
@@ -43,7 +43,7 @@ To work on Coord itself, see [CONTRIBUTING](CONTRIBUTING.md#set-up-and-run).
 
 ## Learn more
 
-- [App guide](app/README.md), [agent interface](docs/agent-interface.md), [diagrams](docs/diagrams.md), [pages](docs/pages.md), [progress and statistics](docs/progress-and-statistics.md), [remote access](docs/remote-access.md), [the coord command](docs/command.md) and [all documentation](docs/README.md).
+- [App guide](app/README.md), [agent interface](docs/agent-interface.md), [diagrams](docs/diagrams.md), [slates](docs/slates.md), [progress and statistics](docs/progress-and-statistics.md), [remote access](docs/remote-access.md), [the coord command](docs/command.md) and [all documentation](docs/README.md).
 - The [changelog](CHANGELOG.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
 
 Coord is open source under the [MIT license](LICENSE). It covers the code, not the Coord and envsemble names, logos or icons, which remain envsemble's.

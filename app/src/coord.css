@@ -21,7 +21,8 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .status-icon[data-tone='neutral'] { color: var(--env-color-fg-muted); }
 .status-icon[data-tone='primary'] { color: var(--env-color-fg-primary); }
 .status-icon[data-tone='accent'] { color: var(--env-color-fg-accent); }
-.status-icon[data-tone='done'] { color: var(--env-color-fg-done); }
+/* Complete work's icon is done's purple, as a done step's is. */
+.status-icon[data-tone='done'] { color: var(--env-color-fg-accent); }
 
 /* A window that is starting, or reading its folder. */
 .page-state { box-sizing: border-box; min-block-size: 100%; display: grid; place-content: center; justify-items: center; gap: var(--env-space-3); color: var(--env-color-fg-muted); }
@@ -31,8 +32,8 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .env-page .page-state { min-block-size: 16rem; }
 
 /* One row at the top, the window's own title bar (envUI's TopBar in a Scaffold): the logo, back and
-   forward, Plans, File, View and Help and the computer at the start; search, record health and the
-   theme at the end, before the window buttons the system draws. The body scrolls below it. */
+   forward, Plans, File, View and Help and the computer at the start; record health, search and the
+   plan's files toggle at the end, before the window buttons the system draws. The body scrolls below it. */
 .coord-window { --app-sticky-top: 0rem; }
 /* Menus, lists, popovers, dialogs and tooltips open over the window's drag area (the title bar): the
    window would take a click there for a drag, so they are cut out of it. */
@@ -47,28 +48,13 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 /* The logo is only a picture: Plans goes to every plan. */
 .title-bar-logo { display: inline-flex; align-items: center; justify-content: center; inline-size: var(--env-control-height-sm); block-size: var(--env-control-height-sm); flex: none; }
 .title-bar-logo svg { inline-size: 1.25rem; block-size: 1.25rem; }
-/* The edition beside the logo: Coord's name and Stable, Nightly or Dev, over a glow of that edition's
-   sky that fades out across the title bar. The skies' colours are Coord's own, not envUI's tokens
-   (the user's choice): gold for a stable release, Coord's green into indigo for a nightly, rose into
-   violet for Coord Dev; light-dark() gives each a light and a dark sky. */
-/* The sky comes first in the title bar and the rest is placed after it, so it paints beneath them. */
-.window-title-bar :is(.title-bar-start > :not(.edition-sky), .env-top-bar-end) { position: relative; }
-/* It starts after the window's own controls where they are at the start (macOS's traffic lights). */
-.edition-sky { position: absolute; inset-block: 0; inset-inline-start: env(titlebar-area-x, 0px); inline-size: min(34rem, 75%); pointer-events: none;
-  background: radial-gradient(ellipse 9rem 4rem at 13rem 0, var(--sky-haze), transparent), radial-gradient(ellipse 22rem 7rem at var(--sky-from), var(--sky-1), var(--sky-2) 40%, var(--sky-3) 75%, transparent);
-  mask-image: linear-gradient(to right, var(--env-color-fg-default) 35%, transparent); }
-.edition-sky:dir(rtl) { transform: scaleX(-1); }
+/* The edition beside the logo: Coord's name, and Nightly or Dev after it in the muted text colour; a
+   stable release is just Coord. The title bar and the logo stay as they are in every edition. */
 .edition-name { display: inline-flex; align-items: baseline; gap: 0.3em; white-space: nowrap; }
 .edition-word { font-weight: var(--env-font-weight-semibold); color: var(--env-color-fg-default); }
-.edition-label { font-weight: var(--env-font-weight-medium); color: var(--edition-color); }
+.edition-label { font-weight: var(--env-font-weight-medium); color: var(--env-color-fg-muted); }
 .edition { display: inline-flex; align-items: center; padding-inline: var(--env-space-1); }
 .edition-button { padding-inline: var(--env-space-1); }
-/* stylelint-disable color-no-hex, declaration-property-value-disallowed-list -- the skies' own colours */
-[data-edition='stable'] { --edition-color: light-dark(#a36f00, #ffcf5a); --sky-from: 2.5rem 130%; --sky-1: light-dark(#ffa63d, #b5701a); --sky-2: light-dark(#ffd28a, rgb(107 58 18 / 0.9)); --sky-3: light-dark(rgb(255 232 196 / 0.8), rgb(42 26 16 / 0.6)); --sky-haze: light-dark(rgb(255 192 154 / 0.8), rgb(122 58 26 / 0.65)); }
-[data-edition='nightly'] { --edition-color: light-dark(#3f4ba3, #b8c4ff); --sky-from: 2.5rem -20%; --sky-1: light-dark(#86d6bd, #0d5a57); --sky-2: light-dark(rgb(180 192 255 / 0.95), rgb(22 36 87 / 0.9)); --sky-3: light-dark(rgb(180 192 255 / 0.4), rgb(22 36 87 / 0.4)); --sky-haze: light-dark(rgb(196 176 255 / 0.8), rgb(59 42 122 / 0.65)); }
-[data-edition='dev'] { --edition-color: light-dark(#b0287a, #ff8fd0); --sky-from: 2.5rem -20%; --sky-1: light-dark(#ff9fd6, #6e1a63); --sky-2: light-dark(rgb(203 184 255 / 0.95), rgb(51 24 106 / 0.9)); --sky-3: light-dark(rgb(203 184 255 / 0.4), rgb(51 24 106 / 0.4)); --sky-haze: light-dark(rgb(255 176 224 / 0.8), rgb(138 31 90 / 0.65)); }
-/* stylelint-enable color-no-hex, declaration-property-value-disallowed-list */
-@media (forced-colors: active) { .edition-sky { display: none; } }
 /* Back and forward, close together after the logo. */
 .history-buttons { display: flex; align-items: center; }
 .computer-trigger { max-inline-size: 16rem; }
@@ -79,6 +65,8 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .window-page { flex: 1; min-inline-size: 0; }
 /* A diagram fills the body below the title bar. */
 .window-body.is-filled { block-size: 100%; min-block-size: 0; overflow: hidden; }
+/* A canvas page (a diagram, the roadmap, a slate) runs to the window's edge: no room kept for a scrollbar it never has. */
+.env-scaffold-body:has(> .window-body.is-filled) { scrollbar-gutter: auto; }
 .window-body.is-filled .window-page { display: flex; flex-direction: column; min-block-size: 0; padding: 0; }
 /* The title bar's search, as envUI's own site has it: a secondary button, its label at the start and the shortcut's keys at its far end. */
 .search-button { min-inline-size: 13rem; justify-content: flex-start; }
@@ -127,7 +115,14 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .hub-row .cell-note, .hub-row-project-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A plan's project: its avatar, as in the project menu, then its name. */
 .hub-row-project { display: flex; align-items: center; gap: var(--env-space-2); min-inline-size: 0; }
-.hub-row-title + .cell-note { margin-inline-start: calc(1.125rem + var(--env-space-2)); }
+.hub-row-title + :is(.cell-note, .hub-row-ask) { margin-inline-start: calc(1.125rem + var(--env-space-2)); }
+/* A note whose ask is on a slate, then the slate's link, kept whole while the note gives way. */
+.hub-row-ask { display: flex; align-items: baseline; gap: var(--env-space-2); min-inline-size: 0; }
+.hub-row-ask > :first-child { min-inline-size: 0; }
+.hub-row .hub-row-slate { position: relative; z-index: calc(var(--env-z-raised) + 1); flex: none; overflow: visible; }
+/* A plan's slates, after its number: their icon and how many, muted. */
+.hub-row-slates { display: inline-flex; flex: none; align-items: center; gap: 0.125rem; color: var(--env-color-fg-muted); font: var(--env-type-body-sm); font-variant-numeric: tabular-nums; }
+.hub-row-slates svg { inline-size: 0.875rem; block-size: 0.875rem; }
 /* A work item made of parts has a button before its icon that folds them away; in a hub with such
    work every row leaves that button's room, so the titles start on one edge and the buttons stand
    alone before them. Its title is a weight heavier. */
@@ -151,7 +146,7 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 /* A group's title is the button that folds it, stretched over its row: it reads as the title it is. */
 .hub-row-toggle { flex: 0 1 auto; min-inline-size: 0; max-inline-size: 100%; min-block-size: 0; block-size: auto; margin: 0; padding: 0; border: 0; font: inherit; text-align: start; }
 .hub-row-toggle :is(.env-button-content, .env-button-label) { display: block; overflow: hidden; min-inline-size: 0; text-overflow: ellipsis; white-space: nowrap; }
-.hub-row:has(.hub-row-fold) .hub-row-title + .cell-note { margin-inline-start: calc(var(--hub-fold) - var(--env-space-1) + 1.125rem + var(--env-space-2)); }
+.hub-row:has(.hub-row-fold) .hub-row-title + :is(.cell-note, .hub-row-ask) { margin-inline-start: calc(var(--hub-fold) - var(--env-space-1) + 1.125rem + var(--env-space-2)); }
 .hub-entry-group > .hub-row:not(.hub-row-part) .hub-row-link { font-weight: var(--env-font-weight-semibold); }
 .hub-row-parts-turn { color: var(--env-color-fg-warning); }
 /* What answers when pointed at (an element with a hint, a title's letters) lies above the link that
@@ -171,7 +166,7 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .hub-row-index { flex: none; inline-size: 1rem; color: var(--env-color-fg-muted); font: var(--env-type-body-sm); font-variant-numeric: tabular-nums; }
 /* A part's title in the Project column's room stops well short of the steps. */
 .hub-row-part > .env-table-cell.hub-row-run { padding-inline-end: var(--env-space-8); }
-.hub-row-part .hub-row-title + .cell-note { margin-inline-start: calc(1rem + 1.125rem + 2 * var(--env-space-2)); }
+.hub-row-part .hub-row-title + :is(.cell-note, .hub-row-ask) { margin-inline-start: calc(1rem + 1.125rem + 2 * var(--env-space-2)); }
 /* The hub's motion says what changed and nothing more (hubMotion.tsx moves the rows). What left the
    list (a group's parts as it folds, a plan that changed groups) fades where it stood, as a copy out
    of the page's flow (in the groups' column, or in its table's frame) that takes no pointer. Other
@@ -354,33 +349,6 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .plan-files-heading { margin: 0; padding-inline-start: var(--env-space-2); color: var(--env-color-fg-muted); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 .plan-files-tree { flex: 1; min-block-size: 0; overflow-y: auto; }
 .plan-files-empty { margin: 0; padding: var(--env-space-1) var(--env-space-2); }
-/* The parts rail: a pane of envUI's Panes beside a plan and its pages when the work is made of parts
-   or is one of them, staying in view as the page scrolls with the body, as the panes' own scrolling
-   would where the panes had the window's height. In a narrower window it is a sheet. */
-.plan-frame-parts .parts-rail { position: sticky; inset-block-start: 0; padding: var(--env-space-6) var(--env-space-4); }
-.plan-frame-panes > .env-panes-pane > .env-panes-body { overflow: visible; }
-/* In a narrower window the rail's pane stays in place, hidden, and the rail is in the sheet. */
-.plan-frame-parts[hidden] { display: none; }
-/* The parts' sheet, and its backdrop, are pinned under the title bar, which stays in view above them;
-   a click there first closes the sheet, as a modal's backdrop does. The rail keeps room for its current
-   row's bar inside the sheet. */
-.env-sheet-viewport:has(.parts-sheet), .env-sheet-backdrop:has(~ .env-sheet-viewport .parts-sheet) { inset-block-start: max(env(titlebar-area-height, 0rem), var(--env-title-bar-height)); }
-.parts-sheet .parts-rail { padding-inline-start: var(--env-space-2); }
-.parts-trigger { margin: var(--env-space-4) var(--env-space-5) 0; }
-.parts-rail { display: grid; gap: var(--env-space-1); font-size: var(--env-font-size-body-sm); }
-.parts-rail-heading { margin: 0 0 var(--env-space-1); font-weight: 500; }
-/* A row: its place in the order, its status, its title over its number and steps. The one shown is
-   on the neutral selected fill, as envUI marks the current item of a navigation, with its title's weight. */
-.parts-rail-item { display: grid; grid-template-columns: 1.25rem auto minmax(0, 1fr); align-items: start; gap: var(--env-space-2); margin-inline: calc(-1 * var(--env-space-2)); padding: var(--env-space-1) var(--env-space-2); border-radius: var(--env-radius-sm); }
-.parts-rail-item[aria-current='page'] { background: var(--env-color-bg-selected); }
-.parts-rail-item[aria-current='page'] :is(.parts-rail-link, .parts-rail-meta, .parts-rail-index) { color: var(--env-color-fg-on-selected); }
-.parts-rail-item[aria-current='page'] .parts-rail-link { font-weight: 500; }
-.parts-rail-item .status-icon { inline-size: 1rem; block-size: 1rem; margin-block-start: 0.125rem; }
-.parts-rail-index { color: var(--env-color-fg-muted); font-variant-numeric: tabular-nums; text-align: start; }
-.parts-rail-text { display: grid; min-inline-size: 0; }
-.parts-rail-link { overflow: hidden; color: var(--env-color-fg-default); text-overflow: ellipsis; white-space: nowrap; }
-.parts-rail-meta { color: var(--env-color-fg-muted); font-variant-numeric: tabular-nums; }
-.parts-rail-list { display: grid; gap: var(--env-space-1); margin: 0; padding: 0; list-style: none; }
 /* A part's place in its group, or a group's parts, beside its number in the hub. */
 /* A folded group's word for its parts is on the surface its parts' tiles have: it stands for them. */
 .hub-row-parts { flex: none; padding-inline: var(--env-space-2); border-radius: var(--env-radius-sm); background: var(--hub-part-surface, var(--env-color-bg-neutral-muted)); color: var(--env-color-fg-muted); font: var(--env-type-body-sm); white-space: nowrap; }
@@ -404,7 +372,7 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .explorer-special[data-file='glossary'] { color: var(--env-color-fg-warning); }
 .explorer-special[data-file='diagram'] { color: var(--env-color-fg-accent); }
 /* Pages in teal, apart from the plan's blue, the ledger's green, the glossary's amber and the diagrams' purple. */
-.explorer-special[data-file='page'] { color: var(--env-color-fg-avatar-seafoam); }
+.explorer-special[data-file='slate'] { color: var(--env-color-fg-avatar-seafoam); }
 /* A page that needs its user: a dot in the needs-you colour. */
 .attention-dot { display: inline-block; flex: none; inline-size: 0.5rem; block-size: 0.5rem; border-radius: 50%; background: var(--env-color-bg-warning-emphasis); vertical-align: middle; }
 /* Squarer rows, as an editor's explorer has them (the tree's xs density makes them compact). */
@@ -412,7 +380,9 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 /* The files' edge: no line at rest, the Scaffold's hairline taken off; under the pointer, or while
    dragged, a line the full height of the pane in a gray a little lighter than the page marks where it
    will resize, on a narrow handle, and the grip's dots give way to it. */
+/* The plan's files on a shade of their own, between the page's and the title bar's, so the three read apart without a line between them. */
 .env-scaffold-drawer:has(> .plan-files) { border-inline-end: 0; }
+.plan-files.env-navigation-drawer, .env-scaffold-drawer:has(> .plan-files) { background: color-mix(in srgb, var(--env-color-bg-page), var(--env-color-bg-default)); }
 .plan-files .env-navigation-drawer-resize-handle { inline-size: var(--env-space-2); }
 .plan-files .env-navigation-drawer-resize-handle:is(:hover, [data-resizing]):not(:focus-visible)::before { background: var(--env-color-bg-neutral-muted-hover); }
 .plan-files .env-navigation-drawer-resize-handle:is(:hover, [data-resizing])::after { visibility: hidden; }
@@ -423,14 +393,13 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .section-toolbar > :first-child { margin-inline-end: auto; }
 .page-empty { padding-block: var(--env-space-8); padding-inline: 0; }
 
-/* Ledger steps: done in the "completed" tone, in progress in the "open" tone, over the work left. */
+/* Ledger steps, by one rule for colour across the app: colour says what is happening now or needs
+   the person, besides done itself: done is purple, for planning and implementation steps alike and
+   for complete work's icon (a planning step's place before Accepted says what it is);
+   the step in progress is green, a planning step in progress blue; what is left is the track. */
 .step-bar { display: flex; inline-size: 100%; block-size: 0.5rem; overflow: hidden; border-radius: var(--env-radius-sm); background: var(--env-color-bg-neutral-muted); }
-/* Planning in blue, implementation done in purple and in progress in green, apart in both themes. The
-   dark theme takes envUI's light text tones; in the light theme envUI's tones are all dark and run
-   together, so the bar has its own: a light blue, a deep purple and a clear green, apart in hue and
-   in lightness. */
 /* stylelint-disable color-no-hex -- the step bar's light-theme colours, which envUI's tokens do not give */
-.step-bar { --step-planning: light-dark(#4f8fe6, var(--env-color-fg-primary)); --step-planning-doing: light-dark(color-mix(in srgb, #4f8fe6 72%, var(--env-color-bg-raised)), color-mix(in srgb, var(--env-color-fg-primary) 50%, var(--env-color-bg-raised))); --step-done: light-dark(#7c3aad, var(--env-color-fg-accent)); --step-doing: light-dark(#1f9d55, var(--env-color-fg-success)); }
+.step-bar { --step-done: light-dark(#7c3aad, var(--env-color-fg-accent)); --step-planning: var(--step-done); --step-planning-doing: light-dark(color-mix(in srgb, #4f8fe6 72%, var(--env-color-bg-raised)), color-mix(in srgb, var(--env-color-fg-primary) 50%, var(--env-color-bg-raised))); --step-doing: light-dark(#1f9d55, var(--env-color-fg-success)); }
 /* stylelint-enable color-no-hex */
 .step-bar-done { background: var(--step-done); }
 .step-bar-doing { background: var(--step-doing); }
@@ -461,15 +430,14 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 /* The steps a plan proposes while it is designed: dimmed under their label, not yet agreed. */
 .ledger-proposed { margin-block-start: var(--env-space-1); color: var(--env-color-fg-muted); font-size: var(--env-font-size-label); font-weight: 500; letter-spacing: 0.02em; text-transform: uppercase; }
 .ledger-step[data-phase='proposed'] { opacity: 0.55; }
-/* Planning steps (settling the design) are told apart from implementation steps by a calm accent, in
-   their marks and their part of the bar; their phase is also in their names. */
-.step-icon[data-phase='planning'] { color: color-mix(in srgb, var(--env-color-fg-primary) 45%, var(--env-color-fg-muted)); }
-.step-icon[data-phase='planning']:is([data-status='done'], [data-status='doing']) { color: var(--env-color-fg-primary); }
+/* A planning step (settling the design) in progress is blue, in its mark and its part of the bar;
+   done, it is done as any step is, and to do, it waits as any step does. */
+.step-icon[data-phase='planning'][data-status='doing'] { color: var(--env-color-fg-primary); }
 .step-bar-planning-done { background: var(--step-planning); }
 /* A planning step in progress: half the planning blue in dark; more of it in light, so it stays apart from the grey track. */
 .step-bar-planning-doing { background: var(--step-planning-doing); }
 
-/* Work page: the plan, with the work's facts beside it. The diagrams' islands keep a gutter from the edge. */
+/* Work page: the plan, with the work's facts beside it. The diagrams' bars keep a gutter from the edge. */
 /* The plan's page is wider than envUI's large page, for its text and its side column together. */
 .work-page { --coord-gutter: var(--env-space-3); }
 /* A plan reads in a column of comfortable lines (--coord-reading), with its side column beside it:
@@ -481,17 +449,16 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 }
 .work-header { display: grid; gap: var(--env-space-3); padding-block-end: var(--env-space-5); }
 .work-header-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--env-space-2); }
-/* The pages of the work item that need you, under its title: each by its name, with what it waits on. */
-.page-attention { display: grid; gap: var(--env-space-1); margin: 0; padding: 0; list-style: none; font-size: var(--env-font-size-body-sm); }
-.page-attention li { display: flex; align-items: center; gap: var(--env-space-2); min-inline-size: 0; }
-.page-attention .page-link { flex: none; font-weight: var(--env-font-weight-medium); }
-.page-attention-text { overflow: hidden; color: var(--env-color-fg-muted); text-overflow: ellipsis; white-space: nowrap; }
 /* Under the title, the status and one fact about it, muted; a blocker's reason is cut short. */
 .work-status { display: flex; align-items: center; gap: var(--env-space-2); min-inline-size: 0; color: var(--env-color-fg-muted); font-size: var(--env-font-size-body-sm); font-variant-numeric: tabular-nums; }
 /* What the state is for, after its badge: amber on the user's turn; one line, cut short. */
 .work-status-note { min-inline-size: 0; overflow: hidden; color: var(--env-color-fg-default); text-overflow: ellipsis; white-space: nowrap; }
 .work-status[data-status='your_turn'] .work-status-note { color: var(--env-color-fg-warning); font-weight: var(--env-font-weight-medium); }
 .state-note :is(div, p) { display: inline; margin: 0; color: inherit; font: inherit; }
+/* The slate an ask is on, after its note: kept whole, as are the status before it and the time after it, while the note gives way; what a slate from before slates asks, muted, after it when the note says something else. */
+.work-status > .state-label, .work-status-slate, .work-status-slate + .work-status-fact { flex: none; }
+.work-status-slate { font-weight: var(--env-font-weight-medium); white-space: nowrap; }
+.work-status-ask { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .work-status-fact { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .work-status-fact + .work-status-fact { flex: none; }
 .work-status-fact + .work-status-fact::before { content: '·'; margin-inline-end: var(--env-space-2); }
@@ -503,20 +470,27 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .request-fold-toggle[aria-expanded='true'] .request-fold-icon { transform: rotate(90deg); }
 .request-fold:not([data-open]) > :not(:first-child) { display: none; }
 .work-number { color: var(--env-color-fg-muted); font: var(--env-type-body-sm); font-variant-numeric: tabular-nums; }
-.work-layout { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: var(--env-space-7); align-items: start; inline-size: 100%; }
+/* The tags and the plan in the first column, the side column beside both. */
+/* The tags, what there is to open and the plan in the first column, the side column beside them. Where
+   the page has room, what there is to open (the work's slates and diagrams) takes a column of its own
+   after the side column, and the page grows by it; with less, it goes over the plan, its cards in a row. */
+/* envUI names the page a container (env-page); the plan's layout queries it by a name of its own too. */
+.work-page.env-page { container-name: env-page work-page; }
+.work-page.env-page:has(.plan-shelf:not(:empty)) { max-inline-size: calc(var(--coord-reading) + 2 * var(--env-space-7) + 20rem + var(--coord-shelf) + 2 * var(--env-space-5)); }
+.work-page { --coord-tile: 7.25rem; --coord-shelf: calc(2 * var(--coord-tile) + var(--env-space-2)); }
+.work-layout { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; grid-template-rows: auto auto 1fr; gap: 0 var(--env-space-7); align-items: start; inline-size: 100%; }
+.work-layout > .work-header { grid-area: 1 / 1; }
+.work-layout > .plan-shelf { grid-area: 2 / 1; padding-block-end: var(--env-space-6); }
+.work-layout > .work-main { grid-area: 3 / 1; }
+.work-layout > .plan-side { grid-area: 1 / 2 / span 3; }
 .work-main { min-inline-size: 0; }
 
-/* The side column stays where it starts, below the title bar and the sections, whatever the page
-   does: it is held at the offset it has at the top of the page, and scrolls on its own when taller
-   than the room below them, with its scrollbar shown while the pointer is over it. It keeps its
-   scrolling to itself only when it has something to scroll, so a wheel over a short column still
-   moves the page. */
-.plan-aside { position: sticky; inset-block-start: calc(var(--coord-sticky-top) + var(--env-space-6)); display: grid; align-content: start; gap: var(--env-space-6); max-block-size: calc(100dvh - max(env(titlebar-area-height, 0rem), var(--env-title-bar-height)) - var(--coord-sticky-top) - var(--env-space-6)); overflow-y: auto; scrollbar-gutter: stable; padding-inline-end: var(--env-space-2); padding-block-end: var(--env-space-6); }
-.plan-aside::-webkit-scrollbar-thumb { background-color: transparent; }
-.plan-aside:is(:hover, :focus-within)::-webkit-scrollbar-thumb { background-color: var(--env-color-border-default); }
-.plan-aside:is(:hover, :focus-within)::-webkit-scrollbar-thumb:is(:hover, :active) { background-color: var(--env-color-border-default-pressed); }
-.plan-aside[data-scrolls] { overscroll-behavior: contain; }
-.plan-aside-section { display: grid; gap: var(--env-space-2); }
+/* The side column stays in view while the page scrolls, below the title bar and the trail, with no
+   scrollbar of its own: one taller than the window scrolls with the page until its end shows, then
+   stays (useStickyColumn moves its offset as the page scrolls). */
+.plan-side { position: sticky; inset-block-start: calc(var(--coord-sticky-top) + var(--env-space-6)); display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--env-space-6); padding-block-end: var(--env-space-6); }
+.plan-aside { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--env-space-6); }
+.plan-aside-section { display: grid; align-content: start; gap: var(--env-space-2); }
 .plan-aside-heading { display: block; }
 .plan-aside-note { color: var(--env-color-fg-muted); font-weight: 400; }
 .plan-aside-path { margin: 0; color: var(--env-color-fg-muted); font-size: var(--env-font-size-body-sm); overflow-wrap: anywhere; }
@@ -526,40 +500,163 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .plan-aside-session > .status-icon { flex: none; margin-block-start: 0.125rem; }
 .plan-aside-session-title { overflow-wrap: anywhere; }
 .plan-aside-more { justify-self: start; }
-.plan-aside-statistics-link { justify-self: start; font-size: var(--env-font-size-body-sm); }
 .facts { display: grid; grid-template-columns: auto 1fr; gap: var(--env-space-1) var(--env-space-4); margin: 0; font-size: var(--env-font-size-body-sm); }
 .facts > div { display: contents; }
 .facts dt { color: var(--env-color-fg-muted); }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
-@media (max-width: 62rem) {
-  .work-layout { grid-template-columns: minmax(0, 1fr); }
-  .plan-aside { position: static; max-block-size: none; overflow: visible; }
+/* What there is to open: a heading with its count, then its items two to a row, as an app launcher
+   draws them (Jacob's choice on the card-designs slate): a large icon on its kind's tint (as in Files),
+   the name centred under it on up to two lines (its hint says it whole) and a diagram's layer, muted;
+   a diagram's later layers follow its first. No card until pointed at: the name is a link stretched
+   over the item, which shows hover and press by its fill alone. The slate asked about breathes around
+   its icon in the colour of Your turn. Over the plan, Slates and Diagrams stand side by side. */
+.plan-aside-count { color: var(--env-color-fg-muted); font-weight: 400; }
+.plan-shelf { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--coord-shelf)), 1fr)); align-items: start; gap: var(--env-space-5) var(--env-space-7); }
+.plan-shelf:empty { display: none; }
+.shelf { display: grid; align-content: start; gap: var(--env-space-2); }
+.shelf-list { display: grid; grid-template-columns: repeat(auto-fill, var(--coord-tile)); gap: var(--env-space-2); margin: 0; padding: 0; list-style: none; }
+.shelf-item { display: grid; }
+.shelf-item[data-placeholder] { visibility: hidden; }
+.shelf-card { display: flex; flex-direction: column; align-items: center; gap: var(--env-space-1); padding: var(--env-space-3) var(--env-space-1) var(--env-space-2); border-radius: var(--env-radius-control); font-size: var(--env-font-size-caption); line-height: 1rem; text-align: center; }
+/* The icon, large on its kind's tint. */
+.shelf-card-head { display: grid; margin-block-end: var(--env-space-1); }
+.shelf-card-icon { display: grid; place-items: center; inline-size: 3.25rem; block-size: 3.25rem; border-radius: var(--env-radius-lg); }
+.shelf-card-icon > svg { inline-size: 1.75rem; block-size: 1.75rem; }
+.shelf-card[data-kind='slate'] .shelf-card-icon { background: var(--env-color-bg-avatar-seafoam); color: var(--env-color-fg-avatar-seafoam); }
+.shelf-card[data-kind='diagram'] .shelf-card-icon { background: var(--env-color-bg-accent-muted); color: var(--env-color-fg-accent); }
+.shelf-card-mark { margin-block-start: var(--env-space-1); }
+.shelf-card-name { position: static; max-inline-size: 100%; color: var(--env-color-fg-default); font-size: var(--env-font-size-body-sm); font-weight: var(--env-font-weight-medium); line-height: 1.125rem; }
+.shelf-card-name-text { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.shelf-card-layer { max-inline-size: 100%; overflow: hidden; color: var(--env-color-fg-muted); text-overflow: ellipsis; white-space: nowrap; }
+@container work-page (min-width: 68rem) {
+  .work-layout:has(> .plan-shelf:not(:empty)) { grid-template-columns: minmax(0, 1fr) 20rem var(--coord-shelf); }
+  /* Its own column, in view while the page scrolls as the side column is. */
+  .work-layout > .plan-shelf:not(:empty) { grid-area: 1 / 3 / span 3; position: sticky; inset-block-start: calc(var(--coord-sticky-top) + var(--env-space-6)); display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--env-space-6); padding-block-end: var(--env-space-6); }
 }
+/* What is new to the user (seen/marks.ts): envUI's neutral Badge, static, at the end of its line,
+   so it takes and gives back its room without moving what comes before it. What changed in a plan
+   since it was last read is a thin bar in the margin beside its heading or step, in the neutral
+   strong border colour: quieter than a tag, and in no colour of links or of Your turn. */
+.seen-mark { flex: none; margin-block: -0.1875rem; }
+.hub-row-mark { display: inline-flex; flex: none; }
+.work-node-head > .seen-mark { margin-block: 0; margin-inline-start: auto; }
+.prose :is(h1, h2, h3, h4, h5, h6)[data-changed], .ledger-step[data-finished] { position: relative; }
+.section-change-mark::before, .ledger-step[data-finished]::before, .plan-changes-mark {
+  content: ''; inline-size: 0.1875rem; border-radius: var(--env-radius-full); background: var(--env-color-border-neutral-strong);
+}
+/* A heading's bar stands in a wider strip of the margin, which its hint answers to. */
+.section-change-mark { position: absolute; inset-block: 0.2em; inset-inline-start: calc(-1 * var(--env-space-4) - var(--env-space-2)); display: flex; justify-content: center; inline-size: calc(0.1875rem + 2 * var(--env-space-2)); }
+.ledger-step[data-finished]::before { position: absolute; inset-block: 0.125rem; inset-inline-start: calc(-1 * var(--env-space-3)); }
+/* The note over the plan: its bar, its sentence, and Mark as read, a neutral ghost button at its end
+   (an action, not a link), on the sentence's first line without making the note taller. */
+.plan-changes { display: flex; gap: var(--env-space-2); margin: 0 0 var(--env-space-4); }
+.plan-changes-mark { flex: none; }
+.plan-changes-text { flex: 1 1 auto; min-inline-size: 0; }
+.plan-changes-clear { flex: none; align-self: flex-start; margin-block: calc((1.4em - var(--env-control-height-sm)) / 2); }
+/* The asked slate, and a part that is your turn, breathe in the amber of Your turn, through envUI's
+   --env-halo-indicator. In light the warning emphasis is a dark brown that envUI's 40% mix turns to
+   khaki on white: the halo takes it lifted to a bright amber, the same hue (not in high contrast,
+   whose darker token is meant). */
+.shelf-halo, .work-node-halo { --env-halo-indicator: var(--env-color-bg-warning-emphasis); }
+.env-theme:not([data-env-theme='dark'], [data-env-contrast='high']) :is(.shelf-halo, .work-node-halo) { --env-halo-indicator: oklch(from var(--env-color-bg-warning-emphasis) 0.74 calc(c * 1.4) h); }
+.shelf-halo { display: grid; --env-halo-radius: var(--env-radius-lg); }
+.work-node-halo { --env-halo-radius: var(--env-radius-control); }
+@media (max-width: 62rem) {
+  .work-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; row-gap: var(--env-space-6); }
+  .work-layout > :is(.work-header, .plan-shelf, .work-main) { grid-area: auto; }
+  /* One column: the tags, what there is to open, the plan, then the rest. */
+  .plan-side { display: contents; }
+  .work-layout > .work-header { order: -2; padding-block-end: 0; }
+  .work-layout > .plan-shelf { order: -1; padding-block-end: 0; }
+}
+
+/* A work item of several parts is one page. Its side column lists every part, each part's ledger
+   folding (status, number and title, steps); the plan shows the parts whose ledgers are unfolded,
+   one after another, each under a plain heading (its number and title: the ledger says the rest). */
+.work-parts { display: grid; gap: var(--env-space-6); }
+.work-parts-empty { margin: 0; color: var(--env-color-fg-muted); }
+/* The part opened comes into view clear of the trail that floats over the page, as a heading does. */
+.work-part { display: grid; gap: var(--env-space-2); scroll-margin-block-start: calc(var(--coord-sticky-top, var(--app-sticky-top, 0px)) + var(--env-space-4)); }
+.work-part[hidden] { display: none; }
+/* While a page opened at a part holds it at the top, the browser's scroll anchoring stays off: the page places it. */
+[data-placing] { overflow-anchor: none; }
+.work-part-heading { margin: 0; }
+.work-part-number { color: var(--env-color-fg-muted); font-weight: 400; }
+.work-part-body { display: grid; gap: var(--env-space-4); }
+.work-part-summary { margin: 0; }
+/* Who the status line speaks for, in a work item of several parts. */
+.work-status-part { color: var(--env-color-fg-muted); }
+/* The whole's progress: one bar cut into its parts, a hair apart, each as long as its steps are many. */
+.parts-bar { display: flex; gap: 0.1875rem; }
+.parts-bar-part { display: flex; flex: 1 1 0; min-inline-size: 0.25rem; }
+.parts-bar-part > .step-bar { inline-size: 100%; block-size: 0.5rem; }
+/* Then each part's ledger, one under another, folding: its status, number and title, and its steps
+   done of all (or New, for a part not opened yet); unfolded, its steps, and its plan in the plan. */
+.part-ledgers { display: grid; gap: var(--env-space-1); }
+.part-ledger { color: var(--env-color-fg-default); font: inherit; }
+.part-ledger > summary { width: 100%; }
+.part-ledger > summary > :last-child { flex: 1; min-inline-size: 0; }
+.part-ledger-title { display: grid; grid-template-columns: 1rem minmax(0, 1fr) auto; align-items: center; gap: var(--env-space-2); font-size: var(--env-font-size-body-sm); line-height: 1.5rem; }
+.part-ledger-title .status-icon { inline-size: 1rem; block-size: 1rem; }
+.part-ledger-name { overflow: hidden; font-weight: var(--env-font-weight-medium); text-overflow: ellipsis; white-space: nowrap; }
+.part-ledger-count { color: var(--env-color-fg-muted); font-variant-numeric: tabular-nums; }
+.part-ledger .ledger-progress { padding-block-end: var(--env-space-2); }
+/* A node: its number and status icon before its title, then its status and steps, muted. The open
+   one on the selected fill, as envUI marks the current item, its title in medium. */
+/* Its title at the top and its facts at the bottom, so nodes of one height line their facts up. */
+.work-node { display: grid; grid-template-rows: auto auto; align-content: space-between; gap: 0.125rem; padding: var(--env-space-2) var(--env-space-3); border-radius: var(--env-radius-control); }
+.work-node[data-current] { --env-card-container: var(--env-color-bg-selected); --env-card-content: var(--env-color-fg-on-selected); }
+/* Pointing at a node (or the keyboard on it) lifts its fill a clear step in both themes: its one hover style. */
+.work-node.env-card:not([data-current]):is(:hover, :has(:focus-visible)) { --env-card-container: light-dark(color-mix(in srgb, var(--env-color-fg-default) 7%, var(--env-color-bg-muted)), color-mix(in srgb, var(--env-color-fg-default) 12%, var(--env-color-bg-muted))); }
+.work-node-head { display: flex; align-items: flex-start; gap: var(--env-space-2); min-inline-size: 0; font-size: var(--env-font-size-body-sm); line-height: 1.25rem; }
+.work-node-number { flex: none; min-inline-size: 0.75rem; color: var(--env-color-fg-muted); font-variant-numeric: tabular-nums; }
+.work-node .status-icon { flex: none; inline-size: 1rem; block-size: 1rem; margin-block: 0.125rem; }
+/* A title takes up to two lines; the rest is in its hint. */
+.work-node-title { min-inline-size: 0; }
+.work-node-title-text { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.work-node[data-current] .work-node-title { font-weight: var(--env-font-weight-medium); }
+.work-node-facts { display: flex; align-items: center; gap: var(--env-space-2); min-inline-size: 0; padding-inline-start: calc(0.75rem + 1rem + 2 * var(--env-space-2)); color: var(--env-color-fg-muted); font-size: var(--env-font-size-caption); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.work-node[data-current] :is(.work-node-number, .work-node-facts) { color: color-mix(in srgb, var(--env-color-fg-on-selected) 72%, transparent); }
+.work-node-facts .step-bar-compact { inline-size: 2.5rem; flex: none; }
+.work-node-reference { color: var(--env-color-fg-default); }
+.work-node[data-quiet] .work-node-reference { color: inherit; }
+.work-node-status[data-tone='attention'] { color: var(--env-color-fg-warning); }
+/* A part not in this project, and work elsewhere Coord cannot open: a node's fill, quiet text. */
+.work-node-missing, div.work-node-elsewhere { border-radius: var(--env-radius-control); background: var(--env-color-bg-muted); color: var(--env-color-fg-muted); }
+/* Closed work on the roadmap: its text quiet, its status icon as it is. */
+.work-node[data-quiet] { --env-card-content: var(--env-color-fg-muted); }
 /* The diagrams section takes the rest of the window. */
-.work-page.is-diagrams, .work-page.is-page { flex: 1; display: flex; flex-direction: column; min-block-size: 0; }
-/* A page: its frame fills the body below the plan's breadcrumb, on the page's own background. */
-.page-view { display: flex; flex: 1; flex-direction: column; min-block-size: 22rem; }
-/* The breadcrumbs of every page, in the top left of the window, not in the page's centred column. */
-.page-view-trail { padding: calc(var(--env-space-3) - var(--env-space-1)) var(--env-space-3) 0; }
-/* A page's trail stays at the top of the body as the page scrolls under it, on one line, floating on
-   its pill (.breadcrumb, below) rather than on a band across the window, so the page shows around
-   it; the band lets clicks through to the page. What else sticks on the page (the plan's side column,
-   a heading scrolled to) sits below it, and the page under it starts a little higher, as its header
-   did under the trail. */
+.work-page.is-diagrams, .work-page.is-slate { flex: 1; display: flex; flex-direction: column; min-block-size: 0; }
+/* A slate: its frame fills the body below the plan's breadcrumb, on the page's own background. */
+.slate-view { display: flex; flex: 1; flex-direction: column; min-block-size: 22rem; }
+/* The breadcrumbs of every page, in the top left of the window, not in the page's centred column; a slate's Export at the right of its row. */
+/* Its breadcrumb stands where every page's trail (.page-trail) puts it; the slate follows close under it. */
+.slate-view-trail { display: flex; align-items: center; justify-content: space-between; gap: var(--env-space-3); padding: var(--env-space-3) var(--env-space-3) 0; }
+/* A page's trail stays at the top of the body as the page scrolls under it, on one line, on its pill
+   (.breadcrumb, below). Over a page that scrolls, the band across the window takes the page's colour,
+   so text passing under it never reads as part of the trail; over a canvas that fills the window (a
+   diagram's), the trail floats on its pill alone, so the canvas shows around it. The band lets clicks
+   through to the page. What else sticks on the page (the plan's side column, a heading scrolled to)
+   sits below it, and the page under it starts a little higher, as its header did under the trail. */
 .window-body { --coord-trail-size: calc(var(--env-space-3) * 2 + var(--env-control-height-sm)); }
 .page-trail { position: sticky; inset-block-start: var(--app-sticky-top); z-index: var(--env-z-sticky); box-sizing: border-box; display: flex; align-items: center; block-size: var(--coord-trail-size); padding: var(--env-space-3) var(--env-space-3); pointer-events: none; }
+.page-trail:has(~ .env-page:not(.is-diagrams, .is-slate)) { background: linear-gradient(var(--env-color-bg-page) calc(100% - var(--env-space-2)), transparent); }
 .page-trail .breadcrumb { pointer-events: auto; }
+/* A page with no header of its own (a canvas) ends its trail's row with its controls. */
+.page-trail-end { display: flex; align-items: center; gap: var(--env-space-2); margin-inline-start: auto; pointer-events: auto; --env-control-height: var(--env-control-height-sm); }
 .page-trail ~ .env-page { --coord-sticky-top: calc(var(--app-sticky-top) + var(--coord-trail-size)); padding-block-start: var(--env-space-1); }
 /* A project's avatar before its name, in the line of the crumb's label, as far from it as in the hub and the project menu. */
 .breadcrumb .project-avatar { display: inline-grid; vertical-align: middle; margin-inline-end: var(--env-space-2); }
-.page-view-body { position: relative; display: flex; flex: 1; flex-direction: column; min-block-size: 0; }
-.page-frame { flex: 1; inline-size: 100%; min-block-size: 0; border: 0; background: var(--env-color-bg-page); }
-.page-view-state { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--env-space-5); }
-.page-view-state > .env-alert { max-inline-size: 48rem; }
-.page-problems { margin: var(--env-space-2) 0 0; padding-inline-start: var(--env-space-5); }
+.slate-view-body { position: relative; display: flex; flex: 1; flex-direction: column; min-block-size: 0; }
+.slate-frame { flex: 1; inline-size: 100%; min-block-size: 0; border: 0; background: var(--env-color-bg-page); }
+.slate-view-state { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--env-space-5); }
+.slate-view-state > .env-alert { max-inline-size: 48rem; }
+.slate-problems { margin: var(--env-space-2) 0 0; padding-inline-start: var(--env-space-5); }
 
 /* Reader */
 .reader { min-inline-size: 0; }
+/* A plan with no text but its title says so, quietly, where its text would be. */
+.reader-empty { margin: 0; }
 /* A file's metadata header, above its text: field names muted, values as written. */
 .reader-loading { display: grid; place-content: center; padding-block: var(--env-space-8); }
 .prose :is(h1, h2, h3, h4, h5, h6) { scroll-margin-block-start: calc(var(--coord-sticky-top, var(--app-sticky-top, 0px)) + var(--env-space-4)); }
@@ -589,8 +686,8 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .reader-name { display: inline-flex; align-items: center; gap: var(--env-space-2); min-inline-size: 0; }
 /* A link to a diagram, inline in the text: a purple diagram icon before its words, in the accent colour and medium weight. */
 .diagram-link { color: var(--env-color-fg-accent); font-weight: var(--env-font-weight-medium); }
-.page-link { color: var(--env-color-fg-avatar-seafoam); }
-.page-link .attention-dot { margin-inline-start: 0.3em; vertical-align: 0.1em; }
+.slate-link { color: var(--env-color-fg-avatar-seafoam); }
+.slate-link .attention-dot { margin-inline-start: 0.3em; vertical-align: 0.1em; }
 .diagram-link:hover { text-decoration: underline; }
 .diagram-link-icon { inline-size: 1.1em; block-size: 1.1em; margin-inline-end: 0.2em; vertical-align: -0.2em; }
 
@@ -601,8 +698,16 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
    own colour, all but invisible: over a diagram or a page scrolling under them they keep what is under
    them from showing through, without a band across the window. */
 .breadcrumb { padding: var(--env-space-1) var(--env-space-3); border-radius: var(--env-radius-full); background-color: var(--env-color-bg-page); }
-/* While a diagram loads, the plan's breadcrumb is where the diagram's toolbar puts it. */
-.diagrams-trail { position: absolute; inset-block-start: var(--env-space-3); inset-inline-start: var(--env-space-3); z-index: calc(var(--env-z-raised) + 1); }
+/* Over a diagram the breadcrumb stands at the start of the viewer's band, plain on its fade; while the
+   diagram loads, it stands where it will be, looking the same. */
+.diagrams .coord-bar-sections .breadcrumb { padding: 0; background: none; }
+/* Short of room (a narrow window, the Model guide open), the trail starts at the work item: Plans and
+   the project give way, so the diagram's own name keeps its room. */
+@container coord-band (max-width: 44rem) {
+  .diagrams .coord-bar-sections .breadcrumb .env-breadcrumbs-item:nth-child(-n + 2) { display: none; }
+}
+.diagrams-trail { position: absolute; inset-block-start: var(--env-space-2); inset-inline-start: calc(2 * var(--env-space-3)); z-index: calc(var(--env-z-raised) + 1); }
+.diagrams-trail .breadcrumb { box-sizing: border-box; display: flex; align-items: center; block-size: calc(var(--env-control-height-sm) + 2 * var(--env-space-1)); padding: 0; background: none; }
 .diagrams-state { position: absolute; inset: 0; display: grid; place-content: center; padding: var(--env-space-6); background: var(--env-color-bg-page); }
 .diagrams-state > * { max-inline-size: 30rem; }
 .diagram-problems { margin: var(--env-space-3) 0 0; padding-inline-start: 1.25rem; text-align: start; }
@@ -664,17 +769,38 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .pull-mark-state[data-state='closed'], .pull-mark-checks[data-checks='failing'] { color: var(--env-color-fg-danger); }
 /* The first paragraph of a long message, cut to four lines until shown whole. */
 /* A plan's statistics page: its figures, its timeline and its tables. */
-.plan-statistics-page { display: grid; gap: var(--env-space-6); }
-.plan-statistics-header { display: grid; gap: var(--env-space-1); }
+/* A plan's statistics: the timeline, and beside it a side rail of the headline figures and the models,
+   as the plan page's side column; in one column where the page is narrow, the figures first. */
+/* A plan's statistics, its page's last section, below its plan, side column and shelf: the heading
+   with the part picker at its end, then the timeline beside the rail of figures. */
+.work-statistics-section { display: grid; gap: var(--env-space-4); margin-block-start: var(--env-space-8); scroll-margin-block-start: calc(var(--coord-sticky-top, var(--app-sticky-top, 0px)) + var(--env-space-4)); }
+.work-statistics-head { display: flex; align-items: center; justify-content: space-between; gap: var(--env-space-3); }
+.work-statistics-head > h2, .work-statistics-part { margin: 0; }
+.statistics-layout { display: grid; grid-template-columns: minmax(0, 1fr) 18rem; gap: var(--env-space-7); align-items: start; }
+.statistics-main { display: grid; gap: var(--env-space-6); min-inline-size: 0; }
+.statistics-rail { position: sticky; inset-block-start: calc(var(--coord-sticky-top) + var(--env-space-6)); display: grid; align-content: start; gap: var(--env-space-5); padding-block-end: var(--env-space-6); }
+.statistics-rail .stat-value { font-size: var(--env-font-size-title); }
+.statistics-rail-section { display: grid; gap: var(--env-space-2); }
+.statistics-models { display: grid; gap: var(--env-space-2); margin: 0; padding: 0; list-style: none; font-size: var(--env-font-size-body-sm); }
+.statistics-models li { display: grid; gap: 0.125rem; }
+.statistics-model-facts { padding-inline-start: calc(1rem + 0.375rem); color: var(--env-color-fg-muted); font-variant-numeric: tabular-nums; }
+@container work-page (max-width: 52rem) {
+  .statistics-layout { grid-template-columns: minmax(0, 1fr); }
+  .statistics-rail { position: static; order: -1; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+  .statistics-rail > :is(.statistics-rail-section, .env-text) { grid-column: 1 / -1; }
+}
 .plan-statistics-section { display: grid; gap: var(--env-space-3); }
-.plan-statistics-table { font-variant-numeric: tabular-nums; }
 /* The timeline: a lane per session and subagent on one scale of time, working stretches solid,
    waits for the person in amber behind them, now a line at the end. */
 .timeline { position: relative; display: grid; gap: var(--env-space-1); padding-block-start: 1.5rem; --timeline-names: 14rem; }
 .timeline-axis { position: absolute; inset: 0 0 auto var(--timeline-names); block-size: 100%; pointer-events: none; }
-.timeline-tick { position: absolute; inset-block-start: 0; block-size: 100%; padding-inline-start: 0.25rem; border-inline-start: 0.0625rem solid color-mix(in srgb, var(--env-color-fg-default) 12%, transparent); color: var(--env-color-fg-muted); font-size: var(--env-font-size-body-sm); white-space: nowrap; }
+.timeline-tick { position: absolute; inset-block: 1.5rem 0; border-inline-start: 0.0625rem solid color-mix(in srgb, var(--env-color-fg-default) 12%, transparent); }
+/* Its date, in the row above the lanes, moved back by its own width times where the tick is (0 at the start, 1 at the end). */
+.timeline-tick-label { position: absolute; inset-block-end: 100%; inset-inline-start: 0; padding-block-end: 0.125rem; translate: calc(var(--tick-x) * -100%) 0; color: var(--env-color-fg-muted); font-size: var(--env-font-size-body-sm); white-space: nowrap; }
 .timeline-lane { display: grid; grid-template-columns: var(--timeline-names) minmax(0, 1fr); align-items: center; min-block-size: 1.5rem; }
-.timeline-lane-name { overflow: hidden; padding-inline-end: var(--env-space-2); font-size: var(--env-font-size-body-sm); text-overflow: ellipsis; white-space: nowrap; }
+.timeline-lane-name { display: flex; align-items: center; min-inline-size: 0; overflow: hidden; padding-inline-end: var(--env-space-2); font-size: var(--env-font-size-body-sm); text-overflow: ellipsis; white-space: nowrap; }
+/* A session's many subagents under a row of their own, a ghost button that folds them into it (their stretches together) and opens them. */
+.timeline-fold { margin-inline-start: calc(-1 * var(--env-space-2)); color: var(--env-color-fg-muted); font-weight: 400; }
 .timeline-lane[data-subagent] .timeline-lane-name { padding-inline-start: var(--env-space-4); color: var(--env-color-fg-muted); }
 .timeline-track { position: relative; block-size: 0.875rem; border-radius: var(--env-radius-sm); background: var(--env-color-bg-default); }
 .timeline-bar { position: absolute; inset-block: 0; min-inline-size: 0.125rem; border-radius: 0.125rem; }
@@ -684,6 +810,25 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .timeline-now { position: absolute; inset-block: 1.25rem 0; inset-inline-end: 0; inline-size: 0.125rem; background: var(--env-color-bg-primary-emphasis); }
 .timeline-key { display: inline-block; inline-size: 0.75rem; block-size: 0.75rem; margin-inline: var(--env-space-2) 0.25rem; border-radius: 0.125rem; vertical-align: -0.0625rem; }
 .timeline-key[data-kind='now'] { inline-size: 0.125rem; background: var(--env-color-bg-primary-emphasis); }
+/* A work item of several parts: a lane per part over the agents' lanes, when each was worked on, in
+   the text colour, quiet; pointed at or chosen, it fills as a row does and its time is drawn fully,
+   the other parts' stretches below dimmed. Its name is a ghost button that chooses it. */
+.timeline-parts { display: grid; gap: var(--env-space-1); padding-block-end: var(--env-space-2); }
+.timeline-part-lane { border-radius: var(--env-radius-sm); cursor: pointer; }
+.timeline-part-lane:is([data-lit], [data-chosen]) { background: var(--env-color-bg-neutral-muted); }
+.timeline-part-name { min-inline-size: 0; max-inline-size: 100%; margin-inline-start: calc(-1 * var(--env-space-2)); font-weight: 400; }
+.timeline-part-name > * { min-inline-size: 0; }
+.timeline-part-number { flex: none; color: var(--env-color-fg-muted); }
+.timeline-part-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.timeline-part-lane[data-chosen] .timeline-part-title { font-weight: var(--env-font-weight-medium); }
+.timeline-part-bar { position: absolute; inset-block: 0.1875rem; min-inline-size: 0.125rem; border-radius: 0.125rem; background: color-mix(in srgb, var(--env-color-fg-default) 32%, transparent); }
+.timeline-part-lane:is([data-lit], [data-chosen]) .timeline-part-bar { background: var(--env-color-fg-default); }
+.timeline-bar { transition: opacity var(--env-motion-duration-fast) var(--env-motion-ease-enter); }
+.timeline-bar[data-dim] { opacity: 0.18; }
+/* Idle time folded: a narrow hatched break where an idle gap was. */
+.timeline-break { position: absolute; inset-block: 1.25rem 0; inline-size: 0.75rem; translate: -50% 0; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--env-color-fg-default) 12%, transparent) 0 0.125rem, transparent 0.125rem 0.375rem); }
+.timeline-key[data-kind='break'] { inline-size: 0.75rem; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--env-color-fg-default) 30%, transparent) 0 0.125rem, transparent 0.125rem 0.375rem); }
+@media (prefers-reduced-motion: reduce) { .timeline-bar { transition: none; } }
 .timeline-legend { margin: 0; font-size: var(--env-font-size-body-sm); }
 /* Exploring the timeline: dragging moves along time, Shift and the wheel zoom; a stretch says on hover what it was. */
 .timeline { cursor: grab; user-select: none; border-radius: var(--env-radius-sm); }
@@ -716,15 +861,6 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .agent-time-report p { margin: 0; }
 .agent-time-report-heading { font-weight: 500; }
 /* A work item's statistics in the plan's side column: the model, then a fact a line. */
-.work-statistics { display: grid; gap: var(--env-space-3); font-size: var(--env-font-size-body-sm); }
-.work-statistics-model { display: grid; justify-items: start; gap: 0.125rem; }
-.work-statistics-primary { font-size: var(--env-font-size-body); font-weight: 500; }
-.work-statistics-others { padding-inline-start: calc(1rem + 0.375rem); color: var(--env-color-fg-muted); }
-.work-statistics-others .nowrap { white-space: nowrap; }
-.work-statistics-facts { display: grid; gap: var(--env-space-2); margin: 0; padding: 0; list-style: none; }
-.work-statistics-facts li { display: flex; align-items: center; gap: var(--env-space-2); }
-.work-statistics-facts strong { font-weight: 500; }
-.work-statistics-icon { flex: none; inline-size: 1rem; block-size: 1rem; color: var(--env-color-fg-muted); }
 
 /* Chart colours: categorical slots, set per theme (light-dark() follows the colour scheme envUI's theme sets). */
 
@@ -908,7 +1044,8 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
    wide at rest and 8 px when hovered or dragged. Chromium draws these only where no standard
    scrollbar-width or scrollbar-color is set, so the parts envUI marks thin go back to auto; the
    ones it hides (scrollbar-width: none) stay hidden. */
-::-webkit-scrollbar { inline-size: 0.75rem; block-size: 0.75rem; }
+:root { --coord-scrollbar: 0.75rem; }
+::-webkit-scrollbar { inline-size: var(--coord-scrollbar); block-size: var(--coord-scrollbar); }
 ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
 ::-webkit-scrollbar-button { display: none; }
 ::-webkit-scrollbar-thumb { min-block-size: 2rem; border: 4px solid transparent; border-radius: var(--env-radius-full); background-color: var(--env-color-border-default); background-clip: padding-box; }
@@ -934,3 +1071,76 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
    that line stays centred in the segment. */
 .env-segmented-control-item:has(.env-segmented-control-item-count) { flex-wrap: wrap; align-content: center; align-items: baseline; }
 
+
+/* A project's roadmap: its trail's row, ending in its controls, then a canvas filling the rest of the window
+   edge to edge, as a diagram does: the page's own fill with the diagram canvas' dots (their colour is
+   canvas.css's --grid), no frame and nothing like a table. The roadmap on it moves with the camera
+   (useRoadmapCamera sets the transforms); the dates at its side follow the camera without zooming,
+   and the zoom control stands in its bottom corner as the diagram viewer's does. */
+.window-body.is-filled .roadmap-page { display: flex; flex: 1; flex-direction: column; min-block-size: 0; max-inline-size: none; padding-inline: 0; padding-block-end: 0; }
+/* No header: the page's content, and the column in it, fill the page under the trail. */
+.roadmap-page > *, .roadmap-page > * > * { display: flex; flex: 1; flex-direction: column; min-block-size: 0; }
+.roadmap {
+  --roadmap-grid: light-dark(var(--env-color-border-muted), color-mix(in srgb, var(--env-color-border-muted) 55%, var(--env-color-bg-page)));
+  /* A date's line: RoadmapPage's measures.date. */
+  --roadmap-date-line: 1.25rem;
+  position: relative; flex: 1 1 auto; min-block-size: 0; overflow: hidden; touch-action: none; overscroll-behavior: none; cursor: grab; user-select: none; background-color: var(--env-color-bg-page);
+}
+.roadmap.is-dragging, .roadmap.is-dragging * { cursor: grabbing; }
+/* The dots, as canvas.css draws them: a layer wider than the canvas by more than their spacing, which
+   the camera slides and scales from its corner (useRoadmapCamera sets their sizes). */
+/* stylelint-disable envui/no-px, envui/no-off-scale-values -- the dots' measures are the diagram canvas' pixels (canvas.css) */
+.roadmap-grid { position: absolute; inset: -64px; pointer-events: none; background-position: 64px 64px; transform-origin: 64px 64px; will-change: transform; }
+/* stylelint-enable envui/no-px, envui/no-off-scale-values */
+/* The roadmap fades into the header where it runs on past the canvas' top, rather than being cut there. */
+.roadmap-fade { position: absolute; inset-block-start: 0; inset-inline: 0; block-size: var(--env-space-5); background: linear-gradient(var(--env-color-bg-page), transparent); pointer-events: none; }
+/* The camera's transform is physical (across, then down), so the layers it moves are placed physically too. */
+.roadmap-world { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+/* The dates at the side, right-aligned to the lanes' left: a month's name in the text colour, a week's
+   date muted, Today and Not started in the text colour; where two would crowd, the lesser hides.
+   Today's line is a hairline across the lanes, the one line of the time line. */
+.roadmap-dates { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.roadmap-date { position: absolute; top: 0; left: 0; block-size: var(--roadmap-date-line); color: var(--env-color-fg-muted); font-size: var(--env-font-size-caption); font-variant-numeric: tabular-nums; line-height: var(--roadmap-date-line); white-space: nowrap; }
+.roadmap-date[data-kind='month'] { color: var(--env-color-fg-default); font-size: var(--env-font-size-body-sm); font-weight: var(--env-font-weight-medium); }
+.roadmap-date:is([data-kind='today'], [data-kind='later']) { color: var(--env-color-fg-default); font-weight: var(--env-font-weight-medium); }
+.roadmap-date[data-crowded] { visibility: hidden; }
+.roadmap-today { position: absolute; top: 0; left: 0; border-block-start: 1px solid var(--env-color-border-default); }
+/* The zoom control, the diagram viewer's, in the canvas' bottom corner as there. */
+.roadmap-zoom { position: absolute; z-index: var(--env-z-sticky); inset-block-end: var(--env-space-4); inset-inline-end: var(--env-space-4); }
+/* Zoomed out past reading (RoadmapPage's farZoom), a node is its block alone, its text unseen but still
+   its link (a click opens it, Tab and the arrow keys reach it): the roadmap's shape beside its dates,
+   toned by state in both themes: closed work quiet whatever its outcome, open work that is your turn
+   in its amber, blocked in red. */
+.roadmap[data-far] .roadmap-node .work-node > * { opacity: 0; }
+.roadmap[data-far] .roadmap-node :is(div.work-node-elsewhere, .work-node-missing) { background: color-mix(in srgb, var(--env-color-fg-default) 22%, var(--env-color-bg-page)); }
+.roadmap[data-far] .roadmap-edges path { marker-end: none; }
+.roadmap[data-far] .roadmap-node .work-node { --env-card-container: color-mix(in srgb, var(--env-color-fg-default) 22%, var(--env-color-bg-page)); }
+.roadmap[data-far] .roadmap-node .work-node[data-quiet] { --env-card-container: color-mix(in srgb, var(--env-color-fg-default) 9%, var(--env-color-bg-page)); }
+.roadmap[data-far] .roadmap-node[data-tone='attention'] .work-node:not([data-quiet]) { --env-card-container: color-mix(in srgb, var(--env-color-fg-warning) 38%, var(--env-color-bg-page)); }
+.roadmap[data-far] .roadmap-node[data-tone='danger'] .work-node:not([data-quiet]) { --env-card-container: color-mix(in srgb, var(--env-color-fg-danger) 38%, var(--env-color-bg-page)); }
+@media (forced-colors: active) { .roadmap-grid { display: none; } }
+.roadmap-edges { position: absolute; inset-block-start: 0; inset-inline-start: 0; overflow: visible; pointer-events: none; }
+/* Handoffs are dashed hairlines in the outline colour, so a long one running along a channel reads as
+   a line from one work item to another, not a rule between lanes; a work item's parts, a heavier solid
+   line in the muted text colour. Pointing at a node (or moving to it with the keys) brings its lines
+   forward, solid in the text colour, and sets the rest back, so a long line can be followed to its end. */
+.roadmap-edges path { fill: none; stroke: var(--env-color-border-default); stroke-width: 1px; transition: opacity var(--env-motion-duration-fast) var(--env-motion-ease), stroke var(--env-motion-duration-fast) var(--env-motion-ease); }
+.roadmap-edges path[data-kind='part'] { stroke: var(--env-color-fg-muted); stroke-width: 2px; }
+.roadmap-edges path[data-kind='handoff']:not([data-lit]) { stroke-dasharray: 4 3; }
+.roadmap-edges[data-lit] path:not([data-lit]) { opacity: 0.3; }
+.roadmap-edges path[data-lit] { stroke: var(--env-color-fg-default); }
+.roadmap-edges marker path { fill: var(--env-color-border-default); stroke: none; }
+.roadmap-edges marker[data-look='part'] path { fill: var(--env-color-fg-muted); }
+.roadmap-edges marker[data-look='lit'] path { fill: var(--env-color-fg-default); }
+.roadmap-nodes { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
+.roadmap-node { position: absolute; display: flex; }
+.roadmap-node > * { flex: 1; min-inline-size: 0; }
+.roadmap-node :is(.work-node-missing, .work-node-elsewhere):focus-visible { outline: 2px solid var(--env-color-border-focus); outline-offset: 2px; }
+/* Its number starts its facts' line, under its status icon, so its title has the node's width. */
+.roadmap-node .work-node:not(.work-node-elsewhere) .work-node-facts { padding-inline-start: 0; }
+/* The other end of a handoff in another project: quiet text, its project's avatar in place of the status
+   icon. */
+.work-node-elsewhere { --env-card-content: var(--env-color-fg-muted); border-radius: var(--env-radius-control); color: var(--env-color-fg-muted); padding: var(--env-space-2) var(--env-space-3); }
+.work-node-elsewhere .project-avatar { flex: none; }
+.work-node-elsewhere .work-node-facts { padding-inline-start: calc(1.25rem + var(--env-space-2)); }
+.hub-roadmap { flex: none; }

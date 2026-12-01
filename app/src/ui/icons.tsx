@@ -1,8 +1,9 @@
 // envUI's Material Symbols (Apache-2.0), under the names the app uses. Each import is one icon module.
 export { IconAccountTree as DiagramIcon } from '@envsemble/envui/icons/AccountTree';
-export { IconWidgets as PageIcon } from '@envsemble/envui/icons/Widgets';
+export { IconWidgets as SlateIcon } from '@envsemble/envui/icons/Widgets';
 export { IconAdd as AddIcon } from '@envsemble/envui/icons/Add';
 export { IconBarChart as StatisticsIcon } from '@envsemble/envui/icons/BarChart';
+export { IconViewTimeline as RoadmapIcon } from '@envsemble/envui/icons/ViewTimeline';
 export { IconBlock as BlockedIcon } from '@envsemble/envui/icons/Block';
 export { IconCheck as CheckIcon } from '@envsemble/envui/icons/Check';
 export { IconCheckCircle as CompleteIcon } from '@envsemble/envui/icons/CheckCircle';
@@ -40,3 +41,5 @@ export { IconSettingsRemote as RemoteAccessIcon } from '@envsemble/envui/icons/S
 export { IconSettings as SettingsIcon } from '@envsemble/envui/icons/Settings';
 export { IconSmartToy as AgentIcon } from '@envsemble/envui/icons/SmartToy';
 export { IconSystemUpdateAlt as UpdateIcon } from '@envsemble/envui/icons/SystemUpdateAlt';
+export { IconLeftPanelOpen as FilesOpenIcon } from '@envsemble/envui/icons/LeftPanelOpen';
+export { IconLeftPanelClose as FilesCloseIcon } from '@envsemble/envui/icons/LeftPanelClose';

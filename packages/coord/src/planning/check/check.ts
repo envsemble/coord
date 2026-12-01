@@ -19,7 +19,8 @@ const planFields = ['schema_version', 'kind', 'id', 'title', 'created', 'updated
 /** The registry's fields, and a work item's. */
 const registryFields = ['schema_version', 'name', 'folders', 'work_items', 'former_ids'];
 const workFields = ['id', 'path', 'current_plan'];
-const designStates = new Set(['draft', 'accepted', 'superseded', 'abandoned']);
+/** `none`: work with no planning stage, so no design to accept. */
+const designStates = new Set(['draft', 'accepted', 'none', 'superseded', 'abandoned']);
 const implementationStates = new Set(['unknown', 'not_started', 'in_progress', 'partial', 'complete']);
 const dateFields = new Set(['created', 'updated', 'accepted_at', 'completed_at']);
 const ignoredFolderNames = new Set(['node_modules', '__pycache__', 'dist', 'build']);
@@ -38,7 +39,7 @@ const ledgerEntryLists = ['steps'];
 /** Fields that may start a block list of scalars on the following lines. */
 const scalarListFields = new Set(['supersedes', 'continues', 'tags', 'parts', 'projects']);
 /** The plan header's optional fields. */
-const optionalPlanFields = ['summary', 'continues', 'tags', 'projects', 'state', 'state_note', 'state_since'];
+const optionalPlanFields = ['summary', 'continues', 'tags', 'projects', 'state', 'state_note', 'state_since', 'state_slate'];
 
 /** A metadata header the checker cannot certify; the message names the offending construct. */
 export class FrontmatterError extends Error {
@@ -409,8 +410,12 @@ export function validatePlanning(inputRoot: string): { errors: string[]; warning
     if (chronology.some(([earlier, later]) => dates[earlier] && dates[later] && dates[earlier] > dates[later])) errors.push(prefix + 'Recorded lifecycle dates are out of order');
     if (metadata.completed_at !== null && metadata.completed_at !== undefined && metadata.implementation_status !== 'complete') errors.push(prefix + 'completed_at requires complete implementation_status');
     if (metadata.accepted_at !== null && metadata.accepted_at !== undefined && metadata.design_status === 'draft') errors.push(prefix + 'draft cannot claim accepted_at');
+    if (metadata.accepted_at !== null && metadata.accepted_at !== undefined && metadata.design_status === 'none') errors.push(prefix + 'work with no design (design_status none) cannot claim accepted_at');
     // The state its agents declare: one of the kinds, with a line for those that say what for.
     for (const problem of stateProblems(metadata)) errors.push(prefix + problem);
+    // An ask at a slate names one the work item has (in slates/, or pages/ from before slates).
+    const slate = metadata.state === 'your_turn' && typeof metadata.state_slate === 'string' ? metadata.state_slate : null;
+    if (slate && typeof location === 'string' && !['slates', 'pages'].some(folder => isDirectory(path.join(root, ...location.split('/'), folder, slate)))) warnings.push(prefix + `state_slate names ${slate}, which is not a slate of this work item`);
     // Tags: what the work can be found by, each once; a plan without them has none.
     const tags = metadata.tags;
     if (tags !== undefined && tags !== null) {

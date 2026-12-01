@@ -7,6 +7,12 @@ const clampScale = (scale) => Math.max(0.08, Math.min(3.5, scale));
 // Small diagrams may be enlarged to fill the canvas, but not beyond this zoom.
 const MAX_FIT_SCALE = 1.5;
 const FIT_PADDING = 24;
+// The scales at which a diagram reads on opening: the whole, fitted, from
+// WHOLE_READABLE up (it opens so); otherwise its focus, closer, from
+// FOCUS_READABLE up; below that, the whole as fitted, since a view cut at a
+// larger, still unreadable scale shows neither the whole nor a part.
+const WHOLE_READABLE = 0.6;
+const FOCUS_READABLE = 0.5;
 const NO_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
 // How far the grid layer extends past the canvas on each side (its stylesheet
 // inset), and how many raster sizes it has per doubling of the zoom.
@@ -189,7 +195,7 @@ export function createCamera({
     fit(false);
     // The whole diagram, when it fits at a scale its names stay readable at;
     // otherwise its focus, closer.
-    if (camera.scale >= 0.6 || !initialFocus.length) return;
+    if (camera.scale >= WHOLE_READABLE || !initialFocus.length) return;
     const anchors = initialFocus.map((id) => {
       const node = worldRef.current.querySelector(
         `.node[data-node-id="${id}"]`,
@@ -212,23 +218,24 @@ export function createCamera({
         Math.max(...anchors.map((n) => n.y + n.h))) /
       2;
     const area = visibleArea();
-    // Zoom out from 0.7 only as far as the focused nodes need to fit together,
-    // and not below 0.5, where names stay readable: a larger focus is centred.
+    // Zoom out from 0.7 as far as the focused nodes need to fit together in
+    // the visible area (beside the panel). A focus that would need less than
+    // 0.5, where names stop being readable, keeps the whole diagram as fitted:
+    // a view cut at a larger, still unreadable scale shows neither the whole
+    // nor a part.
     const width =
       Math.max(...anchors.map((n) => n.x + n.w)) -
       Math.min(...anchors.map((n) => n.x));
     const height =
       Math.max(...anchors.map((n) => n.y + n.h)) -
       Math.min(...anchors.map((n) => n.y));
-    const scale = Math.max(
-      camera.scale,
-      0.5,
-      Math.min(
-        0.7,
-        (area.width - 2 * FIT_PADDING) / Math.max(1, width),
-        (area.height - 2 * FIT_PADDING) / Math.max(1, height),
-      ),
+    const focusScale = Math.min(
+      0.7,
+      (area.width - 2 * FIT_PADDING) / Math.max(1, width),
+      (area.height - 2 * FIT_PADDING) / Math.max(1, height),
     );
+    if (focusScale < FOCUS_READABLE) return;
+    const scale = Math.max(camera.scale, focusScale);
     // Centred on the focus, but never past the diagram's edges: a focus near an
     // edge would otherwise leave empty canvas on one side and cut the diagram off
     // on the other.
