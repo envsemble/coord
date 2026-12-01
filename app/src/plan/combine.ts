@@ -89,7 +89,7 @@ export function activeFromTimeline(timeline: WorkTimeline, unmergedMs: number): 
 
 /**
  * When the parts were planned and implemented, as one: the time any part was being planned (from
- * its creation to its acceptance) and the time any was being implemented (from its acceptance, or
+ * its creation to its acceptance, or its end or now without one) and the time any was being implemented (from its acceptance, or
  * creation for work with no planning stage, to its completion or now), parts at once counted once.
  */
 export function stageSpans(works: readonly Pick<Work, 'created' | 'accepted' | 'completed' | 'design'>[], now = Date.now()): { plannedMs: number | null; implementingMs: number | null } {
@@ -97,31 +97,53 @@ export function stageSpans(works: readonly Pick<Work, 'created' | 'accepted' | '
   const planned: Interval[] = [], implementing: Interval[] = [];
   for (const work of works) {
     const unplanned = work.design === noDesign, began = at(unplanned ? work.created : work.accepted);
-    if (!unplanned && Number.isFinite(at(work.created)) && Number.isFinite(at(work.accepted))) planned.push([at(work.created), at(work.accepted)]);
+    // Planned from its creation until it was accepted, or ended, or now while it is still planned, as the host counts a part's.
+    const decided = [at(work.accepted), at(work.completed)].find(Number.isFinite) ?? now;
+    if (!unplanned && Number.isFinite(at(work.created))) planned.push([at(work.created), decided]);
     if (Number.isFinite(began)) implementing.push([began, Number.isFinite(at(work.completed)) ? at(work.completed) : now]);
   }
   return { plannedMs: planned.length ? unionMs(planned) : null, implementingMs: implementing.length ? unionMs(implementing) : null };
 }
 
+/** Stretches in order, those that overlap or touch made one: two parts' reports may cover the same time. */
+function coalesce(stretches: readonly [string, string][]): [string, string][] {
+  const merged: [string, string][] = [];
+  for (const [from, to] of [...stretches].sort((a, b) => Date.parse(a[0]) - Date.parse(b[0]))) {
+    const last = merged.at(-1);
+    if (last && Date.parse(from) <= Date.parse(last[1])) { if (Date.parse(to) > Date.parse(last[1])) last[1] = to; }
+    else merged.push([from, to]);
+  }
+  return merged;
+}
+
+/**
+ * Lanes in the order a chart draws them: sessions in the order they began, each one's subagents
+ * right under it, whenever they began; subagents whose session has no lane of its own come last,
+ * each session's together.
+ */
+export function groupLanes<T extends Lane>(lanes: readonly T[]): T[] {
+  const all = [...lanes].sort((a, b) => firstOf(a) - firstOf(b));
+  const ordered = all.filter(lane => !lane.subagent).flatMap(session => [session, ...all.filter(lane => lane.subagent && lane.session === session.session)]);
+  const orphans = all.filter(lane => !ordered.includes(lane));
+  ordered.push(...orphans.filter((lane, index) => orphans.findIndex(other => other.session === lane.session) === index).flatMap(first => orphans.filter(lane => lane.session === first.session)));
+  return ordered;
+}
+
 /**
  * The parts' timelines as one: a lane per session and per subagent however many parts they worked
- * on, their stretches together; sessions in the order they began, each one's subagents under it.
- * The time waited for the person counts waits at once once. A single timeline is returned as it is.
+ * on, their stretches together (overlaps made one); grouped as a chart draws them (groupLanes). The
+ * time waited for the person counts waits at once once. A single timeline keeps its own figures.
  */
 export function combineTimelines(list: readonly WorkTimeline[], spans: { plannedMs: number | null; implementingMs: number | null }): WorkTimeline {
-  if (list.length === 1) return list[0];
+  if (list.length === 1) return { ...list[0], lanes: groupLanes(list[0].lanes) };
   const lanes = new Map<string, Lane>();
   for (const lane of list.flatMap(timeline => timeline.lanes)) {
     const key = lane.session + '\n' + (lane.subagent ?? ''), had = lanes.get(key);
     lanes.set(key, had
-      ? { ...had, model: had.model ?? lane.model, effort: had.effort ?? lane.effort, working: [...had.working, ...lane.working].sort((a, b) => a[0].localeCompare(b[0])), waiting: [...had.waiting, ...lane.waiting].sort((a, b) => a[0].localeCompare(b[0])) }
+      ? { ...had, model: had.model ?? lane.model, effort: had.effort ?? lane.effort, working: coalesce([...had.working, ...lane.working]), waiting: coalesce([...had.waiting, ...lane.waiting]) }
       : { ...lane });
   }
-  const all = [...lanes.values()].sort((a, b) => firstOf(a) - firstOf(b));
-  const sessions = all.filter(lane => !lane.subagent);
-  const ordered = sessions.flatMap(session => [session, ...all.filter(lane => lane.subagent && lane.session === session.session)]);
-  // A subagent whose session's own lane has no stretch on these parts still shows, after the rest.
-  ordered.push(...all.filter(lane => !ordered.includes(lane)));
+  const ordered = groupLanes([...lanes.values()]);
   return { ...spans, waitedMs: unionMs(ordered.flatMap(lane => intervals(lane.waiting))), lanes: ordered };
 }
 

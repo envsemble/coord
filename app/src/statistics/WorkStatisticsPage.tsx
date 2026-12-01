@@ -26,6 +26,7 @@ import { harnessNames, panView, roughDuration, timelineLine, timelineSpan, timel
 import { workParts, type Parts } from '../plan/parts';
 import { activeFromTimeline, combineSessions, combineStatistics, combineTimelines, stageSpans } from '../plan/combine';
 import { agentTimeNote, effortRows } from './workStatistics';
+import { useStickyColumn } from '../ui/stickyColumn';
 
 function Section({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) {
   return <section className="plan-statistics-section" aria-label={title}>
@@ -225,14 +226,15 @@ function Timeline({ timeline, sessions, live }: { timeline: WorkTimeline; sessio
  * work), the time at least one worked, tokens and sessions; then time and tokens by model and effort,
  * and how agent time was counted. `own`: the figures are one work item's (or part's) own, which the
  * project listing's live totals add to; else they add up several parts, the time at least one agent
- * worked counted across them from the timeline (`activeMs`).
+ * worked counted across them from the timeline (`activeMs`, null until it is read).
  */
-function Rail({ statistics, own, sessions, line, activeMs, live }: { statistics: WorkStatistics | null; own: Work | null; sessions: WorkSession[]; line: string | null; activeMs: number | null; live: LiveActivity | null }) {
+function Rail({ statistics, own, sessions, line, activeMs, live }: { statistics: WorkStatistics | null; own: Work | null; sessions: WorkSession[]; line: string | null; activeMs: number | null | undefined; live: LiveActivity | null }) {
   const { listed } = useWindow();
   const totals = (own && listed(own.id)?.statistics) ?? statistics ?? null;
   const now = useHostNow(live);
-  const active = activeMs ?? (totals ? liveActiveMs(totals.activeMs, live, now, totals.lastReport, liveAgentMs(totals.agentMs, live, now)) : null);
-  return <aside className="statistics-rail" aria-label="Headline figures">
+  const active = activeMs !== undefined ? activeMs : totals ? liveActiveMs(totals.activeMs, live, now, totals.lastReport, liveAgentMs(totals.agentMs, live, now)) : null;
+  const column = useStickyColumn<HTMLElement>();
+  return <aside ref={column} className="statistics-rail" aria-label="Headline figures">
     <StatsCard label="Agent time" value={totals ? <AgentTime totals={totals} activity={live} description={statistics ? agentTimeNote(statistics) : 'Every agent’s working time, added up'} after={statistics ? [measuredSection(statistics)] : []} /> : '—'} note="every agent's time added up" />
     <StatsCard label="At least one agent working" value={active !== null ? duration(active) : '—'} note={totals?.unmergedMs ? roughDuration(totals.unmergedMs) + ' estimated and added as is' : 'agents working at once count once'} />
     <StatsCard label="Tokens" value={statistics?.tokens != null ? compactNumber(statistics.tokens) : '—'} note={statistics?.tokenKinds ? 'measured from session logs' : statistics?.tokens != null ? 'self-reported' : 'none reported yet'} />
@@ -282,13 +284,13 @@ export function WorkStatisticsPage({ work }: { work: Work }) {
   const timelines = usePartsTimelines(ids, '');
   const at = (item: Work) => ids.indexOf(item.id);
   const sessions = useMemo(() => sessionLists ? combineSessions(shown.map(item => sessionLists[at(item)])) : [], [sessionLists, chosen]);
-  const timeline = useMemo(() => {
-    const read = timelines && shown.map(item => timelines[at(item)]).filter((item): item is WorkTimeline => item !== null);
-    return read?.length ? combineTimelines(read, stageSpans(shown)) : null;
-  }, [timelines, chosen]);
+  // Put together on each render: the parts' dates, and now, go into it.
+  const read = timelines && shown.map(item => timelines[at(item)]).filter((item): item is WorkTimeline => item !== null);
+  const timeline = read?.length ? combineTimelines(read, stageSpans(shown)) : null;
   const one = shown.length === 1 ? shown[0] : null;
   const statistics = (one ? one.statistics : combineStatistics(shown.map(item => item.statistics))) ?? null;
-  const activeMs = !one && timeline ? activeFromTimeline(timeline, statistics?.unmergedMs ?? 0) : null;
+  // Several parts: counted across them from the timeline, unknown until it is read.
+  const activeMs = one ? undefined : timeline ? activeFromTimeline(timeline, statistics?.unmergedMs ?? 0) : null;
   const picked = chosen ? parts?.parts.find(part => part.id === chosen) : null;
   // Headed like a project's statistics: the breadcrumb, then the heading, here with the plan's title, and the part picker.
   return <Page className="plan-statistics-page" title="Statistics" description={picked?.work ? 'Part ' + picked.number + ' · ' + picked.work.title : parts ? parts.whole.title : work.title}

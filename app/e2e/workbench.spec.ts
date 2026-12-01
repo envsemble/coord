@@ -602,36 +602,32 @@ test("the search shows the host's results grouped by kind with their project, wo
   await input.press('Escape');
 });
 
-test('the side column of a plan stays still while the page scrolls, and scrolls on its own when it is taller than the window', async () => {
+test('the side column of a plan stays in view as the page scrolls: taller than the window, it scrolls with the page until its end shows, with no scrollbar of its own', async () => {
   launched = await launchProject();
   const { window, app } = launched;
   await app.evaluate(({ BrowserWindow }) => { const win = BrowserWindow.getAllWindows()[0]; win.unmaximize(); win.setContentSize(1400, 460); });
   await openPlan(window, 'Saved payment methods');
-  // The side column (progress, sessions, statistics) is what stays and scrolls.
   const aside = window.locator('.plan-side');
-  await expect.poll(() => aside.evaluate(element => element.scrollHeight > element.clientHeight + 50)).toBe(true);
-  const top = async () => (await aside.boundingBox())!.y;
-  await window.mouse.move(5, 300);
-  // A wheel over the plan scrolls the page; past the page's header the column stays where it is.
+  const height = () => window.evaluate(() => innerHeight);
+  await expect.poll(async () => (await aside.boundingBox())!.height > await height()).toBe(true);
+  // It never scrolls inside itself.
+  expect(await aside.evaluate(element => element.scrollHeight <= element.clientHeight + 1)).toBe(true);
+  // Down the page it comes along until its end shows, then stays at the window's foot.
   await window.locator('.work-main').hover();
-  await window.mouse.wheel(0, 300);
-  await expect.poll(() => pageScroll(window)).toBeGreaterThan(200);
+  for (let index = 0; index < 6; index++) await window.mouse.wheel(0, 400);
   await settledScroll(window);
-  const resting = await top();
+  const end = async () => { const box = (await aside.boundingBox())!; return box.y + box.height; };
+  const foot = await end();
+  expect(foot).toBeLessThanOrEqual(await height() + 1);
+  expect(foot).toBeGreaterThan(await height() - 80);
   await window.mouse.wheel(0, 300);
-  await expect.poll(() => pageScroll(window)).toBeGreaterThan(400);
-  const page = await settledScroll(window);
-  expect(Math.abs(await top() - resting)).toBeLessThan(1);
-  await expect(aside).toBeInViewport();
-  // A wheel over the column scrolls only the column, and past its end the page stays where it is.
-  await aside.hover();
-  await window.mouse.wheel(0, 200);
-  await expect.poll(() => aside.evaluate(element => element.scrollTop)).toBeGreaterThan(100);
-  for (let index = 0; index < 8; index++) await window.mouse.wheel(0, 600);
-  await expect.poll(() => aside.evaluate(element => Math.abs(element.scrollTop + element.clientHeight - element.scrollHeight) < 2)).toBe(true);
-  await window.waitForTimeout(400);
-  expect(await pageScroll(window)).toBe(page);
-  expect(Math.abs(await top() - resting)).toBeLessThan(1);
+  await settledScroll(window);
+  expect(Math.abs(await end() - foot)).toBeLessThan(2);
+  // Back up, it comes along again, its start coming back into view.
+  const before = (await aside.boundingBox())!.y;
+  await window.mouse.wheel(0, -150);
+  await settledScroll(window);
+  expect((await aside.boundingBox())!.y).toBeGreaterThan(before + 100);
 });
 
 test('a work item of several parts is one entry on the hub, a row for the whole and its parts under it, in every project one of them is in', async () => {
@@ -665,15 +661,16 @@ test('a work item of several parts is one entry on the hub, a row for the whole 
   // Its number opens its first part; back on the hub it is folded still, and a click on its row, anywhere, unfolds it.
   await group.getByRole('link', { name: '#0001', exact: true }).click();
   await expect(window.locator('.work-page h1')).toHaveText('Saved payment methods');
-  await expect(trailEnd(window)).toHaveText('Part 1');
-  // The breadcrumb names the work item, which opens its first part, then the part.
-  await expect(window.locator('.window-page .breadcrumb')).toHaveText(/^Plans.*Northwind.*#0001.*Part 1$/);
+  // Opened as a whole, the breadcrumb ends at the work item's number.
+  await expect(trailEnd(window)).toHaveText('#0001');
+  await expect(window.locator('.window-page .breadcrumb')).toHaveText(/^Plans.*Northwind.*#0001$/);
   // One page for the work item: its parts are its plan's sections, in order, each a heading that folds its plan.
   await expect(window.locator('.work-part-name')).toHaveText(['Part 1 · Saved payment methods', 'Part 2 · Order fulfilment model', 'Part 3 · Customer order notifications']);
-  const third = window.getByRole('region', { name: 'Part 3' });
-  const unfolded = await third.locator('.work-part-body').count();
+  const third = window.locator('.work-part[data-part="3"]');
+  const section = third.locator('details.work-part-fold');
+  const unfolded = await section.evaluate(element => (element as HTMLDetailsElement).open);
   await third.locator('summary').click();
-  await expect(third.locator('.work-part-body')).toHaveCount(1 - unfolded);
+  await expect.poll(() => section.evaluate(element => (element as HTMLDetailsElement).open)).toBe(!unfolded);
   // Its side column has one Progress: a bar cut into its parts, then each part's ledger, one under another.
   await expect(window.locator('.parts-bar-part')).toHaveCount(3);
   await expect(window.locator('.part-ledger-name')).toHaveText(['1. Saved payment methods', '2. Order fulfilment model', '3. Customer order notifications']);
@@ -689,5 +686,5 @@ test('a work item of several parts is one entry on the hub, a row for the whole 
   await expect(trailEnd(window)).toHaveText('Part 2');
   // A part opens the work item's page at that part, unfolded.
   await expect(window.locator('.work-page h1')).toHaveText('Saved payment methods');
-  await expect(window.getByRole('region', { name: 'Part 2' }).locator('.work-part-body')).toBeVisible();
+  await expect(window.locator('.work-part[data-part="2"] .work-part-body')).toBeVisible();
 });

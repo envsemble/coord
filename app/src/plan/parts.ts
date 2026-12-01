@@ -33,15 +33,19 @@ export function workParts(work: Work, snapshot: Pick<Snapshot, 'work'>): Parts |
 /** How much a part needs the person, most first: the status line speaks for the part that needs them most. */
 const urgency: StatusKey[] = ['your_turn', 'blocked', 'working', 'planning', 'waiting'];
 
+/** Statuses of work that has ended. */
+const closed: StatusKey[] = ['complete', 'partial', 'superseded', 'abandoned'];
+
 /**
  * The part the work item's status line speaks for: the one that needs the person most (their turn,
  * then blocked, working, planning, waiting), the latest to get there first; with none of them, the
- * part open.
+ * first part that has not ended; with every part ended, the part open.
  */
 export function leadPart({ parts, open }: Parts): Work {
-  const ranked = parts.flatMap(part => part.work ? [{ work: part.work, rank: urgency.indexOf(statusOf(part.work).key) }] : []).filter(item => item.rank >= 0);
+  const known = parts.flatMap(part => part.work ? [part.work] : []);
+  const ranked = known.map(work => ({ work, rank: urgency.indexOf(statusOf(work).key) })).filter(item => item.rank >= 0);
   ranked.sort((a, b) => a.rank - b.rank || (b.work.state?.since ?? '').localeCompare(a.work.state?.since ?? ''));
-  return ranked[0]?.work ?? parts[open].work!;
+  return ranked[0]?.work ?? known.find(work => !closed.includes(statusOf(work).key)) ?? parts[open].work!;
 }
 
 /**

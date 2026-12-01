@@ -77,7 +77,7 @@ export function start(modules: Record<string, Module>) {
     document.documentElement.dataset.theme = theme;
     root.render(<Theme theme={theme} className="slate-theme">
       <div className="slate-export-note"><Text variant="body-sm">{data.slate.title} from {data.slate.work.title}, exported from Coord on {exported}. A copy to look at: nothing chosen here is saved.</Text></div>
-      <Page className="slate-page">{failure || !Component ? <SlateFailed message={failure ?? 'This slate shows nothing.'} /> : <SlateBoundary build={0}><Component /></SlateBoundary>}</Page>
+      <Page>{failure || !Component ? <SlateFailed message={failure ?? 'This slate shows nothing.'} /> : <SlateBoundary build={0}><Component /></SlateBoundary>}</Page>
     </Theme>);
   };
   scheme.addEventListener('change', render);

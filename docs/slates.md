@@ -25,7 +25,7 @@ Before slates, a page asked in a `page.json` of its own: `{ "attention": "Pick a
 
 The Coord host of the slate's computer builds the slate with esbuild, from its folder, into one module. Imports of Coord's stack stay as they are, for the window to supply: React and React DOM, envUI (`@envsemble/envui`, its `code`, `markdown`, `diff` and `messages` entries, and its icons), the diagram viewer (`@envsemble/coord-diagrams/react`) and `@envsemble/coord-slate` (`@envsemble/coord-page`, its name before slates, still works). Any other import is refused, and the slate does not build.
 
-The window runs the build in a frame of its own: `coord://page/page-frame.html`, an origin apart from the window's, which loads the stack's modules the build imports (each envUI icon is a module of its own), evaluates the build and renders its component inside envUI's theme. The frame reaches Coord only through a message port its window gives it, and the window answers its requests through the host:
+The window runs the build in a frame of its own: `coord://page/page-frame.html`, an origin apart from the window's, which loads the stack's modules the build imports (each envUI icon is a module of its own), evaluates the build and renders its component inside envUI's theme and page (the gutters and centred column of Coord's own pages). The frame reaches Coord only through a message port its window gives it, and the window answers its requests through the host:
 
 - reading a file of the planning folder, and writing one (`project.write`, made with its folders, replaced whole);
 - the Coord tools agents use, run in the project's planning folder (`project.tool`);

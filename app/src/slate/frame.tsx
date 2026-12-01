@@ -61,7 +61,7 @@ function render() {
   root ??= createRoot(document.getElementById('root')!);
   document.documentElement.dataset.theme = theme;
   // Every slate on the gutters of Coord's pages, in their centred column.
-  root.render(<Theme theme={theme} className="slate-theme"><Page className="slate-page">
+  root.render(<Theme theme={theme} className="slate-theme"><Page>
     {failure ? <SlateFailed message={failure} /> : shown ? <SlateBoundary build={shown.build} onError={message => post({ type: 'failed', message })}><shown.Component key={shown.build} /></SlateBoundary> : null}
   </Page></Theme>);
 }

@@ -41,7 +41,13 @@ test('the parts\' timelines are one: a lane per session and subagent, subagents 
   assert.deepEqual([combined.plannedMs, combined.implementingMs, combined.waitedMs], [5, 6, 3 * 3_600_000]);
   // Agents at once count once: 1 + 1 + 1 hours of work, the subagent's beside its session's.
   assert.equal(activeFromTimeline(combined, 60_000), 3 * 3_600_000 + 60_000);
-  assert.equal(combineTimelines([first], { plannedMs: null, implementingMs: null }), first);
+  // One part's timeline keeps its figures, its lanes grouped: a session's subagents under it, whenever they began.
+  const parallel: WorkTimeline = { plannedMs: 7, implementingMs: 8, waitedMs: 0, lanes: [lane('a', null, [[at(1), at(9)]]), lane('a', 'x', [[at(2), at(3)]]), lane('b', null, [[at(3), at(4)]]), lane('a', 'y', [[at(5), at(6)]])] };
+  const one = combineTimelines([parallel], { plannedMs: null, implementingMs: null });
+  assert.deepEqual([one.plannedMs, one.lanes.map(item => item.session + (item.subagent ?? ''))], [7, ['a', 'ax', 'ay', 'b']]);
+  // Stretches two parts both report are one.
+  const twice = combineTimelines([second, { ...second, lanes: [lane('a', null, [[at(1), at(3)]])] }], { plannedMs: null, implementingMs: null });
+  assert.deepEqual(twice.lanes[0].working, [[at(1), at(3)]]);
 });
 
 test('the parts were planned and implemented over the time any of them was, parts at once counted once', () => {
@@ -49,8 +55,10 @@ test('the parts were planned and implemented over the time any of them was, part
   const spans = stageSpans([
     { created: at(0), accepted: at(2), completed: at(6), design: 'accepted' },
     { created: at(1), accepted: at(3), completed: null, design: 'accepted' },
+    { created: at(10), accepted: null, completed: null, design: 'draft' },
   ] as never, now);
-  assert.deepEqual(spans, { plannedMs: 3 * 3_600_000, implementingMs: 10 * 3_600_000 });
+  // Planned 0–3 and, for the draft, 10 until now; implemented 2 until now.
+  assert.deepEqual(spans, { plannedMs: 5 * 3_600_000, implementingMs: 10 * 3_600_000 });
   assert.equal(unionMs([]), 0);
 });
 

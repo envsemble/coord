@@ -12,6 +12,7 @@ import { DiagramIcon, SlateIcon } from '../ui/icons';
 import { diagramTarget, slateTarget } from '../navigation/targets';
 import { useWindow, useWindowActions } from '../window/windowContext';
 import { useDiagramLists } from '../diagrams/useDiagramList';
+import { useStickyColumn } from '../ui/stickyColumn';
 import { parseWorkId } from '@envsemble/coord/planning/ids';
 import { diagramRows, shelfFiles, slateKey, type SlateAsk } from './shelf';
 import { SeenMark, type SeenMarkKind } from '../ui/badges';
@@ -82,7 +83,8 @@ export function WorkShelf({ works, asks }: { works: Work[]; asks: SlateAsk[] }) 
     part: several ? 'Part ' + (parseWorkId(work.id)?.part ?? 1) : null,
     mark: ((path, revision) => record === undefined ? null : fileMark(record, workSubject(work), path, revision)) as MarkOf,
   }));
-  return <div className="plan-shelf"><SlatesSection items={items} asks={asks} /><DiagramsSection items={items} /></div>;
+  const column = useStickyColumn<HTMLDivElement>();
+  return <div ref={column} className="plan-shelf"><SlatesSection items={items} asks={asks} /><DiagramsSection items={items} /></div>;
 }
 
 /** A work item (or part) on the shelf: its diagrams as listed (null until read), its part's name when it is one of several, and its marks. */

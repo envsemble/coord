@@ -13,7 +13,7 @@ test('a part\'s page has its work item\'s parts in order, the open one marked, o
   assert.deepEqual(parts.parts.map(part => [part.number, part.work?.id ?? null]), [[1, 'work-0005'], [2, 'work-0005-2'], [3, 'work-0005-3'], [4, null]]);
   assert.equal(parts.open, 1);
   assert.equal(workParts(first, snapshot)?.open, 0);
-  // Work of one part has no strip.
+  // Work of one part has no parts.
   assert.equal(workParts(work('work-0007'), { work: [work('work-0007')] }), null);
 });
 
@@ -40,4 +40,7 @@ test('the status line speaks for the part that needs the person most, and the pa
   // With no steps left anywhere, the part the status line speaks for.
   const finished = { work: [first, { ...second, ...steps('done') } as Work, third] };
   assert.deepEqual([...unfoldedParts(workParts(first, finished)!)], ['work-0008-3']);
+  // Parts under way without a state: the first that has not ended speaks, not the finished whole.
+  const quiet = { work: [first, { ...second, state: null } as Work, { ...third, state: null } as Work] };
+  assert.equal(leadPart(workParts(first, quiet)!).id, 'work-0008-2');
 });

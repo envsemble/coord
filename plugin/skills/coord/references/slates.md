@@ -36,7 +36,7 @@ A slate imports only Coord's stack, which Coord supplies, and its own files:
 - `@envsemble/coord-diagrams/react`, the diagram viewer, though `Diagram` below is simpler;
 - `@envsemble/coord-slate`, below.
 
-Use envUI's components, tokens and icons for everything, as Coord does: the slate then looks like Coord, in its light and dark themes. Its documentation is in `references/envui/` beside this guide when Coord installed the plugin (in a checkout of Coord, `node_modules/@envsemble/envui/docs/`): start at `index.md`, and copy from `examples/`. The slate is already inside envUI's theme. Style its layout with envUI's tokens (`var(--env-space-4)`), not literal colours.
+Use envUI's components, tokens and icons for everything, as Coord does: the slate then looks like Coord, in its light and dark themes. Its documentation is in `references/envui/` beside this guide when Coord installed the plugin (in a checkout of Coord, `node_modules/@envsemble/envui/docs/`): start at `index.md`, and copy from `examples/`. The slate is already inside envUI's theme and page: the gutters and centred column of Coord's own pages, so it adds no padding or width of its own around itself. Style its layout with envUI's tokens (`var(--env-space-4)`), not literal colours.
 
 ## @envsemble/coord-slate
 

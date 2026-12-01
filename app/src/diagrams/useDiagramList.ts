@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
 import type { DiagramEntry } from '../types';
 
@@ -43,5 +43,7 @@ export function useDiagramLists(projectId: string, workIds: readonly string[], f
     });
     return () => { current = false; };
   }, [projectId, ids, files]);
-  return read.ids === ids ? read.lists : workIds.map(id => lastRead.get(keyOf(id)) ?? null);
+  // Until the new work items are read, what was last read of them, kept while they are the same.
+  const cached = useMemo(() => workIds.map(id => lastRead.get(keyOf(id)) ?? null), [projectId, ids]);
+  return read.ids === ids ? read.lists : cached;
 }

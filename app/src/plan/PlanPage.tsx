@@ -7,7 +7,7 @@ import { defaultDocument, planDocument, shownSteps, stepPhase } from './work';
 import { slateTarget, workStatisticsTarget, workTarget } from '../navigation/targets';
 import { absoluteDate, plural, relativeDate, shortDate, wholeNumber } from '../ui/format';
 import { statusOf, type StatusLook } from './status';
-import { StatusBadge, StatusIcon } from '../ui/badges';
+import { SeenMark, StatusBadge, StatusIcon } from '../ui/badges';
 import { DiagramLink, Reader, revealHeading, useReferences } from '../reader/Reader';
 import { LedgerSteps, StepBar } from './LedgerProgress';
 import { continuation, handoffs } from './handoffs';
@@ -24,6 +24,9 @@ import { leadPart, unfoldedParts, workParts, type Part, type Parts } from './par
 import { combineSessions, combineStatistics } from './combine';
 import { WorkShelf } from './WorkShelf';
 import { usePlanSeen, type PlanChanges } from '../seen/usePlanSeen';
+import { scrollParent, useStickyColumn } from '../ui/stickyColumn';
+import { openedPatch, workMark, workSubject } from '../seen/marks';
+import { rememberWork, useSeenRecord } from '../seen/seenStore';
 
 type WorkTarget = Extract<Target, { kind: 'work' }>;
 
@@ -34,38 +37,13 @@ function AsideSection({ title, note, children }: { title: ReactNode; note?: Reac
   </section>;
 }
 
-/**
- * Mark an element while it is taller than its box (`data-scrolls`), so its styles can keep its
- * scrolling to itself only when it has something to scroll.
- */
-function useScrollsMark<T extends HTMLElement>() {
-  const ref = useRef<T>(null);
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    const mark = () => element.toggleAttribute('data-scrolls', element.scrollHeight > element.clientHeight + 1);
-    const observer = new ResizeObserver(mark);
-    observer.observe(element);
-    for (const child of element.children) observer.observe(child);
-    // Children that come later (a section that appears) are observed as they come.
-    const added = new MutationObserver(records => {
-      for (const record of records) for (const node of record.addedNodes) if (node instanceof Element) observer.observe(node);
-      mark();
-    });
-    added.observe(element, { childList: true });
-    mark();
-    return () => { observer.disconnect(); added.disconnect(); };
-  }, []);
-  return ref;
-}
-
 /** What the side column shows of a work item of several parts: its parts, and those unfolded at first. */
 interface PartsAside { parts: Parts; unfolded: ReadonlySet<string> }
 
 /**
  * The side column: the work's progress, its sessions and its headline statistics, with the way to all
- * of them and the timeline. It stays where it is while the page scrolls, and scrolls on its own; in
- * one column, it comes after the plan. For a work item of several parts, all of them: one Progress
+ * of them and the timeline. It stays in view while the page scrolls, with no scrollbar of its own
+ * (useStickyColumn); in one column, it comes after the plan. For a work item of several parts, all of them: one Progress
  * (a bar for the whole, cut into its parts, then each part's ledger, folding), one Sessions and one
  * Statistics.
  */
@@ -79,7 +57,7 @@ function PlanAside({ work, works, snapshot, found, listed, sessions, finished, p
   const issues = snapshot.issues.filter(issue => issue.workId !== undefined && ids.has(issue.workId));
   const statistics = partsAside ? combineStatistics(works.map(item => item.statistics)) : work.statistics;
   const reported = Boolean(statistics && statistics.reports > 0);
-  const column = useScrollsMark<HTMLDivElement>();
+  const column = useStickyColumn<HTMLDivElement>();
   const progressed = works.filter(item => item.progress);
   const updated = progressed.map(item => item.progress!.updated).filter((time): time is string => Boolean(time)).sort().at(-1);
   return <div ref={column} className="plan-side">
@@ -149,7 +127,7 @@ function PartsProgress({ partsAside: { parts, unfolded }, work, found, finished 
     <div className="part-ledgers">
       {known.map(part => {
         const { counts } = partCounts(part.work), opened = part.work.id === work.id;
-        return <Disclosure key={part.id} className="part-ledger" defaultOpen={unfolded.has(part.id) || (opened && Boolean(found))} title={<span className="part-ledger-title">
+        return <Disclosure key={part.id} className="part-ledger" defaultOpen={unfolded.has(part.id) || (opened && Boolean(found || finished?.size))} title={<span className="part-ledger-title">
           <StatusIcon status={statusOf(part.work)} />
           <span className="part-ledger-name">{part.number}. {part.work.title}</span>
           {counts.total > 0 && <span className="part-ledger-count">{counts.done}/{counts.total}</span>}
@@ -173,9 +151,9 @@ function PartsProgress({ partsAside: { parts, unfolded }, work, found, finished 
  * (`part`), and counts every part's steps (`allSteps`).
  */
 function StatusLine({ work, status, projects, asks, part, allSteps }: { work: Work; status: StatusLook; projects?: ProjectWork['projects']; asks: SlateAsk[]; part?: string; allSteps?: LedgerStep[] }) {
-  const steps = allSteps ?? shownSteps(work);
+  const own = shownSteps(work), steps = allSteps ?? own;
   const counts = steps.length ? stepCounts(steps) : null;
-  const planning = (state: LedgerStep['status']) => steps.find(step => stepPhase(step) === 'planning' && step.status === state);
+  const planning = (state: LedgerStep['status']) => own.find(step => stepPhase(step) === 'planning' && step.status === state);
   const ended = work.completed ?? work.updated;
   const { projectId, go } = useWindow();
   const { open } = useWindowActions();
@@ -227,15 +205,17 @@ export function PlanPage({ work, snapshot, target }: { work: Work; snapshot: Sna
   // The plan's sessions, read again as its folder changes; every part's, for a work item of several.
   const sessionLists = usePartsSessions(works.map(item => item.id), '');
   const sessions = useMemo(() => sessionLists ? combineSessions(sessionLists) : [], [sessionLists]);
+  // A heading asked for unfolds the part it is in, the first part too.
+  const unfolded = useMemo(() => parts ? new Set([...unfoldedParts(parts), ...target.anchor ? [work.id] : []]) : new Set<string>(), [parts?.whole.id, work.id, target.anchor]);
+  // What changed since the plan was last read is marked on the plan of the part opened.
   const reading: Document | undefined = defaultDocument(work);
   const readsPlan = reading === planDocument(work) && reading?.format === 'markdown';
   const changes = usePlanSeen(work, snapshot, readsPlan);
-  const unfolded = useMemo(() => parts ? unfoldedParts(parts) : new Set<string>(), [parts?.whole.id, work.id]);
   const leadNumber = parts && lead !== parts.whole ? parts.parts.find(part => part.id === lead.id)?.number : undefined;
   const tags = wholeListing?.tags;
   // The projects the work is in: every part's, each once.
   const projects = parts ? [...new Map(works.flatMap(item => listed(item.id)?.projects ?? []).map(project => [project.project, project])).values()] : listing?.projects;
-  return <Page className="work-page" breadcrumbs={<Trail work={work.id} here />}
+  return <Page className="work-page" breadcrumbs={<Trail work={work.id} here whole={parts?.open === 0} />}
     title={parts ? parts.whole.title : work.title} meta={parts && <span className="work-number">{wholeNumber(work.id)} · {plural(parts.parts.length, 'part')}</span>}
     toolbar={<StatusLine work={lead} status={statusOf(lead)} projects={projects} asks={asks}
       part={leadNumber !== undefined ? 'Part ' + leadNumber : undefined} allSteps={parts ? works.flatMap(shownSteps) : undefined} />}
@@ -248,7 +228,7 @@ export function PlanPage({ work, snapshot, target }: { work: Work; snapshot: Sna
       </div>
       <WorkShelf works={works} asks={asks} />
       <PlanAside work={work} works={works} snapshot={snapshot} found={target.step ?? null} listed={listing} sessions={sessions} finished={changes?.steps}
-        partsAside={parts && { parts, unfolded }} />
+        partsAside={parts && { parts, unfolded }} key={work.id} />
     </div>
   </Page>;
 }
@@ -270,35 +250,59 @@ function WorkReading({ work, snapshot, anchor, changes, readsPlan }: { work: Wor
 
 /**
  * The parts of a work item as its plan's sections, in order: each its status, number, title and
- * steps on a heading that folds it, and unfolded, its summary and its plan. The part the page opened
- * comes into view, and its plan marks what changed since it was last read. A part the project does
- * not have is named by its number.
+ * steps on a heading that folds it, and unfolded, its summary (the first part's is the page's) and
+ * its plan. A part not opened yet says New until it is unfolded. The part the page opened comes into
+ * view and marks what changed since its plan was last read, unfolding when steps of it finished. A
+ * part the project does not have is named by its number.
  */
 function PartSections({ parts, unfolded, snapshot, target, changes, readsPlan }: { parts: Parts; unfolded: ReadonlySet<string>; snapshot: Snapshot; target: WorkTarget; changes: PlanChanges | null; readsPlan: boolean }) {
-  const { listed } = useWindow();
+  const { listed, projectId } = useWindow();
+  const record = useSeenRecord(projectId);
   const [open, setOpen] = useState<ReadonlySet<string>>(unfolded);
+  // A part's plan, once unfolded, stays drawn while it is folded again, so what it marked as read holds.
+  const [drawn, setDrawn] = useState<ReadonlySet<string>>(unfolded);
   const opened = parts.parts[parts.open];
-  const section = useRef<HTMLElement>(null);
-  // Opened at a part other than the first, the page starts at it; a heading asked for scrolls on from there.
-  useEffect(() => { if (parts.open > 0 && !target.anchor) section.current?.scrollIntoView({ block: 'start' }); }, []);
-  const toggle = (id: string, now: boolean) => setOpen(was => { const next = new Set(was); if (now) next.add(id); else next.delete(id); return next; });
+  const section = useRef<HTMLDivElement>(null);
+  const toggle = (id: string, now: boolean) => {
+    setOpen(was => { const next = new Set(was); if (now) next.add(id); else next.delete(id); return next; });
+    if (now) setDrawn(was => was.has(id) ? was : new Set([...was, id]));
+  };
+  // Opened at a part other than the first, the page starts at it, unless it comes back where it was
+  // left (a step back, or where the plan was last read); a heading asked for scrolls on from there.
+  useEffect(() => {
+    const element = section.current;
+    if (parts.open > 0 && !target.anchor && element && scrollParent(element)?.scrollTop === 0) element.scrollIntoView({ block: 'start' });
+  }, []);
+  // Steps of the part opened that finished since its plan was last read unfold it.
+  const finished = changes?.steps.size ?? 0;
+  useEffect(() => { if (finished) toggle(opened.id, true); }, [finished > 0]);
+  // A part unfolded counts as opened: it is no longer New on the hub.
+  const subjects = snapshot.work;
+  useEffect(() => {
+    if (record === undefined) return;
+    const at = new Date().toISOString();
+    for (const part of parts.parts) if (part.work && open.has(part.id) && workMark(record, workSubject(part.work)) === 'new') rememberWork(projectId, part.id, openedPatch(record, part.id, at), subjects.map(workSubject));
+  }, [open, record === undefined]);
   return <div className="work-parts">
     {parts.parts.map(part => {
       if (!part.work) return <p key={part.id} className="work-part-missing"><span className="work-part-number">Part {part.number} · </span>{part.id} is not in this project</p>;
-      const work = part.work, isOpened = part === opened, { counts } = partCounts(work), summary = listed(work.id)?.summary;
-      return <section key={part.id} ref={isOpened ? section : undefined} className="work-part" aria-label={'Part ' + part.number}>
-        <Disclosure open={open.has(part.id)} onOpenChange={now => toggle(part.id, now)} title={<Text render={<h2 />} variant="title" className="work-part-heading">
+      const work = part.work, isOpened = part === opened, { counts } = partCounts(work);
+      const summary = work === parts.whole ? null : listed(work.id)?.summary;
+      const fresh = record !== undefined && !open.has(part.id) && workMark(record, workSubject(work)) === 'new';
+      return <div key={part.id} ref={isOpened ? section : undefined} className="work-part" data-part={part.number}>
+        <Disclosure className="work-part-fold" open={open.has(part.id)} onOpenChange={now => toggle(part.id, now)} title={<Text render={<h2 />} variant="title" className="work-part-heading">
           <StatusIcon status={statusOf(work)} />
           <span className="work-part-name"><span className="work-part-number">Part {part.number} · </span>{work.title}</span>
+          {fresh && <SeenMark mark="new" />}
           {counts.total > 0 && <span className="work-part-count">{counts.done} of {counts.total}</span>}
         </Text>}>
-          {open.has(part.id) && <div className="work-part-body">
+          {drawn.has(part.id) && <div className="work-part-body">
             {summary && <Text render={<p />} variant="body-sm" emphasis="muted" className="work-part-summary">{summary}</Text>}
             {isOpened && changes && <ChangesNote changes={changes} sections={readsPlan} />}
             <WorkReading work={work} snapshot={snapshot} anchor={isOpened ? target.anchor ?? null : null} changes={isOpened ? changes : undefined} readsPlan={readsPlan} />
           </div>}
         </Disclosure>
-      </section>;
+      </div>;
     })}
   </div>;
 }
@@ -314,7 +318,13 @@ function ChangesNote({ changes, sections: drawn }: { changes: PlanChanges; secti
   if (!marked.length && !steps) return null;
   const sections = [changed > 0 && plural(changed, 'section') + ' changed', added > 0 && (changed ? added : plural(added, 'section')) + ' added'].filter(Boolean).join(', ');
   const toSections = (event: MouseEvent) => { event.preventDefault(); revealHeading(document.getElementById('plan-reading'), marked[0][0]); };
-  const toSteps = (event: MouseEvent) => { event.preventDefault(); document.querySelector('[data-seen-steps] .ledger-step[data-finished]')?.scrollIntoView({ block: 'nearest' }); };
+  const toSteps = (event: MouseEvent) => {
+    event.preventDefault();
+    const step = document.querySelector('[data-seen-steps] .ledger-step[data-finished]');
+    // A part's ledger folded opens first.
+    step?.closest('details')?.setAttribute('open', '');
+    step?.scrollIntoView({ block: 'nearest' });
+  };
   return <Text render={<p />} variant="body-sm" emphasis="muted" className="plan-changes">
     <span className="plan-changes-mark" aria-hidden="true" />
     <span className="plan-changes-text">
