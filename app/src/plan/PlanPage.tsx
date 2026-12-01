@@ -99,12 +99,6 @@ function WorkLedger({ work, found, finished, bare = false }: { work: Work; found
   </>;
 }
 
-/**
- * Whether a part's Your turn is said quietly: the status line, and the part it speaks for (`lead`),
- * say it in its colour; other parts waiting on the person keep the icon's shape in the muted colour.
- */
-const quietTurn = (work: Work, lead: Work) => work.id !== lead.id && statusOf(work).key === 'your_turn';
-
 /** A part's steps done of all, and the planning steps among them, as the bars count them. */
 function partCounts(work: Work) {
   const steps = shownSteps(work);
@@ -120,7 +114,6 @@ function partCounts(work: Work) {
 function PartsProgress({ partsAside: { parts, unfolded }, work, found, finished }: { partsAside: PartsAside; work: Work; found: string | null; finished?: ReadonlySet<string> }) {
   const known = parts.parts.filter((part): part is Part & { work: Work } => Boolean(part.work));
   const total = stepCounts(known.flatMap(part => shownSteps(part.work)));
-  const lead = leadPart(parts);
   // What the part opened marks arrives after the page opens (`finished` is set then, once for the visit).
   return <div className="ledger-progress">
     <span className="parts-bar" role="progressbar" aria-label="Ledger progress" aria-valuetext={stepSummary(total)} aria-valuemin={0} aria-valuemax={total.total} aria-valuenow={total.done}>
@@ -132,7 +125,7 @@ function PartsProgress({ partsAside: { parts, unfolded }, work, found, finished 
         const { counts } = partCounts(part.work), opened = part.work.id === work.id;
         // The part opened's ledger is drawn again once, as its marks arrive, open if steps finished since its last read.
         return <Disclosure key={part.id + (opened && finished ? ' read' : '')} className="part-ledger" defaultOpen={unfolded.has(part.id) || (opened && Boolean(found || finished?.size))} title={<span className="part-ledger-title">
-          <StatusIcon status={statusOf(part.work)} data-quiet={quietTurn(part.work, lead) ? '' : undefined} />
+          <StatusIcon status={statusOf(part.work)} />
           <span className="part-ledger-name">{part.number}. {part.work.title}</span>
           {counts.total > 0 && <span className="part-ledger-count">{counts.done}/{counts.total}</span>}
         </span>}>
@@ -272,7 +265,6 @@ function PartSections({ parts, unfolded, snapshot, target, changes, readsPlan }:
   // A part's plan, once unfolded, stays drawn while it is folded again, so what it marked as read holds.
   const [drawn, setDrawn] = useState<ReadonlySet<string>>(unfolded);
   const opened = parts.parts[parts.open];
-  const lead = leadPart(parts);
   const section = useRef<HTMLDivElement>(null);
   // Stops holding the part opened at the top (below), as the person folds or unfolds a part: set while it holds.
   const release = useRef<(() => void) | null>(null);
@@ -332,7 +324,7 @@ function PartSections({ parts, unfolded, snapshot, target, changes, readsPlan }:
       const fresh = record !== undefined && !open.has(part.id) && workMark(record, workSubject(work)) === 'new';
       return <div key={part.id} ref={isOpened ? section : undefined} className="work-part" data-part={part.number}>
         <Disclosure className="work-part-fold" open={open.has(part.id)} onOpenChange={now => { release.current?.(); toggle(part.id, now); }} title={<Text render={<h2 />} variant="title" className="work-part-heading">
-          <StatusIcon status={statusOf(work)} data-quiet={quietTurn(work, lead) ? '' : undefined} />
+          <StatusIcon status={statusOf(work)} />
           <span className="work-part-name"><span className="work-part-number">Part {part.number} · </span>{work.title}</span>
           {fresh && <SeenMark mark="new" />}
           {counts.total > 0 && <span className="work-part-count">{counts.done} of {counts.total}</span>}

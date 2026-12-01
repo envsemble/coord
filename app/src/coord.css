@@ -22,8 +22,6 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .status-icon[data-tone='primary'] { color: var(--env-color-fg-primary); }
 .status-icon[data-tone='accent'] { color: var(--env-color-fg-accent); }
 .status-icon[data-tone='done'] { color: var(--env-color-fg-done); }
-/* Your turn is said once in a place: a part waiting on the person beside the one that speaks for the work item keeps its icon's shape, quiet. */
-.status-icon[data-quiet] { color: var(--env-color-fg-muted); }
 
 /* A window that is starting, or reading its folder. */
 .page-state { box-sizing: border-box; min-block-size: 100%; display: grid; place-content: center; justify-items: center; gap: var(--env-space-3); color: var(--env-color-fg-muted); }
