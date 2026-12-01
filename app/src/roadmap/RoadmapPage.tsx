@@ -17,7 +17,7 @@
 // the arrow keys move up and down a lane and between lanes. The layout is roadmap.ts's, the lines
 // routes.ts's, the camera's limits camera.ts's.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
-import { Button, Card, IconButton, Link, Popover, SegmentedControl } from '@envsemble/envui';
+import { Button, Card, Link, Popover, SegmentedControl, VisuallyHidden } from '@envsemble/envui';
 import { ZoomControl } from '@envsemble/coord-diagrams/react';
 import '@envsemble/coord-diagrams/embedded.css';
 import { neighbour, roadmap, type Roadmap, type RoadmapMove, type RoadmapNode, type RoadmapShow } from './roadmap';
@@ -33,7 +33,7 @@ import { roadmapNew, workSubject } from '../seen/marks';
 import { rememberSeen, useSeenRecord } from '../seen/seenStore';
 import type { SeenRecord } from '../../shared/seen';
 import { EmptyState } from '../ui/EmptyState';
-import { InfoIcon, RoadmapIcon } from '../ui/icons';
+import { RoadmapIcon } from '../ui/icons';
 import { Page } from '../ui/Page';
 import { ProjectAvatar } from '../projects/ProjectMenu';
 import { shortDate, workNumber } from '../ui/format';
@@ -129,10 +129,10 @@ function Arrowheads() {
   </defs>;
 }
 
-/** The zoom control, the diagram viewer's own, in the canvas's bottom corner: the zoom level, which opens a menu to zoom in, out, to 100% and to fit. */
+/** The zoom control, the diagram viewer's own, in the canvas's bottom corner: the zoom level, which opens a menu to zoom in, out and to 100%. (Fitting a long roadmap whole leaves it too small to read: 0 zooms out as far as it goes.) */
 function ZoomControls({ camera }: { camera: RoadmapCamera }) {
-  return <div className="coord-panel roadmap-zoom">
-    <ZoomControl zoomStore={camera.zoom} onZoom={camera.zoomBy} onReset={camera.reset} onFit={camera.fit} fitLabel="Zoom to fit the roadmap" />
+  return <div className="roadmap-zoom">
+    <ZoomControl zoomStore={camera.zoom} onZoom={camera.zoomBy} onReset={camera.reset} onFit={camera.fit} fitLabel={null} />
   </div>;
 }
 
@@ -323,10 +323,11 @@ export function RoadmapPage({ trail }: { trail: ReactNode }) {
   }, [rem]);
   const lanes = lanesFor(width, m);
   const map = useMemo(() => roadmap(snapshot.work, projectId, { show, dayHeight: m.day, nodeHeight: m.height, gap: m.gap, week: m.week, lanes }), [snapshot.work, projectId, show, m, lanes]);
-  return <Page title="Roadmap" className="roadmap-page" breadcrumbs={trail} controlSize="sm"
-    actions={snapshot.work.length > 0 && <SegmentedControl aria-label="Work shown" size="sm" value={show} onValueChange={value => setShow(value as RoadmapShow)}
+  // No header of its own: the canvas starts under the trail, and the trail's row ends in its controls.
+  const controls = <>
+    {snapshot.work.length > 0 && <SegmentedControl aria-label="Work shown" size="sm" value={show} onValueChange={value => setShow(value as RoadmapShow)}
       items={(['open', 'closed', 'all'] as const).map(value => ({ value, label: showLabels[value], count: map.counts[value] }))} />}
-    meta={<Popover aria-label="About the roadmap" title="About the roadmap" width="lg" trigger={<IconButton variant="ghost" icon={<InfoIcon />} aria-label="About the roadmap" />}>
+    <Popover aria-label="About the roadmap" title="About the roadmap" width="lg" trigger={<Button variant="ghost" size="sm">About</Button>}>
       <div className="info-body">
         <p>
           Every work item of the project, from the oldest at the top, at the week its work started (its first agent report, or when it was made), in the order it started.
@@ -338,12 +339,15 @@ export function RoadmapPage({ trail }: { trail: ReactNode }) {
           bring its lines forward. Work in another project is dashed; it opens there. Closed work is quieter.
         </p>
         <p>
-          Scroll or drag to move up and down; Ctrl and the wheel, or a pinch, zoom, as do + and −, and 0 shows the whole roadmap.
+          Scroll or drag to move up and down; Ctrl and the wheel, or a pinch, zoom, as do + and − and the zoom in the corner, and 0 zooms out as far as it goes.
           The arrow keys move up and down a lane and between lanes.
         </p>
         <p>All the work shows, closed too, so its history shows; Open and Closed narrow it. Work that is new since you last left the roadmap is marked New, until you leave it again.</p>
       </div>
-    </Popover>}>
+    </Popover>
+  </>;
+  return <Page className="roadmap-page" breadcrumbs={trail} trailEnd={controls}>
+    <VisuallyHidden render={<h1 />}>Roadmap</VisuallyHidden>
     {!snapshot.work.length ? <EmptyState className="page-empty" icon={<RoadmapIcon />} title="No work yet" description={'Work items of ' + projectName + ' show here, in the order they happened.'} />
       : !map.nodes.length ? <EmptyState className="page-empty" icon={<RoadmapIcon />} title={show === 'open' ? 'No open work' : 'No closed work'} action={<Button variant="secondary" onClick={() => setShow('all')}>Show all work</Button>} />
       : <RoadmapCanvas map={map} m={m} projectName={projectName} openKey={projectId + ':' + show} fresh={fresh} />}

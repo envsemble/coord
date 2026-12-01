@@ -67,7 +67,6 @@ function ChangeRow({ row, active, onSelect, onHover }) {
       data-change={row.status}
       interactive={!!row.target}
       current={!!row.target && active}
-      start={<ChangeMark status={row.status} />}
       label={
         <span className="change-row-title">
           {row.target ? (
@@ -88,16 +87,14 @@ function ChangeRow({ row, active, onSelect, onHover }) {
           ) : (
             name
           )}
-          {row.tag && (
-            <Text
-              render={<span />}
-              variant="body-sm"
-              className="change-row-tag"
-            >
-              {row.tag}
-            </Text>
-          )}
         </span>
+      }
+      end={
+        row.tag && (
+          <Text render={<span />} variant="body-sm" className="change-row-tag">
+            {row.tag}
+          </Text>
+        )
       }
     >
       <span id={summary} className="change-row-text">
@@ -284,9 +281,7 @@ export function ChangeNavigation({ position, total, name, onStep }) {
         onClick={() => onStep(-1)}
       />
       <span className="change-position" aria-live="polite" aria-atomic="true">
-        {position >= 0
-          ? `${position + 1} of ${total}`
-          : `${total} ${total === 1 ? "change" : "changes"}`}
+        {position >= 0 && `${position + 1} of ${total}`}
         {position >= 0 && name && (
           <span className="visually-hidden">: {name}</span>
         )}

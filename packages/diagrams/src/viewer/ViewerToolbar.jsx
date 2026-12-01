@@ -78,10 +78,7 @@ export const ViewerToolbar = forwardRef(function ViewerToolbar(
     hasScenarios ||
     viewOptions.some(Boolean);
   return (
-    <header
-      className={`coord-overlay-top viewer-toolbar${density > 1 ? " tight" : ""}${density > 2 ? " tighter" : ""}`}
-      ref={ref}
-    >
+    <header className="coord-overlay-top viewer-toolbar" ref={ref}>
       <div className="coord-overlay-start">
         <BarSurface className="coord-bar-identity">
           <span className="brand-mark">

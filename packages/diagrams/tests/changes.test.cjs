@@ -471,3 +471,19 @@ test("a class moved to another package says so", async () => {
     [["Changed", [["modified namespace: none → people"]]]],
   );
 });
+
+test("the zoom control alone shows the zoom level, as a menu's trigger, in a root of its own", () => {
+  const { ZoomControl } = loadComponents();
+  const html = renderToStaticMarkup(
+    createElement(ZoomControl, {
+      zoom: 85,
+      onZoom() {},
+      onReset() {},
+      onFit() {},
+    }),
+  );
+  assert(html.includes('class="coord-panel coord-inline"'));
+  assert(html.includes(">85%<"));
+  assert(html.includes('aria-label="Zoom, 85%"'));
+  assert(html.includes('aria-haspopup="menu"'));
+});

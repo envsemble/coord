@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
-const MAX_LEVEL = 3;
+const MAX_LEVEL = 1;
 const HYSTERESIS = 24;
 
 // Whether text in a bar is cut short, such as a breadcrumb or the model's
@@ -10,9 +10,9 @@ const truncated = (bar) =>
     (node) => node.clientWidth > 0 && node.scrollWidth > node.clientWidth + 1,
   );
 
-// Keeps the bars over the canvas on one band. Level 1 turns the view switcher
-// into a select; level 2 also hides text labels; level 3 drops the zoom step
-// buttons (wheel, pinch, keys and the zoom level remain). Bars that no
+// Keeps the band over the canvas on one row: level 1 turns the view switcher
+// into a select, the one control that gives up room; the band's words stay
+// whole, a long breadcrumb ending in an ellipsis instead. Bars that no
 // longer fit on one row, overflow or cut their text short (a long
 // breadcrumb) crowd the band. A level is left again only once the band is
 // wider than where it last crowded. `resetKey` starts over at level

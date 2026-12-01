@@ -14,6 +14,8 @@
   /* Code in panels: the typeface and size of envUI's Code, which keeps
      them to itself. */
   --coord-font-code: ui-monospace, "Cascadia Code", Consolas, monospace;
+  /* The docked panel's width. */
+  --coord-panel-width: min(22rem, 100%);
   --coord-font-size-code: 0.8125rem;
 }
 .coord-panel {
@@ -119,9 +121,10 @@
   display: flex;
 }
 .coord-panel .viewer.with-panel .coord-overlay-zoom {
-  right: calc(
-    min(22rem, calc(100% - 2 * var(--coord-gutter))) + 2 * var(--coord-gutter)
-  );
+  right: calc(var(--coord-panel-width) + var(--coord-gutter));
+}
+.coord-panel .viewer.with-panel .coord-overlay-top {
+  right: var(--coord-panel-width);
 }
 /* Where colours are forced or contrast is raised, the floating layers keep
    an edge, as envUI's popups do. */
@@ -185,17 +188,20 @@
   white-space: nowrap;
 }
 
-/* The pane beside the canvas: a proposal’s changes, or the scenarios, under
-   the band of bars at the same inset. Its content scrolls below its header. */
+/* The pane beside the canvas, a proposal’s changes or the scenarios, docked
+   along its right edge from top to bottom, as a side panel is: on the popup
+   fill, flush, its header on the band's row. The band and the zoom keep to
+   the canvas left of it, and fitting leaves the diagram beside it. */
 .coord-panel .panel {
   display: none;
   position: absolute;
-  /* Below the band's bars, which open their popups over it. */
-  z-index: calc(var(--env-z-sticky) - 1);
-  top: var(--coord-top-inset, 3.5rem);
-  right: var(--coord-gutter);
-  width: min(22rem, calc(100% - 2 * var(--coord-gutter)));
-  max-height: calc(100% - var(--coord-top-inset, 3.5rem) - var(--coord-gutter));
+  z-index: var(--env-z-sticky);
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--coord-panel-width);
+  border-radius: 0;
+  box-shadow: none;
   user-select: text;
 }
 .coord-panel .panel.open {
@@ -217,8 +223,9 @@
   display: flex;
   align-items: center;
   gap: var(--env-space-1);
-  padding: var(--env-space-3) var(--env-space-3) var(--env-space-1)
-    var(--env-space-4);
+  /* On the band's row: the same inset from the top and the bar's height. */
+  min-height: calc(var(--coord-gutter) + var(--coord-bar-height));
+  padding: var(--coord-gutter) var(--env-space-3) 0 var(--env-space-4);
   background: var(--env-color-bg-popup);
 }
 .coord-panel .panel-title {
@@ -419,24 +426,24 @@
   margin: 15vh auto;
   padding: var(--env-space-5);
 }
-.coord-panel .coord-overlay-top.tight .bar-title,.coord-panel
-.coord-overlay-top.tight .collapsible-label {
-  display: none;
-}
 .coord-panel .view-select {
   max-width: 11rem;
 }
 
 /* Narrow panels (embedded cards, phones): the pane takes the band's width. */
-@container coord-viewer (max-width: 30rem) {
+/* Where docking would leave the diagram too narrow, the panel opens over it,
+   the canvas's whole width, until closed. */
+@container coord-viewer (max-width: 48rem) {
   .coord-panel .panel {
-    left: var(--coord-gutter);
+    left: 0;
     width: auto;
+  }
+  .coord-panel .viewer.with-panel .coord-overlay-zoom {
+    right: var(--coord-gutter);
   }
 }
 @container coord-viewer (max-width: 40rem) {
-  .coord-panel .bar-title,.coord-panel
-  .collapsible-label {
+  .coord-panel .bar-title {
     display: none;
   }
 }
@@ -739,6 +746,14 @@
   width: 100%;
   height: 100%;
   min-height: 22.5rem;
+}
+/* The zoom control on its own (ZoomControl): the viewer's styles, not its size. */
+.coord-panel.coord-inline {
+  position: static;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  overflow: visible;
 }
 .coord-panel .viewer {
   position: absolute;

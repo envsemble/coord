@@ -19,9 +19,7 @@ import { SidePanel } from "./SidePanel";
 // end, on a soft fade of the page colour rather than on surfaces of their own.
 // The zoom stands alone in the bottom corner. useToolbarDensity compacts the
 // band as it narrows.
-function overlayClass(density = 0) {
-  return `coord-overlay-top${density > 1 ? " tight" : ""}${density > 2 ? " tighter" : ""}`;
-}
+const overlayClass = "coord-overlay-top";
 
 /** The host's navigation, such as its breadcrumbs, at the band's start. */
 function Sections({ children }) {
@@ -52,7 +50,7 @@ export const DiagramPanel = memo(function DiagramPanel(props) {
       >
         <div className="viewer">
           {(props.leading || props.sections) && (
-            <div className={overlayClass()}>
+            <div className={overlayClass}>
               <div className="coord-overlay-start">
                 {props.sections && <Sections>{props.sections}</Sections>}
               </div>
@@ -134,7 +132,7 @@ function DiagramPanelContent({
         ref={viewerRef}
         className={`viewer${panel ? " with-panel" : ""}${changes?.fade ? " fade-unchanged" : ""}`}
       >
-        <div className={overlayClass(density)} ref={topRef}>
+        <div className={overlayClass} ref={topRef}>
           <div className="coord-overlay-start">
             {sections && <Sections>{sections}</Sections>}
           </div>

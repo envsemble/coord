@@ -11,4 +11,4 @@ export { UMLNode } from "./canvas/UMLNode";
 export { UMLRelation } from "./canvas/UMLRelation";
 export { ScenarioPanel } from "./scenarios/ScenarioPanel";
 export { UMLGeneralizationGroup } from "./canvas/UMLGeneralizationGroup";
-export { CameraControls as ZoomControl } from "./viewer/CameraControls";
+export { ZoomControl } from "./viewer/CameraControls";

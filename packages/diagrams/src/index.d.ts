@@ -140,8 +140,8 @@ export const ScenarioPanel: ComponentType<{
 /**
  * The zoom control of the canvas's bottom corner: the zoom level, which opens
  * a menu to zoom in, out, to 100% and to fit. Give the level as `zoom`, or a
- * store to follow (`zoomStore`). Load `@envsemble/coord-diagrams/embedded.css`
- * and render it inside an element of class `coord-panel`.
+ * store to follow (`zoomStore`). Load `@envsemble/coord-diagrams/embedded.css`;
+ * the host places the control.
  */
 export const ZoomControl: ComponentType<{
   zoom?: number;
@@ -152,7 +152,7 @@ export const ZoomControl: ComponentType<{
   onZoom(factor: number): void;
   onReset(): void;
   onFit(): void;
-  /** What fitting the whole is called in the menu; "Zoom to fit" by default. */
-  fitLabel?: string;
+  /** What fitting the whole is called in the menu ("Zoom to fit" by default); null leaves it out. */
+  fitLabel?: string | null;
   className?: string;
 }>;

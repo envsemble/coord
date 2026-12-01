@@ -41,6 +41,3 @@ export { IconSettingsRemote as RemoteAccessIcon } from '@envsemble/envui/icons/S
 export { IconSettings as SettingsIcon } from '@envsemble/envui/icons/Settings';
 export { IconSmartToy as AgentIcon } from '@envsemble/envui/icons/SmartToy';
 export { IconSystemUpdateAlt as UpdateIcon } from '@envsemble/envui/icons/SystemUpdateAlt';
-export { IconAdd as ZoomInIcon } from '@envsemble/envui/icons/Add';
-export { IconRemove as ZoomOutIcon } from '@envsemble/envui/icons/Remove';
-export { IconFitScreen as FitIcon } from '@envsemble/envui/icons/FitScreen';

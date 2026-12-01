@@ -9,6 +9,7 @@ export { IconDescription as FileIcon } from "@envsemble/envui/icons/Description"
 export { IconDifference as ProposalIcon } from "@envsemble/envui/icons/Difference";
 export { IconDownload as DownloadIcon } from "@envsemble/envui/icons/Download";
 export { IconEditNote as AuthoredIcon } from "@envsemble/envui/icons/EditNote";
+export { IconExpandLess as ExpandUpIcon } from "@envsemble/envui/icons/ExpandLess";
 export { IconExpandMore as ExpandIcon } from "@envsemble/envui/icons/ExpandMore";
 export { IconFolderZip as ArchiveIcon } from "@envsemble/envui/icons/FolderZip";
 export { IconImage as ImageIcon } from "@envsemble/envui/icons/Image";

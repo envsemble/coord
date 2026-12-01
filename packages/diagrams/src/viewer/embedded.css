@@ -4,6 +4,14 @@
   height: 100%;
   min-height: 22.5rem;
 }
+/* The zoom control on its own (ZoomControl): the viewer's styles, not its size. */
+.coord-panel.coord-inline {
+  position: static;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  overflow: visible;
+}
 .coord-panel .viewer {
   position: absolute;
   inset: 0;
