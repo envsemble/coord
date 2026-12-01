@@ -395,7 +395,9 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 /* The files' edge: no line at rest, the Scaffold's hairline taken off; under the pointer, or while
    dragged, a line the full height of the pane in a gray a little lighter than the page marks where it
    will resize, on a narrow handle, and the grip's dots give way to it. */
+/* The plan's files on a shade of their own, between the page's and the title bar's, so the three read apart without a line between them. */
 .env-scaffold-drawer:has(> .plan-files) { border-inline-end: 0; }
+.plan-files.env-navigation-drawer, .env-scaffold-drawer:has(> .plan-files) { background: color-mix(in srgb, var(--env-color-bg-page), var(--env-color-bg-default)); }
 .plan-files .env-navigation-drawer-resize-handle { inline-size: var(--env-space-2); }
 .plan-files .env-navigation-drawer-resize-handle:is(:hover, [data-resizing]):not(:focus-visible)::before { background: var(--env-color-bg-neutral-muted-hover); }
 .plan-files .env-navigation-drawer-resize-handle:is(:hover, [data-resizing])::after { visibility: hidden; }
