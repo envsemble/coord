@@ -22,6 +22,8 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .status-icon[data-tone='primary'] { color: var(--env-color-fg-primary); }
 .status-icon[data-tone='accent'] { color: var(--env-color-fg-accent); }
 .status-icon[data-tone='done'] { color: var(--env-color-fg-done); }
+/* Your turn is said once in a place: a part waiting on the person beside the one that speaks for the work item keeps its icon's shape, quiet. */
+.status-icon[data-quiet] { color: var(--env-color-fg-muted); }
 
 /* A window that is starting, or reading its folder. */
 .page-state { box-sizing: border-box; min-block-size: 100%; display: grid; place-content: center; justify-items: center; gap: var(--env-space-3); color: var(--env-color-fg-muted); }
@@ -405,14 +407,13 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .section-toolbar > :first-child { margin-inline-end: auto; }
 .page-empty { padding-block: var(--env-space-8); padding-inline: 0; }
 
-/* Ledger steps: done in the "completed" tone, in progress in the "open" tone, over the work left. */
+/* Ledger steps, by one rule for colour across the app: colour says what is happening now or needs
+   the person, never what is finished. Done is the "done" tone, the one complete work's icon takes,
+   for planning and implementation alike (a planning step's place before Accepted says what it is);
+   the step in progress is green, a planning step in progress blue; what is left is the track. */
 .step-bar { display: flex; inline-size: 100%; block-size: 0.5rem; overflow: hidden; border-radius: var(--env-radius-sm); background: var(--env-color-bg-neutral-muted); }
-/* Planning in blue, implementation done in purple and in progress in green, apart in both themes. The
-   dark theme takes envUI's light text tones; in the light theme envUI's tones are all dark and run
-   together, so the bar has its own: a light blue, a deep purple and a clear green, apart in hue and
-   in lightness. */
 /* stylelint-disable color-no-hex -- the step bar's light-theme colours, which envUI's tokens do not give */
-.step-bar { --step-planning: light-dark(#4f8fe6, var(--env-color-fg-primary)); --step-planning-doing: light-dark(color-mix(in srgb, #4f8fe6 72%, var(--env-color-bg-raised)), color-mix(in srgb, var(--env-color-fg-primary) 50%, var(--env-color-bg-raised))); --step-done: light-dark(#7c3aad, var(--env-color-fg-accent)); --step-doing: light-dark(#1f9d55, var(--env-color-fg-success)); }
+.step-bar { --step-done: color-mix(in srgb, var(--env-color-fg-done) 70%, var(--env-color-bg-neutral-muted)); --step-planning: var(--step-done); --step-planning-doing: light-dark(color-mix(in srgb, #4f8fe6 72%, var(--env-color-bg-raised)), color-mix(in srgb, var(--env-color-fg-primary) 50%, var(--env-color-bg-raised))); --step-doing: light-dark(#1f9d55, var(--env-color-fg-success)); }
 /* stylelint-enable color-no-hex */
 .step-bar-done { background: var(--step-done); }
 .step-bar-doing { background: var(--step-doing); }
@@ -433,7 +434,7 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .handoff-ref:focus-visible { outline: 0.125rem solid var(--env-color-border-focus); outline-offset: 0.125rem; border-radius: 0.25rem; }
 .handoff-ref.muted { color: var(--env-color-fg-muted); }
 .step-icon { flex: none; inline-size: 1.125rem; block-size: 1.125rem; color: var(--env-color-fg-muted); }
-.step-icon[data-status='done'] { color: var(--env-color-fg-accent); }
+.step-icon[data-status='done'] { color: var(--env-color-fg-done); }
 .step-icon[data-status='doing'] { color: var(--env-color-fg-success); }
 .ledger-step-done span { color: var(--env-color-fg-muted); }
 /* A step the search found, marked for a moment. */
@@ -443,10 +444,9 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 /* The steps a plan proposes while it is designed: dimmed under their label, not yet agreed. */
 .ledger-proposed { margin-block-start: var(--env-space-1); color: var(--env-color-fg-muted); font-size: var(--env-font-size-label); font-weight: 500; letter-spacing: 0.02em; text-transform: uppercase; }
 .ledger-step[data-phase='proposed'] { opacity: 0.55; }
-/* Planning steps (settling the design) are told apart from implementation steps by a calm accent, in
-   their marks and their part of the bar; their phase is also in their names. */
-.step-icon[data-phase='planning'] { color: color-mix(in srgb, var(--env-color-fg-primary) 45%, var(--env-color-fg-muted)); }
-.step-icon[data-phase='planning']:is([data-status='done'], [data-status='doing']) { color: var(--env-color-fg-primary); }
+/* A planning step (settling the design) in progress is blue, in its mark and its part of the bar;
+   done, it is done as any step is, and to do, it waits as any step does. */
+.step-icon[data-phase='planning'][data-status='doing'] { color: var(--env-color-fg-primary); }
 .step-bar-planning-done { background: var(--step-planning); }
 /* A planning step in progress: half the planning blue in dark; more of it in light, so it stays apart from the grey track. */
 .step-bar-planning-doing { background: var(--step-planning-doing); }
