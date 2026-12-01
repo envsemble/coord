@@ -270,8 +270,8 @@ const HubRow = memo(function HubRow({ item, go, projects, waiting, waited, resol
   && JSON.stringify(before.fold) === JSON.stringify(after.fold)
   && projectsKey(before.projects) === projectsKey(after.projects) && rowKey(before.item) === rowKey(after.item));
 
-/** The projects a row names, as text: the row is drawn again only when they change. */
-const projectsKey = (projects: Project[] | null) => projects ? projects.map(project => project.id + '\n' + project.name).join('\n') : '';
+/** The projects a row names, as text: the row is drawn again only when they change, or when the column shows or goes (none to name is not no column). */
+const projectsKey = (projects: Project[] | null) => projects ? '[' + projects.map(project => project.id + '\n' + project.name).join('\n') : '';
 
 /** What a row shows of its plan, as text: a row whose plan reads the same in a new listing is not drawn again. */
 const rowKeys = new WeakMap<HubItem, string>();
