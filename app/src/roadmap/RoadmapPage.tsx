@@ -107,6 +107,16 @@ function ElsewhereNode({ node, label, tabIndex, onOpen }: { node: RoadmapNode; l
     : <div className="work-node work-node-elsewhere" tabIndex={tabIndex} aria-label={label}>{head}{facts}</div>;
 }
 
+/** The arrowheads the lines end in: a handoff's, a part's, and a line brought forward's (coloured by coord.css). */
+function Arrowheads() {
+  return <defs>
+    {(['handoff', 'part', 'lit'] as const).map(look =>
+      <marker key={look} id={'roadmap-arrow-' + look} data-look={look} viewBox="0 0 6 8" refX="6" refY="4" markerWidth="6" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto">
+        <path d="M 0 0 L 6 4 L 0 8 Z" />
+      </marker>)}
+  </defs>;
+}
+
 /** The canvas: the weeks and the work not started, the axis, the lines between the lanes, and the nodes as a list in time order. */
 function RoadmapCanvas({ map, m, projectName, scrollKey, fresh }: { map: Roadmap; m: Metrics; projectName: string; scrollKey: string; fresh: ReadonlySet<string> }) {
   const { open } = useWindow();
@@ -180,7 +190,7 @@ function RoadmapCanvas({ map, m, projectName, scrollKey, fresh }: { map: Roadmap
         {map.later !== null && <span className="roadmap-later-label" style={{ insetInlineStart: m.inset + datedEnd }}>Not started</span>}
       </div>
       <svg className="roadmap-edges" width={width} height={height} aria-hidden="true" data-lit={lit ? '' : undefined}>
-        <defs>{(['handoff', 'part', 'lit'] as const).map(look => <marker key={look} id={'roadmap-arrow-' + look} data-look={look} viewBox="0 0 6 8" refX="6" refY="4" markerWidth="6" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 0 L 6 4 L 0 8 Z" /></marker>)}</defs>
+        <Arrowheads />
         {lines.map(({ edge, points }) => {
           const on = lit !== null && (edge.from === lit || edge.to === lit);
           return <path key={edge.from + '>' + edge.to} data-kind={edge.kind} data-lit={on ? '' : undefined} d={pathOf(points)} markerEnd={'url(#roadmap-arrow-' + (on ? 'lit' : edge.kind) + ')'} />;
