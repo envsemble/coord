@@ -5,24 +5,23 @@
 // several parts has one: every part's agents in one timeline and its figures for all of them, or for
 // one part picked.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
-import { Button, Menu, SegmentedControl, Text } from '@envsemble/envui';
-import { IconApps } from '@envsemble/envui/icons/Apps';
+import { Button, SegmentedControl, Text } from '@envsemble/envui';
 import { IconChevronRight } from '@envsemble/envui/icons/ChevronRight';
 import { IconExpandMore } from '@envsemble/envui/icons/ExpandMore';
-import { IconUnfoldMore } from '@envsemble/envui/icons/UnfoldMore';
 import type { Work, WorkSession, WorkStatistics, WorkTimeline } from '../types';
 import { aiModel, withEffort } from '../ui/aiModels';
 import { ModelName } from '../ui/ModelName';
 import { orderModels } from '../ui/modelColours';
-import { absoluteDate, compactNumber, duration, plural, wholeNumber } from '../ui/format';
+import { absoluteDate, compactNumber, duration, plural } from '../ui/format';
 import { StatsCard } from '../ui/statistics';
 import { useWindow } from '../window/windowContext';
 import { sessionTitle, usePartsTimelines } from '../plan/WorkSessions';
 import { AgentTime, measuredSection, shortId, useHostNow } from '../plan/LiveAgentTime';
 import { liveActiveMs, liveAgentMs, type LiveActivity } from '../plan/agentTime';
-import { harnessNames, panView, roughDuration, timelineLine, timelineSpan, timelineTicks, zoomView, type TimeView } from '../plan/sessions';
-import { workParts, type Parts } from '../plan/parts';
-import { activeFromTimeline, combineSessions, combineStatistics, combineTimelines, stageSpans } from '../plan/combine';
+import { harnessNames, panView, roughDuration, timelineLine, timelineSpan, zoomView, type TimeView } from '../plan/sessions';
+import { workParts } from '../plan/parts';
+import { activeFromTimeline, combineSessions, combineStatistics, combineTimelines, stageSpans, type PartsLane } from '../plan/combine';
+import { foldedScale, linearScale, type TimeScale } from './timeScale';
 import { agentTimeNote, effortRows } from './workStatistics';
 import { useStickyColumn } from '../ui/stickyColumn';
 
@@ -46,8 +45,10 @@ function ByModel({ statistics }: { statistics: WorkStatistics | null }) {
   </ul>;
 }
 
-type Zoom = 'all' | 'week' | 'day';
-type Lane = WorkTimeline['lanes'][number];
+type Zoom = 'folded' | 'all' | 'week' | 'day';
+type Lane = PartsLane;
+/** A part of the work item, as the timeline names it: its ID, number and title. */
+export interface TimelinePart { id: string; number: number; title: string }
 /**
  * A row of the chart: a lane, or the row over a session's many subagents (`folded`: them), which
  * folds and opens them; folded, it draws their stretches together.
@@ -87,47 +88,73 @@ function chartRows(lanes: Lane[], open: ReadonlySet<string>): Row[] {
     const run = lanes.slice(index, end);
     if (!lane.subagent || run.length <= foldOver) { rows.push({ lane }); index++; continue; }
     const opened = open.has(lane.session);
-    rows.push({ lane: { ...lane, subagent: '*', model: null, effort: null, working: opened ? [] : run.flatMap(item => item.working), waiting: opened ? [] : run.flatMap(item => item.waiting) }, folded: run, open: opened });
+    const together = (kind: 'working' | 'waiting') => opened ? [] : run.flatMap(item => item[kind]);
+    const parts = (kind: 'working' | 'waiting') => opened ? [] : run.flatMap(item => item.parts[kind]);
+    rows.push({ lane: { ...lane, subagent: '*', model: null, effort: null, working: together('working'), waiting: together('waiting'), parts: { working: parts('working'), waiting: parts('waiting') } }, folded: run, open: opened });
     if (opened) rows.push(...run.map(item => ({ lane: item })));
     index = end;
   }
   return rows;
 }
+/** A part's time across every lane: its stretches, those within half an hour of each other joined. */
+function partTime(lanes: Lane[], part: string): [number, number][] {
+  const stretches = lanes.flatMap(lane => lane.working.flatMap(([from, to], index) => lane.parts.working[index] === part ? [[Date.parse(from), Date.parse(to)] as [number, number]] : []));
+  const joined: [number, number][] = [];
+  for (const [from, to] of stretches.sort((a, b) => a[0] - b[0])) {
+    const last = joined.at(-1);
+    if (last && from <= last[1] + 30 * 60_000) last[1] = Math.max(last[1], to); else joined.push([from, to]);
+  }
+  return joined;
+}
 const stretchLabels = { working: 'Working', waiting: 'Waiting for you' } as const;
 /** A stretch under the pointer, and where the pointer is in the chart. */
-interface Tip { row: Row; kind: 'working' | 'waiting'; from: string; to: string; x: number; y: number }
+interface Tip { row: Row; kind: 'working' | 'waiting'; from: string; to: string; part: string; x: number; y: number }
+const dayName = (at: number) => new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
 /**
  * The plan's timeline: a lane per session and subagent (subagents under their session; many of them
- * under a row that folds them into it and opens them), each working stretch and wait for the person on one scale of
- * time up to now; where lanes overlap, agents worked in parallel. Shift and the mouse wheel zoom around
- * the pointer and dragging moves along time, as the arrow keys do on the focused chart; the presets
- * show all of it or its last week or day. Each stretch says on hover what it was, when, how long and
- * which model.
+ * under a row that folds them into it and opens them), each working stretch and wait for the person
+ * on one scale of time up to now; where lanes overlap, agents worked in parallel. At first its idle
+ * time is folded: each stretch of time when anything worked as wide as its time, each idle gap a
+ * narrow break, the work after a long one marked with how long it was. All, Last week and Last day
+ * show time as it passed, where Shift and the mouse wheel zoom around the pointer and dragging moves
+ * along time, as the arrow keys do on the focused chart. Each stretch says on hover what it was,
+ * when, how long, which model and, for a work item of several parts, which part.
+ *
+ * For several parts (`parts`), a lane per part comes first, showing when the part was worked on:
+ * pointing at one (or at any stretch) lights that part's time (`lit`), the other parts' stretches
+ * dimmed; a click chooses it (`onChoose`), and again, all of them.
  */
-function Timeline({ timeline, sessions, live }: { timeline: WorkTimeline; sessions: WorkSession[]; live: LiveActivity | null }) {
-  const [preset, setPreset] = useState<Zoom | null>('all');
+function Timeline({ timeline, sessions, live, parts, lit, chosen, onPoint, onChoose }: {
+  timeline: { lanes: Lane[]; waitedMs: number }; sessions: WorkSession[]; live: LiveActivity | null;
+  parts: TimelinePart[]; lit: string | null; chosen: string | null; onPoint(part: string | null): void; onChoose(part: string): void;
+}) {
+  const [preset, setPreset] = useState<Zoom | null>('folded');
   const [view, setView] = useState<TimeView | null>(null);
   const [tip, setTip] = useState<Tip | null>(null);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const chart = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ x: number; view: TimeView } | null>(null);
+  const drag = useRef<{ x: number; view: TimeView; moved: boolean } | null>(null);
   const rows = useMemo(() => chartRows(timeline.lanes, open), [timeline, open]);
   const fold = (session: string, now: boolean) => setOpen(was => { const next = new Set(was); if (now) next.add(session); else next.delete(session); return next; });
   // Now moves along while agents work.
   const now = useHostNow(live);
-  const whole = timelineSpan(timeline, now, 'all', live !== null);
-  const { start, end } = preset ? timelineSpan(timeline, now, preset, live !== null) : view ?? whole;
+  const asWorkTimeline = timeline as unknown as WorkTimeline;
+  const whole = timelineSpan(asWorkTimeline, now, 'all', live !== null);
+  const folded = preset === 'folded';
+  const { start, end } = preset && preset !== 'folded' ? timelineSpan(asWorkTimeline, now, preset, live !== null) : view && !folded ? view : whole;
   const span = end - start;
+  const stretches = useMemo(() => timeline.lanes.flatMap(lane => [...lane.working, ...lane.waiting].map(([from, to]) => [Date.parse(from), Date.parse(to)] as const)), [timeline]);
+  const scale: TimeScale = folded ? foldedScale(stretches, Math.max(now, ...stretches.map(([, to]) => to)), dayName) : linearScale(start, end);
   const show = (next: TimeView) => { setPreset(null); setView(next); };
   /** The tracks' left edge and width on screen, where time is drawn. */
   const track = () => chart.current?.querySelector('.timeline-track')?.getBoundingClientRect() ?? null;
-  // Shift and the wheel zoom around the pointer (Chromium turns a shifted wheel sideways).
+  // Shift and the wheel zoom around the pointer (Chromium turns a shifted wheel sideways), on time as it passed.
   useEffect(() => {
     const element = chart.current;
     if (!element) return;
     const wheel = (event: WheelEvent) => {
-      if (!event.shiftKey) return;
+      if (!event.shiftKey || folded) return;
       const box = track(), delta = event.deltaY || event.deltaX;
       if (!box || !delta) return;
       event.preventDefault();
@@ -139,45 +166,63 @@ function Timeline({ timeline, sessions, live }: { timeline: WorkTimeline; sessio
   });
   const keys = (event: KeyboardEvent) => {
     if (event.target !== event.currentTarget) return;
+    if (event.key === 'Home') { event.preventDefault(); setPreset('folded'); return; }
+    if (folded) return;
     const step = span / 10, middle = start + span / 2;
     const moves: Record<string, () => TimeView> = {
       ArrowLeft: () => panView({ start, end }, -step, whole), ArrowRight: () => panView({ start, end }, step, whole),
       ArrowUp: () => zoomView({ start, end }, 0.8, middle, whole), '+': () => zoomView({ start, end }, 0.8, middle, whole), '=': () => zoomView({ start, end }, 0.8, middle, whole),
       ArrowDown: () => zoomView({ start, end }, 1.25, middle, whole), '-': () => zoomView({ start, end }, 1.25, middle, whole),
     };
-    if (event.key === 'Home') { event.preventDefault(); setPreset('all'); return; }
     const move = moves[event.key];
     if (move) { event.preventDefault(); show(move()); }
   };
   const down = (event: PointerEvent) => {
-    // A button in the chart (folding subagents) takes its own click.
+    // A button in the chart (folding subagents, a part's name) takes its own click.
     if (event.button !== 0 || (event.target as HTMLElement).closest('button')) return;
-    drag.current = { x: event.clientX, view: { start, end } };
-    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    drag.current = { x: event.clientX, view: { start, end }, moved: false };
+    if (!folded) (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  };
+  /** The stretch under the pointer: its row, kind, times and part. */
+  const stretchAt = (target: EventTarget) => {
+    const bar = (target as HTMLElement).closest<HTMLElement>('.timeline-bar');
+    if (!bar) return null;
+    const row = rows[Number(bar.dataset.row)], kind = bar.dataset.kind as Tip['kind'], index = Number(bar.dataset.index);
+    const [from, to] = row.lane[kind][index];
+    return { row, kind, from, to, part: row.lane.parts[kind][index] ?? '' };
   };
   const move = (event: PointerEvent) => {
     const box = track();
-    if (drag.current && box) {
-      setTip(null);
-      const from = drag.current.view;
-      show(panView(from, -(event.clientX - drag.current.x) / box.width * (from.end - from.start), whole));
-      return;
+    if (drag.current && box && !folded) {
+      if (Math.abs(event.clientX - drag.current.x) > 3) drag.current.moved = true;
+      if (drag.current.moved) {
+        setTip(null);
+        const from = drag.current.view;
+        show(panView(from, -(event.clientX - drag.current.x) / box.width * (from.end - from.start), whole));
+        return;
+      }
     }
-    const bar = (event.target as HTMLElement).closest<HTMLElement>('.timeline-bar');
     const own = chart.current?.getBoundingClientRect();
-    if (!bar || !own) { setTip(null); return; }
-    const row = rows[Number(bar.dataset.row)], kind = bar.dataset.kind as Tip['kind'];
-    const [from, to] = row.lane[kind][Number(bar.dataset.index)];
-    setTip({ row, kind, from, to, x: event.clientX - own.left, y: event.clientY - own.top });
+    const found = stretchAt(event.target);
+    if (!found || !own) { setTip(null); if (!(event.target as HTMLElement).closest('.timeline-part-lane')) onPoint(null); return; }
+    if (parts.length) onPoint(found.part);
+    setTip({ ...found, x: event.clientX - own.left, y: event.clientY - own.top });
   };
-  const up = () => { drag.current = null; };
-  const place = (from: string, to: string) => {
-    const a = Math.max(start, Date.parse(from)), b = Math.min(end, Date.parse(to));
-    return b > a ? { left: (a - start) / span * 100 + '%', width: (b - a) / span * 100 + '%' } : null;
+  const up = (event: PointerEvent) => {
+    // A click (no drag) on a stretch chooses its part.
+    const clicked = drag.current && !drag.current.moved;
+    drag.current = null;
+    const found = clicked && parts.length ? stretchAt(event.target) : null;
+    if (found?.part) onChoose(found.part);
   };
-  const ticks = timelineTicks(start, end);
+  const place = (from: number, to: number) => {
+    const a = Math.max(0, scale.x(from)), b = Math.min(1, scale.x(to));
+    return b > a || (b === a && a > 0 && a < 1) ? { left: a * 100 + '%', width: Math.max(0, b - a) * 100 + '%' } : null;
+  };
   const working = timeline.lanes.reduce((sum, lane) => sum + laneWork(lane), 0);
-  const summary = plural(timeline.lanes.length, 'lane') + ', ' + duration(working) + ' of work' + (timeline.waitedMs ? ', ' + duration(timeline.waitedMs) + ' waiting for you' : '') + ', shown from ' + absoluteDate(new Date(start).toISOString()) + ' to ' + absoluteDate(new Date(end).toISOString()) + '.';
+  const shownAs = folded ? 'with idle time folded' : 'shown from ' + absoluteDate(new Date(start).toISOString()) + ' to ' + absoluteDate(new Date(end).toISOString());
+  const summary = plural(timeline.lanes.length, 'lane') + ', ' + duration(working) + ' of work' + (timeline.waitedMs ? ', ' + duration(timeline.waitedMs) + ' waiting for you' : '') + ', ' + shownAs + '.';
+  const partNamed = (id: string) => { const part = parts.find(item => item.id === id); return part ? 'Part ' + part.number + ' · ' + part.title : null; };
   const name = (row: Row) => {
     const { lane } = row;
     if (row.folded) return <Button variant="ghost" size="sm" className="timeline-fold" start={row.open ? <IconExpandMore /> : <IconChevronRight />} aria-expanded={row.open}
@@ -185,26 +230,44 @@ function Timeline({ timeline, sessions, live }: { timeline: WorkTimeline; sessio
     return lane.model ? <ModelName model={lane.model} effort={lane.effort} detail={rowDetail(row, sessions)} /> : laneName(lane, sessions);
   };
   return <Section title="Timeline" note={<SegmentedControl aria-label="Timeline span" size="sm" value={preset ?? ''} onValueChange={value => setPreset(value as Zoom)}
-    items={[{ value: 'all', label: 'All' }, { value: 'week', label: 'Last week' }, { value: 'day', label: 'Last day' }]} />}>
+    items={[{ value: 'folded', label: 'Idle time folded' }, { value: 'all', label: 'All' }, { value: 'week', label: 'Last week' }, { value: 'day', label: 'Last day' }]} />}>
     {timeline.lanes.length ? <>
-      <div ref={chart} className="timeline" role="group" aria-roledescription="timeline" aria-label={summary} aria-describedby="timeline-help" tabIndex={0}
-        onKeyDown={keys} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={() => { if (!drag.current) setTip(null); }}>
-        <div className="timeline-axis" aria-hidden="true">{ticks.map(tick => <span key={tick.at} className="timeline-tick" style={{ left: (tick.at - start) / span * 100 + '%' }}>{tick.label}</span>)}</div>
+      <div ref={chart} className="timeline" role="group" aria-roledescription="timeline" aria-label={summary} aria-describedby="timeline-help" tabIndex={0} data-folded={folded ? '' : undefined}
+        onKeyDown={keys} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; }} onPointerLeave={() => { if (!drag.current) { setTip(null); onPoint(null); } }}>
+        <div className="timeline-axis" aria-hidden="true">
+          {scale.ticks.map(tick => <span key={tick.at} className="timeline-tick" style={{ left: scale.x(tick.at) * 100 + '%' }}>{tick.label}</span>)}
+          {scale.breaks.map(at => <span key={at} className="timeline-break" style={{ left: at * 100 + '%' }} />)}
+        </div>
+        {parts.length > 0 && <div className="timeline-parts" role="group" aria-label="Parts">
+          {parts.map(part => <div key={part.id} className="timeline-lane timeline-part-lane" data-lit={lit === part.id ? '' : undefined} data-chosen={chosen === part.id ? '' : undefined}
+            onPointerEnter={() => onPoint(part.id)} onClick={event => { if (!(event.target as HTMLElement).closest('button')) onChoose(part.id); }}>
+            <span className="timeline-lane-name"><Button variant="ghost" size="sm" className="timeline-part-name" aria-pressed={chosen === part.id} onClick={() => onChoose(part.id)} onFocus={() => onPoint(part.id)} onBlur={() => onPoint(null)}>
+              <span className="timeline-part-number">Part {part.number}</span> <span className="timeline-part-title">{part.title}</span>
+            </Button></span>
+            <div className="timeline-track" aria-hidden="true">{partTime(timeline.lanes, part.id).map(([from, to], at) => { const style = place(from, to); return style && <span key={at} className="timeline-part-bar" style={style} />; })}</div>
+          </div>)}
+        </div>}
         {rows.map((row, index) => <div key={row.lane.session + '/' + (row.lane.subagent ?? '')} className="timeline-lane" data-subagent={row.lane.subagent ? '' : undefined} data-folded={row.folded ? '' : undefined}
           aria-hidden={row.folded ? undefined : true}>
           <span className="timeline-lane-name" title={row.folded ? undefined : rowDetail(row, sessions)}>{name(row)}</span>
           <div className="timeline-track" aria-hidden="true">
-            {(['waiting', 'working'] as const).map(kind => row.lane[kind].map(([from, to], at) => { const style = place(from, to); return style && <span key={kind + at} className="timeline-bar" data-kind={kind} data-row={index} data-index={at} style={style} />; }))}
+            {(['waiting', 'working'] as const).map(kind => row.lane[kind].map(([from, to], at) => {
+              const style = place(Date.parse(from), Date.parse(to));
+              return style && <span key={kind + at} className="timeline-bar" data-kind={kind} data-row={index} data-index={at} data-dim={lit && row.lane.parts[kind][at] !== lit ? '' : undefined} style={style} />;
+            }))}
           </div>
         </div>)}
-        {end >= now - 1000 && <span className="timeline-now" aria-hidden="true" />}
+        {(folded || end >= now - 1000) && <span className="timeline-now" aria-hidden="true" />}
         {tip && <div className="timeline-tip" role="tooltip" data-flip={tip.x > (chart.current?.clientWidth ?? 0) - 320 ? '' : undefined} style={{ left: tip.x, top: tip.y }}>
           <strong>{stretchLabels[tip.kind]}</strong>
           <span>{absoluteDate(tip.from)} – {absoluteDate(tip.to)} · {duration(Math.max(0, Date.parse(tip.to) - Date.parse(tip.from)))}</span>
+          {partNamed(tip.part) && <span>{partNamed(tip.part)}</span>}
           <span className="muted">{rowDetail(tip.row, sessions)}</span>
         </div>}
       </div>
-      <p id="timeline-help" className="timeline-legend muted"><span className="timeline-key" data-kind="working" /> working <span className="timeline-key" data-kind="waiting" /> waiting for you <span className="timeline-key" data-kind="now" /> now · Shift and the wheel zoom, dragging moves; on the focused chart the arrow keys move and zoom, Home shows all</p>
+      <p id="timeline-help" className="timeline-legend muted"><span className="timeline-key" data-kind="working" /> working <span className="timeline-key" data-kind="waiting" /> waiting for you <span className="timeline-key" data-kind="now" /> now · {folded
+        ? <>idle time folded <span className="timeline-key" data-kind="break" /> (All, Last week and Last day show it as it passed)</>
+        : 'Shift and the wheel zoom, dragging moves; on the focused chart the arrow keys move and zoom, Home folds the idle time again'}{parts.length > 0 && ' · point at a part to see its time, click to choose it'}</p>
     </> : <p className="muted">No session has worked on this plan since Coord began recording when agents work.</p>}
   </Section>;
 }
@@ -235,31 +298,13 @@ function Rail({ statistics, own, sessions, line, activeMs, live }: { statistics:
   </aside>;
 }
 
-/** The part picker, drawn as the hub's project picker: all the parts, or one, each by its number, with its time and tokens. */
-function PartPicker({ parts, chosen, choose }: { parts: Parts; chosen: string | null; choose(id: string | null): void }) {
-  const known = parts.parts.flatMap(part => part.work ? [{ ...part, work: part.work }] : []);
-  const picked = known.find(part => part.id === chosen);
-  const facts = (statistics: WorkStatistics | null | undefined) => statistics?.reports ? duration(statistics.agentMs) + (statistics.tokens !== null ? ' · ' + compactNumber(statistics.tokens) + ' tokens' : '') : 'No reports yet';
-  const all = combineStatistics(known.map(part => part.work.statistics));
-  return <Menu.Root aria-label="Part" align="end"
-    trigger={<Button variant="secondary" size="sm" className="statistics-part" start={picked ? <span className="part-avatar" aria-hidden="true">{picked.number}</span> : undefined} end={<IconUnfoldMore />} aria-label={'Part: ' + (picked ? 'Part ' + picked.number : 'All parts')}>
-      <span className="hub-project-label">{picked ? 'Part ' + picked.number : 'All parts'}</span>
-    </Button>}>
-    <Menu.Group label={'Parts of ' + wholeNumber(parts.whole.id)}>
-      <Menu.Item className="project-menu-choice" aria-current={picked ? undefined : 'true'} start={<span className="project-avatar project-avatar-all" aria-hidden="true"><IconApps /></span>}
-        description={plural(known.length, 'part') + ' · ' + facts(all)} onClick={() => choose(null)}>All parts</Menu.Item>
-      {known.map(part => <Menu.Item key={part.id} className="project-menu-choice" aria-current={picked?.id === part.id ? 'true' : undefined} start={<span className="part-avatar" aria-hidden="true">{part.number}</span>}
-        description={facts(part.work.statistics)} onClick={() => choose(part.id)}>{part.work.title}</Menu.Item>)}
-    </Menu.Group>
-  </Menu.Root>;
-}
-
 /**
- * A plan's statistics, the last section of its page: under its heading (with, for a work item of
- * several parts, the part picker at its end: all of them at first, or a part picked like a project on
- * the hub, the timeline, figures and models then that part's alone), the timeline beside the side
- * rail. `sessionLists`: each work item's sessions, as the page has read them. `reveal`: the page was
- * opened at its statistics, which come into view.
+ * A plan's statistics, the last section of its page: under its heading, the timeline beside the side
+ * rail. For a work item of several parts, the timeline has every part's agents, with a lane per part
+ * at its top: pointing at a part lights its time, a click chooses it, and the rail's figures, models
+ * and sessions are then that part's alone, until it is clicked again or All parts. `sessionLists`:
+ * each work item's sessions, as the page has read them. `reveal`: the page was opened at its
+ * statistics, which come into view.
  */
 export function WorkStatistics({ work, sessionLists, reveal = false }: { work: Work; sessionLists: WorkSession[][] | null; reveal?: boolean }) {
   const { snapshot } = useWindow();
@@ -270,29 +315,37 @@ export function WorkStatistics({ work, sessionLists, reveal = false }: { work: W
   const ids = all.map(item => item.id);
   const [pick, setPick] = useState<{ whole: string; part: string | null } | null>(null);
   const chosen = pick && parts && pick.whole === parts.whole.id && ids.includes(pick.part ?? '') ? pick.part : null;
+  const [pointed, setPointed] = useState<string | null>(null);
+  const lit = pointed ?? chosen;
   const shown = chosen ? all.filter(item => item.id === chosen) : all;
   const timelines = usePartsTimelines(ids, '');
   const section = useRef<HTMLElement>(null);
   useEffect(() => { if (reveal) section.current?.scrollIntoView({ block: 'start' }); }, []);
   const at = (item: Work) => ids.indexOf(item.id);
   const sessions = useMemo(() => sessionLists ? combineSessions(shown.map(item => sessionLists[at(item)])) : [], [sessionLists, chosen]);
-  // Put together on each render: the parts' dates, and now, go into it.
-  const read = timelines && shown.map(item => timelines[at(item)]).filter((item): item is WorkTimeline => item !== null);
-  const timeline = read?.length ? combineTimelines(read, stageSpans(shown), shown.length === 1) : null;
+  // The chart: every part's agents, each stretch with its part. Put together on each render: the
+  // parts' dates, and now, go into it.
+  const readIds = timelines ? ids.filter((_, index) => timelines[index] !== null) : [];
+  const read = timelines?.filter((item): item is WorkTimeline => item !== null);
+  const timeline = read?.length ? combineTimelines(read, stageSpans(all), all.length === 1, readIds) : null;
+  // The figures: the part chosen, or all of them.
   const one = shown.length === 1 ? shown[0] : null;
   const statistics = (one ? one.statistics : combineStatistics(shown.map(item => item.statistics))) ?? null;
   // Several parts: counted across them from the timeline, unknown until it is read.
   const activeMs = one ? undefined : timeline ? activeFromTimeline(timeline, statistics?.unmergedMs ?? 0) : null;
-  const picked = chosen ? parts?.parts.find(part => part.id === chosen) : null;
+  const line = one ? timelineLine(timelines?.[at(one)] ?? null, one) : timeline && timelineLine(timeline, parts?.whole ?? work);
+  const timelineParts: TimelinePart[] = parts ? parts.parts.flatMap(part => part.work ? [{ id: part.id, number: part.number, title: part.work.title }] : []) : [];
+  const litPart = timelineParts.find(part => part.id === lit);
+  const choose = (id: string) => setPick({ whole: parts!.whole.id, part: chosen === id ? null : id });
   return <section ref={section} className="work-statistics-section" aria-labelledby="work-statistics-heading">
     <div className="work-statistics-head">
       <Text render={<h2 />} variant="headline" id="work-statistics-heading">Statistics</Text>
-      {parts && <PartPicker parts={parts} chosen={chosen} choose={part => setPick({ whole: parts.whole.id, part })} />}
+      {chosen && <Button variant="ghost" size="sm" onClick={() => setPick(null)}>All parts</Button>}
     </div>
-    {picked?.work && <Text variant="body-sm" emphasis="muted" className="work-statistics-part">Part {picked.number} · {picked.work.title}</Text>}
+    {parts && <Text variant="body-sm" emphasis="muted" className="work-statistics-part">{litPart ? 'Part ' + litPart.number + ' · ' + litPart.title + (litPart.id === chosen ? ', chosen' : '') : 'All ' + plural(timelineParts.length, 'part')}</Text>}
     <div className="statistics-layout">
-      <div className="statistics-main">{timeline && <Timeline key={chosen ?? ''} timeline={timeline} sessions={sessions} live={live} />}</div>
-      <Rail statistics={statistics} own={one} sessions={sessions} line={one ? timelineLine(timeline, one) : timeline && timelineLine(timeline, parts?.whole ?? work)} activeMs={activeMs} live={live} />
+      <div className="statistics-main">{timeline && <Timeline timeline={timeline} sessions={sessions} live={live} parts={timelineParts} lit={lit} chosen={chosen} onPoint={setPointed} onChoose={choose} />}</div>
+      <Rail statistics={statistics} own={one} sessions={sessions} line={line} activeMs={activeMs} live={live} />
     </div>
   </section>;
 }

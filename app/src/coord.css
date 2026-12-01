@@ -807,10 +807,6 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
   .statistics-rail { position: static; order: -1; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
   .statistics-rail > :is(.statistics-rail-section, .env-text) { grid-column: 1 / -1; }
 }
-/* The part picker, as the hub's project picker: a part's number on a neutral square, as a project's avatar. */
-.statistics-part { max-inline-size: 16rem; }
-.statistics-part .part-avatar { margin-block: calc(-1 * var(--env-space-1)); }
-.part-avatar { flex: none; display: grid; place-content: center; inline-size: 1.25rem; block-size: 1.25rem; border-radius: 0.3125rem; background: var(--env-color-bg-neutral-muted); color: var(--env-color-fg-default); font-size: 0.6875rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .plan-statistics-section { display: grid; gap: var(--env-space-3); }
 /* The timeline: a lane per session and subagent on one scale of time, working stretches solid,
    waits for the person in amber behind them, now a line at the end. */
@@ -830,6 +826,25 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .timeline-now { position: absolute; inset-block: 1.25rem 0; inset-inline-end: 0; inline-size: 0.125rem; background: var(--env-color-bg-primary-emphasis); }
 .timeline-key { display: inline-block; inline-size: 0.75rem; block-size: 0.75rem; margin-inline: var(--env-space-2) 0.25rem; border-radius: 0.125rem; vertical-align: -0.0625rem; }
 .timeline-key[data-kind='now'] { inline-size: 0.125rem; background: var(--env-color-bg-primary-emphasis); }
+/* A work item of several parts: a lane per part over the agents' lanes, when each was worked on, in
+   the text colour, quiet; pointed at or chosen, it fills as a row does and its time is drawn fully,
+   the other parts' stretches below dimmed. Its name is a ghost button that chooses it. */
+.timeline-parts { display: grid; gap: var(--env-space-1); padding-block-end: var(--env-space-2); }
+.timeline-part-lane { border-radius: var(--env-radius-sm); cursor: pointer; }
+.timeline-part-lane:is([data-lit], [data-chosen]) { background: var(--env-color-bg-neutral-muted); }
+.timeline-part-name { min-inline-size: 0; max-inline-size: 100%; margin-inline-start: calc(-1 * var(--env-space-2)); font-weight: 400; }
+.timeline-part-name > * { min-inline-size: 0; }
+.timeline-part-number { flex: none; color: var(--env-color-fg-muted); }
+.timeline-part-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.timeline-part-lane[data-chosen] .timeline-part-title { font-weight: var(--env-font-weight-medium); }
+.timeline-part-bar { position: absolute; inset-block: 0.1875rem; min-inline-size: 0.125rem; border-radius: 0.125rem; background: color-mix(in srgb, var(--env-color-fg-default) 32%, transparent); }
+.timeline-part-lane:is([data-lit], [data-chosen]) .timeline-part-bar { background: var(--env-color-fg-default); }
+.timeline-bar { transition: opacity var(--env-motion-duration-fast) var(--env-motion-ease-enter); }
+.timeline-bar[data-dim] { opacity: 0.18; }
+/* Idle time folded: a narrow hatched break where an idle gap was. */
+.timeline-break { position: absolute; inset-block: 1.25rem 0; inline-size: 0.75rem; translate: -50% 0; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--env-color-fg-default) 12%, transparent) 0 0.125rem, transparent 0.125rem 0.375rem); }
+.timeline-key[data-kind='break'] { inline-size: 0.75rem; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--env-color-fg-default) 30%, transparent) 0 0.125rem, transparent 0.125rem 0.375rem); }
+@media (prefers-reduced-motion: reduce) { .timeline-bar { transition: none; } }
 .timeline-legend { margin: 0; font-size: var(--env-font-size-body-sm); }
 /* Exploring the timeline: dragging moves along time, Shift and the wheel zoom; a stretch says on hover what it was. */
 .timeline { cursor: grab; user-select: none; border-radius: var(--env-radius-sm); }

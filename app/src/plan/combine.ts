@@ -105,16 +105,24 @@ export function stageSpans(works: readonly Pick<Work, 'created' | 'accepted' | '
   return { plannedMs: planned.length ? unionMs(planned) : null, implementingMs: implementing.length ? unionMs(implementing) : null };
 }
 
-/** Stretches in order, those that overlap or touch made one: two parts' reports may cover the same time. */
-function coalesce(stretches: readonly [string, string][]): [string, string][] {
-  const merged: [string, string][] = [];
-  for (const [from, to] of [...stretches].sort((a, b) => Date.parse(a[0]) - Date.parse(b[0]))) {
-    const last = merged.at(-1);
-    if (last && Date.parse(from) <= Date.parse(last[1])) { if (Date.parse(to) > Date.parse(last[1])) last[1] = to; }
-    else merged.push([from, to]);
+/** A stretch of a lane, with the work item (part) it was on. */
+type Tagged = { from: string; to: string; part: string };
+/**
+ * Stretches in order, those of one part that overlap or touch made one (its reports may cover the
+ * same time twice); stretches of different parts stay apart, each with its part.
+ */
+function coalesce(stretches: readonly Tagged[]): Tagged[] {
+  const merged: Tagged[] = [];
+  for (const stretch of [...stretches].sort((a, b) => Date.parse(a.from) - Date.parse(b.from))) {
+    const last = [...merged].reverse().find(item => item.part === stretch.part);
+    if (last && Date.parse(stretch.from) <= Date.parse(last.to)) { if (Date.parse(stretch.to) > Date.parse(last.to)) last.to = stretch.to; }
+    else merged.push({ ...stretch });
   }
   return merged;
 }
+const tag = (stretches: readonly [string, string][], part: string): Tagged[] => stretches.map(([from, to]) => ({ from, to, part }));
+/** A lane of the parts' timeline: its stretches, and each one's part (`parts`, side by side with them). */
+export type PartsLane = Lane & { parts: { working: string[]; waiting: string[] } };
 
 /**
  * Lanes in the order a chart draws them: sessions in the order they began, each one's subagents
@@ -131,20 +139,29 @@ export function groupLanes<T extends Lane>(lanes: readonly T[]): T[] {
 
 /**
  * The parts' timelines as one: a lane per session and per subagent however many parts they worked
- * on, their stretches together (overlaps made one); grouped as a chart draws them (groupLanes). The
- * time waited for the person counts waits at once once. The timeline of one work item (`own`) keeps
- * its own figures; one read of several takes their spans.
+ * on, their stretches together, each with its part (`works`, the work item of each timeline in
+ * `list`), a part's overlaps made one; grouped as a chart draws them (groupLanes). The time waited
+ * for the person counts waits at once once. The timeline of one work item (`own`) keeps its own
+ * figures; one read of several takes their spans.
  */
-export function combineTimelines(list: readonly WorkTimeline[], spans: { plannedMs: number | null; implementingMs: number | null }, own = list.length === 1): WorkTimeline {
-  if (list.length === 1) return { ...list[0], ...own ? {} : spans, lanes: groupLanes(list[0].lanes) };
-  const lanes = new Map<string, Lane>();
-  for (const lane of list.flatMap(timeline => timeline.lanes)) {
-    const key = lane.session + '\n' + (lane.subagent ?? ''), had = lanes.get(key);
-    lanes.set(key, had
-      ? { ...had, model: had.model ?? lane.model, effort: had.effort ?? lane.effort, working: coalesce([...had.working, ...lane.working]), waiting: coalesce([...had.waiting, ...lane.waiting]) }
-      : { ...lane });
-  }
-  const ordered = groupLanes([...lanes.values()]);
+export function combineTimelines(list: readonly WorkTimeline[], spans: { plannedMs: number | null; implementingMs: number | null }, own = list.length === 1, works: readonly string[] = []): Omit<WorkTimeline, 'lanes'> & { lanes: PartsLane[] } {
+  const lanes = new Map<string, Lane & { tagged: { working: Tagged[]; waiting: Tagged[] } }>();
+  list.forEach((timeline, index) => {
+    const part = works[index] ?? '';
+    for (const lane of timeline.lanes) {
+      const key = lane.session + '\n' + (lane.subagent ?? ''), had = lanes.get(key);
+      const working = tag(lane.working, part), waiting = tag(lane.waiting, part);
+      lanes.set(key, had
+        ? { ...had, model: had.model ?? lane.model, effort: had.effort ?? lane.effort, tagged: { working: [...had.tagged.working, ...working], waiting: [...had.tagged.waiting, ...waiting] } }
+        : { ...lane, tagged: { working, waiting } });
+    }
+  });
+  const merged = [...lanes.values()].map(({ tagged, ...lane }): PartsLane => {
+    const working = coalesce(tagged.working), waiting = coalesce(tagged.waiting);
+    return { ...lane, working: working.map(item => [item.from, item.to]), waiting: waiting.map(item => [item.from, item.to]), parts: { working: working.map(item => item.part), waiting: waiting.map(item => item.part) } };
+  });
+  const ordered = groupLanes(merged);
+  if (list.length === 1) return { ...list[0], ...own ? {} : spans, lanes: ordered };
   return { ...spans, waitedMs: unionMs(ordered.flatMap(lane => intervals(lane.waiting))), lanes: ordered };
 }
 

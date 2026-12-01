@@ -41,6 +41,8 @@ test('the parts\' timelines are one: a lane per session and subagent, subagents 
   assert.deepEqual([combined.plannedMs, combined.implementingMs, combined.waitedMs], [5, 6, 3 * 3_600_000]);
   // Agents at once count once: 1 + 1 + 1 hours of work, the subagent's beside its session's.
   assert.equal(activeFromTimeline(combined, 60_000), 3 * 3_600_000 + 60_000);
+  // Each stretch keeps its part: session b worked on the second part, then the first.
+  assert.deepEqual(combineTimelines([first, second], { plannedMs: 5, implementingMs: 6 }, false, ['one', 'two']).lanes[1].parts.working, ['two', 'one']);
   // One part's timeline keeps its figures, its lanes grouped: a session's subagents under it, whenever they began.
   const parallel: WorkTimeline = { plannedMs: 7, implementingMs: 8, waitedMs: 0, lanes: [lane('a', null, [[at(1), at(9)]]), lane('a', 'x', [[at(2), at(3)]]), lane('b', null, [[at(3), at(4)]]), lane('a', 'y', [[at(5), at(6)]])] };
   const one = combineTimelines([parallel], { plannedMs: null, implementingMs: null });
