@@ -286,7 +286,7 @@ export function WorkStatisticsPage({ work }: { work: Work }) {
   const sessions = useMemo(() => sessionLists ? combineSessions(shown.map(item => sessionLists[at(item)])) : [], [sessionLists, chosen]);
   // Put together on each render: the parts' dates, and now, go into it.
   const read = timelines && shown.map(item => timelines[at(item)]).filter((item): item is WorkTimeline => item !== null);
-  const timeline = read?.length ? combineTimelines(read, stageSpans(shown)) : null;
+  const timeline = read?.length ? combineTimelines(read, stageSpans(shown), shown.length === 1) : null;
   const one = shown.length === 1 ? shown[0] : null;
   const statistics = (one ? one.statistics : combineStatistics(shown.map(item => item.statistics))) ?? null;
   // Several parts: counted across them from the timeline, unknown until it is read.
@@ -298,7 +298,7 @@ export function WorkStatisticsPage({ work }: { work: Work }) {
     breadcrumbs={<Trail work={parts ? parts.whole.id : work.id} whole={Boolean(parts)} items={[{ label: 'Statistics' }]} />}>
     <div className="statistics-layout">
       <div className="statistics-main">{timeline && <Timeline key={chosen ?? ''} timeline={timeline} sessions={sessions} live={live} />}</div>
-      <Rail statistics={statistics} own={one} sessions={sessions} line={timelineLine(timeline, one ?? parts?.whole ?? work)} activeMs={activeMs} live={live} />
+      <Rail statistics={statistics} own={one} sessions={sessions} line={one ? timelineLine(timeline, one) : timeline && timelineLine(timeline, parts?.whole ?? work)} activeMs={activeMs} live={live} />
     </div>
   </Page>;
 }

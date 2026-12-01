@@ -132,10 +132,11 @@ export function groupLanes<T extends Lane>(lanes: readonly T[]): T[] {
 /**
  * The parts' timelines as one: a lane per session and per subagent however many parts they worked
  * on, their stretches together (overlaps made one); grouped as a chart draws them (groupLanes). The
- * time waited for the person counts waits at once once. A single timeline keeps its own figures.
+ * time waited for the person counts waits at once once. The timeline of one work item (`own`) keeps
+ * its own figures; one read of several takes their spans.
  */
-export function combineTimelines(list: readonly WorkTimeline[], spans: { plannedMs: number | null; implementingMs: number | null }): WorkTimeline {
-  if (list.length === 1) return { ...list[0], lanes: groupLanes(list[0].lanes) };
+export function combineTimelines(list: readonly WorkTimeline[], spans: { plannedMs: number | null; implementingMs: number | null }, own = list.length === 1): WorkTimeline {
+  if (list.length === 1) return { ...list[0], ...own ? {} : spans, lanes: groupLanes(list[0].lanes) };
   const lanes = new Map<string, Lane>();
   for (const lane of list.flatMap(timeline => timeline.lanes)) {
     const key = lane.session + '\n' + (lane.subagent ?? ''), had = lanes.get(key);
