@@ -1,4 +1,4 @@
-import { createContext, createElement, memo, useContext, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { createContext, createElement, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { Button, Link, Spinner } from '@envsemble/envui';
 import { EmptyState } from '../ui/EmptyState';
 import { Markdown } from '@envsemble/envui/markdown';
@@ -13,6 +13,7 @@ import { bytes } from '../ui/format';
 import { useWindow, useWindowActions } from '../window/windowContext';
 import { appSchemes, fromUrl, referenceKey, rehypeReferences, type Found } from './references';
 import { PullMark, ReferenceLink, ReferencesContext, useCollectedReferences, useResolvedReferences } from './ReferenceLink';
+import { rehypeSectionDigests, type SectionDigests } from '../seen/sections';
 
 /** The diagrams a document links to, refetched when the folder's files change. */
 export function useReferences(file: Document | undefined, workId: string | null | undefined, enabled = true) {
@@ -65,6 +66,7 @@ const ReaderMarkdown = memo(function ReaderMarkdown({ body, plugins, components 
   return <Markdown rehypePlugins={plugins} components={components}>{body}</Markdown>;
 });
 const noReferences: DiagramReference[] = [];
+const noChanges: ReadonlySet<string> = new Set();
 /** An application's link, by its scheme. */
 const appLinkPattern = new RegExp('^(?:' + appSchemes.join('|') + '):', 'i');
 
@@ -81,6 +83,11 @@ function WebLink({ href, id, children }: { href: string; id?: string; children?:
  * document's rendering, so they stay open while the document is drawn again as its folder changes.
  */
 const FoldsContext = createContext<{ open: ReadonlySet<string>; toggle(id: string): void } | null>(null);
+/** The sections changed since the plan was last read, by their heading's id: their headings carry a mark in the margin. */
+const ChangedContext = createContext<ReadonlySet<string>>(new Set());
+/** What a plan's reader says of its sections: those to mark as changed, and where it reports each section's digest as it draws. */
+export interface ReaderSections { changed: ReadonlySet<string>; onDigests(digests: Record<string, string>): void }
+
 /** A plan's request, folded until its heading is pressed. */
 function FoldedSection({ id, children }: { id: string; children?: ReactNode }) {
   const open = useContext(FoldsContext)?.open.has(id) ?? false;
@@ -93,10 +100,11 @@ function FoldToggle({ id, children }: { id?: string; children?: ReactNode }) {
   return <Button variant="text" className="request-fold-toggle" aria-expanded={folds.open.has(id)} start={<ChevronRightIcon className="request-fold-icon" />} onClick={() => folds.toggle(id)}>{children}</Button>;
 }
 
-export function Reader({ file, snapshot, anchor, references = noReferences, hideTitle, plan = false }: {
+export function Reader({ file, snapshot, anchor, references = noReferences, hideTitle, plan = false, sections }: {
   file: Document; snapshot: Snapshot; anchor: string | null; references?: DiagramReference[];
   /** A level-one heading repeating the page title is omitted. */ hideTitle?: string;
   /** A work item's plan: its request shows folded. */ plan?: boolean;
+  /** A plan read against when it was last read: its sections' digests are reported, and those changed marked. */ sections?: ReaderSections;
 }) {
   const { projectId, open, notify, remote, sibling, openPath } = useWindowActions();
   // The links read the snapshot as they draw; they are drawn again only when what they link to
@@ -135,7 +143,24 @@ export function Reader({ file, snapshot, anchor, references = noReferences, hide
   // What the document references becomes links, resolved in one batch once it shows: what its
   // rendering can link, as it renders. A plan's request shows folded.
   const { collected, inputs } = useCollectedReferences();
-  const plugins = useMemo((): Plugins => [rehypeHeadingIds, [rehypeReferences, { collected }], ...plan ? [rehypeFoldRequests] : []], [collected, plan]);
+  const digests = useRef<SectionDigests>({ digests: null }).current;
+  const tracked = Boolean(sections);
+  const plugins = useMemo((): Plugins => {
+    const list: Plugins = [rehypeHeadingIds, [rehypeReferences, { collected }]];
+    if (plan) list.push(rehypeFoldRequests);
+    if (tracked) list.push([rehypeSectionDigests, { collected: digests }]);
+    return list;
+  }, [collected, plan, tracked]);
+  // The sections' digests, once drawn, each time they change.
+  const reported = useRef<string | null>(null);
+  const onDigests = sections?.onDigests;
+  useLayoutEffect(() => {
+    if (!onDigests || !digests.digests || !content) return;
+    const text = JSON.stringify(digests.digests);
+    if (text === reported.current) return;
+    reported.current = text;
+    onDigests(digests.digests);
+  });
   const resolved = useResolvedReferences(content?.format === 'markdown' ? inputs : []);
   const referenceScope = useMemo(() => ({ resolved }), [resolved]);
   useEffect(() => {
@@ -150,9 +175,10 @@ export function Reader({ file, snapshot, anchor, references = noReferences, hide
   }
   const components = useMemo(() => {
     const heading = (level: number) => function Heading({ node, children, id }: { node?: unknown; children?: ReactNode; id?: string }) {
+      const changed = useContext(ChangedContext).has(id ?? '');
       const repeated = level === 1 && hideTitle !== undefined && text(node).trim() === hideTitle.trim();
       const toggles = Boolean((node as { properties?: { dataFoldToggle?: unknown } } | undefined)?.properties?.dataFoldToggle);
-      return repeated ? <span id={id} /> : createElement('h' + level, { id }, toggles ? <FoldToggle id={id}>{children}</FoldToggle> : children);
+      return repeated ? <span id={id} /> : createElement('h' + level, { id, 'data-changed': changed ? '' : undefined }, toggles ? <FoldToggle id={id}>{children}</FoldToggle> : children);
     };
     return {
       ...Object.fromEntries([1, 2, 3, 4, 5, 6].map(level => ['h' + level, heading(level)])),
@@ -200,7 +226,9 @@ export function Reader({ file, snapshot, anchor, references = noReferences, hide
     {error ? <EmptyState icon={<FileIcon />} title="Unable to open this file" description={error} action={revealButton} />
       : !content ? <div className="reader-loading"><Spinner label="Loading the document" /></div>
       : content.format === 'markdown' ? <div className="prose">
-        <ReferencesContext.Provider value={referenceScope}><FoldsContext.Provider value={folds}><ReaderMarkdown body={content.body} plugins={plugins} components={components} /></FoldsContext.Provider></ReferencesContext.Provider>
+        <ReferencesContext.Provider value={referenceScope}><FoldsContext.Provider value={folds}><ChangedContext.Provider value={sections?.changed ?? noChanges}>
+          <ReaderMarkdown body={content.body} plugins={plugins} components={components} />
+        </ChangedContext.Provider></FoldsContext.Provider></ReferencesContext.Provider>
       </div>
       : content.format === 'text' ? <pre className="source-text">{content.body}</pre>
       : <div className="attachment">{/\.(png|jpe?g|gif|webp|svg)$/i.test(file.path)

@@ -37,3 +37,10 @@ export function diagramRows(entries: readonly DiagramEntry[]): DiagramRow[] {
   }
   return rows;
 }
+
+/** Where a slate is in its work folder (`slates/<name>`), as what the user has opened names it. */
+export const slateKey = (work: Pick<Work, 'path'>, slate: { path: string }) => slate.path.startsWith(work.path + '/') ? slate.path.slice(work.path.length + 1) : slate.path;
+/** A work item's slates and diagrams by their path in its work folder, each with its revision (a diagram's digest; none for a slate). */
+export function shelfFiles(work: Pick<Work, 'path' | 'slates'>, diagrams: readonly DiagramEntry[]): Record<string, string> {
+  return Object.fromEntries([...(work.slates ?? []).map(slate => [slateKey(work, slate), ''] as const), ...diagrams.map(entry => [entry.path, entry.revision] as const)]);
+}

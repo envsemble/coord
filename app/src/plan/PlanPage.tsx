@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, type ReactNode } from 'react';
-import { Alert, Text, VisuallyHidden } from '@envsemble/envui';
+import { Alert, Button, Text, VisuallyHidden } from '@envsemble/envui';
 import { EmptyState } from '../ui/EmptyState';
 import { stepCounts } from '@envsemble/coord/planning/ledger';
 import type { Document, LedgerStep, ProjectWork, Snapshot, Target, Work, WorkSession } from '../types';
@@ -21,7 +21,8 @@ import { TagList } from './TagList';
 import { slateAsks, type SlateAsk } from './shelf';
 import { workParts, type Parts } from './parts';
 import { NextPart, PartsStrip } from './PartsStrip';
-import { DiagramsSection, SlatesSection } from './WorkShelf';
+import { WorkShelf } from './WorkShelf';
+import { usePlanSeen, type PlanChanges } from '../seen/usePlanSeen';
 
 type WorkTarget = Extract<Target, { kind: 'work' }>;
 
@@ -63,8 +64,10 @@ function useScrollsMark<T extends HTMLElement>() {
  * where it is while the page scrolls, and scrolls on its own; in one column, what there is to open
  * comes before the plan and the rest after it.
  */
-function PlanAside({ work, snapshot, found, listed, sessions, asks }: {
+function PlanAside({ work, snapshot, found, listed, sessions, asks, finished }: {
   work: Work; snapshot: Snapshot; found: string | null; listed: ProjectWork | undefined; sessions: WorkSession[]; asks: SlateAsk[];
+  /** Ledger steps finished since the user last read the plan, by title. */
+  finished?: ReadonlySet<string>;
 }) {
   const issues = snapshot.issues.filter(issue => issue.workId === work.id);
   const progress = work.progress;
@@ -79,12 +82,12 @@ function PlanAside({ work, snapshot, found, listed, sessions, asks }: {
   const after = links.continuedIn.length > 0 ? <HandoffEntries items={links.continuedIn} kind="continuedIn" open={openHandoff} /> : null;
   const handoffList = (before || after) && <ol className="ledger-steps ledger-handoffs">{before}{after}</ol>;
   return <div ref={column} className="plan-side">
-    <div className="plan-shelf"><SlatesSection work={work} asks={asks} /><DiagramsSection work={work} /></div>
+    <WorkShelf work={work} asks={asks} />
     <aside className="plan-aside" aria-label="About this work">
     {issues.length > 0 && <Alert tone={issues.some(issue => issue.level === 'error') ? 'danger' : 'warning'}>{issues.map((issue, index) => <p key={index}>{issue.message}</p>)}</Alert>}
     {progress && <AsideSection title="Progress" note={progress.updated && <span title={absoluteDate(progress.updated)}>{relativeDate(progress.updated)}</span>}>
       {progress.blocked && <Alert tone="danger" className="plan-aside-blocked" title="Blocked">{progress.blocked}</Alert>}
-      <LedgerSteps steps={progress.steps} found={found} before={before} after={after} />
+      <LedgerSteps steps={progress.steps} found={found} before={before} after={after} finished={finished} />
     </AsideSection>}
     {!progress && handoffList && <AsideSection title="Handoffs">{handoffList}</AsideSection>}
     {sessions.length > 0 && <AsideSection title="Sessions"><SessionsList sessions={sessions} /></AsideSection>}
@@ -155,19 +158,39 @@ export function PlanPage({ work, snapshot, target }: { work: Work; snapshot: Sna
   const sessions = useWorkSessions(work.id, '');
   const asks = slateAsks(work, snapshot);
   const parts = workParts(work, snapshot);
+  const changes = usePlanSeen(work, snapshot);
+  const readsPlan = reading === plan && reading?.format === 'markdown';
   return <Page className="work-page" breadcrumbs={<Trail work={work.id} items={[{ label: workNumber(work.id) }]} />}
     title={parts ? parts.whole.title : work.title} meta={parts && <span className="work-number">{wholeNumber(work.id)} · {plural(parts.parts.length, 'part')}</span>} toolbar={<StatusLine work={work} status={status} projects={listing?.projects} asks={asks} />}
     description={parts ? <PartHead parts={parts} work={work} summary={summary} /> : summary}>
     <div className="work-layout">
       {listing?.tags?.length ? <div className="work-header"><TagList tags={listing.tags} className="work-tags" /></div> : null}
       <div className="work-main">
-        {reading ? <div id="plan-reading"><Reader key={reading.path} file={reading} snapshot={snapshot} anchor={target.anchor ?? null} references={references} hideTitle={work.title} plan={reading === plan} /></div>
+        {changes && <ChangesNote changes={changes} sections={readsPlan} />}
+        {reading ? <div id="plan-reading"><Reader key={reading.path} file={reading} snapshot={snapshot} anchor={target.anchor ?? null} references={references} hideTitle={work.title} plan={reading === plan}
+          sections={changes && readsPlan ? { changed: changes.sections, onDigests: changes.onDigests } : undefined} /></div>
           : <EmptyState className="page-empty" title="Nothing to read here" description="This work item has no plan." />}
         {parts && <NextPart parts={parts} />}
       </div>
-      <PlanAside work={work} snapshot={snapshot} found={target.step ?? null} listed={listing} sessions={sessions?.sessions ?? []} asks={asks} />
+      <PlanAside work={work} snapshot={snapshot} found={target.step ?? null} listed={listing} sessions={sessions?.sessions ?? []} asks={asks} finished={changes?.steps} />
     </div>
   </Page>;
+}
+
+/**
+ * Over the plan, while something in it changed since the user last read it: how many sections
+ * changed (their headings marked in the margin) and steps finished (marked in Progress), since when,
+ * and a way to take it as read.
+ */
+function ChangesNote({ changes, sections: drawn }: { changes: PlanChanges; sections: boolean }) {
+  const sections = drawn ? changes.sections.size : 0, steps = changes.steps.size;
+  if (!sections && !steps) return null;
+  const what = [sections && plural(sections, 'section') + ' changed', steps && plural(steps, 'step') + ' finished'].filter(Boolean).join(' and ');
+  return <Text render={<p />} variant="body-sm" emphasis="muted" className="plan-changes">
+    <span className="plan-changes-mark" aria-hidden="true" />
+    <span>{what} since you last read it{changes.read && <span title={absoluteDate(changes.read)}>, {relativeDate(changes.read)}</span>}.</span>
+    <Button variant="ghost" size="sm" className="plan-changes-clear" onClick={changes.markRead}>Mark as read</Button>
+  </Text>;
 }
 
 /** Under the title of a work item of several parts: its parts, then the open part, named for assistive technology, and its summary. */

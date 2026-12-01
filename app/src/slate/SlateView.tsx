@@ -15,6 +15,9 @@ import { workNumber } from '../ui/format';
 import { useWindow } from '../window/windowContext';
 import { DownloadIcon } from '../ui/icons';
 import type { FrameInit, FromFrame, SlateInfo, Request, ToFrame } from './slateMessages';
+import { useOpenedFile } from '../seen/useOpenedFile';
+import { useDiagramList } from '../diagrams/useDiagramList';
+import { slateKey } from '../plan/shelf';
 
 /** Where the frame's document is: coord://page in the app, the dev server's in development. */
 function frameUrl() {
@@ -28,6 +31,8 @@ function fileStamps(documents: { path: string; modified: string | null; size: nu
 export function SlateView({ work, folder, name }: { work: Work; folder: string; name: string }) {
   const { projectId, projectName, snapshot, files, open } = useWindow();
   const { theme } = useThemePreference();
+  // Opened: the plan's side column no longer marks it New.
+  useOpenedFile(work, slateKey(work, { path: folder }), '', useDiagramList(projectId, work.id, files));
   const frame = useRef<HTMLIFrameElement>(null);
   const port = useRef<MessagePort | null>(null);
   const [build, setBuild] = useState<SlateBuild | null>(null);

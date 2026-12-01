@@ -8,22 +8,25 @@ import { workTarget } from '../navigation/targets';
 import { wholeNumber, workNumber } from '../ui/format';
 import { useWindowActions } from '../window/windowContext';
 import { WorkEdge, WorkNode } from './WorkNode';
-import { StatusIcon } from '../ui/badges';
+import { SeenMark, StatusIcon } from '../ui/badges';
+import { workMark, workSubject } from '../seen/marks';
+import { useSeenRecord } from '../seen/seenStore';
 import { statuses } from './status';
 
-/** A part as its node's link says it: its place, title, status and steps. */
-function partLabel(part: Part, count: number, title: string, facts: ReturnType<typeof nodeFacts>) {
+/** A part as its node's link says it: its place, title, status and steps, and whether it is new to the user. */
+function partLabel(part: Part, count: number, title: string, facts: ReturnType<typeof nodeFacts>, fresh: boolean) {
   const steps = facts.counts ? ', ' + facts.counts.done + ' of ' + facts.counts.total + ' steps done' : '';
-  return 'Part ' + part.number + ' of ' + count + ': ' + title + ', ' + facts.status.label + steps;
+  return 'Part ' + part.number + ' of ' + count + ': ' + title + ', ' + facts.status.label + steps + (fresh ? ', new' : '');
 }
 
 /**
  * The strip: every part of the work item as a node, joined by edges, the open one selected and one
- * other waiting on the person breathing. It scrolls sideways when the
+ * other waiting on the person breathing; a part the user has not opened yet is marked New. It scrolls sideways when the
  * parts are more than fit, starting with the open part in view; their order stays one line.
  */
 export function PartsStrip({ parts }: { parts: Parts }) {
-  const { open } = useWindowActions();
+  const { open, projectId } = useWindowActions();
+  const record = useSeenRecord(projectId);
   const strip = useRef<HTMLOListElement>(null);
   const count = parts.parts.length;
   // The open part in view: the strip scrolls itself sideways, never the page.
@@ -55,8 +58,9 @@ export function PartsStrip({ parts }: { parts: Parts }) {
           const work = part.work, facts = nodeFacts(work);
           // A part waiting on the person points there; the open one says so in its status line.
           const asked = facts.status.key === 'your_turn' && index !== parts.open;
-          node = <WorkNode number={part.number} title={work.title} status={facts.status} counts={facts.counts} planning={facts.planning}
-            current={index === parts.open} asked={asked} label={partLabel(part, count, work.title, facts)} onOpen={() => open(workTarget(work.id))} />;
+          const fresh = index !== parts.open && workMark(record, workSubject(work)) === 'new';
+          node = <WorkNode number={part.number} title={work.title} status={facts.status} counts={facts.counts} planning={facts.planning} mark={fresh && <SeenMark mark="new" />}
+            current={index === parts.open} asked={asked} label={partLabel(part, count, work.title, facts, fresh)} onOpen={() => open(workTarget(work.id))} />;
         } else {
           // A part this project does not have: its number, and why it does not open.
           node = <div className="work-node work-node-missing">

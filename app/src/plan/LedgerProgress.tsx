@@ -43,8 +43,9 @@ const foundFor = 2500;
  * A step the search found (`found`, by its title) is scrolled into view and marked for a moment. The
  * list opens with the work the plan
  * continues (`before`) and ends with the work that continues it (`after`): list items, not steps.
+ * Steps finished since the user last read the plan (`finished`, by title) carry a mark in the margin.
  */
-export function LedgerSteps({ steps, found = null, before = null, after = null }: { steps: LedgerStep[]; found?: string | null; before?: ReactNode; after?: ReactNode }) {
+export function LedgerSteps({ steps, found = null, before = null, after = null, finished }: { steps: LedgerStep[]; found?: string | null; before?: ReactNode; after?: ReactNode; finished?: ReadonlySet<string> }) {
   const list = useRef<HTMLOListElement>(null);
   const [marked, setMarked] = useState<string | null>(null);
   const shown = Boolean(found && steps.some(step => step.title === found));
@@ -65,8 +66,9 @@ export function LedgerSteps({ steps, found = null, before = null, after = null }
     <p className="ledger-progress-summary">{stepSummary(counts)}</p>
     {(steps.length > 0 || before || after) && <ol ref={list} className="ledger-steps">{before}{steps.map((step, index) => {
       const phase = stepPhase(step);
-      const item = <li key={step.title} className={'ledger-step ledger-step-' + step.status} data-phase={phase} data-step={step.title} data-found={marked === step.title ? '' : undefined}
-        title={(staged ? phaseNames[phase] + ' step: ' : 'Step: ') + step.title + ', ' + statusLabels[step.status].toLowerCase()}>
+      const fresh = finished?.has(step.title);
+      const item = <li key={step.title} className={'ledger-step ledger-step-' + step.status} data-phase={phase} data-step={step.title} data-found={marked === step.title ? '' : undefined} data-finished={fresh ? '' : undefined}
+        title={(staged ? phaseNames[phase] + ' step: ' : 'Step: ') + step.title + ', ' + statusLabels[step.status].toLowerCase() + (fresh ? ', finished since you last read the plan' : '')}>
         <StepIcon status={step.status} phase={phase} /><span>{step.title}</span>
       </li>;
       return phase === 'proposed' && (index === 0 || stepPhase(steps[index - 1]) !== 'proposed') ? [<li key=" proposed" className="ledger-proposed" aria-hidden>Proposed</li>, item] : item;

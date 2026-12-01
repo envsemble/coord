@@ -1,24 +1,33 @@
 // What a work item has for the person to open, at the top of its plan's side column: its slates and
 // its diagrams, a row each with its icon and name, which opens it. A row shows hover and press by its
 // fill alone. The slate the work item asks the person about breathes with envUI's Halo while the ask
-// stands, in the colour of Your turn; it holds still where motion is reduced.
-import type { MouseEvent, ReactNode } from 'react';
+// stands, in the colour of Your turn; it holds still where motion is reduced. One not opened yet is
+// marked New, a diagram changed since it was last opened Updated (seen/marks.ts).
+import { useEffect, useMemo, type MouseEvent, type ReactNode } from 'react';
 import { Halo, Link, Text } from '@envsemble/envui';
-import type { Work } from '../types';
+import type { DiagramEntry, Work } from '../types';
 import { DiagramIcon, SlateIcon } from '../ui/icons';
 import { diagramTarget, slateTarget } from '../navigation/targets';
 import { useWindow, useWindowActions } from '../window/windowContext';
 import { useDiagramList } from '../diagrams/useDiagramList';
-import { diagramRows, type SlateAsk } from './shelf';
+import { diagramRows, shelfFiles, slateKey, type SlateAsk } from './shelf';
+import { SeenMark, type SeenMarkKind } from '../ui/badges';
+import { fileMark, filesPatch, workSubject } from '../seen/marks';
+import { recordOrStart, rememberWork, useSeenRecord } from '../seen/seenStore';
+
+/** A row's mark, by its path in the work folder and its revision. */
+type MarkOf = (path: string, revision?: string) => SeenMarkKind | null;
+const markWords = { new: 'not opened yet', updated: 'changed since you last opened it' } as const;
 
 /** A row: the icon of what it opens, its name and a word after it (a diagram's layer). */
-function ShelfRow({ kind, name, after, hint, asked, onOpen }: { kind: 'slate' | 'diagram'; name: string; after?: string | null; hint: string; asked?: boolean; onOpen(): void }) {
+function ShelfRow({ kind, name, after, hint, asked, mark, onOpen }: { kind: 'slate' | 'diagram'; name: string; after?: string | null; hint: string; asked?: boolean; mark?: SeenMarkKind | null; onOpen(): void }) {
   const Icon = kind === 'slate' ? SlateIcon : DiagramIcon;
   const open = (event: MouseEvent) => { event.preventDefault(); onOpen(); };
   const row = <div className="shelf-row" data-kind={kind} data-asked={asked ? '' : undefined}>
     <Icon className="shelf-row-icon" />
-    <Link href="#" underline={false} data-row-target draggable={false} className="shelf-row-name" title={hint} onClick={open}>{name}</Link>
+    <Link href="#" underline={false} data-row-target draggable={false} className="shelf-row-name" title={hint + (mark ? '\n' + (mark === 'new' ? 'New' : 'Updated') + ': ' + markWords[mark] : '')} onClick={open}>{name}</Link>
     {after && <span className="shelf-row-after">{after}</span>}
+    {mark && <SeenMark mark={mark} className="shelf-row-mark" />}
   </div>;
   return <li className="shelf-item">{asked ? <Halo render={<div />} className="shelf-halo">{row}</Halo> : row}</li>;
 }
@@ -30,15 +39,36 @@ function ShelfSection({ title, count, children }: { title: string; count: number
   </section>;
 }
 
+/**
+ * What the work item has to open, at the top of its plan's side column: its slates, then its
+ * diagrams, each marked while new to the user. The first time the plan shows them for work that was
+ * there when the app began remembering, they all count as seen.
+ */
+export function WorkShelf({ work, asks }: { work: Work; asks: SlateAsk[] }) {
+  const { projectId, files, snapshot } = useWindow();
+  const listed = useDiagramList(projectId, work.id, files);
+  const record = useSeenRecord(projectId);
+  const all = useMemo(() => listed && shelfFiles(work, listed), [listed, work.path, work.slates]);
+  useEffect(() => {
+    if (record === undefined || !all) return;
+    const subjects = snapshot.work.map(workSubject);
+    const patch = filesPatch(recordOrStart(record, subjects), work.id, all, null);
+    if (patch) rememberWork(projectId, work.id, patch, subjects);
+  }, [record, all]);
+  const subject = workSubject(work);
+  const mark: MarkOf = (path, revision) => record === undefined ? null : fileMark(record, subject, path, revision);
+  return <div className="plan-shelf"><SlatesSection work={work} asks={asks} mark={mark} /><DiagramsSection work={work} listed={listed} mark={mark} /></div>;
+}
+
 /** The work item's slates, by name; the one it asks about (`asks`) breathes, and says what it asks when pointed at. */
-export function SlatesSection({ work, asks }: { work: Work; asks: SlateAsk[] }) {
+function SlatesSection({ work, asks, mark }: { work: Work; asks: SlateAsk[]; mark: MarkOf }) {
   const { open } = useWindowActions();
   const slates = work.slates ?? [];
   if (!slates.length) return null;
   return <ShelfSection title="Slates" count={slates.length}>
     {slates.map(slate => {
       const ask = asks.find(item => item.folder === slate.path);
-      return <ShelfRow key={slate.path} kind="slate" name={slate.name} asked={Boolean(ask)} hint={'Open the slate ' + slate.name + (ask ? '\nNeeds you: ' + ask.text : '')} onOpen={() => open(slateTarget(slate.path))} />;
+      return <ShelfRow key={slate.path} kind="slate" name={slate.name} asked={Boolean(ask)} mark={mark(slateKey(work, slate))} hint={'Open the slate ' + slate.name + (ask ? '\nNeeds you: ' + ask.text : '')} onOpen={() => open(slateTarget(slate.path))} />;
     })}
   </ShelfSection>;
 }
@@ -48,15 +78,14 @@ export function SlatesSection({ work, asks }: { work: Work; asks: SlateAsk[] }) 
  * Until the host lists them, as many empty rows as the work item has diagram files hold their
  * place, unseen, so nothing below moves when they come.
  */
-export function DiagramsSection({ work }: { work: Work }) {
-  const { projectId, files } = useWindow();
+function DiagramsSection({ work, listed, mark }: { work: Work; listed: DiagramEntry[] | null; mark: MarkOf }) {
   const { open } = useWindowActions();
-  const listed = useDiagramList(projectId, work.id, files);
   const count = listed ? listed.length : work.diagrams ?? 0;
   if (!count) return null;
   const rows = listed ? diagramRows(listed) : null;
+  const revisions = new Map(listed?.map(entry => [entry.path, entry.revision]));
   return <ShelfSection title="Diagrams" count={count}>
-    {rows ? rows.map(row => <ShelfRow key={row.path} kind="diagram" name={row.title} after={row.layer} hint={'Open the diagram ' + row.title + (row.layer ? ' · ' + row.layer : '')} onOpen={() => open(diagramTarget(work.id, row.path))} />)
+    {rows ? rows.map(row => <ShelfRow key={row.path} kind="diagram" name={row.title} after={row.layer} mark={mark(row.path, revisions.get(row.path))} hint={'Open the diagram ' + row.title + (row.layer ? ' · ' + row.layer : '')} onOpen={() => open(diagramTarget(work.id, row.path))} />)
       : Array.from({ length: count }, (_, index) => <li key={index} className="shelf-item" data-placeholder="" aria-hidden="true"><div className="shelf-row"><DiagramIcon className="shelf-row-icon" /><span className="shelf-row-name">{' '}</span></div></li>)}
   </ShelfSection>;
 }

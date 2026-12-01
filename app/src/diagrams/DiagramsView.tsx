@@ -14,6 +14,7 @@ import { Trail } from '../ui/Trail';
 import { workNumber } from '../ui/format';
 import { DiagramIcon } from '../ui/icons';
 import { useWindow } from '../window/windowContext';
+import { useOpenedFile } from '../seen/useOpenedFile';
 
 type DiagramTarget = Extract<Target, { kind: 'diagram' }>;
 
@@ -62,6 +63,8 @@ export function DiagramsView({ work, target }: { work: Work; target: DiagramTarg
   const family = entry?.family ? listed.filter(diagram => diagram.family === entry.family) : entry ? [entry] : [];
   const drawn = [...family, ...listed.filter(diagram => family.some(member => member.path === diagram.scenarioOf))];
   const expected = drawn.map(diagram => diagram.path + '@' + diagram.revision).sort().join(' ');
+  // Opened at its revision: the plan's side column no longer marks it New or Updated.
+  useOpenedFile(work, entry?.path ?? null, entry?.revision ?? '', diagrams);
 
   // The list is read again whenever the folder's files change, and kept when it reads the same.
   useEffect(() => {
