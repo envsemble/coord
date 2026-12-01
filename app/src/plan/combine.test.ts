@@ -49,9 +49,11 @@ test('the parts\' timelines are one: a lane per session and subagent, subagents 
   assert.deepEqual([one.plannedMs, one.lanes.map(item => item.session + (item.subagent ?? ''))], [7, ['a', 'ax', 'ay', 'b']]);
   // The one timeline read of several parts takes their spans.
   assert.equal(combineTimelines([parallel], { plannedMs: 5, implementingMs: 6 }, false).plannedMs, 5);
-  // Stretches two parts both report are one.
+  // Stretches one part reports twice are one; two parts' over the same time stay apart, each with its part.
   const twice = combineTimelines([second, { ...second, lanes: [lane('a', null, [[at(1), at(3)]])] }], { plannedMs: null, implementingMs: null });
   assert.deepEqual(twice.lanes[0].working, [[at(1), at(3)]]);
+  const both = combineTimelines([second, { ...second, lanes: [lane('a', null, [[at(1), at(3)]])] }], { plannedMs: null, implementingMs: null }, false, ['one', 'two']);
+  assert.deepEqual(both.lanes[0].parts.working, ['one', 'two']);
 });
 
 test('the parts were planned and implemented over the time any of them was, parts at once counted once', () => {

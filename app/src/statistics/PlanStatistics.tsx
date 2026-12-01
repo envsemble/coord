@@ -20,7 +20,7 @@ import { AgentTime, measuredSection, shortId, useHostNow } from '../plan/LiveAge
 import { liveActiveMs, liveAgentMs, type LiveActivity } from '../plan/agentTime';
 import { harnessNames, panView, roughDuration, timelineLine, timelineSpan, zoomView, type TimeView } from '../plan/sessions';
 import { workParts } from '../plan/parts';
-import { activeFromTimeline, combineSessions, combineStatistics, combineTimelines, stageSpans, type PartsLane } from '../plan/combine';
+import { activeFromTimeline, combineSessions, combineStatistics, combineTimelines, stageSpans, unionMs, type PartsLane } from '../plan/combine';
 import { foldedScale, linearScale, type TimeScale } from './timeScale';
 import { agentTimeNote, effortRows } from './workStatistics';
 import { useStickyColumn } from '../ui/stickyColumn';
@@ -62,8 +62,8 @@ function laneName(lane: Lane, sessions: WorkSession[]) {
   const session = sessions.find(item => item.session === lane.session);
   return lane.subagent ? 'Subagent' : session ? harnessNames[session.harness] : 'Session';
 }
-/** The time a lane worked, added up. */
-const laneWork = (lane: Lane) => lane.working.reduce((total, [from, to]) => total + Math.max(0, Date.parse(to) - Date.parse(from)), 0);
+/** The time a lane worked: its stretches' time, two parts' stretches over the same time counted once. */
+const laneWork = (lane: Lane) => unionMs(lane.working.map(([from, to]) => [Date.parse(from), Date.parse(to)] as const));
 const sessionName = (id: string, sessions: WorkSession[]) => { const session = sessions.find(item => item.session === id); return session ? sessionTitle(session) : 'session ' + shortId(id); };
 /** What a row's name does not say: its session's title and harness, the subagent (or how many are folded), the time it worked. */
 function rowDetail({ lane, folded }: Row, sessions: WorkSession[]) {
@@ -322,12 +322,17 @@ export function WorkStatistics({ work, sessionLists, reveal = false }: { work: W
   const section = useRef<HTMLElement>(null);
   useEffect(() => { if (reveal) section.current?.scrollIntoView({ block: 'start' }); }, []);
   const at = (item: Work) => ids.indexOf(item.id);
+  // The sessions of the part chosen (or all) for the figures; every part's for the chart's lanes, which show every part.
   const sessions = useMemo(() => sessionLists ? combineSessions(shown.map(item => sessionLists[at(item)])) : [], [sessionLists, chosen]);
-  // The chart: every part's agents, each stretch with its part. Put together on each render: the
-  // parts' dates, and now, go into it.
-  const readIds = timelines ? ids.filter((_, index) => timelines[index] !== null) : [];
-  const read = timelines?.filter((item): item is WorkTimeline => item !== null);
-  const timeline = read?.length ? combineTimelines(read, stageSpans(all), all.length === 1, readIds) : null;
+  const allSessions = useMemo(() => sessionLists ? combineSessions(sessionLists) : [], [sessionLists]);
+  // The chart: every part's agents, each stretch with its part, put together again as the timelines
+  // are read again or the parts' dates change.
+  const dates = all.map(item => [item.created, item.accepted, item.completed].join()).join('|');
+  const timeline = useMemo(() => {
+    const readIds = timelines ? ids.filter((_, index) => timelines[index] !== null) : [];
+    const read = timelines?.filter((item): item is WorkTimeline => item !== null);
+    return read?.length ? combineTimelines(read, stageSpans(all), all.length === 1, readIds) : null;
+  }, [timelines, dates]);
   // The figures: the part chosen, or all of them.
   const one = shown.length === 1 ? shown[0] : null;
   const statistics = (one ? one.statistics : combineStatistics(shown.map(item => item.statistics))) ?? null;
@@ -344,7 +349,7 @@ export function WorkStatistics({ work, sessionLists, reveal = false }: { work: W
     </div>
     {parts && <Text variant="body-sm" emphasis="muted" className="work-statistics-part">{litPart ? 'Part ' + litPart.number + ' · ' + litPart.title + (litPart.id === chosen ? ', chosen' : '') : 'All ' + plural(timelineParts.length, 'part')}</Text>}
     <div className="statistics-layout">
-      <div className="statistics-main">{timeline && <Timeline timeline={timeline} sessions={sessions} live={live} parts={timelineParts} lit={lit} chosen={chosen} onPoint={setPointed} onChoose={choose} />}</div>
+      <div className="statistics-main">{timeline && <Timeline timeline={timeline} sessions={allSessions} live={live} parts={timelineParts} lit={lit} chosen={chosen} onPoint={setPointed} onChoose={choose} />}</div>
       <Rail statistics={statistics} own={one} sessions={sessions} line={line} activeMs={activeMs} live={live} />
     </div>
   </section>;

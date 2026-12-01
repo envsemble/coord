@@ -62,11 +62,11 @@ function PlanAside({ work, works, snapshot, found, sessions, finished, partsAsid
   return <div ref={column} className="plan-side">
     <aside className="plan-aside" aria-label="About this work">
     {issues.length > 0 && <Alert tone={issues.some(issue => issue.level === 'error') ? 'danger' : 'warning'}>{issues.map((issue, index) => <p key={index}>{issue.message}</p>)}</Alert>}
-    {progressed.length > 0 && <AsideSection title="Progress" note={updated && <Hint content={absoluteDate(updated)}><span>{relativeDate(updated)}</span></Hint>}>
+    {(progressed.length > 0 || partsAside) && <AsideSection title="Progress" note={updated && <Hint content={absoluteDate(updated)}><span>{relativeDate(updated)}</span></Hint>}>
       {partsAside ? <PartsProgress partsAside={partsAside} work={work} found={found} finished={finished} />
         : <WorkLedger work={work} found={found} finished={finished} />}
     </AsideSection>}
-    {!progressed.length && <Handoffs work={work} />}
+    {!progressed.length && !partsAside && <Handoffs work={work} />}
     {sessions.length > 0 && <AsideSection title="Sessions"><SessionsList sessions={sessions} /></AsideSection>}
     </aside>
   </div>;
@@ -189,10 +189,10 @@ function StatusLine({ work, status, projects, asks, part, allSteps }: { work: Wo
  * diagrams), which goes over the plan where the page is narrower. Below all three, its statistics:
  * the timeline beside a rail of the figures (opened at its statistics, the page starts there).
  *
- * A work item of several parts is one page, whichever part opened it: titled as the whole, its plan
- * its parts' plans as sections one after another, each folding (those with steps left unfolded, and
- * the part opened, which comes into view); its side column one Progress made of the parts' ledgers
- * and one Sessions; its shelf every part's slates and diagrams; its statistics every part's.
+ * A work item of several parts is one page, whichever part opened it: titled as the whole; its side
+ * column one Progress made of the parts' ledgers, each folding, and one Sessions; its plan the plans
+ * of the parts whose ledgers are unfolded (those with steps left at first, and the part opened, which
+ * comes into view); its shelf every part's slates and diagrams; its statistics every part's.
  */
 export function PlanPage({ work, snapshot, target }: { work: Work; snapshot: Snapshot; target: WorkTarget }) {
   const { listed } = useWindow();
@@ -267,11 +267,11 @@ function WorkReading({ work, snapshot, anchor, changes, readsPlan }: { work: Wor
 }
 
 /**
- * The parts of a work item as its plan's sections, in order: each its status, number, title and
- * steps on a heading that folds it, and unfolded, its summary (the first part's is the page's) and
- * its plan. A part not opened yet says New until it is unfolded. The part the page opened comes into
- * view and marks what changed since its plan was last read, unfolding when steps of it finished. A
- * part the project does not have is named by its number.
+ * The plans of the parts whose ledgers are unfolded, in order, each under a plain heading (its number
+ * and title; the ledger has its status and steps), with its summary (the first part's is the page's).
+ * Every part's plan is drawn, those folded hidden. The part the page opened comes into view and marks
+ * what changed since its plan was last read, unfolding when steps of it finished. A part the project
+ * does not have is left out.
  */
 function PartSections({ parts, open, setOpen, release, reveal, snapshot, target, changes, readsPlan }: {
   parts: Parts; snapshot: Snapshot; target: WorkTarget; changes: PlanChanges | null; readsPlan: boolean;

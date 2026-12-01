@@ -22,8 +22,6 @@ export const placeProject = (place: Place): string | null => !isPage(place) ? pl
 export const pagePart = (place: PagePlace): string => place.page === 'settings' ? place.section : placeProject(place) ?? '';
 
 export const workTarget = (work: string, anchor: string | null = null): Target => ({ kind: 'work', work, anchor });
-/** A work item's statistics: its time and tokens by session, model and stage, and its timeline. */
-export const workStatisticsTarget = (work: string): Target => ({ kind: 'work', work, anchor: null, view: 'statistics' });
 /** Whether a target is a work item's statistics rather than its plan. */
 const isWorkStatistics = (target: Target) => target.kind === 'work' && target.view === 'statistics';
 /** A work item's plan with one of its ledger steps (by its title) pointed out in its progress. */
