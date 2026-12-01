@@ -94,8 +94,13 @@ function receive(event: MessageEvent<ToFrame>) {
   }
 }
 
-// Failures outside React (a promise nobody awaited, an event handler) show in place of the slate.
-window.addEventListener('error', event => { failure = event.message; post({ type: 'failed', message: event.message }); render(); });
+// Failures outside React (a promise nobody awaited, an event handler) show in place of the slate. A
+// ResizeObserver loop is the browser's notice that some resizes wait for the next frame (an envUI menu
+// opening causes one), not a failure: it carries no error and nothing broke.
+window.addEventListener('error', event => {
+  if (!event.error && event.message.startsWith('ResizeObserver loop')) return;
+  failure = event.message; post({ type: 'failed', message: event.message }); render();
+});
 window.addEventListener('unhandledrejection', event => { const message = event.reason instanceof Error ? event.reason.message : String(event.reason); post({ type: 'failed', message }); });
 
 // The window starts the slate: once, from the window that holds this frame.
