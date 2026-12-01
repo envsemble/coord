@@ -133,29 +133,19 @@ function RoadmapCanvas({ map, m, projectName, scrollKey, fresh }: { map: Roadmap
   const [focused, setFocused] = useState<string | null>(null);
   const lit = pointed ?? focused;
   const keyAt = (target: EventTarget) => (target as HTMLElement).closest<HTMLElement>('[data-key]')?.dataset.key ?? null;
-  // Open at the newest end: scrolled to the right, and down to the lane of the latest work when it is
-  // out of sight. Where that leaves a node's edge washed out by the fade at the start, as if it ran on,
-  // it opens a little back from the end, or on past it with that much more room after the last work.
-  const [room, setRoom] = useState(0);
-  const opened = useRef<{ key: string; at: number } | null>(null);
+  // Open at the newest end: scrolled to the right (or a little back from it, so no node's edge stands
+  // under the start's fade), and down to the lane of the latest work when it is out of sight. Once for
+  // each key, with the map and the width as they stand then.
   useLayoutEffect(() => {
     const element = scroller.current;
     if (!element) return;
-    if (opened.current?.key !== scrollKey) {
-      const fade = parseFloat(getComputedStyle(element).getPropertyValue('--roadmap-fade')) || 0;
-      const end = width - element.clientWidth;
-      const at = openingScroll(map.nodes.map(node => boxOf(node, m)), end, element.clientWidth, fade);
-      opened.current = { key: scrollKey, at };
-      const more = Math.max(0, at - Math.max(end, 0));
-      // The room changed: this runs again as it shows, before the window paints.
-      if (more !== room) { setRoom(more); return; }
-    }
-    element.scrollLeft = opened.current.at;
+    const fade = parseFloat(getComputedStyle(element).getPropertyValue('--roadmap-fade')) || 0;
+    element.scrollLeft = openingScroll(map.nodes.map(node => boxOf(node, m)), width - element.clientWidth, element.clientWidth, fade);
     const latest = map.nodes.reduce<RoadmapNode | null>((best, node) => !best || node.x >= best.x ? node : best, null);
     if (!latest) return;
     const box = boxOf(latest, m);
     if (box.bottom > element.clientHeight) element.scrollTop = box.middle - (element.clientHeight + m.axis) / 2;
-  }, [scrollKey, room]);
+  }, [scrollKey]);
   // A month's name or a week's date stays at the frame's edge while its column shows; where what shows
   // of the column is too narrow for it, it would be cut there, so it fades instead. The browser says
   // when a label is cut (an observer, not a handler of every scroll).
@@ -182,7 +172,7 @@ function RoadmapCanvas({ map, m, projectName, scrollKey, fresh }: { map: Roadmap
   const datedEnd = map.later ?? map.width;
   const columns = [...weeks.map(week => week.x), map.today, datedEnd];
   return <div ref={scroller} className="roadmap" style={{ '--roadmap-axis': m.axis + 'px' } as CSSProperties}>
-    <div className="roadmap-canvas" style={{ inlineSize: width + room, minBlockSize: `max(100%, ${height}px)` }}>
+    <div className="roadmap-canvas" style={{ inlineSize: width, minBlockSize: `max(100%, ${height}px)` }}>
       {columns.slice(0, -1).map((x, index) => <div key={x} className="roadmap-column" data-shaded={(columns.length - 2 - index) % 2 ? '' : undefined} aria-hidden="true"
         style={{ insetInlineStart: m.inset + x, inlineSize: columns[index + 1] - x }} />)}
       {map.later !== null && <div className="roadmap-later" aria-hidden="true" style={{ insetInlineStart: m.inset + datedEnd }} />}
@@ -199,7 +189,7 @@ function RoadmapCanvas({ map, m, projectName, scrollKey, fresh }: { map: Roadmap
         })}
         {map.later !== null && <span className="roadmap-later-label" style={{ insetInlineStart: m.inset + datedEnd }}>Not started</span>}
       </div>
-      <svg className="roadmap-edges" width={width + room} height={height} aria-hidden="true" data-lit={lit ? '' : undefined}>
+      <svg className="roadmap-edges" width={width} height={height} aria-hidden="true" data-lit={lit ? '' : undefined}>
         <Arrowheads />
         {lines.map(({ edge, points }) => {
           const on = lit !== null && (edge.from === lit || edge.to === lit);

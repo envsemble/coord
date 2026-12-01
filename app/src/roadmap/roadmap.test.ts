@@ -166,14 +166,17 @@ test('no edge runs under a node it does not join', () => {
   }
 });
 
-test("the canvas opens at its end, or as near it as leaves no node's edge washed out at its start", () => {
-  // A view 500 wide with fades of 20, scrolling as far as 660.
-  const end = 660, view = 500, fade = 20;
-  assert.equal(openingScroll([{ left: 700, right: 900 }, { left: 930, right: 1100 }], end, view, fade), end, 'the start is clear');
-  // At 660 the node from 670 is cut by less than a fade; at 650 it starts clear of it, and the node ending at 1100 stays whole at the other side.
-  assert.equal(openingScroll([{ left: 670, right: 870 }, { left: 900, right: 1100 }], end, view, fade), 650);
-  // Ending at 1150, the work would not stay whole going back: on to 690, where the node from 670 is cut by a fade.
-  assert.equal(openingScroll([{ left: 670, right: 870 }, { left: 900, right: 1150 }], end, view, fade), 690);
-  assert.equal(openingScroll([{ left: 670, right: 870 }, { left: 900, right: 1150 }], end, 80, fade), end, 'not on by more than a third of the view');
+test("the canvas opens at its end, or a little back where that leaves no node's edge washed out at its start", () => {
+  // A view 500 wide with fades of 20, scrolling as far as 660.4; positions are fractional, as time is.
+  const end = 660.4, view = 500, fade = 20;
+  assert.equal(openingScroll([{ left: 700.2, right: 900.2 }, { left: 930.7, right: 1100.7 }], end, view, fade), end, 'the start is clear');
+  // The node from 670.3 is cut by less than a fade; at 650 it starts clear of it, and the newest stays clear of the far fade.
+  assert.equal(openingScroll([{ left: 670.3, right: 870.3 }, { left: 900.3, right: 1100.3 }], end, view, fade), 650);
+  // A node ending at 670.6 ends under the fade; at 650 it ends past it (rounding to 651 would leave it washed).
+  assert.equal(openingScroll([{ left: 470.6, right: 670.6 }, { left: 900.5, right: 1100.5 }], end, view, fade), 650);
+  // Ending at 1150.2, the newest would run under the far fade going back: the end.
+  assert.equal(openingScroll([{ left: 670.3, right: 870.3 }, { left: 900.3, right: 1150.2 }], end, view, fade), end);
+  // The node from 640.5 would need more than a fade back: the end.
+  assert.equal(openingScroll([{ left: 640.5, right: 840.5 }, { left: 900.3, right: 1100.3 }], end, view, fade), end);
   assert.equal(openingScroll([{ left: 0, right: 200 }], -40, view, fade), 0, 'a canvas narrower than its view');
 });

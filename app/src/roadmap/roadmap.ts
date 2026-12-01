@@ -391,23 +391,19 @@ export function neighbour(map: Pick<Roadmap, 'nodes'>, key: string, move: Roadma
 }
 
 /**
- * Where a canvas scrolled sideways opens: at its end (`end`, as far as it scrolls), or as near it as
- * leaves no node's edge washed out by the fade at the view's start (`fade` wide), as if the node ran on
- * out of sight when it does not: an edge under the fade, or just past it, the node cut by less than a
- * fade. Back from the end only as far as every node still stands whole and clear of the fade at the
- * view's other side (`view` wide); past the end, with that much more room after the last work, which
- * then shows only room at that side, but not by more than a third of the view (then the end, as it is).
- * Each node is its span on the canvas.
+ * Where a canvas scrolled sideways opens: at its end (`end`, as far as it scrolls), or a little back
+ * from it where the end leaves a node's edge washed out by the fade at the view's start (`fade` wide),
+ * as if the node ran on out of sight when it does not: an edge under the fade, or a node cut by less
+ * than a fade. Back by at most a fade, and only as far as the newest work still stands whole and clear
+ * of the fade at the view's other side (`view` wide); else the end, as it is. Each node is its span on
+ * the canvas; spans are fractional (time is), the places it opens at whole pixels.
  */
 export function openingScroll(spans: readonly { left: number; right: number }[], end: number, view: number, fade: number): number {
   if (end <= 0) return 0;
   const washed = (at: number) => spans.some(({ left, right }) => (left > at - fade && left < at + fade) || (right > at && right <= at + fade));
   if (!washed(end)) return end;
-  // The places where an edge has just left the start's reach, going back or on.
-  const places = spans.flatMap(span => [span.left, span.right]).flatMap(x => [x - fade, x - fade - 1, x + fade, x]).map(Math.round);
-  const least = Math.max(0, ...spans.map(span => span.right + fade - view));
-  const back = places.filter(at => at >= least && at < end).sort((a, b) => b - a).find(at => !washed(at));
-  const on = places.filter(at => at > end).sort((a, b) => a - b).find(at => !washed(at))!;
-  if (back !== undefined && end - back <= on - end) return back;
-  return on - end <= view / 3 ? on : end;
+  // Going back, a start leaves the fade's reach at or before left - fade, an end before right - fade.
+  const places = spans.flatMap(({ left, right }) => [Math.floor(left - fade), Math.ceil(right - fade) - 1]);
+  const least = Math.max(0, end - fade, ...spans.map(span => span.right + fade - view));
+  return places.filter(at => at >= least && at < end).sort((a, b) => b - a).find(at => !washed(at)) ?? end;
 }
