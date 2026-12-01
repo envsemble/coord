@@ -8,7 +8,6 @@ import { addProject, close, expectHub, goHome, launch, launchProject, openPlan, 
 
 let launched: Launched | undefined;
 /** Numbers as the window formats them, whatever the system locale. */
-const compact = (window: import('@playwright/test').Page, value: number) => window.evaluate(number => new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(number), value);
 const whole = (window: import('@playwright/test').Page, value: number) => window.evaluate(number => number.toLocaleString(), value);
 const homes: string[] = [];
 test.afterEach(async () => { await close(launched); launched = undefined; for (const home of homes.splice(0)) removeDirectory(home); });
@@ -82,36 +81,31 @@ test("a project's statistics look back on its work: its figures against the peri
   await expect(models).toContainText('Claude Opus 5.5');
   await expect(models).toContainText('GPT-6.1 Sol');
 
-  // A work item's sidebar keeps the headline (its model, agent time and tokens) with what agent time
-  // stands for on hover and focus; its own statistics page has the rest. Recent activity is gone.
+  // A work item's page ends with its statistics, below its plan and side column: the timeline beside
+  // the headline figures (what agent time stands for on hover and focus) and the models; the side
+  // column has none of them. Recent activity is gone.
   await goHome(window);
   await openPlan(window, 'Saved payment methods');
-  const statistics = window.locator('.plan-aside-section', { has: window.locator('h2', { hasText: 'Statistics' }) });
-  await expect(statistics.locator('.work-statistics-primary')).toHaveText('Claude Opus 5.5');
-  await expect(statistics.locator('.work-statistics-primary .provider-mark')).toHaveAttribute('data-provider', 'anthropic');
-  await expect(statistics.locator('.work-statistics-others')).toHaveText('with Claude Sonnet 4.5 and Claude Haiku 5.5');
-  const facts = statistics.locator('.work-statistics-facts li');
-  // As shown: each value's description is for assistive technology.
-  await expect(facts).toHaveText(['4 h 8 min of agent time', (await compact(window, 13815500)) + ' tokens'], { useInnerText: true });
+  await expect(window.locator('.plan-aside')).not.toContainText('Statistics');
   await expect(window.locator('.plan-aside')).not.toContainText('Recent activity');
-  await expect(window.locator('.plan-aside')).not.toContainText('active/0001-saved-payment-methods', { timeout: 1000 });
-  // Where the side column sits below the plan, the plan arriving moves it: hover once it has.
+  const statistics = window.locator('.work-statistics-section');
+  await expect(statistics.locator('h2')).toHaveText('Statistics');
+  const planModels = statistics.getByRole('list', { name: 'Agent time and tokens by model and effort' });
+  await expect(planModels).toContainText('Claude Opus 5.5');
+  await expect(planModels).toContainText('Claude Sonnet 4.5');
+  await expect(planModels).toContainText('Claude Haiku 5.5');
+  await expect(window.getByRole('table', { name: 'Agent time and tokens by stage' })).toHaveCount(0);
+  const planAgentTime = statistics.locator('.stat', { hasText: 'Agent time' }).locator('.stat-value .detailed');
+  await expect(planAgentTime).toHaveText('4 h 8 min');
+  // The plans above arriving move it: hover once they have.
   await expect(window.locator('.reader .prose h2').first()).toBeVisible();
-  await facts.nth(0).locator('.detailed').hover();
+  await planAgentTime.scrollIntoViewIfNeeded();
+  await planAgentTime.hover();
   await expect(window.locator('.env-tooltip')).toContainText('Measured from logs2 h 38 min');
   await expect(window.locator('.env-tooltip')).toContainText('Estimated from reports1 h 30 min');
   await expect(window.locator('.env-tooltip')).toContainText('Since ');
   await window.mouse.move(0, 0);
   await expect(window.locator('.env-tooltip')).toHaveCount(0);
-  await facts.nth(0).locator('.detailed').focus();
-  await expect(facts.nth(0).locator('.detailed')).toHaveAccessibleDescription(/measured from the agent's session logs/);
-
-  // The plan's statistics page, a place in the history: its timeline, and beside it its headline figures and time and tokens by model and effort.
-  await statistics.getByRole('link', { name: 'All statistics and the timeline' }).click();
-  await expect(window.locator('.plan-statistics-page h1')).toHaveText('Statistics');
-  await expect(window.locator('.plan-statistics-page .stat', { hasText: 'Agent time' }).locator('.stat-value .detailed')).toHaveText('4 h 8 min');
-  await expect(window.getByRole('list', { name: 'Agent time and tokens by model and effort' })).toContainText('Claude Opus 5.5');
-  await expect(window.getByRole('table', { name: 'Agent time and tokens by stage' })).toHaveCount(0);
-  await window.getByRole('button', { name: 'Back', exact: true }).click();
-  await expect(window.locator('.work-page h1')).toHaveText('Saved payment methods');
+  await planAgentTime.focus();
+  await expect(planAgentTime).toHaveAccessibleDescription(/measured from the agent's session logs/);
 });

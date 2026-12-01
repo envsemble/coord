@@ -1,9 +1,9 @@
-// A plan's statistics, a page of its own (from its page's side column, a place in the history): its
-// timeline (one lane per session and subagent with its working stretches and its waits for the
-// person, parallel work one lane above another, now marked, to zoom and move along) beside a side
-// rail of its headline figures and its agent time and tokens by model and reasoning effort. The
-// timeline is also a table, folded, for screen readers. A work item of several parts has one page:
-// every part's agents in one timeline and its figures for all of them, or for one part picked.
+// A plan's statistics, at the end of its page, below its plan, side column and shelf: its timeline
+// (one lane per session and subagent with its working stretches and its waits for the person,
+// parallel work one lane above another, now marked, to zoom and move along) beside a side rail of its
+// headline figures and its agent time and tokens by model and reasoning effort. The timeline is also
+// a table, folded, for screen readers. A work item of several parts has one: every part's agents in
+// one timeline and its figures for all of them, or for one part picked.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { Button, Disclosure, Menu, SegmentedControl, Table, Text } from '@envsemble/envui';
 import { IconApps } from '@envsemble/envui/icons/Apps';
@@ -17,9 +17,7 @@ import { orderModels } from '../ui/modelColours';
 import { absoluteDate, compactNumber, duration, plural, wholeNumber } from '../ui/format';
 import { StatsCard } from '../ui/statistics';
 import { useWindow } from '../window/windowContext';
-import { Trail } from '../ui/Trail';
-import { Page } from '../ui/Page';
-import { sessionTitle, usePartsSessions, usePartsTimelines } from '../plan/WorkSessions';
+import { sessionTitle, usePartsTimelines } from '../plan/WorkSessions';
 import { AgentTime, measuredSection, shortId, useHostNow } from '../plan/LiveAgentTime';
 import { liveActiveMs, liveAgentMs, type LiveActivity } from '../plan/agentTime';
 import { harnessNames, panView, roughDuration, timelineLine, timelineSpan, timelineTicks, zoomView, type TimeView } from '../plan/sessions';
@@ -28,9 +26,10 @@ import { activeFromTimeline, combineSessions, combineStatistics, combineTimeline
 import { agentTimeNote, effortRows } from './workStatistics';
 import { useStickyColumn } from '../ui/stickyColumn';
 
+/** A part of the statistics, under its heading (the statistics' own is the h2). */
 function Section({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) {
   return <section className="plan-statistics-section" aria-label={title}>
-    <div className="section-toolbar"><Text render={<h2 />} variant="title">{title}</Text>{note}</div>
+    <div className="section-toolbar"><Text render={<h3 />} variant="title">{title}</Text>{note}</div>
     {children}
   </section>;
 }
@@ -267,10 +266,13 @@ function PartPicker({ parts, chosen, choose }: { parts: Parts; chosen: string | 
 }
 
 /**
- * A plan's statistics page. For a work item of several parts, all of them at first, and a part picked
- * like a project on the hub: the timeline, figures and models then that part's alone.
+ * A plan's statistics, the last section of its page: under its heading (with, for a work item of
+ * several parts, the part picker at its end: all of them at first, or a part picked like a project on
+ * the hub, the timeline, figures and models then that part's alone), the timeline beside the side
+ * rail. `sessionLists`: each work item's sessions, as the page has read them. `reveal`: the page was
+ * opened at its statistics, which come into view.
  */
-export function WorkStatisticsPage({ work }: { work: Work }) {
+export function WorkStatistics({ work, sessionLists, reveal = false }: { work: Work; sessionLists: WorkSession[][] | null; reveal?: boolean }) {
   const { snapshot } = useWindow();
   // Agent time is as reported: Coord no longer counts it up live.
   const live = null;
@@ -280,8 +282,9 @@ export function WorkStatisticsPage({ work }: { work: Work }) {
   const [pick, setPick] = useState<{ whole: string; part: string | null } | null>(null);
   const chosen = pick && parts && pick.whole === parts.whole.id && ids.includes(pick.part ?? '') ? pick.part : null;
   const shown = chosen ? all.filter(item => item.id === chosen) : all;
-  const sessionLists = usePartsSessions(ids, '');
   const timelines = usePartsTimelines(ids, '');
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => { if (reveal) section.current?.scrollIntoView({ block: 'start' }); }, []);
   const at = (item: Work) => ids.indexOf(item.id);
   const sessions = useMemo(() => sessionLists ? combineSessions(shown.map(item => sessionLists[at(item)])) : [], [sessionLists, chosen]);
   // Put together on each render: the parts' dates, and now, go into it.
@@ -292,13 +295,15 @@ export function WorkStatisticsPage({ work }: { work: Work }) {
   // Several parts: counted across them from the timeline, unknown until it is read.
   const activeMs = one ? undefined : timeline ? activeFromTimeline(timeline, statistics?.unmergedMs ?? 0) : null;
   const picked = chosen ? parts?.parts.find(part => part.id === chosen) : null;
-  // Headed like a project's statistics: the breadcrumb, then the heading, here with the plan's title, and the part picker.
-  return <Page className="plan-statistics-page" title="Statistics" description={picked?.work ? 'Part ' + picked.number + ' · ' + picked.work.title : parts ? parts.whole.title : work.title}
-    actions={parts && <PartPicker parts={parts} chosen={chosen} choose={part => setPick({ whole: parts.whole.id, part })} />}
-    breadcrumbs={<Trail work={parts ? parts.whole.id : work.id} whole={Boolean(parts)} items={[{ label: 'Statistics' }]} />}>
+  return <section ref={section} className="work-statistics-section" aria-labelledby="work-statistics-heading">
+    <div className="work-statistics-head">
+      <Text render={<h2 />} variant="headline" id="work-statistics-heading">Statistics</Text>
+      {parts && <PartPicker parts={parts} chosen={chosen} choose={part => setPick({ whole: parts.whole.id, part })} />}
+    </div>
+    {picked?.work && <Text variant="body-sm" emphasis="muted" className="work-statistics-part">Part {picked.number} · {picked.work.title}</Text>}
     <div className="statistics-layout">
       <div className="statistics-main">{timeline && <Timeline key={chosen ?? ''} timeline={timeline} sessions={sessions} live={live} />}</div>
       <Rail statistics={statistics} own={one} sessions={sessions} line={one ? timelineLine(timeline, one) : timeline && timelineLine(timeline, parts?.whole ?? work)} activeMs={activeMs} live={live} />
     </div>
-  </Page>;
+  </section>;
 }

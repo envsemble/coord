@@ -35,7 +35,6 @@ import { SettingsDialog } from '../settings/SettingsPage';
 // The diagrams and the statistics pages load when they are first shown, so a window starts lighter.
 const DiagramsView = lazy(() => import('../diagrams/DiagramsView').then(module => ({ default: module.DiagramsView })));
 const SlateView = lazy(() => import('../slate/SlateView').then(module => ({ default: module.SlateView })));
-const WorkStatisticsPage = lazy(() => import('../statistics/WorkStatisticsPage').then(module => ({ default: module.WorkStatisticsPage })));
 const ProjectStatisticsPage = lazy(() => import('../statistics/ProjectStatisticsPage').then(module => ({ default: module.ProjectStatisticsPage })));
 const AllStatisticsPage = lazy(() => import('../statistics/ProjectStatisticsPage').then(module => ({ default: module.AllStatisticsPage })));
 const RoadmapPage = lazy(() => import('../roadmap/RoadmapPage').then(module => ({ default: module.RoadmapPage })));
@@ -637,7 +636,8 @@ function ProjectContent({ place, folder, project, scope, read, pageTrail }: {
       const item = snapshot.work.find(entry => entry.id === target.work);
       content = !item ? <Loading label="Reading the plan" />
         : target.kind === 'diagram' ? <div className="work-page is-diagrams"><Suspense fallback={loadingPage}><DiagramsView key={item.id} work={item} target={target} /></Suspense></div>
-        : target.view === 'statistics' ? <Suspense fallback={loadingPage}><WorkStatisticsPage work={item} /></Suspense> : <PlanPage work={item} snapshot={snapshot} target={target} />;
+        // A plan opened at its statistics is its page, starting at them.
+        : <PlanPage work={item} snapshot={snapshot} target={target} />;
     } else if (slateAt(target.path, snapshot)) {
       // A work item's slate fills the window beside Files, as a diagram does.
       const slate = slateAt(target.path, snapshot)!;

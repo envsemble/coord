@@ -489,7 +489,7 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
    the page has room, what there is to open (the work's slates and diagrams) takes a column of its own
    after the side column, and the page grows by it; with less, it goes over the plan, its cards in a row. */
 /* envUI names the page a container (env-page); the plan's layout queries it by a name of its own too. */
-.work-page.env-page, .plan-statistics-page.env-page { container-name: env-page work-page; }
+.work-page.env-page { container-name: env-page work-page; }
 .work-page.env-page:has(.plan-shelf:not(:empty)) { max-inline-size: calc(var(--coord-reading) + 2 * var(--env-space-7) + 20rem + var(--coord-shelf) + 2 * var(--env-space-5)); }
 .work-page { --coord-tile: 7.25rem; --coord-shelf: calc(2 * var(--coord-tile) + var(--env-space-2)); }
 .work-layout { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; grid-template-rows: auto auto 1fr; gap: 0 var(--env-space-7); align-items: start; inline-size: 100%; }
@@ -514,7 +514,6 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .plan-aside-session > .status-icon { flex: none; margin-block-start: 0.125rem; }
 .plan-aside-session-title { overflow-wrap: anywhere; }
 .plan-aside-more { justify-self: start; }
-.plan-aside-statistics-link { justify-self: start; font-size: var(--env-font-size-body-sm); }
 .facts { display: grid; grid-template-columns: auto 1fr; gap: var(--env-space-1) var(--env-space-4); margin: 0; font-size: var(--env-font-size-body-sm); }
 .facts > div { display: contents; }
 .facts dt { color: var(--env-color-fg-muted); }
@@ -788,9 +787,13 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .pull-mark-state[data-state='closed'], .pull-mark-checks[data-checks='failing'] { color: var(--env-color-fg-danger); }
 /* The first paragraph of a long message, cut to four lines until shown whole. */
 /* A plan's statistics page: its figures, its timeline and its tables. */
-.plan-statistics-page { display: grid; gap: var(--env-space-6); }
 /* A plan's statistics: the timeline, and beside it a side rail of the headline figures and the models,
    as the plan page's side column; in one column where the page is narrow, the figures first. */
+/* A plan's statistics, its page's last section, below its plan, side column and shelf: the heading
+   with the part picker at its end, then the timeline beside the rail of figures. */
+.work-statistics-section { display: grid; gap: var(--env-space-4); margin-block-start: var(--env-space-8); scroll-margin-block-start: calc(var(--coord-sticky-top, var(--app-sticky-top, 0px)) + var(--env-space-4)); }
+.work-statistics-head { display: flex; align-items: center; justify-content: space-between; gap: var(--env-space-3); }
+.work-statistics-head > h2, .work-statistics-part { margin: 0; }
 .statistics-layout { display: grid; grid-template-columns: minmax(0, 1fr) 18rem; gap: var(--env-space-7); align-items: start; }
 .statistics-main { display: grid; gap: var(--env-space-6); min-inline-size: 0; }
 .statistics-rail { position: sticky; inset-block-start: calc(var(--coord-sticky-top) + var(--env-space-6)); display: grid; align-content: start; gap: var(--env-space-5); padding-block-end: var(--env-space-6); }
@@ -808,7 +811,6 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .statistics-part { max-inline-size: 16rem; }
 .statistics-part .part-avatar { margin-block: calc(-1 * var(--env-space-1)); }
 .part-avatar { flex: none; display: grid; place-content: center; inline-size: 1.25rem; block-size: 1.25rem; border-radius: 0.3125rem; background: var(--env-color-bg-neutral-muted); color: var(--env-color-fg-default); font-size: 0.6875rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.plan-statistics-header { display: grid; gap: var(--env-space-1); }
 .plan-statistics-section { display: grid; gap: var(--env-space-3); }
 .plan-statistics-table { font-variant-numeric: tabular-nums; }
 /* The timeline: a lane per session and subagent on one scale of time, working stretches solid,
@@ -861,15 +863,6 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .agent-time-report p { margin: 0; }
 .agent-time-report-heading { font-weight: 500; }
 /* A work item's statistics in the plan's side column: the model, then a fact a line. */
-.work-statistics { display: grid; gap: var(--env-space-3); font-size: var(--env-font-size-body-sm); }
-.work-statistics-model { display: grid; justify-items: start; gap: 0.125rem; }
-.work-statistics-primary { font-size: var(--env-font-size-body); font-weight: 500; }
-.work-statistics-others { padding-inline-start: calc(1rem + 0.375rem); color: var(--env-color-fg-muted); }
-.work-statistics-others .nowrap { white-space: nowrap; }
-.work-statistics-facts { display: grid; gap: var(--env-space-2); margin: 0; padding: 0; list-style: none; }
-.work-statistics-facts li { display: flex; align-items: center; gap: var(--env-space-2); }
-.work-statistics-facts strong { font-weight: 500; }
-.work-statistics-icon { flex: none; inline-size: 1rem; block-size: 1rem; color: var(--env-color-fg-muted); }
 
 /* Chart colours: categorical slots, set per theme (light-dark() follows the colour scheme envUI's theme sets). */
 

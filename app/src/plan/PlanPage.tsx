@@ -1,10 +1,10 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Alert, Button, Disclosure, Link, Text } from '@envsemble/envui';
 import { EmptyState } from '../ui/EmptyState';
 import { noDesign, stepCounts, stepSummary } from '@envsemble/coord/planning/ledger';
 import type { Document, LedgerStep, ProjectWork, Snapshot, Target, Work, WorkSession } from '../types';
 import { defaultDocument, planDocument, shownSteps, stepPhase } from './work';
-import { slateTarget, workStatisticsTarget, workTarget } from '../navigation/targets';
+import { slateTarget, workTarget } from '../navigation/targets';
 import { absoluteDate, plural, relativeDate, shortDate, wholeNumber } from '../ui/format';
 import { statusOf, type StatusLook } from './status';
 import { SeenMark, StatusBadge, StatusIcon } from '../ui/badges';
@@ -12,7 +12,6 @@ import { DiagramLink, Reader, revealHeading, useReferences } from '../reader/Rea
 import { LedgerSteps, StepBar } from './LedgerProgress';
 import { continuation, handoffs } from './handoffs';
 import { ContinuedIn, HandoffEntries, type OpenHandoff } from './HandoffLinks';
-import { WorkStatisticsSummary } from '../statistics/WorkStatisticsSummary';
 import { SessionsList, StateNote, usePartsSessions } from './WorkSessions';
 import { TargetLink, useWindow, useWindowActions } from '../window/windowContext';
 import { Trail } from '../ui/Trail';
@@ -21,10 +20,13 @@ import { Page } from '../ui/Page';
 import { TagList } from './TagList';
 import { slateAsks, type SlateAsk } from './shelf';
 import { leadPart, unfoldedParts, workParts, type Part, type Parts } from './parts';
-import { combineSessions, combineStatistics } from './combine';
+import { combineSessions } from './combine';
 import { WorkShelf } from './WorkShelf';
 import { usePlanSeen, type PlanChanges } from '../seen/usePlanSeen';
 import { scrollParent, useStickyColumn } from '../ui/stickyColumn';
+
+// The statistics, with their timeline, load as they are needed.
+const WorkStatistics = lazy(() => import('../statistics/PlanStatistics').then(module => ({ default: module.WorkStatistics })));
 import { openedPatch, workMark, workSubject } from '../seen/marks';
 import { rememberWork, useSeenRecord } from '../seen/seenStore';
 
@@ -41,22 +43,19 @@ function AsideSection({ title, note, children }: { title: ReactNode; note?: Reac
 interface PartsAside { parts: Parts; unfolded: ReadonlySet<string> }
 
 /**
- * The side column: the work's progress, its sessions and its headline statistics, with the way to all
- * of them and the timeline. It stays in view while the page scrolls, with no scrollbar of its own
- * (useStickyColumn); in one column, it comes after the plan. For a work item of several parts, all of them: one Progress
- * (a bar for the whole, cut into its parts, then each part's ledger, folding), one Sessions and one
- * Statistics.
+ * The side column: the work's progress and its sessions (its statistics are at the end of the page).
+ * It stays in view while the page scrolls, with no scrollbar of its own (useStickyColumn); in one
+ * column, it comes after the plan. For a work item of several parts, all of them: one Progress (a bar
+ * for the whole, cut into its parts, then each part's ledger, folding) and one Sessions.
  */
-function PlanAside({ work, works, snapshot, found, listed, sessions, finished, partsAside }: {
-  work: Work; works: Work[]; snapshot: Snapshot; found: string | null; listed: ProjectWork | undefined; sessions: WorkSession[];
+function PlanAside({ work, works, snapshot, found, sessions, finished, partsAside }: {
+  work: Work; works: Work[]; snapshot: Snapshot; found: string | null; sessions: WorkSession[];
   /** Ledger steps finished since the user last read the plan of `work`, by title. */
   finished?: ReadonlySet<string>;
   partsAside: PartsAside | null;
 }) {
   const ids = new Set(works.map(item => item.id));
   const issues = snapshot.issues.filter(issue => issue.workId !== undefined && ids.has(issue.workId));
-  const statistics = partsAside ? combineStatistics(works.map(item => item.statistics)) : work.statistics;
-  const reported = Boolean(statistics && statistics.reports > 0);
   const column = useStickyColumn<HTMLDivElement>();
   const progressed = works.filter(item => item.progress);
   const updated = progressed.map(item => item.progress!.updated).filter((time): time is string => Boolean(time)).sort().at(-1);
@@ -69,10 +68,6 @@ function PlanAside({ work, works, snapshot, found, listed, sessions, finished, p
     </AsideSection>}
     {!progressed.length && <Handoffs work={work} />}
     {sessions.length > 0 && <AsideSection title="Sessions"><SessionsList sessions={sessions} /></AsideSection>}
-    {(reported || sessions.length > 0) && <AsideSection title="Statistics" note={statistics?.lastReport && <Hint content={absoluteDate(statistics.lastReport)}><span>reported {relativeDate(statistics.lastReport)}</span></Hint>}>
-      {statistics && reported && <WorkStatisticsSummary statistics={statistics} totals={partsAside ? undefined : listed?.statistics} />}
-      <TargetLink target={workStatisticsTarget(partsAside ? partsAside.parts.whole.id : work.id)} className="plan-aside-statistics-link">All statistics and the timeline</TargetLink>
-    </AsideSection>}
     </aside>
   </div>;
 }
@@ -187,14 +182,15 @@ function StatusLine({ work, status, projects, asks, part, allSteps }: { work: Wo
 /**
  * A work item: its plan (or, without one, its README or first document). The breadcrumb names its
  * project and number; then the title, under it the status line with whose turn it is and what for (with
- * the slate it asks the person to open), and the plan's summary. Beside the plan, its progress,
- * sessions and statistics, and beside them, in a column of their own, what there is to open (its
- * slates and diagrams), which goes over the plan where the page is narrower.
+ * the slate it asks the person to open), and the plan's summary. Beside the plan, its progress and
+ * sessions, and beside them, in a column of their own, what there is to open (its slates and
+ * diagrams), which goes over the plan where the page is narrower. Below all three, its statistics:
+ * the timeline beside a rail of the figures (opened at its statistics, the page starts there).
  *
  * A work item of several parts is one page, whichever part opened it: titled as the whole, its plan
  * its parts' plans as sections one after another, each folding (those with steps left unfolded, and
- * the part opened, which comes into view); its side column one Progress made of the parts' ledgers,
- * one Sessions and one Statistics; its shelf every part's slates and diagrams.
+ * the part opened, which comes into view); its side column one Progress made of the parts' ledgers
+ * and one Sessions; its shelf every part's slates and diagrams; its statistics every part's.
  */
 export function PlanPage({ work, snapshot, target }: { work: Work; snapshot: Snapshot; target: WorkTarget }) {
   const { listed } = useWindow();
@@ -230,9 +226,13 @@ export function PlanPage({ work, snapshot, target }: { work: Work; snapshot: Sna
           : <>{changes && <ChangesNote changes={changes} sections={readsPlan} />}<WorkReading work={work} snapshot={snapshot} anchor={target.anchor ?? null} changes={changes} readsPlan={readsPlan} /></>}
       </div>
       <WorkShelf works={works} asks={asks} />
-      <PlanAside work={work} works={works} snapshot={snapshot} found={target.step ?? null} listed={listing} sessions={sessions} finished={changes?.steps}
+      <PlanAside work={work} works={works} snapshot={snapshot} found={target.step ?? null} sessions={sessions} finished={changes?.steps}
         partsAside={parts && { parts, unfolded }} key={work.id} />
     </div>
+    {/* The statistics, once agents reported or a session worked on it: below the plan, the side column and the shelf, whichever ends last. */}
+    {(sessions.length > 0 || works.some(item => item.statistics?.reports)) && <Suspense fallback={null}>
+      <WorkStatistics key={work.id} work={work} sessionLists={sessionLists} reveal={target.view === 'statistics'} />
+    </Suspense>}
   </Page>;
 }
 
@@ -284,7 +284,7 @@ function PartSections({ parts, unfolded, snapshot, target, changes, readsPlan }:
   const placing = useRef(false);
   useEffect(() => {
     const element = section.current, list = parted.current, scroller = element && scrollParent(element);
-    if (parts.open === 0 || target.anchor || !element || !list || !scroller || 'restoring' in scroller.dataset || (!placing.current && scroller.scrollTop !== 0)) return;
+    if (parts.open === 0 || target.anchor || target.view === 'statistics' || !element || !list || !scroller || 'restoring' in scroller.dataset || (!placing.current && scroller.scrollTop !== 0)) return;
     placing.current = true;
     let placed = 0;
     const place = () => { element.scrollIntoView({ block: 'start' }); placed = scroller.scrollTop; };

@@ -166,7 +166,7 @@ test("a plan opens from the hub with its summary and its side column, and with i
   const colour = (index: number) => steps.nth(index).locator('.step-icon').evaluate(element => getComputedStyle(element).color);
   expect(await colour(0)).not.toBe(await colour(2));
   await expect(window.locator('.plan-aside .step-bar-planning-done')).toHaveCount(1);
-  // The side column keeps progress, dates and statistics.
+  // The side column keeps progress and dates; the statistics are at the page's end.
   await expect(window.locator('.plan-aside .ledger-progress-summary')).toHaveText('2 of 7 steps done · 5 left');
   await expect(window.locator('.plan-aside .ledger-step')).toHaveCount(7);
   await expect(window.locator('.window-page .breadcrumb')).toHaveText(/^Plans.*Northwind.*#0001-1$/);
@@ -294,9 +294,7 @@ test("the plan's files are beside its pages with the plan's own folder, open a f
   await files.locator(row('f:active/0001-saved-payment-methods/plan.md')).click();
   await expect(window.locator('.work-page h1')).toHaveText('Saved payment methods');
   await expect(window.locator('.file-page')).toHaveCount(0);
-  // The plan's statistics page has it too; the hub has none.
-  await window.locator('.plan-aside').getByRole('link', { name: 'All statistics and the timeline' }).click();
-  await expect(sidebar).toBeVisible();
+  // The hub has none.
   await goHome(window);
   await expect(sidebar).toHaveCount(0);
 });
@@ -608,6 +606,13 @@ test('the side column of a plan stays in view as the page scrolls: taller than t
   await app.evaluate(({ BrowserWindow }) => { const win = BrowserWindow.getAllWindows()[0]; win.unmaximize(); win.setContentSize(1400, 460); });
   await openPlan(window, 'Saved payment methods');
   const aside = window.locator('.plan-side');
+  // A long ledger beside a longer plan: the column taller than the window, as one of many parts' steps
+  // is, and the plan longer still, so the page goes on past the column's end (the statistics come after both).
+  await aside.evaluate(element => {
+    const add = (into: Element, rem: number) => { const block = document.createElement('div'); block.style.blockSize = rem + 'rem'; into.append(block); };
+    add(element.querySelector('.plan-aside')!, 40);
+    add(document.querySelector('.work-main')!, 160);
+  });
   const height = () => window.evaluate(() => innerHeight);
   await expect.poll(async () => (await aside.boundingBox())!.height > await height()).toBe(true);
   // It never scrolls inside itself.
