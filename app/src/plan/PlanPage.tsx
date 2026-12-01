@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, type MouseEvent, type ReactNode } from 'react';
-import { Alert, Button, Link, Text, VisuallyHidden } from '@envsemble/envui';
+import { Alert, Button, Link, Text } from '@envsemble/envui';
 import { EmptyState } from '../ui/EmptyState';
 import { noDesign, stepCounts } from '@envsemble/coord/planning/ledger';
 import type { Document, LedgerStep, ProjectWork, Snapshot, Target, Work, WorkSession } from '../types';
@@ -201,11 +201,17 @@ function ChangesNote({ changes, sections: drawn }: { changes: PlanChanges; secti
   </Text>;
 }
 
-/** Under the title of a work item of several parts: its parts, then the open part, named for assistive technology, and its summary. */
+/**
+ * Under the title of a work item of several parts: its parts, then the open part's heading ("Part 2 ·
+ * Refund to the original payment method"), so the part read is named on the page and not only in its
+ * node, and its summary.
+ */
 function PartHead({ parts, work, summary }: { parts: Parts; work: Work; summary: string | null | undefined }) {
   return <div className="work-part-head">
     <PartsStrip parts={parts} />
-    <VisuallyHidden render={<h2 />}>Part {parts.parts[parts.open].number}: {work.title}</VisuallyHidden>
-    {summary && <Text render={<p />} variant="body-sm" emphasis="muted" className="work-part-summary">{summary}</Text>}
+    <div className="work-part-intro">
+      <Text render={<h2 />} variant="title" className="work-part-title"><span className="work-part-number">Part {parts.parts[parts.open].number} · </span>{work.title}</Text>
+      {summary && <Text render={<p />} variant="body-sm" emphasis="muted" className="work-part-summary">{summary}</Text>}
+    </div>
   </div>;
 }
