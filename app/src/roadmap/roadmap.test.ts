@@ -1,0 +1,96 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { neighbour, roadmap } from './roadmap.ts';
+import type { Work } from '../types.ts';
+import type { HandoffLink } from '@envsemble/coord/planning/types';
+
+const own = 'f-own';
+const link = (workId: string, more: Partial<HandoffLink> = {}): HandoffLink => ({ projectId: own, project: 'shop', projectName: 'Shop', workId, title: workId, state: 'implementing', outcome: null, ...more });
+/** A work item made on `created` (a date in November 2026), with nothing else unless given. */
+const work = (id: string, created: number, more: Partial<Work> = {}) => ({
+  id, path: 'active/' + id, title: id, location: 'active', design: 'accepted', implementation: 'in_progress',
+  created: '2026-11-' + String(created).padStart(2, '0'), updated: null, accepted: null, completed: null, parts: [], partOf: null, ...more,
+}) as unknown as Work;
+const now = Date.parse('2026-11-30T12:00:00');
+const at = (map: ReturnType<typeof roadmap>, key: string) => map.nodes.find(node => node.key === key)!;
+
+test('a chain of handoffs and a work item\'s parts each stay in one lane, in order, joined by edges', () => {
+  const map = roadmap([
+    work('work-0010', 2, { location: 'archived' }),
+    work('work-0015', 3, { continues: [link('work-0010')] }),
+    work('work-0016', 4, { continues: [link('work-0015')] }),
+    work('work-0005', 2, { parts: ['work-0005-2', 'work-0005-3'] }),
+    work('work-0005-2', 2, { partOf: 'work-0005' }),
+    // A part made before the part it follows still comes after it.
+    work('work-0005-3', 1, { partOf: 'work-0005' }),
+  ], own, { now });
+  assert.deepEqual(map.edges.map(edge => [edge.from, edge.to, edge.kind]).sort(), [
+    ['work-0005', 'work-0005-2', 'part'], ['work-0005-2', 'work-0005-3', 'part'], ['work-0010', 'work-0015', 'handoff'], ['work-0015', 'work-0016', 'handoff'],
+  ]);
+  for (const chain of [['work-0010', 'work-0015', 'work-0016'], ['work-0005', 'work-0005-2', 'work-0005-3']]) {
+    const nodes = chain.map(key => at(map, key));
+    assert.equal(new Set(nodes.map(node => node.lane)).size, 1, chain.join(' → ') + ' share a lane');
+    // Each starts at least a node and a gap after the one before: nothing overlaps.
+    nodes.slice(1).forEach((node, index) => assert.ok(node.x >= nodes[index].x + 8));
+  }
+  assert.equal(map.lanes, 2);
+  // Parts made the same days stretch the axis there, for every lane, rather than sit later than their time.
+  const spans = map.weeks.slice(1).map((week, index) => week.x - map.weeks[index].x);
+  assert.ok(spans.every(span => span >= 7) && spans.some(span => span > 7));
+  assert.ok(map.nodes.findIndex(node => node.key === 'work-0005-3') > map.nodes.findIndex(node => node.key === 'work-0005-2'));
+  assert.equal(at(map, 'work-0010').closed, true);
+});
+
+test('unconnected work is placed by its time in the first free lane, and the layout is the same whatever order the work comes in', () => {
+  const items = [
+    work('work-0001', 2), work('work-0002', 3), work('work-0003', 12),
+    // Its first report says when its work started, not when it was made.
+    work('work-0004', 2, { statistics: { firstReport: '2026-11-13T09:00:00', lastReport: '2026-11-21T09:00:00' } as Work['statistics'] }),
+  ];
+  const map = roadmap(items, own, { now });
+  // 0001 and 0002 overlap in time, so take two lanes; 0003 starts after 0001 ends and reuses its lane, 0004 after 0002.
+  assert.deepEqual(map.nodes.map(node => [node.key, node.lane]), [['work-0001', 0], ['work-0002', 1], ['work-0003', 0], ['work-0004', 1]]);
+  assert.equal(at(map, 'work-0003').x - at(map, 'work-0001').x, 10);
+  assert.equal(at(map, 'work-0004').end! > at(map, 'work-0004').start!, true);
+  assert.deepEqual(roadmap([...items].reverse(), own, { now }), map);
+  // With one lane to fill, the axis stretches to take them all in it, in their order.
+  const one = roadmap(items, own, { now, lanes: 1 });
+  assert.deepEqual(one.nodes.map(node => node.lane), [0, 0, 0, 0]);
+  assert.ok(one.nodes.every((node, index) => index === 0 || node.x >= one.nodes[index - 1].x + 8));
+  // The axis starts on a Monday (2 November 2026) and runs past today.
+  assert.equal(new Date(map.origin).getDay(), 1);
+  assert.ok(map.width > map.today);
+  assert.deepEqual(map.counts, { all: 4, open: 4, closed: 0 });
+});
+
+test('a handoff with another project\'s work shows that work as a node of its own; open work alone drops the closed and their edges', () => {
+  const elsewhere = link('work-0038', { projectId: 'f-envui', project: 'envui', projectName: 'envUI', state: 'closed', outcome: 'complete' });
+  const items = [
+    work('work-0001', 10, { continues: [elsewhere], continuedIn: [link('work-0002'), link('work-0009', { projectId: 'f-site', project: 'site', projectName: 'Site' })] }),
+    work('work-0002', 12, { continues: [link('work-0001')], location: 'archived' }),
+  ];
+  const map = roadmap(items, own, { now });
+  const before = at(map, 'elsewhere:f-envui:work-0038'), after = at(map, 'elsewhere:f-site:work-0009');
+  assert.equal(before.kind, 'elsewhere');
+  assert.equal(before.link?.projectName, 'envUI');
+  assert.deepEqual(map.nodes.map(node => node.key), ['elsewhere:f-envui:work-0038', 'work-0001', 'elsewhere:f-site:work-0009', 'work-0002']);
+  // The work it continues sits just before it, in its lane; the work continuing it elsewhere leaves that lane to this project's.
+  assert.equal(before.lane, at(map, 'work-0001').lane);
+  assert.ok(before.x + 8 <= at(map, 'work-0001').x);
+  assert.equal(at(map, 'work-0002').lane, at(map, 'work-0001').lane);
+  assert.notEqual(after.lane, at(map, 'work-0001').lane);
+  const open = roadmap(items, own, { now, show: 'open' });
+  assert.deepEqual(open.nodes.map(node => node.key), ['elsewhere:f-envui:work-0038', 'work-0001', 'elsewhere:f-site:work-0009']);
+  assert.equal(open.edges.length, 2);
+  assert.deepEqual(open.counts, { all: 2, open: 1, closed: 1 });
+});
+
+test('the keys move along a lane, to the nearest node of the lanes above and below, and to the first and last', () => {
+  const map = roadmap([work('work-0001', 2), work('work-0002', 3), work('work-0003', 12), work('work-0004', 13)], own, { now });
+  assert.equal(neighbour(map, 'work-0001', 'right'), 'work-0003');
+  assert.equal(neighbour(map, 'work-0001', 'left'), null);
+  assert.equal(neighbour(map, 'work-0003', 'down'), 'work-0004');
+  assert.equal(neighbour(map, 'work-0002', 'up'), 'work-0001');
+  assert.equal(neighbour(map, 'work-0002', 'down'), null);
+  assert.equal(neighbour(map, 'work-0003', 'last'), 'work-0004');
+});

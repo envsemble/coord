@@ -1,0 +1,285 @@
+// A project's roadmap: all its work in the order it happened, as a graph. Each work item is a node
+// placed at the time its work started; a work item's parts are joined in their order, and each handoff
+// (`continues`) joins the work to the work that continues it. The other end of a handoff in another
+// project is a node of its own that names that project's work; a part the project does not have is
+// one too. Work with no edge still shows, unconnected, at its time.
+//
+// The layout is small and deterministic: the nodes are taken in time order and packed into lanes, a
+// node going on in the lane of the work it follows (so a chain or a work item's parts stay in one
+// lane), anything else into the first free lane at its time. Time runs evenly on the axis, a day to
+// a day's width, except where a node going on in its lane would overlap the node before it: there the
+// axis stretches, for every lane, so every node sits at its own start on the axis. Pure, so
+// it is unit-tested; RoadmapPage draws it.
+import type { HandoffLink } from '@envsemble/coord/planning/types';
+import type { Work } from '../types';
+
+/** Which work the roadmap shows: all of it (the default, so the history shows), the open or the closed. */
+export type RoadmapShow = 'all' | 'open' | 'closed';
+
+/**
+ * A node: a work item of the project (`work`), the other end of a handoff in another project
+ * (`elsewhere`, with its `link`), or a part of a work item the project does not have (`missing`).
+ */
+export interface RoadmapNode {
+  key: string;
+  kind: 'work' | 'elsewhere' | 'missing';
+  /** The work ID it stands for. */
+  workId: string;
+  work: Work | null;
+  link: HandoffLink | null;
+  /** When its work started and last moved (epoch ms); null for a node of no work of this project. */
+  start: number | null; end: number | null;
+  /** Closed work: in the archive. */
+  closed: boolean;
+  /** Its lane, from 0 at the top, and its place on the axis (from `origin`, in the options' unit). */
+  lane: number; x: number;
+}
+/** An edge: a part to the next part, or a handoff from work to the work that continues it. */
+export interface RoadmapEdge { from: string; to: string; kind: 'part' | 'handoff' }
+export interface Roadmap {
+  /** In time order: the order the work started, a node after the work it follows. */
+  nodes: RoadmapNode[];
+  edges: RoadmapEdge[];
+  lanes: number;
+  /** The start of the axis (local midnight of a Monday, epoch ms), and its length. */
+  origin: number; width: number;
+  /** The axis' weeks (from Mondays) and months (from their first days): their place and their start. */
+  weeks: { x: number; at: number }[];
+  months: { x: number; at: number }[];
+  /** Where today begins on the axis. */
+  today: number;
+  /** The work items in each state, whatever is shown: for the filter's counts. */
+  counts: Record<RoadmapShow, number>;
+}
+export interface RoadmapOptions {
+  show?: RoadmapShow;
+  now?: number;
+  /**
+   * The axis' measures, in any unit (the view's pixels): the width of a day where time runs evenly,
+   * a node's width, and the least gap between two nodes in a lane.
+   */
+  dayWidth?: number; nodeWidth?: number; gap?: number;
+  /**
+   * The lanes to fill before the axis stretches instead: past them, work that finds no free lane
+   * goes into the lane that frees first, the axis stretching there to make room, so the roadmap grows
+   * along time rather than down. Unbounded by default.
+   */
+  lanes?: number;
+}
+
+const day = 86_400_000;
+
+/** A time as plans and reports write it (a date, noon local time, or an ISO time); null for none. */
+export function parseTime(value: string | null | undefined): number | null {
+  if (!value) return null;
+  const time = Date.parse(value.length === 10 ? value + 'T12:00:00' : value);
+  return Number.isFinite(time) ? time : null;
+}
+const midnight = (time: number) => { const date = new Date(time); date.setHours(0, 0, 0, 0); return date.getTime(); };
+/** The Monday on or before a time, at midnight. */
+function weekStart(time: number) {
+  const date = new Date(midnight(time));
+  date.setDate(date.getDate() - (date.getDay() + 6) % 7);
+  return date.getTime();
+}
+const addDays = (time: number, days: number) => { const date = new Date(time); date.setDate(date.getDate() + days); return date.getTime(); };
+
+/**
+ * When a work item was worked on: from its first agent report (else when it was made, accepted or
+ * changed) to the last thing that moved it (a report, its completion, a change of its plan or state).
+ */
+export function workedOn(work: Pick<Work, 'created' | 'accepted' | 'updated' | 'completed' | 'statistics' | 'state'>): { start: number; end: number } | null {
+  const start = parseTime(work.statistics?.firstReport) ?? parseTime(work.created) ?? parseTime(work.accepted) ?? parseTime(work.updated) ?? parseTime(work.completed);
+  if (start === null) return null;
+  const later = [work.statistics?.lastReport, work.completed, work.updated, work.state?.since].map(parseTime).filter((time): time is number => time !== null);
+  return { start, end: Math.max(start, ...later) };
+}
+
+/** A node as it is being laid out: what it follows and what follows it, and where it sorts in time. */
+interface Draft extends RoadmapNode {
+  preds: string[]; succs: string[];
+  /** A node drawn just before or after another (`anchor`): the other end of a handoff, a missing part. */
+  anchor: { key: string; side: -1 | 1 } | null;
+  time: number;
+}
+
+/** The roadmap of a project's work (`work`, its snapshot's), the project being `projectId`. */
+export function roadmap(work: readonly Work[], projectId: string, options: RoadmapOptions = {}): Roadmap {
+  const { show = 'all', now = Date.now(), dayWidth = 1, nodeWidth = 7, gap = 1, lanes: laneLimit = Infinity } = options;
+  const known = new Map(work.map(item => [item.id, item]));
+  const isClosed = (item: Work) => item.location === 'archived';
+  const counts = { all: work.length, open: work.filter(item => !isClosed(item)).length, closed: work.filter(isClosed).length };
+  const shown = (item: Work) => show === 'all' || (show === 'closed') === isClosed(item);
+
+  const drafts = new Map<string, Draft>();
+  const edges: RoadmapEdge[] = [];
+  const add = (node: Omit<Draft, 'preds' | 'succs' | 'time' | 'lane' | 'x'>) => {
+    const draft: Draft = { ...node, preds: [], succs: [], time: 0, lane: 0, x: 0 };
+    drafts.set(node.key, draft);
+    return draft;
+  };
+  const join = (from: string, to: string, kind: RoadmapEdge['kind']) => {
+    if (from === to || edges.some(edge => edge.from === from && edge.to === to)) return;
+    edges.push({ from, to, kind });
+    drafts.get(from)!.succs.push(to);
+    drafts.get(to)!.preds.push(from);
+  };
+
+  // This project's work: each item it shows, placed at when its work started.
+  for (const item of work) {
+    if (!shown(item)) continue;
+    const when = workedOn(item);
+    add({ key: item.id, kind: 'work', workId: item.id, work: item, link: null, start: when?.start ?? now, end: when?.end ?? now, closed: isClosed(item), anchor: null });
+  }
+  // A work item's parts in their order; a part the project does not have is drawn after the part before it.
+  for (const item of work) {
+    if (!item.parts?.length) continue;
+    let previous: string | null = null;
+    for (const id of [item.id, ...item.parts]) {
+      const part = known.get(id);
+      if (part && !drafts.has(id)) { previous = null; continue; }
+      if (!part) {
+        if (previous === null) continue;
+        add({ key: 'missing:' + id, kind: 'missing', workId: id, work: null, link: null, start: null, end: null, closed: false, anchor: { key: previous, side: 1 } });
+        join(previous, 'missing:' + id, 'part');
+        previous = 'missing:' + id;
+        continue;
+      }
+      if (previous) join(previous, id, 'part');
+      previous = id;
+    }
+  }
+  // Handoffs: from the work continued to the work continuing it. Within the project each is found on
+  // the continuing work; a handoff with another project's work, on this project's end of it.
+  const elsewhere = (link: HandoffLink, anchor: string, side: -1 | 1) => {
+    const key = 'elsewhere:' + (link.projectId ?? link.project) + ':' + link.workId;
+    if (!drafts.has(key)) add({ key, kind: 'elsewhere', workId: link.workId, work: null, link, start: null, end: null, closed: link.state === 'closed', anchor: { key: anchor, side } });
+    return key;
+  };
+  for (const item of work) {
+    if (!drafts.has(item.id)) continue;
+    for (const link of item.continues ?? []) {
+      if (link.projectId !== projectId) join(elsewhere(link, item.id, -1), item.id, 'handoff');
+      else if (drafts.has(link.workId)) join(link.workId, item.id, 'handoff');
+    }
+    for (const link of item.continuedIn ?? []) if (link.projectId !== projectId) join(item.id, elsewhere(link, item.id, 1), 'handoff');
+  }
+
+  // Time order: when each started, but never before the work it follows (a loop is cut where it closes).
+  const placing = new Set<string>();
+  const timeOf = (draft: Draft): number => {
+    if (draft.anchor) return timeOf(drafts.get(draft.anchor.key)!) + draft.anchor.side * 0.5;
+    if (draft.time) return draft.time;
+    placing.add(draft.key);
+    let time = draft.start!;
+    for (const key of draft.preds) {
+      const pred = drafts.get(key)!;
+      if (pred.anchor?.side === -1 || placing.has(key)) continue;
+      time = Math.max(time, timeOf(pred) + 1);
+    }
+    placing.delete(draft.key);
+    draft.time = time;
+    return time;
+  };
+  // A node drawn beside another takes its time; the part after a missing one sorts after it.
+  for (const draft of drafts.values()) if (!draft.anchor) timeOf(draft);
+  for (const draft of drafts.values()) if (draft.anchor) draft.time = timeOf(draft);
+  const order = [...drafts.values()].sort((a, b) => a.time - b.time || a.key.localeCompare(b.key, 'en', { numeric: true }));
+
+  // Lanes and the axis together. Each node goes on in the lane of the work it follows, while that
+  // work is the lane's last; else into the first lane free at its time (nearest the work it follows,
+  // if any) that no work waiting on its next is holding; else a new lane. The axis runs a day to
+  // `day`'s width at least, and wider where a node going on in its lane would otherwise overlap the
+  // node before it: there time stretches, for every lane, so each node sits at its own time on the axis.
+  const knots: { time: number; x: number }[] = [];
+  const lanes: { end: number; tail: string | null }[] = [];
+  const waiting = new Map(order.map(draft => [draft.key, draft.succs.length]));
+  const laneOf = new Map<string, number>();
+  /** Where a time falls on the axis as it stands: between its knots, or a day to a day's width beyond them. */
+  const xOf = (time: number) => {
+    if (!knots.length) return 0;
+    const first = knots[0], last = knots.at(-1)!;
+    if (time <= first.time) return first.x - (first.time - time) / day * dayWidth;
+    if (time >= last.time) return last.x + (time - last.time) / day * dayWidth;
+    const after = knots.findIndex(knot => knot.time >= time), before = knots[after - 1], next = knots[after];
+    return before.x + (next.x - before.x) * (time - before.time) / (next.time - before.time);
+  };
+  for (const draft of order) {
+    const anchor = draft.anchor ? drafts.get(draft.anchor.key)! : null;
+    // A node of no time of its own sits a node before its work (at its time as the axis stands), or after it.
+    const timed = !anchor;
+    const time = timed ? Math.max(draft.time, (knots.at(-1)?.time ?? -Infinity) + 1) : draft.time;
+    const at = timed ? xOf(time) : draft.anchor!.side === 1 ? anchor!.x + nodeWidth + gap : xOf(timeOf(anchor!)) - nodeWidth - gap;
+    // Another project's work after this one's leaves the lane to this project's work that goes on from it.
+    const yields = draft.kind === 'elsewhere' && draft.anchor?.side === 1 && anchor!.succs.some(key => !drafts.get(key)!.anchor);
+    const followed = yields ? undefined : draft.preds.map(key => lanes.findIndex(lane => lane.tail === key)).find(index => index >= 0);
+    let lane = followed ?? -1;
+    let x: number;
+    if (lane >= 0) x = Math.max(at, lanes[lane].end + gap);
+    else {
+      const near = draft.preds.map(key => laneOf.get(key)).find(index => index !== undefined) ?? 0;
+      let best = -1;
+      lanes.forEach((candidate, index) => {
+        if (candidate.end + gap > at + 1e-9 || (candidate.tail !== null && (waiting.get(candidate.tail) ?? 0) > 0)) return;
+        if (best < 0 || Math.abs(index - near) < Math.abs(best - near)) best = index;
+      });
+      // Past the lanes to fill, the lane that frees first (none held for work waiting on its next, if it can).
+      if (best < 0 && lanes.length >= laneLimit) {
+        const open = lanes.map((candidate, index) => ({ candidate, index })).filter(({ candidate }) => candidate.tail === null || !(waiting.get(candidate.tail)! > 0));
+        best = (open.length ? open : lanes.map((candidate, index) => ({ candidate, index }))).reduce((first, next) => next.candidate.end < first.candidate.end ? next : first).index;
+      }
+      lane = best >= 0 ? best : lanes.push({ end: -Infinity, tail: null }) - 1;
+      x = Math.max(at, lanes[lane].end + gap);
+    }
+    if (timed) knots.push({ time, x });
+    lanes[lane] = { end: x + nodeWidth, tail: draft.key };
+    for (const key of draft.preds) waiting.set(key, (waiting.get(key) ?? 1) - 1);
+    laneOf.set(draft.key, lane);
+    draft.lane = lane;
+    draft.x = x;
+  }
+  // The axis starts on the Monday on or before the first node (which may be drawn before the first
+  // start) and runs past today and the last node.
+  const left = Math.min(...order.map(draft => draft.x));
+  let origin = weekStart(Math.min(now, ...order.flatMap(draft => draft.start === null ? [] : [draft.start])));
+  while (xOf(origin) > left + 1e-9) origin = addDays(origin, -7);
+  const shift = -xOf(origin);
+  for (const draft of order) draft.x += shift;
+  const at = (time: number) => xOf(time) + shift;
+  const today = at(midnight(now));
+  const right = Math.max(at(addDays(midnight(now), 1)), ...order.map(draft => draft.x + nodeWidth)) + gap;
+  const weeks: Roadmap['weeks'] = [], months: Roadmap['months'] = [];
+  // Dates stop at today: beyond its start is only today's work and the work waiting on it, not yet started.
+  for (let week = origin; week <= now; week = addDays(week, 7)) weeks.push({ x: at(week), at: week });
+  for (let month = new Date(origin); month.getTime() <= now; month.setMonth(month.getMonth() + 1, 1)) {
+    if (month.getDate() === 1) months.push({ x: at(month.getTime()), at: month.getTime() });
+  }
+  // The origin's own month starts the list when it begins later.
+  if (!months.length || months[0].x > 0) months.unshift({ x: 0, at: origin });
+
+  const nodes = order.map(({ preds: _preds, succs: _succs, anchor: _anchor, time: _time, ...node }) => node);
+  return { nodes, edges, lanes: lanes.length, origin, width: right, weeks, months, today, counts };
+}
+
+export type RoadmapMove = 'left' | 'right' | 'up' | 'down' | 'first' | 'last';
+/**
+ * The node a key moves to from another: along its lane (left, right), to the nearest node in the
+ * nearest lane above or below that has one (up, down), or to the first or last in time; null when there is none.
+ */
+export function neighbour(map: Pick<Roadmap, 'nodes'>, key: string, move: RoadmapMove): string | null {
+  const nodes = map.nodes;
+  if (move === 'first' || move === 'last') return (move === 'first' ? nodes[0] : nodes.at(-1))?.key ?? null;
+  const from = nodes.find(node => node.key === key);
+  if (!from) return null;
+  if (move === 'left' || move === 'right') {
+    const lane = nodes.filter(node => node.lane === from.lane).sort((a, b) => a.x - b.x);
+    return lane[lane.indexOf(from) + (move === 'left' ? -1 : 1)]?.key ?? null;
+  }
+  const step = move === 'up' ? -1 : 1;
+  const lanes = Math.max(...nodes.map(node => node.lane)) + 1;
+  for (let lane = from.lane + step; lane >= 0 && lane < lanes; lane += step) {
+    const there = nodes.filter(node => node.lane === lane);
+    if (there.length) return there.reduce((best, node) => Math.abs(node.x - from.x) < Math.abs(best.x - from.x) ? node : best).key;
+  }
+  return null;
+}
