@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mergeSeen, readSeen, type SeenRecord } from '../../shared/seen.ts';
-import { doneDigests, fileMark, filesPatch, finishedSteps, openedPatch, prunePatch, restorePatches, readDone, readSections, roadmapNew, sectionChanges, startPatch, workMark, type SeenSubject } from './marks.ts';
+import { doneDigests, fileMark, filesPatch, finishedSteps, openedPatch, prunePatch, restorePatches, readDone, readSections, roadmapNew, sectionChanges, sendable, startPatch, workMark, type SeenSubject } from './marks.ts';
+import { seenPatch } from '../../shared/validate.ts';
 import { sectionDigests } from './sections.ts';
 import type { HeadingNode } from '../reader/headings.ts';
 
@@ -90,4 +91,14 @@ test('the roadmap marks the work its last visit did not have, none on a first vi
   assert.deepEqual([...roadmapNew(undefined, ['work-0001'])], []);
   const visited = mergeSeen(record, { roadmap: { at: '2026-11-30T10:00:00.000Z', ids: ['work-0001', 'work-0002', 'work-0003'] } });
   assert.deepEqual([...roadmapNew(visited.roadmap!, ['work-0001', 'work-0002', 'work-0003'])], []);
+});
+
+test("a change is sent as main's validator takes it: work that is not a work item and an over-long section key are left out, the rest kept", () => {
+  const long = 'h'.repeat(301);
+  const patch = sendable({
+    start: { at: start, opened: ['work-0001', 'notes'], all: ['work-0001', 'notes'] },
+    work: { 'work-0001': { opened: start, sections: { why: 'a', [long]: 'b' } }, notes: { opened: start } },
+  });
+  assert.deepEqual(patch, { start: { at: start, opened: ['work-0001'], all: ['work-0001'] }, work: { 'work-0001': { opened: start, sections: { why: 'a' } } } });
+  assert.deepEqual(seenPatch(patch), patch);
 });

@@ -4,7 +4,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { api } from '../api';
 import { mergeSeen, type SeenPatch, type SeenRecord, type SeenWork } from '../../shared/seen';
-import { startPatch, type SeenSubject } from './marks';
+import { sendable, startPatch, type SeenSubject } from './marks';
 
 /** The records read, by project ID (null: none kept yet); a project not read yet is absent. */
 let records: ReadonlyMap<string, SeenRecord | null> = new Map();
@@ -14,6 +14,8 @@ const listeners = new Set<() => void>();
 const sent = new Map<string, number>();
 let sends = 0;
 let listening = false;
+/** Projects whose record main refused to begin: not begun again by this window, which would only be refused again, and again. */
+const refused = new Set<string>();
 
 function set(projectId: string, record: SeenRecord | null) {
   records = new Map([...records, [projectId, record]]);
@@ -56,7 +58,7 @@ export const useSeenRecord = (projectId: string): SeenRecord | null | undefined 
  */
 export function rememberSeen(projectId: string, change: Omit<SeenPatch, 'start'>, work: readonly SeenSubject[]) {
   const record = records.get(projectId) ?? null;
-  const patch: SeenPatch = record?.since ? change : { ...change, start: startPatch(new Date().toISOString(), work) };
+  const patch = sendable(record?.since ? change : { ...change, start: startPatch(new Date().toISOString(), work) });
   set(projectId, mergeSeen(record, patch));
   const call = ++sends;
   sent.set(projectId, call);
@@ -68,6 +70,7 @@ export function rememberSeen(projectId: string, change: Omit<SeenPatch, 'start'>
     if (sent.get(projectId) !== call) return;
     // Refused (or main was not reached): the record shown is read again, so it is main's.
     sent.delete(projectId);
+    if (patch.start) refused.add(projectId);
     records = new Map([...records].filter(([id]) => id !== projectId));
     read([projectId]);
   });
@@ -77,7 +80,7 @@ export const rememberWork = (projectId: string, workId: string, fields: SeenWork
 /** Begin a project's record when the app keeps none yet, with its work as it is now counting as seen. */
 export function startSeen(projectId: string, work: readonly SeenSubject[]) {
   const record = records.get(projectId);
-  if (record !== undefined && !record?.since && !sent.has(projectId)) rememberSeen(projectId, {}, work);
+  if (record !== undefined && !record?.since && !sent.has(projectId) && !refused.has(projectId)) rememberSeen(projectId, {}, work);
 }
 /** A project's record, or the one a change would begin with the window's work (`work`) when none is kept yet. */
 export const recordOrStart = (record: SeenRecord | null, work: readonly SeenSubject[]): SeenRecord => record ?? mergeSeen(null, { start: startPatch(new Date().toISOString(), work) });

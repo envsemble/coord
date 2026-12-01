@@ -11,8 +11,9 @@
 // - The roadmap's new work is what it did not have at its last visit.
 //
 // Nothing is new while the app remembers nothing of a project: what is there when it begins counts as seen.
+import { isWorkId } from '@envsemble/coord/planning/ids';
 import type { ProjectWork, Work } from '../types';
-import type { SeenPatch, SeenRecord, SeenWork } from '../../shared/seen';
+import { seenLimits, type SeenPatch, type SeenRecord, type SeenWork } from '../../shared/seen';
 
 /** A work item as the marks need it: its ID, whether it is closed, and whose turn it is since when. */
 export interface SeenSubject { id: string; closed: boolean; turn: { kind: string; since: string | null } | null }
@@ -28,6 +29,25 @@ export const workSubject = (work: Pick<Work, 'id' | 'location' | 'state'>): Seen
 export function startPatch(at: string, work: readonly SeenSubject[]): NonNullable<SeenPatch['start']> {
   const ids = work.map(item => item.id);
   return { at, opened: ids, all: ids };
+}
+
+/** Whether main takes an ID as a work item's (its validator's rule: a work ID of at most 32 characters). */
+const sendableId = (id: string) => isWorkId(id) && id.length <= 32;
+/**
+ * A change as main takes it: what its validator would refuse, and with it the whole change (that a
+ * plan was opened, say), is left out. That is work whose ID is not a work ID (a registry entry of
+ * another kind) and a section whose heading's id is longer than a key may be (that section is then
+ * marked again on the next visit, as one never read).
+ */
+export function sendable(patch: SeenPatch): SeenPatch {
+  const ids = (list: readonly string[]) => list.filter(sendableId);
+  const keyed = (entry: SeenWork | null) => entry?.sections ? { ...entry, sections: Object.fromEntries(Object.entries(entry.sections).filter(([key]) => key.length > 0 && key.length <= seenLimits.key)) } : entry;
+  return {
+    ...patch.start && { start: { ...patch.start, opened: ids(patch.start.opened), all: ids(patch.start.all) } },
+    ...patch.work && { work: Object.fromEntries(Object.entries(patch.work).filter(([id]) => sendableId(id)).map(([id, entry]) => [id, keyed(entry)])) },
+    ...patch.closed && { closed: ids(patch.closed) },
+    ...patch.roadmap && { roadmap: { ...patch.roadmap, ids: ids(patch.roadmap.ids) } },
+  };
 }
 
 /** Whether the app remembers anything of the project yet. */
