@@ -6,7 +6,7 @@
 // or reach Coord (a tool, opening a file) says it can't.
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
-import { Text, Theme } from '@envsemble/envui';
+import { Page, Text, Theme } from '@envsemble/envui';
 import * as coordSlate from './coordSlate';
 import { evaluateSlate, SlateBoundary, SlateFailed, type Module } from './run';
 import type { ColorScheme, Request, SlateInfo } from './slateMessages';
@@ -77,7 +77,7 @@ export function start(modules: Record<string, Module>) {
     document.documentElement.dataset.theme = theme;
     root.render(<Theme theme={theme} className="slate-theme">
       <div className="slate-export-note"><Text variant="body-sm">{data.slate.title} from {data.slate.work.title}, exported from Coord on {exported}. A copy to look at: nothing chosen here is saved.</Text></div>
-      {failure || !Component ? <SlateFailed message={failure ?? 'This slate shows nothing.'} /> : <SlateBoundary build={0}><Component /></SlateBoundary>}
+      <Page className="slate-page">{failure || !Component ? <SlateFailed message={failure ?? 'This slate shows nothing.'} /> : <SlateBoundary build={0}><Component /></SlateBoundary>}</Page>
     </Theme>);
   };
   scheme.addEventListener('change', render);

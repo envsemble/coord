@@ -8,7 +8,7 @@ import * as reactDOM from 'react-dom';
 import * as reactDOMClient from 'react-dom/client';
 import { createRoot, type Root } from 'react-dom/client';
 import * as envui from '@envsemble/envui';
-import { Theme } from '@envsemble/envui';
+import { Page, Theme } from '@envsemble/envui';
 import * as coordSlate from './coordSlate';
 import type { ColorScheme, FrameInit, FromFrame, SlateInfo, ToFrame } from './slateMessages';
 import { evaluateSlate, SlateBoundary, SlateFailed, type Module } from './run';
@@ -60,9 +60,10 @@ function post(message: FromFrame) { port?.postMessage(message); }
 function render() {
   root ??= createRoot(document.getElementById('root')!);
   document.documentElement.dataset.theme = theme;
-  root.render(<Theme theme={theme} className="slate-theme">
+  // Every slate on the gutters of Coord's pages, in their centred column.
+  root.render(<Theme theme={theme} className="slate-theme"><Page className="slate-page">
     {failure ? <SlateFailed message={failure} /> : shown ? <SlateBoundary build={shown.build} onError={message => post({ type: 'failed', message })}><shown.Component key={shown.build} /></SlateBoundary> : null}
-  </Theme>);
+  </Page></Theme>);
 }
 
 async function run(message: Extract<ToFrame, { type: 'build' }>) {
