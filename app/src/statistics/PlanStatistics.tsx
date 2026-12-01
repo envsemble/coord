@@ -235,7 +235,8 @@ function Timeline({ timeline, sessions, live, parts, lit, chosen, onPoint, onCho
       <div ref={chart} className="timeline" role="group" aria-roledescription="timeline" aria-label={summary} aria-describedby="timeline-help" tabIndex={0} data-folded={folded ? '' : undefined}
         onKeyDown={keys} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; }} onPointerLeave={() => { if (!drag.current) { setTip(null); onPoint(null); } }}>
         <div className="timeline-axis" aria-hidden="true">
-          {scale.ticks.map(tick => <span key={tick.at} className="timeline-tick" style={{ left: scale.x(tick.at) * 100 + '%' }}>{tick.label}</span>)}
+          {/* A tick near the chart's end labels to the left of its line, so its date stays inside the chart. */}
+          {scale.ticks.map(tick => <span key={tick.at} className="timeline-tick" data-end={scale.x(tick.at) > 0.8 ? '' : undefined} style={{ left: scale.x(tick.at) * 100 + '%' }}>{tick.label}</span>)}
           {scale.breaks.map(at => <span key={at} className="timeline-break" style={{ left: at * 100 + '%' }} />)}
         </div>
         {parts.length > 0 && <div className="timeline-parts" role="group" aria-label="Parts">
