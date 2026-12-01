@@ -54,6 +54,7 @@ export const api: Omit<Unwrapped, 'snapshot'> & { snapshot(projectId: string): P
   workSessions: (projectId, work) => unwrap(bridge().workSessions(projectId, work)),
   workTimeline: (projectId, work) => unwrap(bridge().workTimeline(projectId, work)),
   reveal: (projectId, path) => unwrap(bridge().reveal(projectId, path)),
+  revealSaved: () => unwrap(bridge().revealSaved()),
   openExternal: url => unwrap(bridge().openExternal(url)),
   openReference: (projectId, reference) => unwrap(bridge().openReference(projectId, reference)),
   copy: text => unwrap(bridge().copy(text)),
@@ -97,6 +98,7 @@ export const api: Omit<Unwrapped, 'snapshot'> & { snapshot(projectId: string): P
   onAccessChanged: listener => bridge().onAccessChanged(listener),
   onUpdatesChanged: listener => bridge().onUpdatesChanged(listener),
   onSeenChanged: listener => bridge().onSeenChanged(listener),
+  onFileSaved: listener => bridge().onFileSaved(listener),
 };
 
 /** A file inside a project's planning folder, served by the window's own `coord:` protocol. */

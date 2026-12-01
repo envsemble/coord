@@ -52,6 +52,7 @@ const api: CoordBridge = {
   workSessions: (projectId, work) => call('work:sessions', projectId, work),
   workTimeline: (projectId, work) => call('work:timeline', projectId, work),
   reveal: (projectId, path) => call('shell:reveal', projectId, path),
+  revealSaved: () => call('shell:revealSaved'),
   openExternal: url => call('shell:openExternal', url),
   openReference: (projectId, reference) => call('shell:openReference', projectId, reference),
   copy: text => call('shell:copy', text),
@@ -95,6 +96,7 @@ const api: CoordBridge = {
   onAccessChanged: listener => subscribe('access:changed', isAccess, listener),
   onUpdatesChanged: listener => subscribe('updates:changed', isUpdates, listener),
   onSeenChanged: listener => subscribe('seen:changed', isSeen, listener),
+  onFileSaved: listener => subscribe('file:saved', (value: unknown): value is { name: string } => Boolean(value && typeof value === 'object' && typeof (value as { name?: unknown }).name === 'string'), listener),
 };
 
 contextBridge.exposeInMainWorld('coord', api);

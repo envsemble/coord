@@ -16,7 +16,7 @@ import { tagsOf } from '../work/tags.ts';
 import { compareWorkIds, firstPartId, formerIds, partsByWorkItem } from '../work/ids.ts';
 import { moveForward } from '../registry/moveForward.ts';
 import { runProgram } from '../../platform/run.ts';
-import { listSlates } from '../slates/slates.ts';
+import { listSlates, slateTitle } from '../slates/slates.ts';
 import { storedReports, summarizeReports, type WorkReport } from '../reports/reports.ts';
 
 /**
@@ -135,7 +135,7 @@ async function workOf(root: string, entry: { id: string; path: string; current_p
   const folder = inside(root, entry.path), plan = inside(root, entry.current_plan);
   const [ledger, planHeader, slates] = await Promise.all([folder ? header(path.join(folder, 'ledger.md'), ['steps']) : null, plan ? header(plan) : null,
     // Open work's slates show on its row.
-    folder && !closed ? listSlates(folder).catch(() => []) : []]);
+    folder && !closed ? listSlates(folder).then(listed => Promise.all(listed.map(async slate => ({ ...slate, title: await slateTitle(path.join(folder, slate.folder)) }))), () => []) : []]);
   const blocked = closed ? null : text(ledger?.blocked);
   const implementation = planHeader?.implementation_status, design = planHeader?.design_status;
   const state: ProjectWorkState = closed ? 'closed' : blocked ? 'blocked' : implementation === 'in_progress' ? 'implementing'
@@ -149,7 +149,7 @@ async function workOf(root: string, entry: { id: string; path: string; current_p
   const projects = projectsOf(planHeader?.projects);
   return {
     ...turn && { turn },
-    ...slates.length && { slates: slates.map((slate): WorkSlate => ({ name: slate.name, path: entry.path + '/' + slate.folder })) },
+    ...slates.length && { slates: slates.map((slate): WorkSlate => ({ name: slate.name, path: entry.path + '/' + slate.folder, ...slate.title && { title: slate.title } })) },
     id: entry.id, title: text(planHeader?.title) ?? entry.path.split('/').at(-1)!, state, blocked,
     summary: text(planHeader?.summary), tags: tagsOf(planHeader?.tags), steps: steps && { ...counted(steps), planning: counted(steps.filter(step => step?.phase === 'planning')) },
     updated: text(planHeader?.updated) ?? text(planHeader?.completed_at), outcome,

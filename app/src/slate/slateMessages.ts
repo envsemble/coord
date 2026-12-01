@@ -7,6 +7,8 @@
 export interface SlateInfo {
   /** The slate's name: its folder's. */
   name: string;
+  /** What it is called: the title its source gives it, else its name in words. */
+  title: string;
   /** Its folder. */
   folder: string;
   work: { id: string; title: string; path: string };

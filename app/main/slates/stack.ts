@@ -7,9 +7,12 @@ export const stackEntries: Record<string, string> = {
   envui: '@envsemble/envui', 'envui-code': '@envsemble/envui/code', 'envui-markdown': '@envsemble/envui/markdown', 'envui-messages': '@envsemble/envui/messages',
   'coord-diagrams': '@envsemble/coord-diagrams/react',
 };
-/** The file the stack lists each entry's style sheets in. */
-export const stackManifest = 'manifest.json';
-export interface StackManifest { styles: Record<string, string[]> }
+/**
+ * The stack's styles, as one sheet: envUI's and those of every module of the stack and the runtime,
+ * each once and in their order. Each entry's own styles repeat envUI's, so an export carries this
+ * sheet whatever its slate imports, which is hardly more than envUI's alone.
+ */
+export const stackStyles = 'stack.css';
 
 /**
  * Where a slate's import is in the stack: an entry, whose default export is the module; an icon of

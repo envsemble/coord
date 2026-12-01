@@ -78,6 +78,8 @@ export class CoordWindow {
   private asking = false;
   /** Set as the window starts closing, before it leaves the window list. */
   closing = false;
+  /** The file this window last saved (an exported slate or diagram), which Show in Folder shows. */
+  saved: string | null = null;
 
   constructor(manager: WindowManager, row: WindowRow, computer: string | null) {
     this.manager = manager;
@@ -176,6 +178,12 @@ export class CoordWindow {
     session.on('will-download', (event, item) => {
       // Only files the viewer generates itself (SVG/JSON exports) may be saved; the user picks where.
       if (!item.getURL().startsWith('blob:')) { event.preventDefault(); return; }
+      // Saved, the window says where (its toast offers Show in Folder); cancelled, nothing.
+      item.once('done', (_event, state) => {
+        if (state !== 'completed' || !item.getSavePath()) return;
+        this.saved = item.getSavePath();
+        this.send('file:saved', { name: item.getFilename() });
+      });
     });
   }
 

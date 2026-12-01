@@ -24,7 +24,7 @@ export const invokeChannels = [
   'project:snapshot', 'project:work', 'project:document', 'project:diagrams', 'project:diagram', 'project:arrangement', 'project:arrange', 'project:references', 'project:diagramIndex', 'project:slate', 'project:exportSlate', 'project:readText', 'project:write', 'project:tool',
   'project:statistics', 'projects:statistics', 'ui:load', 'ui:save',
   'references:resolve', 'work:sessions', 'work:timeline',
-  'shell:reveal', 'shell:openExternal', 'shell:openReference', 'shell:copy',
+  'shell:reveal', 'shell:revealSaved', 'shell:openExternal', 'shell:openReference', 'shell:copy',
   'app:command', 'app:theme', 'app:setTheme', 'app:about', 'search:recent', 'search:remember', 'seen:load', 'seen:update',
   'computers:list', 'computers:switch', 'computers:pair', 'computers:forget',
   'access:state', 'access:update', 'access:pairingCreate', 'access:pairingRevoke', 'access:devices', 'access:deviceRevoke',
@@ -35,7 +35,7 @@ export const invokeChannels = [
 ] as const;
 export type InvokeChannel = typeof invokeChannels[number];
 
-export const eventChannels = ['project:changed', 'projects:changed', 'menu:command', 'access:changed', 'updates:changed', 'link:open', 'seen:changed'] as const;
+export const eventChannels = ['project:changed', 'projects:changed', 'menu:command', 'access:changed', 'updates:changed', 'link:open', 'seen:changed', 'file:saved'] as const;
 export type EventChannel = typeof eventChannels[number];
 
 /** Light, dark, or the operating system's choice: kept by main for every window and applied as Electron's native theme. */
@@ -237,7 +237,7 @@ export interface AboutInfo {
  * choices) and the work item's diagrams as Coord drew them.
  */
 export interface SlateExportRequest {
-  slate: { name: string; folder: string; work: { id: string; title: string; path: string }; project: { id: string; name: string } };
+  slate: { name: string; title: string; folder: string; work: { id: string; title: string; path: string }; project: { id: string; name: string } };
   files: Record<string, string>;
   diagrams: Record<string, Record<string, unknown>>;
 }
@@ -298,6 +298,8 @@ export interface CoordBridge {
   /** A work item's time and its sessions' working and waiting stretches. */
   workTimeline(projectId: string, work: string): Promise<Result<WorkTimeline>>;
   reveal(projectId: string, path: string): Promise<Result<void>>;
+  /** Show the file the window last saved (an exported slate or diagram) in its folder. */
+  revealSaved(): Promise<Result<void>>;
   /** Open a web address in the browser, or an application's link (`t3-thread://`…) in its application, this computer's only. */
   openExternal(url: string): Promise<Result<void>>;
   /** Open the file a path reference names in VS Code, at its line; only for a project on this computer. */
@@ -371,4 +373,6 @@ export interface CoordBridge {
   onUpdatesChanged(listener: (state: UpdateState) => void): () => void;
   /** What the app remembers the user has seen of a project changed, in this window or another of the computer. */
   onSeenChanged(listener: (change: SeenChange) => void): () => void;
+  /** The window saved a file the user chose where to put (an exported slate or diagram), by its name. */
+  onFileSaved(listener: (saved: { name: string }) => void): () => void;
 }

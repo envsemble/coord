@@ -4,6 +4,7 @@
 // A work item's diagrams share one place, which switches between them in place.
 import type { Document, PagePlace, Place, ProjectPlace, SettingsSection, Target, Work } from '../types';
 import { workRelative } from '@envsemble/coord/platform/paths';
+import { slateTitle } from '../ui/format';
 
 export type { PagePlace, Place, ProjectPlace };
 
@@ -40,17 +41,17 @@ export const isDiagramFile = (path: string) => /\.puml$/i.test(path);
  */
 export const slateTarget = (folder: string): Target => fileTarget(folder);
 /**
- * The slate a work item has at `path`, if `path` is one (`<work>/slates/<name>` or
+ * The slate a work item has at `path` (with what it is called, slateTitle), if `path` is one (`<work>/slates/<name>` or
  * `<work>/pages/<name>`, not a file there). A page's folder from before slates opens the slate of
  * its name in `slates/` when there is one, which wins over it (as when its folder was moved there).
  */
-export function slateAt(path: string, snapshot: { work: readonly Work[]; documents: readonly Document[] }): { folder: string; name: string; work: Work } | null {
+export function slateAt(path: string, snapshot: { work: readonly Work[]; documents: readonly Document[] }): { folder: string; name: string; title: string; work: Work } | null {
   const match = /^(.+)\/(slates|pages)\/([^/]+)$/.exec(path.replace(/\/+$/, ''));
   const owner = match ? snapshot.work.find(item => item.path === match[1]) : undefined;
   if (!match || !owner || snapshot.documents.some(document => document.path === match[0])) return null;
   const moved = match[2] === 'pages' ? match[1] + '/slates/' + match[3] : null;
   const folder = moved && snapshot.documents.some(document => document.path.startsWith(moved + '/')) ? moved : match[0];
-  return { folder, name: match[3], work: owner };
+  return { folder, name: match[3], title: slateTitle(owner.slates?.find(slate => slate.path === folder) ?? { name: match[3] }), work: owner };
 }
 
 /**

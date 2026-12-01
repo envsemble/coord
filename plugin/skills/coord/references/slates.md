@@ -16,7 +16,7 @@ A plan, a table or a diagram does the job more often. Make no slate for somethin
 
 A slate is a folder in the work item's `slates/` folder, named for what it shows (`slates/card-layout`). It holds:
 
-- `slate.tsx`, which exports the slate's React component as its default (`slate.jsx`, `slate.ts` or `slate.js` do too);
+- `slate.tsx`, which exports the slate's React component as its default (`slate.jsx`, `slate.ts` or `slate.js` do too), and its title as a plain string, `export const title = 'Choosing a card layout';`, which Coord shows for it (without one, the folder's name);
 - whatever else it imports: other components, styles (`.css`), data (`.json`, `.csv`, `.md`, images);
 - data it reads as it runs, and `choices.json`, where it saves the user's choices.
 
@@ -41,7 +41,7 @@ Use envUI's components, tokens and icons for everything, as Coord does: the slat
 
 Paths are relative to the slate's folder, or to the planning folder when they start with `/`. (`@envsemble/coord-page`, its name before slates, still works.)
 
-- `slate`: the slate's `name`, `folder`, `work` (`id`, `title`, `path`) and `project`.
+- `slate`: the slate's `name`, `title`, `folder`, `work` (`id`, `title`, `path`) and `project`.
 - `read(path)`, `readJSON(path)`, `write(path, text)`, `writeJSON(path, value)`: files anywhere in the planning folder.
 - `url(path)`: an address for a file of the planning folder, for an image to load as it is (`<img src={url('../../references/shot.webp')} />`); importing it bundles it into the slate instead.
 - `useFile(path)`, `useJSON(path)`: a file as `{ value, error, loading }`, read again when it changes.

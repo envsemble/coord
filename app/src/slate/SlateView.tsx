@@ -28,7 +28,7 @@ function fileStamps(documents: { path: string; modified: string | null; size: nu
   return new Map(documents.map(document => [document.path, document.modified + ':' + document.size]));
 }
 
-export function SlateView({ work, folder, name }: { work: Work; folder: string; name: string }) {
+export function SlateView({ work, folder, name, title }: { work: Work; folder: string; name: string; title: string }) {
   const { projectId, projectName, snapshot, files, open } = useWindow();
   const { theme } = useThemePreference();
   // Opened: the plan's side column no longer marks it New.
@@ -39,7 +39,7 @@ export function SlateView({ work, folder, name }: { work: Work; folder: string; 
   const [failure, setFailure] = useState<string | null>(null);
   const builds = useRef(0);
   const latest = useRef<{ build: SlateBuild | null; stamps: Map<string, string> }>({ build: null, stamps: new Map() });
-  const info = useMemo<SlateInfo>(() => ({ name, folder, work: { id: work.id, title: work.title, path: work.path }, project: { id: projectId, name: projectName } }), [name, folder, work.id, work.title, work.path, projectId, projectName]);
+  const info = useMemo<SlateInfo>(() => ({ name, title, folder, work: { id: work.id, title: work.title, path: work.path }, project: { id: projectId, name: projectName } }), [name, title, folder, work.id, work.title, work.path, projectId, projectName]);
 
   const send = useCallback((message: ToFrame) => port.current?.postMessage(message), []);
   const showBuild = useCallback((result: SlateBuild) => {
@@ -137,13 +137,13 @@ export function SlateView({ work, folder, name }: { work: Work; folder: string; 
       diagrams: Object.fromEntries(diagrams.filter(entry => entry !== null)) as Record<string, Record<string, unknown>> });
     downloadText(html, name + '.html', 'text/html;charset=utf-8');
   };
-  const trail = <Trail work={work.id} items={[{ label: workNumber(work.id), target: workTarget(work.id) }, { label: name }]} />;
+  const trail = <Trail work={work.id} items={[{ label: workNumber(work.id), target: workTarget(work.id) }, { label: title }]} />;
   const problems = build && !build.ok ? build.problems : null;
-  return <section className="slate-view" aria-label={name}>
-    <VisuallyHidden render={<h1 />}>{name}</VisuallyHidden>
+  return <section className="slate-view" aria-label={title}>
+    <VisuallyHidden render={<h1 />}>{title}</VisuallyHidden>
     <div className="slate-view-trail">{trail}<ExportSlate disabled={!build?.ok} save={() => exportSlate()} /></div>
     <div className="slate-view-body">
-      <iframe ref={frame} className="slate-frame" title={name} src={frameUrl()} onLoad={started} sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-downloads allow-popups"
+      <iframe ref={frame} className="slate-frame" title={title} src={frameUrl()} onLoad={started} sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-downloads allow-popups"
         hidden={Boolean(problems)} />
       {!build && !failure && <div className="slate-view-state"><Spinner label="Building the slate" /></div>}
       {failure && <div className="slate-view-state"><Alert tone="danger" title="This slate can’t be built">{failure}</Alert></div>}
@@ -186,7 +186,7 @@ function ExportSlate({ disabled, save }: { disabled: boolean; save(): Promise<vo
     setPending(true);
     save().catch((error: unknown) => notify(error instanceof Error ? error.message : String(error), 'warning')).finally(() => setPending(false));
   };
-  return <Tooltip content="Save it as one HTML file, which opens in any browser">
+  return <Tooltip content="Save it as one HTML file, which opens in any browser" side="bottom" align="end">
     <Button variant="ghost" size="sm" className="slate-export" start={<DownloadIcon />} disabled={disabled} pending={pending} onClick={run}>Export</Button>
   </Tooltip>;
 }

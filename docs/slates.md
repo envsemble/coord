@@ -11,6 +11,8 @@ A slate is a folder of the work item's `slates/` folder, `slates/<name>/`, which
 - `slate.tsx` (or `slate.jsx`, `slate.ts`, `slate.js`), whose default export is the slate's component, and what it imports: components, CSS, JSON, text and images;
 - the data it reads as it runs, and `choices.json`, the user's choices.
 
+A slate is called by the title its entry exports, `export const title = 'Choosing a saved card';` (a plain string, read from the file's first 16 kB without running it), or else by its folder's name in words (`card-picker` is "Card picker"). The title names it in the plan's side column, the hub, the status line, its breadcrumb and an exported copy; the folder's name stays in its hint and in Files.
+
 In Files, a slate's folder opens the slate, with the slate icon, and its chevron lists its files. A plan links a slate as it links a diagram (`[the card layouts](slates/card-layout)`): the link shows with the slate icon and opens the slate. Search finds a slate by its folder's name.
 
 ## Asking for the user
@@ -39,9 +41,9 @@ When a file the slate is built from changes, the window builds it again and the 
 
 ## Exporting
 
-**Export**, at the right of a slate's breadcrumb, saves the slate as one HTML file to send to someone outside Coord. The file opens in any browser, from disk and offline: its script and styles are inside it, with their fonts and images, and its content security policy lets it fetch nothing.
+**Export**, at the right of a slate's breadcrumb, saves the slate as one HTML file to send to someone outside Coord, where the user chooses; once it is saved, a notice names the file and offers **Show in Folder**. The file opens in any browser, from disk and offline: its script and styles are inside it, with their fonts and images, and its content security policy lets it fetch nothing.
 
-The slate's host builds it as it does for the window; the main process bundles that build, with esbuild, together with the parts of Coord's stack it imports. The stack is built once with the app (`out/slate-stack`: React, React DOM, envUI with its `code`, `markdown` and `messages` entries, envUI's icons as one module of which an export keeps those the slate imports, the diagram viewer, and the runtime that runs an exported slate). envUI's `diff` entry, with every language it highlights, is not in it: a slate that imports it can't be exported yet, and says so.
+The slate's host builds it as it does for the window; the main process bundles that build, with esbuild, together with the parts of Coord's stack it imports, and the stack's styles. The stack is built once with the app (`out/slate-stack`: React, React DOM, envUI with its `code`, `markdown` and `messages` entries, envUI's icons as one module of which an export keeps those the slate imports, the diagram viewer, the runtime that runs an exported slate, and the styles of all of them as one sheet, `stack.css`, hardly larger than envUI's own). envUI's `diff` entry, with every language it highlights, is not in it: a slate that imports it can't be exported yet, and says so.
 
 The file carries the slate as it showed when exported: the files it read and its folder's data files (`.json`, `.md`, `.txt`, `.csv`, `.tsv`, `.yaml`, `.puml`), its `choices.json`, and the diagrams it showed, as Coord drew them. A line above the slate says it is a copy from Coord. Nothing in it is saved: a choice made there is refused, the Coord tools and `open` say the copy is not in Coord, and a file the slate did not read when exported is not there. It follows the browser's light or dark theme.
 

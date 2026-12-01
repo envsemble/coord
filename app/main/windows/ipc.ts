@@ -186,7 +186,9 @@ function channels(manager: WindowManager, actions: IpcActions): Record<InvokeCha
     'project:arrange': { args: [projectId, workId, diagramPath, nullable(diagramPositions)], handle: async (window, projectId: string, work: string, file: string, positions: Record<string, [number, number]> | null) => remoteErrors((await window.readable(projectId)).request('project.arrange', { projectId, work, path: file, positions })) },
     'project:references': { args: [projectId, nullable(workId), relativePath], handle: async (window, projectId: string, work: string | null, file: string) => (await window.readable(projectId)).request('project.references', { projectId, work, path: file }) },
     'project:diagramIndex': { args: [projectId], handle: async (window, projectId: string) => (await window.readable(projectId)).request('project.diagramIndex', { projectId }) },
-    // A slate: its build, the files it writes and the Coord tools it calls, on the project's computer.
+    // A slate: its build, the files it writes and the Coord tools it calls, on the project's computer. The host
+    // builds a slate with `project.page`, the name it had before slates, so this app and paired hosts of
+    // either version still talk (host/contract.ts).
     'project:slate': { args: [projectId, slatePath], handle: async (window, projectId: string, folder: string) => remoteErrors((await window.readable(projectId)).request('project.page', { projectId, path: folder }, { timeout: 60000 })) },
     // A slate as one HTML file: built on the project's computer, bundled here with the stack the app carries.
     'project:exportSlate': { args: [projectId, slatePath, slateExportRequest], handle: async (window, projectId: string, folder: string, request: SlateExportRequest) => {
@@ -209,6 +211,8 @@ function channels(manager: WindowManager, actions: IpcActions): Record<InvokeCha
     'ui:load': { args: [], handle: window => loadUi(manager, window) },
     'ui:save': { args: [uiState], handle: (window, state: UiState) => queueSave(manager, window, state) },
     'shell:reveal': { args: [projectId, relativePath], handle: (window, projectId: string, file: string) => revealInside(window, projectId, file) },
+    // Only the file this window saved where the user chose: never a path the page names.
+    'shell:revealSaved': { args: [], handle: (window) => { if (!window.saved) throw new CoordError('not-found', 'This window has saved no file.'); shell.showItemInFolder(window.saved); } },
     'shell:openExternal': {
       args: [url],
       handle: async (window, value: string) => {

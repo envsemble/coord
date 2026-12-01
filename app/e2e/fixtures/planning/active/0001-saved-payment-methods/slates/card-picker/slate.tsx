@@ -6,6 +6,8 @@ import { IconCreditCard } from '@envsemble/envui/icons/CreditCard';
 import { Diagram, tool, useChoice, useJSON } from '@envsemble/coord-slate';
 import "./style.css";
 
+export const title = 'Choosing a saved card';
+
 interface Layout { key: string; title: string; summary: string }
 
 export default function CardPicker() {

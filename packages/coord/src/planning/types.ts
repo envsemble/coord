@@ -15,8 +15,12 @@ export type StateKind = 'planning' | 'working' | 'waiting' | 'your_turn' | 'bloc
  * slate the user is asked to look at or decide on (`slate`, its folder's name in the work item; only
  * with your_turn, and absent when the ask names none).
  */
-/** A slate of a work item: its name (its folder's), and its folder in the planning folder (`<work>/slates/<name>`, or `<work>/pages/<name>` from before slates). */
-export interface WorkSlate { name: string; path: string }
+/**
+ * A slate of a work item: its name (its folder's), its folder in the planning folder
+ * (`<work>/slates/<name>`, or `<work>/pages/<name>` from before slates), and the title its source
+ * gives it (`export const title = '…'`), when it gives one.
+ */
+export interface WorkSlate { name: string; path: string; title?: string }
 export interface WorkState { kind: StateKind; note: string | null; since: string | null; slate?: string | null }
 export interface Work {
   id: string; path: string; currentPlan: string | null;

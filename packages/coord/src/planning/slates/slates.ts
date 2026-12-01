@@ -7,7 +7,7 @@
 // Slates were called pages: a work item's `pages/<name>/` folder, starting from `page.tsx`, is read
 // as a slate too, so work from before the rename still opens, links, searches and checks. Where a
 // work item has both `slates/<name>` and `pages/<name>`, the one in `slates/` wins.
-import { readdir, readFile, realpath, stat } from 'node:fs/promises';
+import { open, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 
 /** The folders of a work item that hold its slates, the current one first: `pages/` is the name from before slates. */
@@ -56,6 +56,32 @@ async function isFile(file: string) {
 export async function slateEntry(folder: string): Promise<string | null> {
   for (const name of slateEntries) if (await isFile(path.join(folder, name))) return path.join(folder, name);
   return null;
+}
+
+/** How much of a slate's entry is read for its title, and the longest title kept. */
+const titleRead = 16_384, titleLimit = 120;
+/**
+ * The title a slate's source gives itself: `export const title = 'Choosing a saved card';` (a plain
+ * string literal, in single, double or back quotes without `${`), or null when it gives none.
+ */
+export function titleIn(source: string): string | null {
+  const match = /^[ \t]*export\s+const\s+title\s*(?::\s*string\s*)?=\s*(['"`])((?:\\.|(?!\1)[^\\\r\n])*)\1/m.exec(source);
+  if (!match || (match[1] === '`' && match[2].includes('${'))) return null;
+  const title = match[2].replace(/\\(.)/g, '$1').replace(/\s+/g, ' ').trim();
+  return title ? title.slice(0, titleLimit) : null;
+}
+
+/** The title a slate (its folder, absolute) gives itself in its entry's first 16 kB; null when it gives none or cannot be read. */
+export async function slateTitle(folder: string): Promise<string | null> {
+  const entry = await slateEntry(folder);
+  if (!entry) return null;
+  let file;
+  try {
+    file = await open(entry, 'r');
+    const buffer = Buffer.alloc(titleRead);
+    const { bytesRead } = await file.read(buffer, 0, titleRead, 0);
+    return titleIn(buffer.subarray(0, bytesRead).toString('utf8'));
+  } catch { return null; } finally { await file?.close(); }
 }
 
 /** A slate of a work item: its name (its folder's), and its folder relative to the work folder (`slates/<name>`, or `pages/<name>` from before). */

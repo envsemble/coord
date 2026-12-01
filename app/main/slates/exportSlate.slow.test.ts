@@ -21,7 +21,7 @@ test('a slate exports as one HTML file that fetches nothing: its build, the stac
     '//# sourceMappingURL=data:application/json;base64,c2VjcmV0',
   ].join('\n');
   const html = await exportSlate(stack, {
-    slate: { name: 'card-picker', folder: 'active/0001-cart/slates/card-picker', work: { id: 'work-0001', title: 'Cart', path: 'active/0001-cart' }, project: { id: 'f-' + 'a'.repeat(32), name: 'Shop' } },
+    slate: { name: 'card-picker', title: 'Card picker', folder: 'active/0001-cart/slates/card-picker', work: { id: 'work-0001', title: 'Cart', path: 'active/0001-cart' }, project: { id: 'f-' + 'a'.repeat(32), name: 'Shop' } },
     build: { code, css: '.picker { color: red; }', imports: ['@envsemble/coord-slate', '@envsemble/envui', '@envsemble/envui/icons/Add', 'react/jsx-runtime'] },
     files: { 'active/0001-cart/slates/card-picker/choices.json': '{ "layout": { "value": "tiles" } }' },
     diagrams: {}, exportedAt: '2026-12-01T10:00:00.000Z',
@@ -40,6 +40,8 @@ test('a slate exports as one HTML file that fetches nothing: its build, the stac
   assert.doesNotMatch(data.code, /sourceMappingURL/);
   assert.deepEqual(Object.keys(data.files), ['active/0001-cart/slates/card-picker/choices.json']);
   assert.match(html, /\.picker\s*\{\s*color: red;?\s*\}/);
+  // envUI's styles once, though envUI, its icons and the runtime each bring them.
+  assert.equal(styles.split('html.env-theme>body{margin:0}').length - 1, 1);
   // Only the icons it imports: envUI's thousands of others stay out.
   assert.ok(html.length < 3_000_000, `${Math.round(html.length / 1000)} kB`);
 

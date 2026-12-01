@@ -83,6 +83,10 @@ export function CoordWindow({ info, initialUi }: { info: WindowInfo; initialUi: 
   const toast = useToast();
   const notify = useCallback<Notify>((message, tone = 'info') => { toast.show({ message, tone: toastTones[tone] }); }, [toast]);
   const warn = useCallback((message: string) => notify(message, 'warning'), [notify]);
+  // A file saved where the user chose (an exported slate or diagram): where it went, a press away.
+  useEffect(() => api.onFileSaved(({ name }) => {
+    toast.show({ message: 'Saved ' + name, tone: 'neutral', duration: 8000, actions: [{ label: 'Show in Folder', onClick: () => { api.revealSaved().catch((error: Error) => warn(error.message)); } }] });
+  }), [toast, warn]);
 
   // ---- The computer's projects, and the folders the window follows ------------------------------
   // The window starts from the listing its layout loaded with, when it has one.
@@ -619,7 +623,7 @@ function ProjectContent({ place, folder, project, scope, read, pageTrail }: {
       // A work item's slate fills the window beside Files, as a diagram does.
       const slate = slateAt(target.path, snapshot)!;
       content = !snapshot.documents.some(document => document.path.startsWith(slate.folder + '/')) ? <Gone title="This slate no longer exists" detail={target.path} />
-        : <div className="work-page is-slate"><Suspense fallback={loadingPage}><SlateView key={slate.folder} work={slate.work} folder={slate.folder} name={slate.name} /></Suspense></div>;
+        : <div className="work-page is-slate"><Suspense fallback={loadingPage}><SlateView key={slate.folder} work={slate.work} folder={slate.folder} name={slate.name} title={slate.title} /></Suspense></div>;
     } else {
       const file = snapshot.documents.find(document => document.path === target.path);
       // A plan's plan.md and ledger.md are the plan page, as Coord shows them, however they are opened.

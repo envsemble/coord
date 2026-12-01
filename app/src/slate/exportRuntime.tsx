@@ -58,7 +58,7 @@ export function start(modules: Record<string, Module>) {
       return panel;
     },
   });
-  document.title = data.slate.name;
+  document.title = data.slate.title;
   let failure: string | null = null;
   let Component: React.ComponentType | null = null;
   try {
@@ -76,7 +76,7 @@ export function start(modules: Record<string, Module>) {
     const theme: ColorScheme = scheme.matches ? 'dark' : 'light';
     document.documentElement.dataset.theme = theme;
     root.render(<Theme theme={theme} className="slate-theme">
-      <div className="slate-export-note"><Text variant="body-sm">{data.slate.name} from {data.slate.work.title}, exported from Coord on {exported}. A copy to look at: nothing chosen here is saved.</Text></div>
+      <div className="slate-export-note"><Text variant="body-sm">{data.slate.title} from {data.slate.work.title}, exported from Coord on {exported}. A copy to look at: nothing chosen here is saved.</Text></div>
       {failure || !Component ? <SlateFailed message={failure ?? 'This slate shows nothing.'} /> : <SlateBoundary build={0}><Component /></SlateBoundary>}
     </Theme>);
   };

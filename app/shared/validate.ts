@@ -73,7 +73,7 @@ const byPath = <T>(value: Validator<T>, limit: number) => recordOf(relativePath,
 /** What a window hands main to export a slate: the slate as its frame knows it, and the files and diagrams it read. */
 export const slateExportRequest: Validator<SlateExportRequest> = object<SlateExportRequest>({
   slate: object<SlateExportRequest['slate']>({
-    name: string({ min: 1, max: 200 }), folder: slatePath,
+    name: string({ min: 1, max: 200 }), title: string({ min: 1, max: 200 }), folder: slatePath,
     work: object<SlateExportRequest['slate']['work']>({ id: workId, title: string({ min: 0, max: 1000 }), path: relativePath }),
     project: object<SlateExportRequest['slate']['project']>({ id: projectId, name: string({ min: 0, max: 200 }) }),
   }),
