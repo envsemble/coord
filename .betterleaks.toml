@@ -1,0 +1,15 @@
+# Betterleaks reads this file by itself. CONTRIBUTING.md says how to handle a finding.
+[extend]
+useDefault = true
+
+# Tests hold made-up credentials, such as remotes with a user and password that Coord must never
+# record or show. The generic rules guess at secrets from their shape, so they stay quiet in test
+# paths, in any commit, also after a squash or rebase merge. Every provider's rule still applies.
+[[allowlists]]
+description = "Made-up credentials in tests"
+targetRules = ["generic-password", "generic-api-key", "generic-credential-uri"]
+paths = [
+  '''\.test\.[cm]?[jt]sx?$''',
+  '''(^|/)tests?/''',
+  '''(^|/)e2e/''',
+]
