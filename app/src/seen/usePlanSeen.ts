@@ -1,14 +1,12 @@
-// A plan page read against what the user saw of it last time: the work item counts as opened while
-// its plan shows (from when it opens to when it is left), and the page marks its sections and ledger
-// steps changed since the time before, which it keeps for the whole visit so the marks stay while
-// they are read. A section or step is remembered as read once it has been on screen, never because
-// it was drawn below the fold: a section once its heading has been (so a long section counts as read
-// from its first lines), a step once its line has. Mark as read takes the whole plan as read.
+// A plan page read against what the user saw of it last time. The visit itself, what it marks and
+// what it remembers, is the state machine in planVisit.ts; this hook only feeds it what happens on
+// the page (the plan opens and is left, the reader draws its sections, sections and ledger steps come
+// on screen, the steps change, Mark as read) and writes what it says to remember.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { SeenWork } from '../../shared/seen';
-import type { LedgerStep, Snapshot, Work } from '../types';
+import type { Snapshot, Work } from '../types';
 import { useWindow } from '../window/windowContext';
-import { doneDigests, finishedSteps, openedPatch, readDone, readSections, sectionChanges, workSubject, type SectionChange } from './marks';
+import { workSubject, type SectionChange } from './marks';
+import { openVisit, visitMarks, visitStep, type PlanVisit, type PlanVisitEvent, type VisitStep } from './planVisit';
 import { rememberWork, useSeenRecord } from './seenStore';
 
 /** What a plan page marks: its sections changed or added and steps finished since the plan was last read, and when that was. */
@@ -25,17 +23,11 @@ export interface PlanChanges {
   markRead(): void;
 }
 
-/** Whether two values stored as JSON are the same: the record's fields are plain data, so their text compares them. */
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-/** What has been on screen this visit: sections by their heading's id, ledger steps by title. */
-interface OnScreen { workId: string; sections: ReadonlySet<string>; steps: ReadonlySet<string> }
-
 /**
- * The sections (`ids`, by their heading's id in the plan's reading) and ledger steps of the plan
- * page that have been on screen since `workId` opened. A heading folded away is not on screen.
+ * Reports the sections (`ids`, by their heading's id in the plan's reading) and ledger steps of the
+ * plan page as they come on screen while `workId` is open. A heading folded away is not on screen.
  */
-function useOnScreen(workId: string | null, ids: readonly string[], stepsKey: string): OnScreen | null {
-  const [seen, setSeen] = useState<OnScreen | null>(null);
+function useOnScreen(workId: string | null, ids: readonly string[], stepsKey: string, onShown: (sections: string[], steps: string[]) => void) {
   const idsKey = ids.join('\n');
   useEffect(() => {
     if (!workId) return;
@@ -48,83 +40,61 @@ function useOnScreen(workId: string | null, ids: readonly string[], stepsKey: st
     for (const element of document.querySelectorAll<HTMLElement>('.ledger-step[data-step]')) keys.set(element, { kind: 'steps', key: element.dataset.step! });
     const observer = new IntersectionObserver(entries => {
       const shown = entries.filter(entry => entry.isIntersecting).map(entry => keys.get(entry.target)!);
-      if (!shown.length) return;
-      setSeen(current => {
-        const base = current?.workId === workId ? current : { workId, sections: new Set<string>(), steps: new Set<string>() };
-        const fresh = shown.filter(({ kind, key }) => !base[kind].has(key));
-        if (!fresh.length) return base;
-        const next = { workId, sections: new Set(base.sections), steps: new Set(base.steps) };
-        for (const { kind, key } of fresh) next[kind].add(key);
-        return next;
-      });
+      if (shown.length) onShown(shown.filter(item => item.kind === 'sections').map(item => item.key), shown.filter(item => item.kind === 'steps').map(item => item.key));
     });
     for (const element of keys.keys()) observer.observe(element);
     return () => observer.disconnect();
   }, [workId, idsKey, stepsKey]);
-  return seen?.workId === workId ? seen : null;
 }
-
-const nothing: ReadonlySet<string> = new Set();
 
 export function usePlanSeen(work: Work, snapshot: Snapshot): PlanChanges | null {
   const { projectId } = useWindow();
   const record = useSeenRecord(projectId);
   const subjects = useRef(snapshot.work);
   subjects.current = snapshot.work;
-  const remember = (fields: SeenWork) => rememberWork(projectId, work.id, fields, subjects.current.map(workSubject));
-  // The plan as it was last read, held for this visit; taken once the record is read.
-  const [before, setBefore] = useState<{ workId: string; entry: SeenWork | null } | null>(null);
-  const kept = before?.workId === work.id ? before : null;
-  const [digests, setDigests] = useState<{ workId: string; value: Record<string, string> } | null>(null);
+  // The visit, in a ref so each event steps from the one before; mirrored in state to draw its marks.
+  const current = useRef<PlanVisit | null>(null);
+  const [visit, setVisit] = useState<PlanVisit | null>(null);
+  const apply = ({ visit: next, remember }: VisitStep) => {
+    current.current = next;
+    setVisit(next);
+    if (remember) rememberWork(projectId, next.workId, remember, subjects.current.map(workSubject));
+  };
+  // What happens on the page, to the visit of the work item it shows.
+  const dispatch = (event: PlanVisitEvent) => { if (current.current?.workId === work.id) apply(visitStep(current.current, event)); };
+  const steps = work.progress?.steps ?? [];
+  const stepsKey = steps.map(step => step.status + ':' + step.title).join('\n');
+  // The sections the reader drew, by work item: it may draw them before the record is read.
+  const drawn = useRef<{ workId: string; sections: Record<string, string> } | null>(null);
   // Closed work is never marked, and the hub forgets it: its plan is read without being remembered.
   const loaded = record !== undefined && work.location !== 'archived';
-  // Taken once per visit (`kept` turning true), not on every change of the record, which this page itself changes.
-  const readOn = useRef<string | null>(null);
+  // Opened: once the record is read, a visit per work item shown.
   useEffect(() => {
-    if (!loaded || kept) return;
-    readOn.current = null;
-    setBefore({ workId: work.id, entry: record?.work[work.id] ?? null });
-    remember(openedPatch(record, work.id, new Date().toISOString()));
-  }, [loaded, work.id, Boolean(kept)]);
-  // Leaving the plan, it was seen until then: a turn it took meanwhile was seen with it.
+    if (!loaded || current.current?.workId === work.id) return;
+    apply(openVisit(record, work.id, drawn.current?.workId === work.id ? drawn.current.sections : null, steps, new Date().toISOString()));
+  }, [loaded, work.id, record]);
+  const open = visit?.workId === work.id && loaded ? visit : null;
+  // Left: for another page or work item, or as the window closes or reloads (which leave no page to unmount).
   useEffect(() => {
-    if (!kept) return;
-    // Left: for another page, or as the window closes or reloads (which leave no page to unmount).
-    const leave = () => remember({ opened: new Date().toISOString() });
+    if (!open) return;
+    const leave = () => dispatch({ type: 'leave', at: new Date().toISOString() });
     window.addEventListener('pagehide', leave);
-    return () => { window.removeEventListener('pagehide', leave); leave(); };
-  }, [Boolean(kept), work.id]);
-  const entry = record?.work[work.id];
-  const sections = digests?.workId === work.id ? digests.value : null;
-  const steps: LedgerStep[] = work.progress?.steps ?? [];
-  const stepsKey = steps.map(step => step.status + ':' + step.title).join('\n');
-  const onScreen = useOnScreen(kept ? work.id : null, sections ? Object.keys(sections) : [], stepsKey);
-  // What has been on screen is read: written as it shows (the record's own changes, written back by
-  // this effect, are left out of its dependencies so a write never sets off another), and once each
-  // visit even when nothing changed, so the next visit says when the plan was last read.
-  useEffect(() => {
-    if (!kept || !sections) return;
-    const next = readSections(entry?.sections, sections, onScreen?.sections ?? nothing);
-    if (readOn.current === work.id && same(entry?.sections, next)) return;
-    readOn.current = work.id;
-    remember({ sections: next, read: new Date().toISOString() });
-  }, [Boolean(kept), sections, onScreen]);
-  useEffect(() => {
-    if (!kept) return;
-    const next = readDone(entry?.done, steps, onScreen?.steps ?? nothing);
-    if (!same(entry?.done, next)) remember({ done: next });
-  }, [Boolean(kept), stepsKey, onScreen]);
-  // The marks compare with the plan as it was before this visit, so they stay while it is read.
-  const changed = useMemo(() => sectionChanges(kept?.entry?.sections, sections ?? {}), [kept, sections]);
-  const finished = useMemo(() => finishedSteps(kept?.entry?.done, steps), [kept, stepsKey]);
-  const onDigests = useCallback((value: Record<string, string>) => setDigests({ workId: work.id, value }), [work.id]);
-  if (!kept) return null;
-  return {
-    sections: changed, steps: finished, read: kept.entry?.read ?? null, onDigests,
-    markRead: () => {
-      const read = { sections: sections ?? kept.entry?.sections, done: doneDigests(steps) };
-      remember({ ...read, read: new Date().toISOString() });
-      setBefore({ workId: work.id, entry: { ...kept.entry, ...read } });
-    },
-  };
+    return () => {
+      window.removeEventListener('pagehide', leave);
+      leave();
+      // Over: coming back is another visit.
+      current.current = null;
+      setVisit(null);
+    };
+  }, [open?.workId]);
+  useEffect(() => { dispatch({ type: 'steps', steps, at: new Date().toISOString() }); }, [stepsKey]);
+  useOnScreen(open?.workId ?? null, open?.sections ? Object.keys(open.sections) : [], stepsKey,
+    (sections, steps) => dispatch({ type: 'shown', sections, steps, at: new Date().toISOString() }));
+  const onDigests = useCallback((sections: Record<string, string>) => {
+    drawn.current = { workId: work.id, sections };
+    if (current.current?.workId === work.id) dispatch({ type: 'drawn', sections, at: new Date().toISOString() });
+  }, [work.id]);
+  const marks = useMemo(() => open && visitMarks(open), [open?.before, open?.sections, open?.steps]);
+  if (!open || !marks) return null;
+  return { ...marks, onDigests, markRead: () => dispatch({ type: 'markRead', at: new Date().toISOString() }) };
 }
