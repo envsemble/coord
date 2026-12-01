@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { neighbour, roadmap, type RoadmapNode } from './roadmap.ts';
+import { neighbour, openingScroll, roadmap, type RoadmapNode } from './roadmap.ts';
 import { routes, type Box } from './routes.ts';
 import type { Work } from '../types.ts';
 import type { HandoffLink } from '@envsemble/coord/planning/types';
@@ -164,4 +164,15 @@ test('no edge runs under a node it does not join', () => {
       }
     }
   }
+});
+
+test("the canvas opens at its end, or just past it, where no node's edge is washed out at its start", () => {
+  // Nodes 200 wide with gaps of 30, a fade of 20.
+  const spans = [0, 230, 460, 690, 920].map(left => ({ left, right: left + 200 }));
+  assert.equal(openingScroll(spans, 600, 20), 600, 'the end, where the start is clear');
+  // At 640 the node from 460 to 660 ends under the fade; at 660 it has left the view.
+  assert.equal(openingScroll(spans, 640, 20), 660);
+  // At 470 the node from 460 is cut by less than a fade; at 480 by a whole one.
+  assert.equal(openingScroll(spans, 470, 20), 480);
+  assert.equal(openingScroll(spans, -40, 20), 0, 'a canvas narrower than its view');
 });

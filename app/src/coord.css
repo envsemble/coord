@@ -1053,10 +1053,10 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
    than a handoff. */
 .window-body.is-filled .roadmap-page { display: flex; flex: 1; flex-direction: column; min-block-size: 0; padding-block-end: var(--env-space-5); }
 .roadmap-page > .env-page-content, .roadmap-page > .env-page-content > * { display: flex; flex: 1; flex-direction: column; min-block-size: 0; }
-/* The frame's own background repeats the axis band at its top, so the band runs on under the scrollbar's rail. */
-/* The frame holds the canvas, which scrolls inside it, and the two fades at its sides. */
-.roadmap-frame { position: relative; display: flex; flex: 1 1 auto; min-block-size: 0; overflow: hidden; border: 1px solid var(--env-color-border-muted); border-radius: var(--env-radius-lg); --roadmap-fade: var(--env-space-6); }
-.roadmap { flex: 1 1 auto; min-inline-size: 0; overflow: auto; scroll-padding: calc(var(--roadmap-axis) + var(--env-space-4)) var(--env-space-6) var(--env-space-4); overscroll-behavior: contain;
+/* The frame's own background repeats the axis band at its top, so the band runs on under the scrollbar's rail.
+   It is a container, so the fades can be as wide as what it shows of the canvas (100cqi). */
+.roadmap { flex: 1 1 auto; min-block-size: 0; overflow: auto; scroll-padding: calc(var(--roadmap-axis) + var(--env-space-4)) var(--env-space-6) var(--env-space-4); border: 1px solid var(--env-color-border-muted); border-radius: var(--env-radius-lg); overscroll-behavior: contain; container-type: inline-size;
+  --roadmap-fade: var(--env-space-6);
   --roadmap-rule: 0.0625rem;
   background: linear-gradient(var(--env-color-bg-neutral-muted), var(--env-color-bg-neutral-muted)) 0 0 / 100% calc(var(--roadmap-axis) - var(--roadmap-rule)) no-repeat,
     linear-gradient(var(--env-color-border-muted), var(--env-color-border-muted)) 0 calc(var(--roadmap-axis) - var(--roadmap-rule)) / 100% var(--roadmap-rule) no-repeat, var(--env-color-bg-page); }
@@ -1079,12 +1079,19 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .roadmap-month-label, .roadmap-week-label { transition: opacity var(--env-motion-duration-fast) var(--env-motion-ease); }
 :is(.roadmap-month, .roadmap-week)[data-cut] :is(.roadmap-month-label, .roadmap-week-label) { opacity: 0; }
 /* The work and its lines fade where they run on past the frame's sides, so a node cut there reads as
-   going on, as the parts strip's do: a still overlay at each side, under the axis, in the page's fill,
-   clear of the scrollbars (--roadmap-bar-inline and --roadmap-bar-block, measured as the frame resizes). */
-.roadmap-fade { position: absolute; inset-block: var(--roadmap-axis) var(--roadmap-bar-block, 0px); z-index: calc(var(--env-z-raised) + 1); inline-size: var(--roadmap-fade); pointer-events: none; }
-.roadmap-fade[data-end='start'] { inset-inline-start: 0; background: linear-gradient(to right, var(--env-color-bg-page), transparent); }
-.roadmap-fade[data-end='end'] { inset-inline-end: var(--roadmap-bar-inline, 0px); background: linear-gradient(to left, var(--env-color-bg-page), transparent); }
-@media (forced-colors: active) { .roadmap-fade { display: none; } }
+   going on, as the parts strip's do; the shaded columns under them and the axis do not. The fades are
+   a mask the frame's width, which the scroll itself carries along the canvas (a scroll-driven
+   animation from the canvas' start, 0%, to its end, 100%), so nothing runs as it scrolls. In forced
+   colours the work is cut plainly at the sides. --roadmap-fade is a length, so the page can read it in
+   pixels when it opens the canvas clear of the fades. */
+@property --roadmap-fade { syntax: '<length>'; inherits: true; initial-value: 0; }
+.roadmap-edges, .roadmap-nodes {
+  mask-image: linear-gradient(to right, transparent, CanvasText var(--roadmap-fade), CanvasText calc(100% - var(--roadmap-fade)), transparent);
+  mask-size: 100cqi 100%; mask-repeat: no-repeat; mask-position: 0% 0;
+  animation-name: roadmap-fades; animation-duration: auto; animation-timing-function: linear; animation-fill-mode: both; animation-timeline: scroll(nearest inline);
+}
+@keyframes roadmap-fades { from { mask-position: 0% 0; } to { mask-position: 100% 0; } }
+@media (forced-colors: active) { .roadmap-edges, .roadmap-nodes { mask-image: none; animation: none; } }
 .roadmap-edges { position: absolute; inset-block-start: 0; inset-inline-start: 0; overflow: visible; pointer-events: none; }
 /* Handoffs are dashed hairlines in the outline colour, so a long one running along a channel reads as
    a line from one work item to another, not a rule between lanes; a work item's parts, a heavier solid

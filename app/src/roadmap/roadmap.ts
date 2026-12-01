@@ -389,3 +389,19 @@ export function neighbour(map: Pick<Roadmap, 'nodes'>, key: string, move: Roadma
   }
   return null;
 }
+
+/**
+ * Where a canvas scrolled sideways opens, at its end (`end`, as far as it scrolls) or just past it,
+ * with that much more room after its last work: as near the end as leaves no node's edge washed out by
+ * the fade at the view's start (`fade` wide), as if the node ran on out of sight when it does not. A
+ * node's edge is washed out under the fade, or just past it, the node cut by less than a fade. Past the
+ * end the view's other side shows only room, so the newest work stays whole. Each node is its span on
+ * the canvas.
+ */
+export function openingScroll(spans: readonly { left: number; right: number }[], end: number, fade: number): number {
+  if (end <= 0) return 0;
+  const washed = (at: number) => spans.some(({ left, right }) => (left > at - fade && left < at + fade) || (right > at && right <= at + fade));
+  // The nearest place clear of them is the end, or where an edge has left the start's reach.
+  const places = spans.flatMap(span => [span.left + fade, span.right]).map(Math.ceil).filter(at => at > end).sort((a, b) => a - b);
+  return [end, ...places].find(at => !washed(at))!;
+}
