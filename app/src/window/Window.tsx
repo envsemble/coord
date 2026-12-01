@@ -2,7 +2,7 @@
 // Plans, Settings and Help, the computer, Coord's update, search, record health and the window
 // buttons), above one place at a time: the hub, where it starts and returns when nothing else is
 // open and where projects are made and managed, a plan, a diagram or a file of a project, a
-// project's statistics or Settings. A plan and its pages have the plan's own files at their left.
+// project's statistics or roadmap, or Settings. A plan and its pages have the plan's own files at their left.
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Alert, Breadcrumbs, Button, Popover, Scaffold, TopBar, useToast } from '@envsemble/envui';
 import { EmptyState } from '../ui/EmptyState';
@@ -37,6 +37,7 @@ const SlateView = lazy(() => import('../slate/SlateView').then(module => ({ defa
 const WorkStatisticsPage = lazy(() => import('../statistics/WorkStatisticsPage').then(module => ({ default: module.WorkStatisticsPage })));
 const ProjectStatisticsPage = lazy(() => import('../statistics/ProjectStatisticsPage').then(module => ({ default: module.ProjectStatisticsPage })));
 const AllStatisticsPage = lazy(() => import('../statistics/ProjectStatisticsPage').then(module => ({ default: module.AllStatisticsPage })));
+const RoadmapPage = lazy(() => import('../roadmap/RoadmapPage').then(module => ({ default: module.RoadmapPage })));
 /** What shows while a page that loads when first shown arrives. */
 const loadingPage = <Loading label="Loading" />;
 
@@ -191,8 +192,8 @@ export function CoordWindow({ info, initialUi }: { info: WindowInfo; initialUi: 
     }, () => undefined);
   }, [projects]);
 
-  /** The project whose folder the window reads: that of a plan, diagram or file, or of the statistics. */
-  const reading = isPage(place) ? (place.page === 'statistics' ? place.projectId : null) : place.projectId;
+  /** The project whose folder the window reads: that of a plan, diagram or file, or of the statistics or the roadmap. */
+  const reading = isPage(place) ? (place.page === 'statistics' || place.page === 'roadmap' ? place.projectId : null) : place.projectId;
   const projectPlace = isPage(place) ? null : place;
   const readFolder = reading ? folders[reading] : undefined;
   // The hub filtered to a project follows its folder, so its plans' changes reach it. The hub of
@@ -494,8 +495,8 @@ export function CoordWindow({ info, initialUi }: { info: WindowInfo; initialUi: 
     if ('place' in destination) go(destination.place);
     else void openPath(destination.projectId, destination.path, destination.anchor);
   }, [go, openPath]);
-  // A diagram or a slate fills the body.
-  const fills = Boolean(readSnapshot) && (projectPlace?.target.kind === 'diagram' || (projectPlace?.target.kind === 'file' && slateAt(projectPlace.target.path, readSnapshot!) !== null));
+  // A diagram, a slate or a roadmap fills the body.
+  const fills = (isPage(place) && place.page === 'roadmap') || (Boolean(readSnapshot) && (projectPlace?.target.kind === 'diagram' || (projectPlace?.target.kind === 'file' && slateAt(projectPlace.target.path, readSnapshot!) !== null)));
   /** The project the search lists the documents and diagrams of: the one a plan, diagram or file of shows. */
   const searchScope = useMemo(() => projectPlace && reading && readSnapshot ? { projectId: reading, snapshot: readSnapshot } : null, [Boolean(projectPlace), reading, readSnapshot]);
 
@@ -506,7 +507,7 @@ export function CoordWindow({ info, initialUi }: { info: WindowInfo; initialUi: 
   // All plans' statistics: every active project together.
   else if (isPage(placed) && !placed.projectId) content = <Suspense fallback={loadingPage}><AllStatisticsPage revision={statisticsMark} trail={<Breadcrumbs className="breadcrumb" wrap={false} items={[{ label: 'Plans', onClick: () => go(hubPlace()) }, { label: 'Statistics' }]} />} /></Suspense>;
   else content = <ProjectContent place={placed} folder={readFolder} project={owner} scope={scope} read={read}
-    statisticsTrail={<Breadcrumbs className="breadcrumb" wrap={false} items={[{ label: 'Plans', onClick: () => go(hubPlace()) }, { label: projectOf(reading) ? <><ProjectAvatar project={projectOf(reading)!} />{projectOf(reading)!.name}</> : 'Project', onClick: projectOf(reading)?.state === 'archived' ? undefined : () => go(hubPlace(reading)) }, { label: 'Statistics' }]} />} />;
+    pageTrail={<Breadcrumbs className="breadcrumb" wrap={false} items={[{ label: 'Plans', onClick: () => go(hubPlace()) }, { label: projectOf(reading) ? <><ProjectAvatar project={projectOf(reading)!} />{projectOf(reading)!.name}</> : 'Project', onClick: projectOf(reading)?.state === 'archived' ? undefined : () => go(hubPlace(reading)) }, { label: pageTitle(placed) }]} />} />;
 
   // The plan's files, in the Scaffold's navigation region at the left from a medium width up, while a
   // plan, its pages or one of its files show.
@@ -587,13 +588,18 @@ function ScrollMemory({ scroller: element, shown, scrollKey: key, anchored, entr
   return null;
 }
 
-/** What the window shows of a project, in its scope: a plan, a diagram, a file or its statistics; or why it cannot. */
-function ProjectContent({ place, folder, project, scope, read, statisticsTrail }: {
-  place: Place; folder: Folder | undefined; project: Project | undefined; scope: WindowActions | null; read: WindowReading | null; statisticsTrail: ReactNode;
+/** The title of a project's own page: its statistics or its roadmap. */
+const pageTitle = (place: Place) => isPage(place) && place.page === 'roadmap' ? 'Roadmap' : 'Statistics';
+
+/** What the window shows of a project, in its scope: a plan, a diagram, a file, its statistics or its roadmap; or why it cannot. */
+function ProjectContent({ place, folder, project, scope, read, pageTrail }: {
+  place: Place; folder: Folder | undefined; project: Project | undefined; scope: WindowActions | null; read: WindowReading | null;
+  /** The breadcrumb of the project's statistics or roadmap. */
+  pageTrail: ReactNode;
 }) {
   const change = folder?.change;
-  // A project's statistics keep their breadcrumb and heading above why they show nothing yet.
-  const frame = (state: ReactNode) => isPage(place) ? <Page className="statistics-page" title="Statistics" breadcrumbs={statisticsTrail}>{state}</Page> : state;
+  // A project's statistics and roadmap keep their breadcrumb and heading above why they show nothing yet.
+  const frame = (state: ReactNode) => isPage(place) ? <Page className={place.page === 'roadmap' ? 'roadmap-page' : 'statistics-page'} title={pageTitle(place)} breadcrumbs={pageTrail}>{state}</Page> : state;
   if (change?.status === 'missing' || (!folder?.snapshot && (change?.status === 'invalid' || folder?.failure))) {
     return frame(<EmptyState className="page-empty" icon={<ErrorIcon />} title={change?.status === 'missing' ? 'This project’s folder was moved or deleted' : 'This project can’t be read'}
       description={<>{(project?.path ?? folder?.snapshot?.root) && <bdi className="folder-problem-path">{project?.path ?? folder?.snapshot?.root}</bdi>} {change?.error ?? folder?.failure} Coord reads it again as soon as it can.</>} />);
@@ -601,7 +607,7 @@ function ProjectContent({ place, folder, project, scope, read, statisticsTrail }
   if (!scope || !read || !folder?.snapshot) return frame(<Loading label={'Reading ' + (project?.name ?? 'the project')} />);
   const snapshot = folder.snapshot;
   let content;
-  if (isPage(place)) content = <Suspense fallback={loadingPage}><ProjectStatisticsPage trail={statisticsTrail} /></Suspense>;
+  if (isPage(place)) content = <Suspense fallback={loadingPage}>{place.page === 'roadmap' ? <RoadmapPage trail={pageTrail} /> : <ProjectStatisticsPage trail={pageTrail} />}</Suspense>;
   else {
     const { target } = place as ProjectPlace;
     if (target.kind === 'work' || target.kind === 'diagram') {

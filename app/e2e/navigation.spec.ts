@@ -262,3 +262,21 @@ test('the mouse buttons close an open menu without going back, and one press goe
   await windowReports('browser-forward');
   await expect(shows(window)).toHaveText(diagram);
 });
+
+test("a project's roadmap opens from its hub; the arrow keys follow a handoff along its lane, and a node opens its work item", async () => {
+  launched = await launchProject();
+  const { window } = launched;
+  await filterHub(window, 'Northwind');
+  await window.locator('.hub').getByRole('button', { name: 'Roadmap', exact: true }).click();
+  await expect(window.locator('.roadmap-page h1')).toHaveText('Roadmap');
+  await expect(window.locator('.window-page .breadcrumb')).toHaveText(/^Plans.*Northwind.*Roadmap$/);
+  // #0001 continues #0004, though it was made before it: it comes after it, in its lane.
+  const work = window.getByRole('list', { name: /^Work of Northwind/ });
+  await work.getByRole('link', { name: /^#0004-1 Inventory reservations at checkout: .*continued in #0001-1/ }).focus();
+  await window.keyboard.press('ArrowRight');
+  await expect(work.getByRole('link', { name: /^#0001-1 Saved payment methods: .*continues #0004-1/ })).toBeFocused();
+  await window.keyboard.press('Enter');
+  await expect(window.locator('.work-page h1')).toHaveText('Saved payment methods');
+  await window.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(window.locator('.roadmap-page h1')).toHaveText('Roadmap');
+});

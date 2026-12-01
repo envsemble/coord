@@ -129,10 +129,10 @@ export const settingsSections = ['general', 'agents', 'computers', 'updates'] as
 export type SettingsSection = typeof settingsSections[number];
 /**
  * The window's own pages: the hub, with the plans of every project or of one (`projectId`), where
- * projects are made and managed too, a project's statistics (no project only while the computer has none), and a
- * section of the Settings page.
+ * projects are made and managed too, a project's statistics (no project only while the computer has none), a
+ * project's roadmap, and a section of the Settings page.
  */
-export type PagePlace = { page: 'hub'; projectId: string | null } | { page: 'statistics'; projectId: string | null } | { page: 'settings'; section: SettingsSection };
+export type PagePlace = { page: 'hub'; projectId: string | null } | { page: 'statistics'; projectId: string | null } | { page: 'roadmap'; projectId: string } | { page: 'settings'; section: SettingsSection };
 /** What a window shows: one place at a time. */
 export type Place = ProjectPlace | PagePlace;
 /** A window's layout: the place it shows. */

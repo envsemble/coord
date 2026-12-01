@@ -6,22 +6,23 @@
 // state, and work that waits says for how long, in place of when it changed. A work item of several
 // parts is one entry: a row for the whole, which folds, and its parts under it. The project menu (its choice part of the place,
 // so back and forward and a plan's breadcrumb set it), where projects are also made and managed, and a state filter narrow it, on its heading's
-// line with that project's statistics; the search stays in the title bar. One click opens a plan. A connected agent that does not run Coord (Codex not trusting its hooks, say)
+// line with that project's statistics and roadmap; the search stays in the title bar. One click opens a plan. A connected agent that does not run Coord (Codex not trusting its hooks, say)
 // has a notice above the plans, linking to Settings › Agents, until it does.
 import { Fragment, memo, useCallback, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
 import { Alert, Button, IconButton, Link, Menu, Row, SegmentedControl, Table, Text, Tooltip } from '@envsemble/envui';
 import { IconChevronRight } from '@envsemble/envui/icons/ChevronRight';
 import { IconFilterList } from '@envsemble/envui/icons/FilterList';
+import { IconExpandMore } from '@envsemble/envui/icons/ExpandMore';
 import { EmptyState } from '../ui/EmptyState';
 import { Hint, hintDelay } from '../ui/Hint';
-import { SlateIcon, StatisticsIcon, WorkIcon } from '../ui/icons';
+import { RoadmapIcon, SlateIcon, StatisticsIcon, WorkIcon } from '../ui/icons';
 import { DiagramLink } from '../reader/Reader';
 import type { Project, ReferenceInput } from '../types';
 import { api } from '../api';
 import { entryInState, entryMatchesOnly, groupFacts, hubEntries, hubEntryGroups, hubOnlyFilters, hubOnlyLabels, hubRowFacts, members, noteParts, projectsOf, waits, type HubEntry, type HubItem, type HubOnly, type HubRowFacts, type HubState } from './hubPlans';
 import { parseWorkId } from '@envsemble/coord/planning/ids';
 import { absoluteDate, elapsed, plural, relativeDate, wholeNumber, workNumber } from '../ui/format';
-import { settingsPlace, slateTarget, statisticsPlace, workTarget, type Place } from '../navigation/targets';
+import { roadmapPlace, settingsPlace, slateTarget, statisticsPlace, workTarget, type Place } from '../navigation/targets';
 import { ProjectAvatar, ProjectMenu } from '../projects/ProjectMenu';
 import type { ProjectActions } from '../projects/ProjectDialogs';
 import { AgentWarnings, useAgentChecks } from '../settings/AgentList';
@@ -381,11 +382,12 @@ export function Hub({ projects, error, filter: asked, filters, setFilters, go, n
   </Page>;
   const empty = filters.only.length ? 'No plans match the filters' : filters.state === 'open' ? 'No open plans' : filters.state === 'closed' ? 'No closed plans' : 'No plans yet';
   // The title (the project's name, or Plans), and on its row the project menu, that project's
-  // statistics and the state filter. Search stays in the title bar, as on every page.
+  // statistics and roadmap, and the state filter. Search stays in the title bar, as on every page.
   return <Page className="hub" title={filtered?.name ?? 'Plans'} controlSize="sm"
     actions={<Row align="center" gap={2}>
       <ProjectMenu projects={projects} chosen={filtered} computer={computer} local={local} actions={actions} newProject={newProject} />
       <Button variant="secondary" size="sm" className="hub-statistics" start={<StatisticsIcon />} onClick={() => go(statisticsPlace(filtered?.id ?? null))}>Statistics</Button>
+      <RoadmapButton projects={choices} chosen={filtered} go={go} />
       {/* One filter widget: Open, Closed or All, and in the same capsule the menu of further filters. */}
       <div className="hub-filter-group" role="group" aria-label="Filter plans">
         <SegmentedControl aria-label="Plan state" size="sm" value={filters.state} onValueChange={state => setFilters({ ...filters, state: state as HubState })}
@@ -412,6 +414,20 @@ export function Hub({ projects, error, filter: asked, filters, setFilters, go, n
       description={filters.only.length ? undefined : filtered ? (filters.state === 'open' ? 'Every plan of ' + filtered.name + ' is closed.' : 'Nothing here for ' + filtered.name + ' yet.') : undefined}
       action={filters.only.length ? <Button variant="secondary" onClick={() => setFilters({ ...filters, only: [] })}>Clear filters</Button> : undefined} />}
   </Page>;
+}
+
+/**
+ * The roadmap of the project the hub shows; with every project shown, a menu of the projects, since
+ * a roadmap is one project's.
+ */
+function RoadmapButton({ projects, chosen, go }: { projects: Project[]; chosen: Project | undefined; go(place: Place): void }) {
+  if (chosen) return <Button variant="secondary" size="sm" className="hub-roadmap" start={<RoadmapIcon />} onClick={() => go(roadmapPlace(chosen.id))}>Roadmap</Button>;
+  return <Menu.Root aria-label="Roadmap" align="end"
+    trigger={<Button variant="secondary" size="sm" className="hub-roadmap" start={<RoadmapIcon />} end={<IconExpandMore />} disabled={!projects.length}>Roadmap</Button>}>
+    <Menu.Group label="Roadmap of">
+      {projects.map(project => <Menu.Item key={project.id} start={<ProjectAvatar project={project} />} onClick={() => go(roadmapPlace(project.id))}>{project.name}</Menu.Item>)}
+    </Menu.Group>
+  </Menu.Root>;
 }
 
 /** The hub's filter button: a menu of filters that narrow the plans shown, each on or off; the button marks that some are on. */

@@ -11,7 +11,7 @@ export interface Bounds { x: number; y: number; width: number; height: number }
 export interface WindowRow { id: number; computerId: string | null; bounds: Bounds; maximized: boolean }
 /**
  * What a window showed of a project: a work item, a diagram or a file, or (`project`) the hub
- * filtered to the project, or with `{"page":"statistics"}` its statistics. The active one is what
+ * filtered to the project, or with `{"page":"statistics"}` or `{"page":"roadmap"}` its statistics or its roadmap. The active one is what
  * the window shows; the others are what it showed of projects it cannot list now.
  */
 export type PlaceKind = 'project' | 'work' | 'diagram' | 'file';
@@ -25,7 +25,7 @@ export interface PlaceRow { projectRowId: number; kind: PlaceKind; target: strin
 export function savedPlace(projectId: string, row: Pick<PlaceRow, 'kind' | 'target'>): Place | null {
   try {
     const saved = row.target ? JSON.parse(row.target) as Record<string, unknown> : {};
-    if (row.kind === 'project') return { page: saved.page === 'statistics' ? 'statistics' : 'hub', projectId };
+    if (row.kind === 'project') return { page: saved.page === 'statistics' || saved.page === 'roadmap' ? saved.page : 'hub', projectId };
     return { projectId, target: savedTarget({ ...saved, kind: row.kind }) };
   } catch { return null; }
 }
@@ -40,8 +40,8 @@ export function placeRow(place: Place): { projectId: string; kind: PlaceKind; ta
     return { projectId: place.projectId, kind, target: JSON.stringify(kept) };
   }
   // The Projects and Settings pages are no project's: after a restart the window opens on the hub.
-  if ((place.page !== 'hub' && place.page !== 'statistics') || !place.projectId) return null;
-  return { projectId: place.projectId, kind: 'project', target: place.page === 'statistics' ? JSON.stringify({ page: 'statistics' }) : null };
+  if (place.page === 'settings' || !place.projectId) return null;
+  return { projectId: place.projectId, kind: 'project', target: place.page === 'hub' ? null : JSON.stringify({ page: place.page }) };
 }
 
 export const defaultSize = { width: 1280, height: 820 };

@@ -37,10 +37,12 @@ export const target: Validator<Target> = (value, at = 'target') => {
 export const settingsSection = oneOf(settingsSections);
 /** One of the window's own pages, or something of a project. */
 export const place: Validator<Place> = (value, at = 'place') => {
-  const page = object<{ page?: PagePlace['page'] | 'projects' }>({ page: optional(oneOf(['hub', 'projects', 'statistics', 'settings'] as const)) })(value, at).page;
+  const page = object<{ page?: PagePlace['page'] | 'projects' }>({ page: optional(oneOf(['hub', 'projects', 'statistics', 'roadmap', 'settings'] as const)) })(value, at).page;
   // The Projects page is gone: its projects are managed from the hub.
   if (page === 'projects') return { page: 'hub', projectId: null };
   if (page === 'settings') return { page, section: object<{ section: SettingsSection }>({ section: settingsSection })(value, at).section };
+  // A roadmap is always a project's.
+  if (page === 'roadmap') return { page, projectId: object<{ projectId: string }>({ projectId })(value, at).projectId };
   if (page) return { page, projectId: object<{ projectId: string | null }>({ projectId: nullable(projectId) })(value, at).projectId };
   return object<ProjectPlace>({ projectId, target })(value, at);
 };

@@ -3,6 +3,7 @@ export { IconAccountTree as DiagramIcon } from '@envsemble/envui/icons/AccountTr
 export { IconWidgets as SlateIcon } from '@envsemble/envui/icons/Widgets';
 export { IconAdd as AddIcon } from '@envsemble/envui/icons/Add';
 export { IconBarChart as StatisticsIcon } from '@envsemble/envui/icons/BarChart';
+export { IconViewTimeline as RoadmapIcon } from '@envsemble/envui/icons/ViewTimeline';
 export { IconBlock as BlockedIcon } from '@envsemble/envui/icons/Block';
 export { IconCheck as CheckIcon } from '@envsemble/envui/icons/Check';
 export { IconCheckCircle as CompleteIcon } from '@envsemble/envui/icons/CheckCircle';

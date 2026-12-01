@@ -585,6 +585,8 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .work-node-facts .step-bar-compact { inline-size: 2.5rem; flex: none; }
 .work-node-status[data-tone='attention'] { color: var(--env-color-fg-warning); }
 .work-node-missing { border: 1px dashed var(--env-color-border-default); border-radius: var(--env-radius-control); color: var(--env-color-fg-muted); }
+/* Closed work on the roadmap: its title and edge quiet, its status icon as it is. */
+.work-node[data-quiet] { --env-card-content: var(--env-color-fg-muted); --env-card-outline: var(--env-color-border-muted); }
 /* The next part, at the end of a part's plan, at the end of the line, set apart from the plan. */
 .next-part { display: flex; justify-content: flex-end; margin-block-start: var(--env-space-7); padding-block-start: var(--env-space-4); border-block-start: 1px solid var(--env-color-border-muted); }
 /* The diagrams section takes the rest of the window. */
@@ -986,3 +988,36 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
    that line stays centred in the segment. */
 .env-segmented-control-item:has(.env-segmented-control-item-count) { flex-wrap: wrap; align-content: center; align-items: baseline; }
 
+
+/* A project's roadmap: its header, then the canvas filling the rest of the window in a frame like a
+   table's, scrolling both ways inside it; its axis band of months and weeks stays at the top, and the
+   current month's name at the left. Weeks are hairlines down the canvas, today a stronger one. Edges
+   are the parts strip's hairlines and arrowheads, under the nodes. */
+.window-body.is-filled .roadmap-page { display: flex; flex: 1; flex-direction: column; min-block-size: 0; padding-block-end: var(--env-space-5); }
+.roadmap-page > .env-page-content, .roadmap-page > .env-page-content > * { display: flex; flex: 1; flex-direction: column; min-block-size: 0; }
+.roadmap { flex: 0 1 auto; min-block-size: 0; overflow: auto; scroll-padding: calc(var(--roadmap-axis) + var(--env-space-4)) var(--env-space-6) var(--env-space-4); border: 1px solid var(--env-color-border-muted); border-radius: var(--env-radius-lg); background: var(--env-color-bg-page); scrollbar-width: thin; overscroll-behavior: contain; }
+.roadmap-canvas { position: relative; min-inline-size: 100%; }
+.roadmap-gridline { position: absolute; inset-block: var(--roadmap-axis) 0; border-inline-start: 1px solid var(--env-color-border-muted); }
+.roadmap-axis { position: sticky; inset-block-start: 0; z-index: calc(var(--env-z-raised) + 2); block-size: var(--roadmap-axis); border-block-end: 1px solid var(--env-color-border-muted); background: linear-gradient(var(--env-color-bg-neutral-muted), var(--env-color-bg-neutral-muted)), var(--env-color-bg-page); color: var(--env-color-fg-muted); font-size: var(--env-font-size-caption); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.roadmap-month { position: absolute; inset-block-start: 0; block-size: 50%; border-inline-start: 1px solid var(--env-color-border-default); }
+.roadmap-month-label { position: sticky; inset-inline-start: 0; display: inline-block; padding: var(--env-space-1) var(--env-space-2) 0; color: var(--env-color-fg-default); font-size: var(--env-font-size-body-sm); font-weight: var(--env-font-weight-medium); }
+.roadmap-week { position: absolute; inset-block-end: var(--env-space-1); padding-inline-start: var(--env-space-2); border-inline-start: 1px solid var(--env-color-border-muted); line-height: 1.25rem; }
+.roadmap-today-label { color: var(--env-color-fg-default); font-weight: var(--env-font-weight-medium); border-inline-start-color: var(--env-color-border-neutral-strong); }
+.roadmap-today { position: absolute; inset-block: var(--roadmap-axis) 0; inline-size: 0; border-inline-start: 1px solid var(--env-color-border-neutral-strong); }
+.roadmap-edges { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.roadmap-edges path { fill: none; stroke: var(--env-color-border-neutral-strong); stroke-width: 1px; }
+.roadmap-edges marker path { fill: var(--env-color-border-neutral-strong); stroke: none; }
+.roadmap-nodes { margin: 0; padding: 0; list-style: none; }
+.roadmap-node { position: absolute; display: flex; }
+.roadmap-node > * { flex: 1; min-inline-size: 0; }
+.roadmap-node .work-node { align-content: center; }
+.roadmap-node :is(.work-node-missing, .work-node-elsewhere):focus-visible { outline: 2px solid var(--env-color-border-focus); outline-offset: 2px; }
+.roadmap-node .work-node-number { min-inline-size: 0; }
+/* The number is the work item's, wider than a part's: its status and steps start under it. */
+.roadmap-node .work-node:not(.work-node-elsewhere) .work-node-facts { padding-inline-start: 0; }
+/* The other end of a handoff in another project: dashed, its project's avatar in place of the status icon. */
+.work-node-elsewhere { --env-card-content: var(--env-color-fg-muted); border: 1px dashed var(--env-color-border-default); border-radius: var(--env-radius-control); color: var(--env-color-fg-muted); padding: var(--env-space-2) var(--env-space-3); }
+.work-node-elsewhere.env-card { border-style: dashed; }
+.work-node-elsewhere .project-avatar { flex: none; }
+.work-node-elsewhere .work-node-facts { padding-inline-start: calc(1.25rem + var(--env-space-2)); }
+.hub-roadmap { flex: none; }

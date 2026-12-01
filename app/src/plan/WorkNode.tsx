@@ -3,6 +3,7 @@
 // A node is envUI's interactive Card: its title a link stretched over it, so it shows hover and
 // press by its fill alone, and the open one takes the selected fill. One that waits on the person
 // breathes with envUI's Halo, in the colour of Your turn; it holds still where motion is reduced.
+// Closed work on the roadmap is quiet: its title and edge muted.
 import type { MouseEvent, ReactNode } from 'react';
 import { Card, Halo, Link } from '@envsemble/envui';
 import type { StepCounts } from '@envsemble/coord/planning/types';
@@ -11,8 +12,8 @@ import { StatusIcon } from '../ui/badges';
 import { StepBar } from './LedgerProgress';
 
 export interface WorkNodeProps {
-  /** Its place among the nodes it is drawn with, such as a part's number; none where it has none. */
-  number?: number | null;
+  /** Its place among the nodes it is drawn with, such as a part's number, or its work's number (#0015); none where it has none. */
+  number?: number | string | null;
   title: string;
   status: StatusLook;
   /** Its steps, when it has any: done, in progress and in all, the planning steps among them in their own colour. */
@@ -22,6 +23,8 @@ export interface WorkNodeProps {
   current?: boolean;
   /** It waits on the person: the Halo breathes around it. */
   asked?: boolean;
+  /** Closed work, drawn quieter than open work. */
+  quiet?: boolean;
   /** A mark at the end of its title's line, such as "New". */
   mark?: ReactNode;
   /** What its link says to assistive technology, where the title alone would say too little (a part's place). */
@@ -31,10 +34,10 @@ export interface WorkNodeProps {
 }
 
 /** A work item as a node: its number, status icon and title, then its status and its steps. */
-export function WorkNode({ number = null, title, status, counts = null, planning, current = false, asked = false, mark, label, onOpen }: WorkNodeProps) {
+export function WorkNode({ number = null, title, status, counts = null, planning, current = false, asked = false, quiet = false, mark, label, onOpen }: WorkNodeProps) {
   const open = (event: MouseEvent) => { event.preventDefault(); onOpen(); };
   const steps = counts && counts.total > 0 ? counts : null;
-  const node = <Card interactive padding={0} background="page" className="work-node" data-current={current ? '' : undefined} data-asked={asked ? '' : undefined}>
+  const node = <Card interactive padding={0} background="page" className="work-node" data-current={current ? '' : undefined} data-asked={asked ? '' : undefined} data-quiet={quiet ? '' : undefined}>
     <span className="work-node-head">
       {number !== null && <span className="work-node-number" aria-hidden="true">{number}</span>}
       <StatusIcon status={status} decorative />
