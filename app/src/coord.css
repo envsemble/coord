@@ -1086,11 +1086,13 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .roadmap-fade[data-end='end'] { inset-inline-end: var(--roadmap-bar-inline, 0px); background: linear-gradient(to left, var(--env-color-bg-page), transparent); }
 @media (forced-colors: active) { .roadmap-fade { display: none; } }
 .roadmap-edges { position: absolute; inset-block-start: 0; inset-inline-start: 0; overflow: visible; pointer-events: none; }
-/* Handoffs are hairlines in the outline colour; a work item's parts, a heavier line in the muted text
-   colour. Pointing at a node (or moving to it with the keys) brings its lines forward in the text
-   colour and sets the rest back, so a long line can be followed to its end. */
+/* Handoffs are dashed hairlines in the outline colour, so a long one running along a channel reads as
+   a line from one work item to another, not a rule between lanes; a work item's parts, a heavier solid
+   line in the muted text colour. Pointing at a node (or moving to it with the keys) brings its lines
+   forward, solid in the text colour, and sets the rest back, so a long line can be followed to its end. */
 .roadmap-edges path { fill: none; stroke: var(--env-color-border-default); stroke-width: 1px; transition: opacity var(--env-motion-duration-fast) var(--env-motion-ease), stroke var(--env-motion-duration-fast) var(--env-motion-ease); }
 .roadmap-edges path[data-kind='part'] { stroke: var(--env-color-fg-muted); stroke-width: 2px; }
+.roadmap-edges path[data-kind='handoff']:not([data-lit]) { stroke-dasharray: 4 3; }
 .roadmap-edges[data-lit] path:not([data-lit]) { opacity: 0.3; }
 .roadmap-edges path[data-lit] { stroke: var(--env-color-fg-default); }
 .roadmap-edges marker path { fill: var(--env-color-border-default); stroke: none; }
