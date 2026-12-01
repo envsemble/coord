@@ -49,12 +49,16 @@ export function PartsStrip({ parts }: { parts: Parts }) {
     if (start < from || end > to) list.scrollLeft = Math.min(last, Math.max(0, start - (list.clientWidth - item.offsetWidth) / 2));
   };
   useLayoutEffect(reveal, [parts.open, count]);
+  // Whether the open part is in sight: the user may scroll it away, and a resize then leaves the strip where they put it.
+  const follows = useRef(true);
   useEffect(() => {
     const list = strip.current;
     if (!list) return;
     const mark = () => {
       const start = list.scrollLeft > 1, end = list.scrollLeft + list.clientWidth < list.scrollWidth - 1;
       setMore(was => was.start === start && was.end === end ? was : { start, end });
+      const item = list.children[parts.open] as HTMLElement | undefined, left = item ? item.offsetLeft - list.offsetLeft - list.scrollLeft : 0;
+      follows.current = !item || (left < list.clientWidth && left + item.offsetWidth > 0);
     };
     const wheel = (event: WheelEvent) => {
       if (event.ctrlKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
@@ -63,8 +67,9 @@ export function PartsStrip({ parts }: { parts: Parts }) {
       event.preventDefault();
       list.scrollLeft += event.deltaY;
     };
-    // As the strip changes size (the window, or its parts' titles as they are drawn), the open part comes back into view.
-    const observer = new ResizeObserver(() => { reveal(); mark(); });
+    // As the strip changes width with the window, the open part comes wholly into view again while it
+    // was in sight; one the user scrolled away from stays away.
+    const observer = new ResizeObserver(() => { if (follows.current) reveal(); mark(); });
     observer.observe(list);
     list.addEventListener('scroll', mark, { passive: true });
     list.addEventListener('wheel', wheel, { passive: false });
