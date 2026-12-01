@@ -909,10 +909,12 @@ export async function reopenWork(root: string, workId: string, request: { steps:
   const loaded = await load(root, workId);
   if (locationOf(loaded.entry.path) !== 'archive') throw new WorkError(`${workId} is not archived (${loaded.entry.path}).`);
   // Superseded or abandoned work that had been accepted is accepted again once reopened. Such work
-  // that was under way but never accepted had no planning stage, and again has none: a draft never
-  // starts (work_start needs an accepted design), so it keeps implementation_status not_started.
+  // that was under way (in progress or partial) but never accepted had no planning stage, and again
+  // has none: a draft never starts (work_start needs an accepted design), so its implementation
+  // status stays not_started (or unknown, in older plans).
   const design = loaded.planMetadata.design_status, disposed = design === 'superseded' || design === 'abandoned';
-  const undesigned = disposed && !loaded.planMetadata.accepted_at && loaded.planMetadata.implementation_status !== 'not_started';
+  const begun = loaded.planMetadata.implementation_status === 'in_progress' || loaded.planMetadata.implementation_status === 'partial';
+  const undesigned = disposed && !loaded.planMetadata.accepted_at && begun;
   if (design !== 'accepted' && design !== noDesign && !(disposed && loaded.planMetadata.accepted_at) && !undesigned) throw new WorkError(`The design is ${String(design)}; accept it before reopening its implementation.`);
   const taken = titles.filter(title => loaded.ledgerSteps.some(step => step.title === title));
   if (taken.length) throw new WorkError('The ledger already has these steps: ' + taken.join(', ') + '. Give new titles.');

@@ -101,6 +101,11 @@ test('work with no planning stage starts on its own steps, has nothing to accept
   for (const step of ['Understand the request', 'Settle the design', 'Write the plan', 'Accepted']) await removeStep(root, draft.workId, step, today);
   await archiveWork(root, draft.workId, { disposition: 'abandoned', reason: 'Not now.' }, today);
   await assert.rejects(reopenWork(root, draft.workId, { steps: ['Try it'] }, today), /accept it before reopening/);
+  // So is an older abandoned draft whose implementation status is unknown.
+  const older = await archiveWork(root, (await createWork(root, { title: 'An older design', planning: true }, today)).workId, { disposition: 'abandoned', reason: 'Not now.' }, today);
+  const file = path.join(root, older.path, 'plan.md');
+  writeFileSync(file, read(root, path.join(older.path, 'plan.md')).replace('implementation_status: not_started', 'implementation_status: unknown'));
+  await assert.rejects(reopenWork(root, older.workId, { steps: ['Try it'] }, today), /accept it before reopening/);
   assert.deepEqual(errorsOf(root), []);
 });
 
