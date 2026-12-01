@@ -34,6 +34,8 @@ export interface WorkNodeProps {
   mark?: ReactNode;
   /** What its link says to assistive technology, where the title alone would say too little (a part's place). */
   label?: string;
+  /** What pointing at it says, always, in place of the title where the title is cut short: on a roadmap zoomed out past reading, its number, title and state. */
+  hint?: string;
   /** Its link's place in the tab order: -1 where the nodes it is drawn with are one stop, moved through by the arrow keys. */
   tabIndex?: number;
   /** Opens what it stands for. */
@@ -41,7 +43,7 @@ export interface WorkNodeProps {
 }
 
 /** A work item as a node: its number, status icon and title, then its status and its steps. */
-export function WorkNode({ number = null, reference = null, title, status, counts = null, planning, current = false, asked = false, quiet = false, mark, label, tabIndex, onOpen }: WorkNodeProps) {
+export function WorkNode({ number = null, reference = null, title, status, counts = null, planning, current = false, asked = false, quiet = false, mark, label, hint, tabIndex, onOpen }: WorkNodeProps) {
   const open = (event: MouseEvent) => { event.preventDefault(); onOpen(); };
   const steps = counts && counts.total > 0 ? counts : null;
   const node = <Card interactive padding={0} className="work-node" data-current={current ? '' : undefined} data-asked={asked ? '' : undefined} data-quiet={quiet ? '' : undefined}>
@@ -49,7 +51,7 @@ export function WorkNode({ number = null, reference = null, title, status, count
       {number !== null && <span className="work-node-number" aria-hidden="true">{number}</span>}
       <StatusIcon status={status} decorative />
       <Link href="#" underline={false} data-row-target draggable={false} className="work-node-title" aria-current={current ? 'page' : undefined} aria-label={label} tabIndex={tabIndex} onClick={open}>
-        <Hint content={title} rest cut><span className="work-node-title-text">{title}</span></Hint>
+        <Hint content={hint ?? title} rest cut={!hint}><span className="work-node-title-text">{title}</span></Hint>
       </Link>
       {mark}
     </span>

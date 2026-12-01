@@ -213,24 +213,23 @@ export function createCamera({
       2;
     const area = visibleArea();
     // Zoom out from 0.7 as far as the focused nodes need to fit together in
-    // the visible area (beside the panel), down to 0.25: a focus that would
-    // need less is centred at that. A view cut at a larger, still unreadable
-    // scale shows neither the whole nor a part.
+    // the visible area (beside the panel). A focus that would need less than
+    // 0.5, where names stop being readable, keeps the whole diagram as fitted:
+    // a view cut at a larger, still unreadable scale shows neither the whole
+    // nor a part.
     const width =
       Math.max(...anchors.map((n) => n.x + n.w)) -
       Math.min(...anchors.map((n) => n.x));
     const height =
       Math.max(...anchors.map((n) => n.y + n.h)) -
       Math.min(...anchors.map((n) => n.y));
-    const scale = Math.max(
-      camera.scale,
-      0.25,
-      Math.min(
-        0.7,
-        (area.width - 2 * FIT_PADDING) / Math.max(1, width),
-        (area.height - 2 * FIT_PADDING) / Math.max(1, height),
-      ),
+    const focusScale = Math.min(
+      0.7,
+      (area.width - 2 * FIT_PADDING) / Math.max(1, width),
+      (area.height - 2 * FIT_PADDING) / Math.max(1, height),
     );
+    if (focusScale < 0.5) return;
+    const scale = Math.max(camera.scale, focusScale);
     // Centred on the focus, but never past the diagram's edges: a focus near an
     // edge would otherwise leave empty canvas on one side and cut the diagram off
     // on the other.

@@ -632,6 +632,8 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 /* Its title at the top and its facts at the bottom, so nodes of one height line their facts up. */
 .work-node { display: grid; grid-template-rows: auto auto; align-content: space-between; gap: 0.125rem; padding: var(--env-space-2) var(--env-space-3); border-radius: var(--env-radius-control); }
 .work-node[data-current] { --env-card-container: var(--env-color-bg-selected); --env-card-content: var(--env-color-fg-on-selected); }
+/* Pointing at a node (or the keyboard on it) lifts its fill a clear step in both themes: its one hover style. */
+.work-node.env-card:not([data-current]):is(:hover, :has(:focus-visible)) { --env-card-container: color-mix(in srgb, var(--env-color-fg-default) 12%, var(--env-color-bg-muted)); }
 .work-node-head { display: flex; align-items: flex-start; gap: var(--env-space-2); min-inline-size: 0; font-size: var(--env-font-size-body-sm); line-height: 1.25rem; }
 .work-node-number { flex: none; min-inline-size: 0.75rem; color: var(--env-color-fg-muted); font-variant-numeric: tabular-nums; }
 .work-node .status-icon { flex: none; inline-size: 1rem; block-size: 1rem; margin-block: 0.125rem; }
@@ -728,7 +730,7 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .diagrams .coord-bar-sections .breadcrumb { padding: 0; background: none; }
 /* Short of room (a narrow window, the Changes panel open), the trail starts at the work item: Plans and
    the project give way, so the diagram's own name keeps its room. */
-@container coord-band (max-width: 36rem) {
+@container coord-band (max-width: 44rem) {
   .diagrams .coord-bar-sections .breadcrumb .env-breadcrumbs-item:nth-child(-n + 2) { display: none; }
 }
 .diagrams-trail { position: absolute; inset-block-start: var(--env-space-2); inset-inline-start: calc(2 * var(--env-space-3)); z-index: calc(var(--env-z-raised) + 1); }
@@ -1106,10 +1108,12 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
    toned by state in both themes: closed work quiet whatever its outcome, open work that is your turn
    in its amber, blocked in red. */
 .roadmap[data-far] .roadmap-node .work-node > * { opacity: 0; }
+.roadmap[data-far] .roadmap-node :is(div.work-node-elsewhere, .work-node-missing) { background: color-mix(in srgb, var(--env-color-fg-default) 9%, var(--env-color-bg-page)); }
+.roadmap[data-far] .roadmap-edges path { marker-end: none; }
 .roadmap[data-far] .roadmap-node .work-node { --env-card-container: color-mix(in srgb, var(--env-color-fg-default) 22%, var(--env-color-bg-page)); }
 .roadmap[data-far] .roadmap-node .work-node[data-quiet] { --env-card-container: color-mix(in srgb, var(--env-color-fg-default) 9%, var(--env-color-bg-page)); }
-.roadmap[data-far] .roadmap-node[data-tone='attention'] .work-node:not([data-quiet]) { --env-card-container: color-mix(in srgb, var(--env-color-fg-warning) 55%, var(--env-color-bg-page)); }
-.roadmap[data-far] .roadmap-node[data-tone='danger'] .work-node:not([data-quiet]) { --env-card-container: color-mix(in srgb, var(--env-color-fg-danger) 55%, var(--env-color-bg-page)); }
+.roadmap[data-far] .roadmap-node[data-tone='attention'] .work-node:not([data-quiet]) { --env-card-container: color-mix(in srgb, var(--env-color-fg-warning) 38%, var(--env-color-bg-page)); }
+.roadmap[data-far] .roadmap-node[data-tone='danger'] .work-node:not([data-quiet]) { --env-card-container: color-mix(in srgb, var(--env-color-fg-danger) 38%, var(--env-color-bg-page)); }
 @media (forced-colors: active) { .roadmap-grid { display: none; } }
 .roadmap-edges { position: absolute; inset-block-start: 0; inset-inline-start: 0; overflow: visible; pointer-events: none; }
 /* Handoffs are dashed hairlines in the outline colour, so a long one running along a channel reads as
@@ -1130,9 +1134,9 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .roadmap-node :is(.work-node-missing, .work-node-elsewhere):focus-visible { outline: 2px solid var(--env-color-border-focus); outline-offset: 2px; }
 /* Its number starts its facts' line, under its status icon, so its title has the node's width. */
 .roadmap-node .work-node:not(.work-node-elsewhere) .work-node-facts { padding-inline-start: 0; }
-/* The other end of a handoff in another project, and a part not in this project: no fill of their own
-   (a fill on pointing, where one opens), quiet text, its project's avatar in place of the status icon. */
-.work-node-elsewhere { --env-card-container: transparent; --env-card-content: var(--env-color-fg-muted); border-radius: var(--env-radius-control); color: var(--env-color-fg-muted); padding: var(--env-space-2) var(--env-space-3); }
+/* The other end of a handoff in another project: quiet text, its project's avatar in place of the status
+   icon. */
+.work-node-elsewhere { --env-card-content: var(--env-color-fg-muted); border-radius: var(--env-radius-control); color: var(--env-color-fg-muted); padding: var(--env-space-2) var(--env-space-3); }
 .work-node-elsewhere .project-avatar { flex: none; }
 .work-node-elsewhere .work-node-facts { padding-inline-start: calc(1.25rem + var(--env-space-2)); }
 .hub-roadmap { flex: none; }

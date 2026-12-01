@@ -15,7 +15,11 @@ export function SidePanel({ state, model, scenarios }) {
       id="side-panel"
       className="side-panel"
       open
-      title={showsChanges ? "Changes" : "Understand the model"}
+      title={
+        showsChanges
+          ? `${changes.rollup.count} ${changes.rollup.count === 1 ? "change" : "changes"}`
+          : "Understand the model"
+      }
       label={showsChanges ? "Changes in this proposal" : "Model guide"}
       toolbar={showsChanges ? changes.navigation : null}
       closeLabel={showsChanges ? "Hide the changes" : "Close the guide"}

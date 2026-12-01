@@ -1695,15 +1695,13 @@ function createCamera({
     const area = visibleArea();
     const width = Math.max(...anchors.map((n) => n.x + n.w)) - Math.min(...anchors.map((n) => n.x));
     const height = Math.max(...anchors.map((n) => n.y + n.h)) - Math.min(...anchors.map((n) => n.y));
-    const scale = Math.max(
-      camera.scale,
-      0.25,
-      Math.min(
-        0.7,
-        (area.width - 2 * FIT_PADDING) / Math.max(1, width),
-        (area.height - 2 * FIT_PADDING) / Math.max(1, height)
-      )
+    const focusScale = Math.min(
+      0.7,
+      (area.width - 2 * FIT_PADDING) / Math.max(1, width),
+      (area.height - 2 * FIT_PADDING) / Math.max(1, height)
     );
+    if (focusScale < 0.5) return;
+    const scale = Math.max(camera.scale, focusScale);
     const b = worldRef.current.querySelector("svg").viewBox.baseVal;
     const within = (offset, start, size, extent) => {
       const low = start + size - FIT_PADDING - extent * scale;
@@ -3335,7 +3333,7 @@ function ChangeNavigation({ position, total, name, onStep }) {
   if (!total) return null;
   return /* @__PURE__ */ jsxs11("span", { className: "change-stepper", role: "group", "aria-label": "Changes", children: [
     /* @__PURE__ */ jsxs11("span", { className: "change-position", "aria-live": "polite", "aria-atomic": "true", children: [
-      position >= 0 ? `${position + 1} of ${total}` : `${total} ${total === 1 ? "change" : "changes"}`,
+      position >= 0 && `${position + 1} of ${total}`,
       position >= 0 && name && /* @__PURE__ */ jsxs11("span", { className: "visually-hidden", children: [
         ": ",
         name
@@ -3751,7 +3749,7 @@ function SidePanel({ state, model, scenarios }) {
       id: "side-panel",
       className: "side-panel",
       open: true,
-      title: showsChanges ? "Changes" : "Understand the model",
+      title: showsChanges ? `${changes.rollup.count} ${changes.rollup.count === 1 ? "change" : "changes"}` : "Understand the model",
       label: showsChanges ? "Changes in this proposal" : "Model guide",
       toolbar: showsChanges ? changes.navigation : null,
       closeLabel: showsChanges ? "Hide the changes" : "Close the guide",

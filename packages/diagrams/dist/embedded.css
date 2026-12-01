@@ -14,7 +14,8 @@
   /* Code in panels: the typeface and size of envUI's Code, which keeps
      them to itself. */
   --coord-font-code: ui-monospace, "Cascadia Code", Consolas, monospace;
-  /* The zoom's inset from the canvas's corner (the roadmap's too). */
+  /* The zoom's inset from the canvas's corner (the app's roadmap uses the
+     same step). */
   --coord-corner: var(--env-space-4);
   /* The docked panel's width: its own, or less of a narrow canvas; and its
      fill, set off from the canvas by tone, not by a rule. */

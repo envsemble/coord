@@ -267,7 +267,7 @@ function RoadmapCanvas({ map, m, projectName, openKey, fresh }: { map: Roadmap; 
           if (node.kind === 'work') {
             const work = node.work!, facts = nodeFacts(work);
             content = <WorkNode reference={workNumber(work.id)} title={work.title} status={facts.status} counts={facts.counts} planning={facts.planning} quiet={node.closed}
-              mark={isNew && <SeenMark mark="new" />} label={label} tabIndex={tabIndex} onOpen={() => open(workTarget(work.id))} />;
+              mark={isNew && <SeenMark mark="new" />} label={label} hint={far ? workNumber(work.id) + ' ' + work.title + ' · ' + facts.status.label : undefined} tabIndex={tabIndex} onOpen={() => open(workTarget(work.id))} />;
           } else if (node.kind === 'elsewhere') {
             const link = node.link!;
             content = <ElsewhereNode node={node} label={label} tabIndex={tabIndex} onOpen={link.projectId && link.title !== null ? () => open(workTarget(link.workId), { projectId: link.projectId! }) : null} />;
@@ -339,7 +339,7 @@ export function RoadmapPage({ trail }: { trail: ReactNode }) {
       <div className="info-body">
         <p>Every work item, the oldest at the top, at the week it started; under Today, the work not started yet, in the order it is to be done. Work that continues other work goes on down its lane.</p>
         <p>Solid lines join a work item’s parts; dashed ones, a handoff. Work in another project has no fill and names its project. Closed work is quieter; New marks what came since your last visit.</p>
-        <p>Scroll or drag to move, Ctrl and the wheel or a pinch to zoom (+, −, and 0 to fit it all: zoomed out, work is drawn as blocks). The arrow keys move along a lane and between lanes.</p>
+        <p>Scroll or drag to move, Ctrl and the wheel or a pinch to zoom (+, −, and 0 to fit it all). Zoomed out, work is drawn as blocks: amber is your turn, red blocked, faint closed; point at one to name it. The arrow keys move along a lane and between lanes.</p>
       </div>
     </Popover>
   </>;

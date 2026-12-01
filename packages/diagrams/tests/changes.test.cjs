@@ -505,3 +505,13 @@ test("the View menu keeps its place for its options; an action alone is a button
   assert(alone.includes(">Reset layout<") && !alone.includes(">View<"));
   assert(!render([null, false]).includes("<button"));
 });
+
+test("the Changes stepper says where you are only once a change is chosen", () => {
+  const { ChangeNavigation } = loadComponents("src/review/ChangesOverview.jsx");
+  const render = (position) =>
+    renderToStaticMarkup(
+      createElement(ChangeNavigation, { position, total: 15, onStep() {} }),
+    );
+  assert(!render(-1).includes(" of 15"));
+  assert(render(0).includes(">1 of 15<"));
+});
