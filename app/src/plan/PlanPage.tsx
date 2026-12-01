@@ -194,11 +194,11 @@ function ChangesNote({ changes, sections: drawn }: { changes: PlanChanges; secti
   const toSteps = (event: MouseEvent) => { event.preventDefault(); document.querySelector('.ledger-step[data-finished]')?.scrollIntoView({ block: 'nearest' }); };
   return <Text render={<p />} variant="body-sm" emphasis="muted" className="plan-changes">
     <span className="plan-changes-mark" aria-hidden="true" />
-    <span>
+    <span className="plan-changes-text">
       {sections && <Link href="#" onClick={toSections}>{sections}</Link>}{sections && steps > 0 && ' and '}{steps > 0 && <Link href="#" onClick={toSteps}>{plural(steps, 'step')} finished</Link>}
-      {' '}since you last read it{changes.read && <Hint content={absoluteDate(changes.read)}><span>, {relativeDate(changes.read)}</span></Hint>}.{' '}
-      <Button variant="text" className="plan-changes-clear" onClick={changes.markRead}>Mark as read</Button>
+      {' '}since you last read it{changes.read && <Hint content={absoluteDate(changes.read)}><span>, {relativeDate(changes.read)}</span></Hint>}.
     </span>
+    <Button variant="ghost" size="sm" className="plan-changes-clear" onClick={changes.markRead}>Mark as read</Button>
   </Text>;
 }
 

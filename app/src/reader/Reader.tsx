@@ -96,6 +96,8 @@ const ChangedContext = createContext<ReadonlyMap<string, SectionChange>>(noChang
 export interface ReaderSections { changed: ReadonlyMap<string, SectionChange>; onDigests(digests: Record<string, string>): void }
 /** What a changed heading's mark says to assistive technology, which does not see the bar in the margin. */
 const changeLabels: Record<SectionChange, string> = { changed: 'changed since you last read it', added: 'added since you last read it' };
+/** What the mark says when pointed at. */
+const changeHints: Record<SectionChange, string> = { changed: 'Changed since you last read it', added: 'New since you last read it' };
 
 /**
  * Bring a heading of a document (`root`, the reader's or an element around it) into view, by its id
@@ -193,7 +195,9 @@ export function Reader({ file, snapshot, anchor, references = noReferences, hide
       const changed = useContext(ChangedContext).get(id ?? '');
       const repeated = level === 1 && hideTitle !== undefined && text(node).trim() === hideTitle.trim();
       const toggles = Boolean((node as { properties?: { dataFoldToggle?: unknown } } | undefined)?.properties?.dataFoldToggle);
-      return repeated ? <span id={id} /> : createElement('h' + level, { id, 'data-changed': changed }, toggles ? <FoldToggle id={id}>{children}</FoldToggle> : children, changed && <VisuallyHidden key="changed"> ({changeLabels[changed]})</VisuallyHidden>);
+      // A changed heading's bar in the margin says, when pointed at, whether the section changed or is new.
+      const mark = changed && <Hint key="mark" content={changeHints[changed]}><span className="section-change-mark" aria-hidden="true" /></Hint>;
+      return repeated ? <span id={id} /> : createElement('h' + level, { id, 'data-changed': changed }, mark, toggles ? <FoldToggle id={id}>{children}</FoldToggle> : children, changed && <VisuallyHidden key="changed"> ({changeLabels[changed]})</VisuallyHidden>);
     };
     return {
       ...Object.fromEntries([1, 2, 3, 4, 5, 6].map(level => ['h' + level, heading(level)])),

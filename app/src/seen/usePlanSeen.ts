@@ -2,7 +2,8 @@
 // its plan shows (from when it opens to when it is left), and the page marks its sections and ledger
 // steps changed since the time before, which it keeps for the whole visit so the marks stay while
 // they are read. A section or step is remembered as read once it has been on screen, never because
-// it was drawn below the fold; Mark as read takes the whole plan as read.
+// it was drawn below the fold: a section once its heading has been (so a long section counts as read
+// from its first lines), a step once its line has. Mark as read takes the whole plan as read.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SeenWork } from '../../shared/seen';
 import type { LedgerStep, Snapshot, Work } from '../types';
