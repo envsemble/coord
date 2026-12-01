@@ -3,12 +3,20 @@ import { useLayoutEffect, useRef, useState } from "react";
 const MAX_LEVEL = 3;
 const HYSTERESIS = 24;
 
-// Keeps the floating toolbar islands on one row (in a stacked overlay, each on
-// its own row). Level 1 turns the view switcher into a select; level 2 also
-// collapses search and text labels; level 3 drops the zoom step buttons (wheel,
-// pinch, keys and the readout remain). A level is left again only once the
-// toolbar is wider than where it last overflowed. `resetKey` starts over at
-// level 0, as for another model; a new `contentKey` (other controls, as when a
+// Whether text in a bar is cut short, such as a breadcrumb or the model's
+// title ending in an ellipsis.
+const truncated = (bar) =>
+  [...bar.querySelectorAll("*")].some(
+    (node) => node.clientWidth > 0 && node.scrollWidth > node.clientWidth + 1,
+  );
+
+// Keeps the bars over the canvas on one band. Level 1 turns the view switcher
+// into a select; level 2 also hides text labels; level 3 drops the zoom step
+// buttons (wheel, pinch, keys and the zoom level remain). Bars that no
+// longer fit on one row, overflow or cut their text short (a long
+// breadcrumb) crowd the band. A level is left again only once the band is
+// wider than where it last crowded. `resetKey` starts over at level
+// 0, as for another model; a new `contentKey` (other controls, as when a
 // family switches between its capture and a proposal) is measured at once,
 // keeping the level.
 export function useToolbarDensity(topRef, resetKey, contentKey) {
@@ -23,30 +31,18 @@ export function useToolbarDensity(topRef, resetKey, contentKey) {
     if (!top || typeof ResizeObserver !== "function") return;
     const check = () => {
       const width = top.clientWidth;
-      const islands = [...top.children].filter((child) =>
-        child.classList.contains("coord-island"),
+      const bars = [...top.querySelectorAll(".coord-bar")];
+      if (!width || !bars.length) return;
+      const row = Math.min(...bars.map((bar) => bar.offsetTop));
+      const crowded = bars.some(
+        (bar) =>
+          bar.offsetTop > row + 4 || bar.scrollWidth > bar.clientWidth + 1,
       );
-      if (!width || !islands.length) return;
-      // A stacked overlay places each island in its own grid cell, so only
-      // wrapping within an island shows it is crowded.
-      const stacked = top.classList.contains("stacked");
-      const row = Math.min(...islands.map((island) => island.offsetTop));
-      // An island taller than one row of its controls (whose height follows
-      // envUI's control size, larger for touch) has wrapped them.
-      const wrapped = (island) => {
-        const controls = Math.max(
-          0,
-          ...[...island.children].map((child) => child.offsetHeight),
-        );
-        return island.offsetHeight > controls * 1.5 + 12;
-      };
-      const crowded = islands.some(
-        (island) => (!stacked && island.offsetTop > row + 4) || wrapped(island),
-      );
+      const cut = bars.some(truncated);
       setLevel((current) => {
         if (current > 0 && width > limits.current[current - 1] + HYSTERESIS)
           return current - 1;
-        if (crowded && current < MAX_LEVEL) {
+        if ((crowded || cut) && current < MAX_LEVEL) {
           limits.current[current] = width;
           return current + 1;
         }
@@ -56,7 +52,7 @@ export function useToolbarDensity(topRef, resetKey, contentKey) {
     check();
     const observer = new ResizeObserver(check);
     observer.observe(top);
-    for (const child of top.children) observer.observe(child);
+    for (const bar of top.querySelectorAll(".coord-bar")) observer.observe(bar);
     return () => observer.disconnect();
   }, [topRef, level, resetKey, contentKey]);
   return level;

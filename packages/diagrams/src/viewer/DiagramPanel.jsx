@@ -2,13 +2,12 @@ import { reviewedPayload } from "./reviewedPayload";
 import { useOverlayInsets } from "./useOverlayInsets";
 import { useToolbarDensity } from "./useToolbarDensity";
 import { memo, useMemo, useRef, useState } from "react";
-import { Theme } from "@envsemble/envui";
+import { Theme, Toolbar } from "@envsemble/envui";
 import { EmptyState } from "../ui/EmptyState";
 import { DiagramCanvas } from "../canvas/DiagramCanvas";
 import { ViewSwitcher } from "../ui/ViewSwitcher";
-import { ToolButton } from "../ui/ToolButton";
 import { CameraControls } from "./CameraControls";
-import { Island, IslandDivider } from "../ui/Island";
+import { Bar, BarSurface } from "../ui/Bar";
 import { ResetLayoutIcon, ScenariosIcon } from "../ui/icons";
 import { useArrangement } from "./useArrangement";
 import { createZoomStore } from "./zoomStore";
@@ -16,10 +15,20 @@ import { useViewerState } from "./useViewerState";
 import { SidePanel } from "./SidePanel";
 import { ChangesSwitch } from "../review/ChangesSwitch";
 
-// The overlay's first row starts with the host's own navigation (`sections`),
-// when there is any; the diagram's navigation island then takes a row below.
-function overlayClass(sections, density = 0) {
-  return `coord-overlay-top${sections ? " stacked" : ""}${density > 1 ? " tight" : ""}${density > 2 ? " tighter" : ""}`;
+// The bars over the canvas stand on one band at its top: the host's own
+// navigation (`sections`) and the diagram's tools at its start, the zoom bar
+// at its end. useToolbarDensity compacts them as the band narrows.
+function overlayClass(density = 0) {
+  return `coord-overlay-top${density > 1 ? " tight" : ""}${density > 2 ? " tighter" : ""}`;
+}
+
+/** The host's navigation, such as its breadcrumbs, on a bar of its own. */
+function Sections({ children }) {
+  return (
+    <BarSurface className="coord-bar-sections coord-overlay-sections">
+      {children}
+    </BarSurface>
+  );
 }
 
 // A proposal shows its change view, its review data travelling as an extra
@@ -42,15 +51,15 @@ export const DiagramPanel = memo(function DiagramPanel(props) {
       >
         <div className="viewer">
           {(props.leading || props.sections) && (
-            <div className={overlayClass(props.sections)}>
-              {props.sections && (
-                <div className="coord-overlay-sections">{props.sections}</div>
-              )}
-              {props.leading && (
-                <Island label="Diagram navigation" className="island-start">
-                  <div className="island-leading">{props.leading}</div>
-                </Island>
-              )}
+            <div className={overlayClass()}>
+              <div className="coord-overlay-start">
+                {props.sections && <Sections>{props.sections}</Sections>}
+                {props.leading && (
+                  <Bar label="Diagram tools" className="coord-bar-tools">
+                    <div className="bar-leading">{props.leading}</div>
+                  </Bar>
+                )}
+              </div>
             </div>
           )}
           <EmptyState
@@ -113,40 +122,67 @@ function DiagramPanelContent({
     `${views.map((v) => v.key).join()}:${!!plain}:${changesShown}`,
   );
   const showViews = views.length > 1;
-  const hasStart = !!leading || showViews || !!plain;
+  const resettable = !!onArrange && arranged.arranged;
+  const hasTools =
+    !!leading || showViews || !!plain || resettable || !!scenarios;
   return (
     <Theme theme={theme} className="coord-panel" data-theme={theme}>
       <div
         ref={viewerRef}
         className={`viewer${panel ? " with-panel" : ""}${changes?.fade ? " fade-unchanged" : ""}`}
       >
-        <div className={overlayClass(sections, density)} ref={topRef}>
-          {sections && <div className="coord-overlay-sections">{sections}</div>}
-          {hasStart && (
-            <Island label="Diagram navigation" className="island-start">
-              {leading && <div className="island-leading">{leading}</div>}
-              {leading && (showViews || plain) && <IslandDivider />}
-              {showViews && (
-                <ViewSwitcher
-                  items={views}
-                  compact={density > 0}
-                  value={view.key}
-                  onChange={state.changeView}
-                />
-              )}
-              {showViews && plain && <IslandDivider />}
-              {plain && (
-                <ChangesSwitch
-                  shown={changesShown}
-                  onChange={setChangesShown}
-                />
-              )}
-              {changes?.controls(panel === "changes", () =>
-                state.togglePanel("changes"),
-              )}
-            </Island>
-          )}
-          <Island label="Diagram tools" className="island-end">
+        <div className={overlayClass(density)} ref={topRef}>
+          <div className="coord-overlay-start">
+            {sections && <Sections>{sections}</Sections>}
+            {hasTools && (
+              <Bar label="Diagram tools" className="coord-bar-tools">
+                {leading && <div className="bar-leading">{leading}</div>}
+                {showViews && (
+                  <ViewSwitcher
+                    items={views}
+                    compact={density > 0}
+                    value={view.key}
+                    onChange={state.changeView}
+                  />
+                )}
+                {plain && (
+                  <Toolbar.Group
+                    aria-label="Changes"
+                    className="coord-bar-group"
+                  >
+                    <ChangesSwitch
+                      shown={changesShown}
+                      onChange={setChangesShown}
+                    />
+                    {changes?.controls(panel === "changes", () =>
+                      state.togglePanel("changes"),
+                    )}
+                  </Toolbar.Group>
+                )}
+                {(resettable || scenarios) && (
+                  <Toolbar.Group aria-label="Model" className="coord-bar-group">
+                    {resettable && (
+                      <Toolbar.Button
+                        label="Reset layout"
+                        icon={<ResetLayoutIcon />}
+                        onClick={arranged.reset}
+                      />
+                    )}
+                    {scenarios && (
+                      <Toolbar.Button
+                        label="Understand the model"
+                        pressed={panel === "scenarios"}
+                        aria-controls="side-panel"
+                        icon={<ScenariosIcon />}
+                        onClick={() => state.togglePanel("scenarios")}
+                      />
+                    )}
+                  </Toolbar.Group>
+                )}
+              </Bar>
+            )}
+          </div>
+          <div className="coord-overlay-end">
             <CameraControls
               zoomStore={zoomStore}
               compact={density > 2}
@@ -154,27 +190,7 @@ function DiagramPanelContent({
               onReset={() => camera.current?.reset()}
               onFit={() => camera.current?.fit()}
             />
-            {onArrange && arranged.arranged && (
-              <ToolButton
-                label="Reset layout"
-                tooltip="Lay the diagram out again, as Coord arranges it"
-                icon={<ResetLayoutIcon />}
-                onClick={arranged.reset}
-              />
-            )}
-            {scenarios && (
-              <>
-                <IslandDivider />
-                <ToolButton
-                  label="Understand the model"
-                  pressed={panel === "scenarios"}
-                  aria-controls="side-panel"
-                  icon={<ScenariosIcon />}
-                  onClick={() => state.togglePanel("scenarios")}
-                />
-              </>
-            )}
-          </Island>
+          </div>
         </div>
         <DiagramCanvas
           ref={camera}

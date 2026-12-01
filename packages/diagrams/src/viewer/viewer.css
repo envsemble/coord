@@ -4,16 +4,13 @@
 :root,
 .coord-page,
 .coord-panel {
-  /* Floating panes over the canvas: a hairline in both themes and a shadow
-     that reads on light canvases. */
-  --coord-elevation:
-    0 0 0 0.0625rem
-      color-mix(in srgb, var(--env-color-fg-default) 9%, transparent),
-    0 0.0625rem 0.1875rem
-      oklch(from var(--env-color-bg-page) calc(l * 0.2) c h / 0.14),
-    0 0.5rem 1.5rem -0.5rem
-      oklch(from var(--env-color-bg-page) calc(l * 0.2) c h / 0.28);
-  --coord-gutter: var(--env-space-3);
+  /* The inset of everything floating over the canvas from its edges, and
+     the height of every bar: a small control and a step of padding around
+     it. */
+  --coord-gutter: var(--env-space-2);
+  --coord-bar-height: calc(
+    var(--env-control-height-sm) + 2 * var(--env-space-1)
+  );
   /* Code in panels: the typeface and size of envUI's Code, which keeps
      them to itself. */
   --coord-font-code: ui-monospace, "Cascadia Code", Consolas, monospace;
@@ -31,6 +28,11 @@ body {
   overflow: hidden;
   container: coord-viewer / size;
 }
+/* One band of bars along the top: the host's navigation and the diagram's
+   tools at its start, the zoom (and the offline file's own) bars at its
+   end. The start takes the room the end leaves, a long breadcrumb ending in
+   an ellipsis; only where even that leaves too little does the end take a
+   row of its own. */
 .coord-overlay-top {
   position: absolute;
   z-index: var(--env-z-sticky);
@@ -39,75 +41,85 @@ body {
   right: var(--coord-gutter);
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--env-space-2);
   pointer-events: none;
 }
-.coord-overlay-top > * {
-  pointer-events: auto;
-}
-/* With the host's own navigation (such as a work item's sections) the
-   overlay has two rows: that navigation and the tools on the first, the
-   diagram's navigation island below them. Each island keeps its cell, so a
-   crowded overlay shows as an island wrapping its controls. */
-.coord-overlay-top.stacked {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  justify-items: start;
-}
-.coord-overlay-top.stacked > .coord-overlay-sections {
-  grid-area: 1 / 1;
-}
-.coord-overlay-top.stacked > .island-start {
-  grid-area: 2 / 1 / 3 / -1;
-}
-.coord-overlay-top.stacked > .island-end {
-  grid-area: 1 / 3;
-  justify-self: end;
-}
-/* At the tightest density a long model name gives way, rather than the
-   navigation wrapping its controls. */
-.coord-overlay-top.tighter > .island-start {
-  flex-wrap: nowrap;
-}
-.coord-overlay-top.tighter > .island-start > :not(.island-leading) {
-  flex-shrink: 0;
-}
-.coord-overlay-top.tighter .island-leading > * {
+.coord-overlay-start,
+.coord-overlay-end {
+  display: flex;
+  align-items: center;
+  gap: var(--env-space-2);
   min-width: 0;
 }
-
-/* The toolbars over the canvas hold small controls, as do the provenance
-   pills: envUI's controls take their container's control height. */
-.coord-island,
-.coord-provenance {
-  --env-control-height: var(--env-control-height-sm);
+.coord-overlay-start {
+  flex: 1 1 20rem;
 }
-/* A heading a step below the title type, for panel titles and the headings
-   inside panels. */
+.coord-overlay-end {
+  flex: none;
+  margin-inline-start: auto;
+}
+.coord-overlay-top .coord-bar {
+  pointer-events: auto;
+}
+
+/* The bars and panels float as envUI's popups do: on their fill and soft
+   shadow, with no outline. The bars are frosted as popups are; a panel,
+   which is read at length, is solid. */
+.coord-bar,
+.panel {
+  --env-surface-container: var(--env-color-bg-popup);
+  box-shadow: var(--env-popup-shadow);
+}
+.coord-bar {
+  --env-surface-container: color-mix(
+    in srgb,
+    var(--env-color-bg-popup) var(--env-popup-opacity),
+    transparent
+  );
+  backdrop-filter: blur(var(--env-popup-blur)) saturate(1.4);
+}
+.coord-bar {
+  /* envUI's controls take their container's control height. */
+  --env-control-height: var(--env-control-height-sm);
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--env-space-1);
+  height: var(--coord-bar-height);
+  min-width: 0;
+  max-width: 100%;
+}
+/* Groups of a bar's controls part by space, not by rules. */
+.coord-bar > .coord-bar-group + *,
+.coord-bar > * + .coord-bar-group {
+  margin-inline-start: var(--env-space-2);
+}
+/* The host's breadcrumbs, and the offline file's model name: the bar that
+   gives way when the band is short of room. */
+.coord-bar-sections,
+.coord-bar-identity {
+  flex: 0 1 auto;
+  padding-inline: var(--env-space-2) var(--env-space-3);
+}
+.coord-bar-sections > * {
+  min-width: 0;
+}
+/* Where colours are forced or contrast is raised, the floating layers keep
+   an edge, as envUI's popups do. */
+@media (prefers-contrast: more), (forced-colors: active) {
+  .coord-bar,
+  .panel {
+    outline: var(--env-control-border-width) solid var(--env-elevation-2-border);
+  }
+}
+
+/* A heading a step below the title type, for headings inside panels. */
 .coord-section-heading {
   font-size: calc(var(--env-font-size-title) - 0.125rem);
 }
-/* The islands float on the canvas as the elements do: the raised surface, white in light. */
-.coord-island {
-  --env-surface-container: var(--env-color-bg-raised);
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--env-space-1);
-  min-width: 0;
-  max-width: 100%;
-  box-shadow: var(--coord-elevation);
-}
-.coord-island.inline {
-  display: inline-flex;
-  box-shadow: none;
-}
-.island-end {
-  margin-left: auto;
-}
-.island-leading {
+.bar-leading {
   display: flex;
   align-items: center;
   gap: var(--env-space-1);
@@ -117,22 +129,23 @@ body {
   display: grid;
   place-items: center;
   flex: none;
-  width: var(--env-control-height);
-  height: var(--env-control-height);
 }
 .brand-mark svg {
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 1.25rem;
+  height: 1.25rem;
 }
-.island-title {
-  max-width: 28ch;
-  margin: 0 var(--env-space-2) 0 var(--env-space-1);
+.bar-title {
+  min-width: 0;
+  margin-inline-start: var(--env-space-1);
   overflow: hidden;
+  font-weight: var(--env-font-weight-medium);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .zoom-readout {
-  min-width: 4rem;
+  min-width: 3.25rem;
+  padding-inline: var(--env-space-1);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Provenance: where a model came from, as a badge and a detail line. */
@@ -141,13 +154,9 @@ body {
   align-items: center;
   gap: var(--env-space-2);
   max-width: 100%;
-  box-shadow: var(--coord-elevation);
-}
-.coord-provenance.inline {
-  box-shadow: none;
 }
 /* The standalone viewer's badge beside the model's title. */
-.island-provenance {
+.bar-provenance {
   display: inline-flex;
   flex: none;
   margin-inline-end: var(--env-space-1);
@@ -160,18 +169,17 @@ body {
   white-space: nowrap;
 }
 
-/* The pane beside the canvas: a proposal’s changes, or the scenarios. Its
-   content scrolls below its header. */
+/* The pane beside the canvas: a proposal’s changes, or the scenarios, under
+   the band of bars at the same inset. Its content scrolls below its header. */
 .panel {
   display: none;
   position: absolute;
-  /* Below the overlay's toolbars, which open their popups over it. */
+  /* Below the band's bars, which open their popups over it. */
   z-index: calc(var(--env-z-sticky) - 1);
-  top: var(--coord-top-inset, 4rem);
+  top: var(--coord-top-inset, 3.5rem);
   right: var(--coord-gutter);
-  width: min(22.5rem, calc(100% - 2 * var(--coord-gutter)));
-  max-height: calc(100% - var(--coord-top-inset, 4rem) - var(--coord-gutter));
-  box-shadow: var(--coord-elevation);
+  width: min(22rem, calc(100% - 2 * var(--coord-gutter)));
+  max-height: calc(100% - var(--coord-top-inset, 3.5rem) - var(--coord-gutter));
   user-select: text;
 }
 .panel.open {
@@ -189,13 +197,13 @@ body {
   position: sticky;
   top: 0;
   z-index: calc(var(--env-z-raised) + 1);
+  --env-control-height: var(--env-control-height-sm);
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--env-space-3);
-  padding: var(--env-space-3) var(--env-space-3) var(--env-space-2)
-    var(--env-space-5);
-  background: var(--env-color-bg-default);
+  gap: var(--env-space-1);
+  padding: var(--env-space-3) var(--env-space-3) var(--env-space-1)
+    var(--env-space-4);
+  background: var(--env-color-bg-popup);
 }
 .panel-title {
   flex: 1 1 auto;
@@ -205,7 +213,8 @@ body {
   display: flex;
   flex-direction: column;
   gap: var(--env-space-4);
-  padding: var(--env-space-2) var(--env-space-5) var(--env-space-5);
+  padding: var(--env-space-1) var(--env-space-3) var(--env-space-4)
+    var(--env-space-4);
 }
 /* Text read by assistive technology, not shown. */
 .visually-hidden {
@@ -229,118 +238,65 @@ body {
 [data-change="removed"] {
   --change-color: var(--change-removed);
 }
+/* The +, ~ or − of a change: envUI's count badge in the change's colour. */
 .change-mark {
-  display: inline-grid;
+  --env-badge-container: color-mix(
+    in srgb,
+    var(--change-color) 16%,
+    transparent
+  );
+  --env-badge-content: var(--change-color);
   flex: none;
-  place-items: center;
-  width: 1.125rem;
-  height: 1.125rem;
-  border-radius: var(--env-radius-xs);
-  background: color-mix(in srgb, var(--change-color) 16%, transparent);
-  color: var(--change-color);
-  font: 600 0.8125rem / 1 var(--coord-font-code);
-}
-.change-badge {
-  display: inline-flex;
-  align-items: center;
-  min-height: 1.5rem;
-  padding: 0 var(--env-space-3);
-  border-radius: var(--env-radius-full);
-  background: color-mix(in srgb, var(--change-color) 16%, transparent);
-  color: var(--change-color);
-  font: var(--env-type-body-sm);
-  font-weight: 500;
+  font-family: var(--coord-font-code);
 }
 
-/* The changes overview: groups of rows, each a button, as structured text: rows parted by hairlines
-   rather than filled tiles, since the panel itself is already a surface. */
+/* The changes overview: a heading for each group of changes, and envUI's
+   lists of rows under it, parted by space rather than rules. */
 .change-groups {
   display: grid;
-  gap: var(--env-space-5);
+  gap: var(--env-space-4);
 }
 .changes-overview .change-group {
   display: grid;
   gap: var(--env-space-2);
 }
-.change-relations {
-  margin-top: var(--env-space-1);
-}
-.change-group-heading {
-  display: flex;
-  align-items: center;
-  gap: var(--env-space-2);
+.change-group-heading > h3 {
+  margin: 0;
+  font-weight: var(--env-font-weight-medium);
 }
 .change-subheading {
-  margin: var(--env-space-1) 0 0 var(--env-space-2);
+  margin: var(--env-space-1) 0 0;
 }
-.change-rows {
-  display: grid;
-  gap: 0;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
+/* A row's name is its button; its kind sits at the end, what changed under
+   the name. */
 .change-row {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--env-space-2);
-  width: 100%;
-  min-height: 2.5rem;
-  padding: var(--env-space-2) var(--env-space-2);
-  border: 0;
-  border-block-start: 1px solid var(--env-color-border-muted);
-  border-radius: 0;
-  background: transparent;
-  color: var(--env-color-fg-default);
-  font: var(--env-type-body-sm);
+  /* The line's height, as an inline text button's. */
+  --env-control-height: 1lh;
+  --env-control-height-touch: 1lh;
+  max-width: 100%;
+  font-weight: var(--env-font-weight-medium);
   text-align: start;
-  cursor: pointer;
-  transition: background-color var(--env-motion-duration-fast)
-    var(--env-motion-ease);
 }
-.change-rows > li:last-child > .change-row,
-.change-rows > .change-row:last-child {
-  border-block-end: 1px solid var(--env-color-border-muted);
-}
-.change-row.static {
-  cursor: default;
-}
-button.change-row:hover {
-  background: var(--env-color-bg-list-item-hover);
-}
-button.change-row:active {
-  background: var(--env-color-bg-list-item-pressed);
-}
-button.change-row:focus-visible {
-  outline: 0.125rem solid var(--env-color-border-focus);
-  outline-offset: -0.125rem;
-}
-button.change-row[aria-current="true"] {
-  box-shadow: inset 0.1875rem 0 0 var(--change-color);
-}
-.change-row > .change-mark {
-  margin-top: 0.0625rem;
-}
-.change-row-text {
-  display: grid;
-  flex: 1;
-  gap: calc(var(--env-space-1) / 2);
+.change-row-name {
   min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 .change-row-title {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: var(--env-space-2);
-}
-.change-row-name {
-  min-width: 0;
-  font-weight: 500;
-  overflow-wrap: anywhere;
+  width: 100%;
 }
 .change-row-tag {
   flex: none;
-  color: var(--env-color-fg-muted);
+  white-space: nowrap;
+}
+.change-row-text {
+  display: grid;
+  gap: calc(var(--env-space-1) / 2);
+  min-width: 0;
 }
 .change-row-summary {
   display: flex;
@@ -370,7 +326,6 @@ button.change-row[aria-current="true"] {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: var(--env-space-1);
 }
 .change-position {
   min-width: 4.5rem;
@@ -446,7 +401,7 @@ button.change-row[aria-current="true"] {
   margin: 15vh auto;
   padding: var(--env-space-5);
 }
-.coord-overlay-top.tight .island-title,
+.coord-overlay-top.tight .bar-title,
 .coord-overlay-top.tight .collapsible-label {
   display: none;
 }
@@ -454,37 +409,22 @@ button.change-row[aria-current="true"] {
   max-width: 11rem;
 }
 
-/* Narrow panels (embedded cards, phones): tighter gutters, full-width panes. */
-@container coord-viewer (max-width: 40rem) {
-  .coord-overlay-top {
-    --coord-gutter: var(--env-space-2);
-    gap: var(--env-space-1);
-  }
-  /* Beside the host's navigation the tools no longer fit: they take the
-     row below the diagram's navigation. */
-  .coord-overlay-top.stacked {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .coord-overlay-top.stacked > .island-start {
-    grid-area: 2 / 1;
-  }
-  .coord-overlay-top.stacked > .island-end {
-    grid-area: 3 / 1;
-  }
+/* Narrow panels (embedded cards, phones): the pane takes the band's width. */
+@container coord-viewer (max-width: 30rem) {
   .panel {
-    left: var(--env-space-2);
-    right: var(--env-space-2);
+    left: var(--coord-gutter);
     width: auto;
-    max-height: calc(100% - var(--coord-top-inset, 4rem) - var(--env-space-2));
   }
-  .island-title,
+}
+@container coord-viewer (max-width: 40rem) {
+  .bar-title,
   .collapsible-label {
     display: none;
   }
 }
 @container coord-viewer (max-width: 26.25rem) {
   .provenance-detail,
-  .island-provenance {
+  .bar-provenance {
     display: none;
   }
 }

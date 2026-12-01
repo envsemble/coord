@@ -97,12 +97,14 @@ test('a proposal opens on its changes: a change chosen or stepped to is selected
   const changes = window.getByRole('button', { name: /^Changes, \d+$/ });
   await expect(changes).toHaveAttribute('aria-pressed', 'true');
   const overview = window.getByRole('complementary', { name: 'Changes in this proposal' });
-  const row = (name: string) => overview.locator('button.change-row', { has: window.locator('.change-row-name', { hasText: new RegExp(`^${name}$`) }) });
+  // A change's row, and its name, the row's button.
+  const item = (name: string) => overview.locator('li.change-row-item', { has: window.locator('.change-row-name', { hasText: new RegExp(`^${name}$`) }) });
+  const row = (name: string) => item(name).locator('button.change-row');
   await expect(overview).toContainText('Compared with the code captured Sep 14, 2026.');
   // Changes are marked on the canvas, and what stays the same fades.
   await expect(window.locator('.diagrams .node[data-change="added"][data-name="SavedPaymentMethod"]').first()).toBeVisible();
   await expect(window.locator('.diagrams .viewer.fade-unchanged')).toHaveCount(1);
-  await expect(row('CheckoutService')).toContainText('vault');
+  await expect(item('CheckoutService')).toContainText('vault');
   // A change chosen is selected on the canvas, and the stepper says which it is.
   await row('CheckoutService').click();
   await expect(node(window, 'CheckoutService')).toHaveAttribute('aria-pressed', 'true');
@@ -219,10 +221,10 @@ test('a class diagram opens from its link with its scenarios as its guide; a lin
   await link.hover();
   await expect(window.locator('.env-tooltip')).toHaveText('Fulfilment · conceptual model · Agent-authored');
   await link.click();
-  // The diagram is named by its heading and its row in the Files tree, marked there; nothing floats over the canvas to name it.
+  // The diagram is named by its heading, its row in the Files tree, marked there, and the breadcrumb; no bar over the canvas names it again.
   await expect(window.locator('.diagrams .diagram-title')).toHaveText('Fulfilment · conceptual model');
   await expect(window.locator('.plan-files [role="treeitem"][data-id$="/diagrams/fulfilment.puml"]')).toHaveAttribute('aria-selected', 'true');
-  await expect(window.locator('.diagrams .island-start')).toHaveCount(0);
+  await expect(window.locator('.diagrams .coord-bar-identity')).toHaveCount(0);
   await expect(window.locator('.diagrams .node').first()).toBeVisible();
   // No full view, search, attributes toggle or details toggle; attributes show.
   for (const name of [/full ?screen|full view/i, /^Fields$/, /^Search/, /details$/]) await expect(window.locator('.diagrams').getByRole('button', { name })).toHaveCount(0);

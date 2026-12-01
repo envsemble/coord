@@ -204,7 +204,7 @@ test("panels show the Changes overview and step through changes; the report is g
   assert(overview.includes("Compared with the code captured Oct 8, 2026."));
   assert(overview.includes(">New<") && overview.includes(">Removed<"));
   assert.equal(
-    (overview.match(/<button[^>]*class="change-row"/g) || []).length,
+    (overview.match(/<button[^>]*class="[^"]*\bchange-row\b/g) || []).length,
     5,
   );
   assert(overview.includes('aria-current="true"'));

@@ -29,12 +29,12 @@ export const DiagramPanel: ComponentType<{
   payload: ViewerPayload;
   theme?: "dark" | "light";
   focus?: InspectionTarget | { kind: "view"; id: string };
-  /** Host content rendered at the start of the floating top-left toolbar island (e.g. a family's layer marker). */
+  /** Host content rendered at the start of the diagram's tools bar, at the top left (e.g. a family's layer marker). */
   leading?: ReactNode;
   /**
-   * The host's own navigation (such as a work item's sections), shown first
-   * at the top left with the tools on the same row; the diagram's navigation
-   * island moves to a row below it.
+   * The host's own navigation (such as its breadcrumbs), on a bar of its own
+   * first at the top left, on one band with the diagram's tools and zoom; it
+   * gives way (ending in an ellipsis) when the band is short of room.
    */
   sections?: ReactNode;
   /**

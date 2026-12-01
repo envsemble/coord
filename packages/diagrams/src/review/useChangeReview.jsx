@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { Badge, Button, Tooltip } from "@envsemble/envui";
-import { ToolButton } from "../ui/ToolButton";
+import { Badge, Button, Toolbar, Tooltip } from "@envsemble/envui";
 import { FadeIcon, ProposalIcon } from "../ui/icons";
 import { ChangeNavigation, ChangesOverview } from "./ChangesOverview";
 import { cachedRollup, rowFor } from "./changes";
@@ -85,20 +84,24 @@ export function useChangeReview({
         <Tooltip
           content={showing ? "Hide the changes" : "Show every change"}
           side="bottom"
+          delay={0}
         >
-          <Button
-            variant={showing ? "secondary" : "ghost"}
-            className="changes-toggle"
-            aria-pressed={showing}
-            aria-label={`Changes, ${rollup.count}`}
-            start={<ProposalIcon />}
-            end={<Badge count={rollup.count} />}
-            onClick={onToggle}
-          >
-            <span className="collapsible-label">Changes</span>
-          </Button>
+          <Toolbar.Item
+            render={
+              <Button
+                className="changes-toggle"
+                aria-pressed={showing}
+                aria-label={`Changes, ${rollup.count}`}
+                start={<ProposalIcon />}
+                end={<Badge count={rollup.count} />}
+                onClick={onToggle}
+              >
+                <span className="collapsible-label">Changes</span>
+              </Button>
+            }
+          />
         </Tooltip>
-        <ToolButton
+        <Toolbar.Button
           label="Fade unchanged elements"
           pressed={fade}
           icon={<FadeIcon />}

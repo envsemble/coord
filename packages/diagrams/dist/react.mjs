@@ -2329,35 +2329,40 @@ function EmptyState({
 
 // src/viewer/ViewerToolbar.jsx
 import { forwardRef as forwardRef2 } from "react";
-import { Text as Text3, ThemeToggle } from "@envsemble/envui";
-
-// src/ui/ToolButton.jsx
-import { IconButton, Tooltip as Tooltip2 } from "@envsemble/envui";
-import { jsx as jsx7 } from "react/jsx-runtime";
-function ToolButton({
-  label,
-  tooltip = label,
-  icon,
-  pressed,
-  variant,
-  side = "bottom",
-  ...props
-}) {
-  return /* @__PURE__ */ jsx7(Tooltip2, { content: tooltip, side, children: /* @__PURE__ */ jsx7(
-    IconButton,
-    {
-      ...props,
-      "aria-label": label,
-      "aria-pressed": pressed,
-      icon,
-      variant: variant ?? (pressed ? "secondary" : "ghost")
-    }
-  ) });
-}
+import { Text as Text3, ThemeToggle, Toolbar as Toolbar4 } from "@envsemble/envui";
 
 // src/viewer/CameraControls.jsx
 import { useSyncExternalStore } from "react";
-import { Button, ButtonGroup, Kbd, Tooltip as Tooltip3 } from "@envsemble/envui";
+import { Button, Toolbar as Toolbar2, Tooltip as Tooltip2 } from "@envsemble/envui";
+
+// src/ui/Bar.jsx
+import { Surface, Toolbar } from "@envsemble/envui";
+import { jsx as jsx7 } from "react/jsx-runtime";
+function Bar({ label, className = "", children, ...props }) {
+  return /* @__PURE__ */ jsx7(
+    Surface,
+    {
+      radius: "full",
+      padding: 1,
+      render: /* @__PURE__ */ jsx7(Toolbar.Root, { "aria-label": label, size: "sm", tooltipDelay: 0 }),
+      className: `coord-bar${className ? ` ${className}` : ""}`,
+      ...props,
+      children
+    }
+  );
+}
+function BarSurface({ className = "", children, ...props }) {
+  return /* @__PURE__ */ jsx7(
+    Surface,
+    {
+      radius: "full",
+      padding: 1,
+      className: `coord-bar${className ? ` ${className}` : ""}`,
+      ...props,
+      children
+    }
+  );
+}
 
 // src/ui/icons.jsx
 import { IconAdd } from "@envsemble/envui/icons/Add";
@@ -2381,20 +2386,24 @@ import { IconRestartAlt } from "@envsemble/envui/icons/RestartAlt";
 import { IconSchool } from "@envsemble/envui/icons/School";
 
 // src/viewer/CameraControls.jsx
-import { Fragment as Fragment3, jsx as jsx8, jsxs as jsxs6 } from "react/jsx-runtime";
+import { jsx as jsx8, jsxs as jsxs6 } from "react/jsx-runtime";
 function ZoomReadout({ zoom, onReset }) {
-  return /* @__PURE__ */ jsx8(Tooltip3, { content: "Reset to 100%", side: "bottom", children: /* @__PURE__ */ jsxs6(
-    Button,
+  return /* @__PURE__ */ jsx8(Tooltip2, { content: "Reset to 100%", side: "bottom", delay: 0, children: /* @__PURE__ */ jsx8(
+    Toolbar2.Item,
     {
-      id: "zoom-value",
-      variant: "secondary",
-      className: "zoom-readout",
-      "aria-label": `Zoom ${zoom}%; reset to 100%`,
-      onClick: onReset,
-      children: [
-        zoom,
-        "%"
-      ]
+      render: /* @__PURE__ */ jsxs6(
+        Button,
+        {
+          id: "zoom-value",
+          className: "zoom-readout",
+          "aria-label": `Zoom ${zoom}%; reset to 100%`,
+          onClick: onReset,
+          children: [
+            zoom,
+            "%"
+          ]
+        }
+      )
     }
   ) });
 }
@@ -2414,46 +2423,34 @@ function CameraControls({
   onFit,
   compact = false
 }) {
-  return /* @__PURE__ */ jsxs6(ButtonGroup, { "aria-label": "Zoom", className: "camera-controls", children: [
+  return /* @__PURE__ */ jsxs6(Bar, { label: "Zoom", className: "coord-bar-zoom camera-controls", children: [
     !compact && /* @__PURE__ */ jsx8(
-      ToolButton,
+      Toolbar2.Button,
       {
         id: "zoom-out",
         label: "Zoom out",
-        tooltip: /* @__PURE__ */ jsxs6(Fragment3, { children: [
-          "Zoom out ",
-          /* @__PURE__ */ jsx8(Kbd, { children: "\u2212" })
-        ] }),
-        "aria-keyshortcuts": "-",
+        shortcut: "-",
         icon: /* @__PURE__ */ jsx8(IconRemove, {}),
         onClick: () => onZoom(1 / 1.25)
       }
     ),
     zoomStore ? /* @__PURE__ */ jsx8(ObservedZoomReadout, { store: zoomStore, onReset }) : /* @__PURE__ */ jsx8(ZoomReadout, { zoom, onReset }),
     !compact && /* @__PURE__ */ jsx8(
-      ToolButton,
+      Toolbar2.Button,
       {
         id: "zoom-in",
         label: "Zoom in",
-        tooltip: /* @__PURE__ */ jsxs6(Fragment3, { children: [
-          "Zoom in ",
-          /* @__PURE__ */ jsx8(Kbd, { children: "+" })
-        ] }),
-        "aria-keyshortcuts": "+",
+        shortcut: "+",
         icon: /* @__PURE__ */ jsx8(IconAdd, {}),
         onClick: () => onZoom(1.25)
       }
     ),
     /* @__PURE__ */ jsx8(
-      ToolButton,
+      Toolbar2.Button,
       {
         id: "fit",
         label: "Fit diagram",
-        tooltip: /* @__PURE__ */ jsxs6(Fragment3, { children: [
-          "Fit diagram ",
-          /* @__PURE__ */ jsx8(Kbd, { children: "0" })
-        ] }),
-        "aria-keyshortcuts": "0",
+        shortcut: "0",
         icon: /* @__PURE__ */ jsx8(IconFitScreen, {}),
         onClick: onFit
       }
@@ -2462,7 +2459,7 @@ function CameraControls({
 }
 
 // src/ui/ExportMenu.jsx
-import { Menu } from "@envsemble/envui";
+import { Menu, Toolbar as Toolbar3 } from "@envsemble/envui";
 import { jsx as jsx9 } from "react/jsx-runtime";
 function downloadURL(href, filename) {
   const link = document.createElement("a");
@@ -2483,15 +2480,7 @@ function ExportMenu({ items }) {
     Menu.Root,
     {
       "aria-label": "Export",
-      trigger: /* @__PURE__ */ jsx9(
-        ToolButton,
-        {
-          id: "export",
-          label: "Export",
-          tooltip: "Export the diagram or model",
-          icon: /* @__PURE__ */ jsx9(IconDownload, {})
-        }
-      ),
+      trigger: /* @__PURE__ */ jsx9(Toolbar3.Button, { id: "export", label: "Export", icon: /* @__PURE__ */ jsx9(IconDownload, {}) }),
       children: items.map((item) => /* @__PURE__ */ jsx9(
         Menu.Item,
         {
@@ -2507,30 +2496,9 @@ function ExportMenu({ items }) {
   );
 }
 
-// src/ui/Island.jsx
-import { Surface, Toolbar } from "@envsemble/envui";
-import { jsx as jsx10 } from "react/jsx-runtime";
-function Island({ label, className = "", children, ...props }) {
-  return /* @__PURE__ */ jsx10(
-    Surface,
-    {
-      background: "raised",
-      radius: "full",
-      padding: 1,
-      render: /* @__PURE__ */ jsx10(Toolbar.Root, { "aria-label": label, size: "sm" }),
-      className: `coord-island${className ? ` ${className}` : ""}`,
-      ...props,
-      children
-    }
-  );
-}
-function IslandDivider() {
-  return /* @__PURE__ */ jsx10(Toolbar.Separator, {});
-}
-
 // src/ui/ViewSwitcher.jsx
 import { SegmentedControl, Select } from "@envsemble/envui";
-import { jsx as jsx11 } from "react/jsx-runtime";
+import { jsx as jsx10 } from "react/jsx-runtime";
 function ViewSwitcher({
   items,
   value,
@@ -2540,7 +2508,7 @@ function ViewSwitcher({
 }) {
   const choices = items.map((item) => ({ value: item.key, label: item.label }));
   if (compact)
-    return /* @__PURE__ */ jsx11(
+    return /* @__PURE__ */ jsx10(
       Select,
       {
         className: "view-select",
@@ -2550,7 +2518,7 @@ function ViewSwitcher({
         onValueChange: (next) => next && onChange(next)
       }
     );
-  return /* @__PURE__ */ jsx11(
+  return /* @__PURE__ */ jsx10(
     SegmentedControl,
     {
       className: "view-switcher",
@@ -2563,7 +2531,7 @@ function ViewSwitcher({
 }
 
 // src/ui/CoordMark.jsx
-import { jsx as jsx12, jsxs as jsxs7 } from "react/jsx-runtime";
+import { jsx as jsx11, jsxs as jsxs7 } from "react/jsx-runtime";
 function CoordMark({ size = 28, label = "Coord" }) {
   return /* @__PURE__ */ jsxs7(
     "svg",
@@ -2575,21 +2543,21 @@ function CoordMark({ size = 28, label = "Coord" }) {
       "aria-label": label || void 0,
       "aria-hidden": label ? void 0 : true,
       children: [
-        /* @__PURE__ */ jsx12(
+        /* @__PURE__ */ jsx11(
           "path",
           {
             d: "M56.196 135.947 L56.4 78.936 C56.4 77.05 55.462 75.289 53.899 74.236 L0 37.023 L0 95.807 C0 98.364 1.312 100.743 3.475 102.107 Z",
             fill: "#02a878"
           }
         ),
-        /* @__PURE__ */ jsx12(
+        /* @__PURE__ */ jsx11(
           "path",
           {
             d: "M56.196 135.947 L112.865 103.102 C115.765 101.475 117.55 98.4 117.527 95.076 L117.375 36.802 L89.978 51.879 L90.408 85.909 C90.397 87.625 89.498 89.213 88.032 90.106 L56.291 109.424 Z",
             fill: "#026248"
           }
         ),
-        /* @__PURE__ */ jsx12(
+        /* @__PURE__ */ jsx11(
           "path",
           {
             d: "M89.978 51.879 L60.941 33.732 C59.552 32.89 57.805 32.911 56.437 33.788 L24.741 54.105 L0 37.023 L55.636 0.902 C57.483 -0.297 59.862 -0.301 61.713 0.893 L117.375 36.802 Z",
@@ -2689,22 +2657,22 @@ function describeProvenance(document2) {
 }
 
 // src/viewer/ProvenanceBadge.jsx
-import { jsx as jsx13, jsxs as jsxs8 } from "react/jsx-runtime";
+import { jsx as jsx12, jsxs as jsxs8 } from "react/jsx-runtime";
 function ProvenanceIcon({ provenance, profile }) {
-  if (provenance.kind === "proposal") return /* @__PURE__ */ jsx13(IconDifference, {});
-  if (provenance.kind === "authored") return /* @__PURE__ */ jsx13(IconEditNote, {});
-  if (profile === "database") return /* @__PURE__ */ jsx13(IconDatabase, {});
-  if (profile === "code") return /* @__PURE__ */ jsx13(IconCode, {});
-  return /* @__PURE__ */ jsx13(IconDescription, {});
+  if (provenance.kind === "proposal") return /* @__PURE__ */ jsx12(IconDifference, {});
+  if (provenance.kind === "authored") return /* @__PURE__ */ jsx12(IconEditNote, {});
+  if (profile === "database") return /* @__PURE__ */ jsx12(IconDatabase, {});
+  if (profile === "code") return /* @__PURE__ */ jsx12(IconCode, {});
+  return /* @__PURE__ */ jsx12(IconDescription, {});
 }
 function ProvenanceLabel({ document: document2 }) {
   const provenance = describeProvenance(document2);
   if (provenance.kind === "unknown") return null;
-  return /* @__PURE__ */ jsx13(
+  return /* @__PURE__ */ jsx12(
     Badge,
     {
       tone: provenance.tone,
-      start: /* @__PURE__ */ jsx13(ProvenanceIcon, { provenance, profile: document2?.profile }),
+      start: /* @__PURE__ */ jsx12(ProvenanceIcon, { provenance, profile: document2?.profile }),
       children: provenance.label
     }
   );
@@ -2721,15 +2689,15 @@ function ProvenanceBadge({ document: document2, className = "" }) {
       className: `coord-provenance${className ? ` ${className}` : ""}`,
       title: provenance.detail ? `${provenance.label} \xB7 ${provenance.detail}` : provenance.label,
       children: [
-        /* @__PURE__ */ jsx13(ProvenanceLabel, { document: document2 }),
-        provenance.detail && /* @__PURE__ */ jsx13(Text2, { render: /* @__PURE__ */ jsx13("span", {}), variant: "body-sm", className: "provenance-detail", children: provenance.detail })
+        /* @__PURE__ */ jsx12(ProvenanceLabel, { document: document2 }),
+        provenance.detail && /* @__PURE__ */ jsx12(Text2, { render: /* @__PURE__ */ jsx12("span", {}), variant: "body-sm", className: "provenance-detail", children: provenance.detail })
       ]
     }
   );
 }
 
 // src/viewer/ViewerToolbar.jsx
-import { Fragment as Fragment4, jsx as jsx14, jsxs as jsxs9 } from "react/jsx-runtime";
+import { jsx as jsx13, jsxs as jsxs9 } from "react/jsx-runtime";
 function exportChoices({ exports, viewKey, theme, diagramURL }) {
   const sourceFile = `${exports.slug}.puml`;
   return [
@@ -2737,21 +2705,21 @@ function exportChoices({ exports, viewKey, theme, diagramURL }) {
       key: "svg-download",
       label: "SVG image",
       description: `This view, ${theme} theme`,
-      icon: /* @__PURE__ */ jsx14(IconImage, {}),
+      icon: /* @__PURE__ */ jsx13(IconImage, {}),
       onSelect: () => diagramURL && downloadURL(diagramURL, `${exports.slug}-${viewKey}-${theme}.svg`)
     },
     {
       key: "source-download",
       label: "PlantUML",
       description: "The diagram's source",
-      icon: /* @__PURE__ */ jsx14(IconCode, {}),
+      icon: /* @__PURE__ */ jsx13(IconCode, {}),
       onSelect: () => downloadData(exports.readText(sourceFile), sourceFile)
     },
     {
       key: "bundle-download",
       label: "Models ZIP",
       description: "Every export, with evidence and validation",
-      icon: /* @__PURE__ */ jsx14(IconFolderZip, {}),
+      icon: /* @__PURE__ */ jsx13(IconFolderZip, {}),
       onSelect: () => downloadData(
         exports.bundle,
         `${exports.slug}-models.zip`,
@@ -2783,91 +2751,76 @@ var ViewerToolbar = forwardRef2(function ViewerToolbar2({
   onFit
 }, ref) {
   const origin = describeProvenance(provenance);
+  const hasTools = views.length > 1 || !!reviewControls || hasScenarios;
   return /* @__PURE__ */ jsxs9(
     "header",
     {
       className: `coord-overlay-top viewer-toolbar${density > 1 ? " tight" : ""}${density > 2 ? " tighter" : ""}`,
       ref,
       children: [
-        /* @__PURE__ */ jsxs9(Island, { label: "Diagram navigation", className: "island-start", children: [
-          /* @__PURE__ */ jsx14("span", { className: "brand-mark", children: /* @__PURE__ */ jsx14(CoordMark, { label: "" }) }),
-          /* @__PURE__ */ jsx14(
-            Text3,
-            {
-              render: /* @__PURE__ */ jsx14("span", {}),
-              variant: "title",
-              className: "coord-section-heading island-title",
-              title: model.title,
-              children: model.title
-            }
-          ),
-          origin.kind !== "unknown" && /* @__PURE__ */ jsx14(
-            "span",
-            {
-              className: "island-provenance",
-              title: origin.detail || void 0,
-              children: /* @__PURE__ */ jsx14(ProvenanceLabel, { document: provenance })
-            }
-          ),
-          (views.length > 1 || reviewControls) && /* @__PURE__ */ jsx14(IslandDivider, {}),
-          views.length > 1 && /* @__PURE__ */ jsx14(
-            ViewSwitcher,
-            {
-              items: views,
-              value: viewKey,
-              onChange: onView,
-              compact: density > 0
-            }
-          ),
-          views.length > 1 && reviewControls && /* @__PURE__ */ jsx14(IslandDivider, {}),
-          reviewControls
+        /* @__PURE__ */ jsxs9("div", { className: "coord-overlay-start", children: [
+          /* @__PURE__ */ jsxs9(BarSurface, { className: "coord-bar-identity", children: [
+            /* @__PURE__ */ jsx13("span", { className: "brand-mark", children: /* @__PURE__ */ jsx13(CoordMark, { label: "" }) }),
+            /* @__PURE__ */ jsx13(Text3, { render: /* @__PURE__ */ jsx13("span", {}), className: "bar-title", title: model.title, children: model.title }),
+            origin.kind !== "unknown" && /* @__PURE__ */ jsx13("span", { className: "bar-provenance", title: origin.detail || void 0, children: /* @__PURE__ */ jsx13(ProvenanceLabel, { document: provenance }) })
+          ] }),
+          hasTools && /* @__PURE__ */ jsxs9(Bar, { label: "Diagram tools", className: "coord-bar-tools", children: [
+            views.length > 1 && /* @__PURE__ */ jsx13(
+              ViewSwitcher,
+              {
+                items: views,
+                value: viewKey,
+                onChange: onView,
+                compact: density > 0
+              }
+            ),
+            reviewControls && /* @__PURE__ */ jsx13(Toolbar4.Group, { "aria-label": "Changes", className: "coord-bar-group", children: reviewControls }),
+            hasScenarios && /* @__PURE__ */ jsx13(Toolbar4.Group, { "aria-label": "Model", className: "coord-bar-group", children: /* @__PURE__ */ jsx13(
+              Toolbar4.Button,
+              {
+                id: "scenarios-toggle",
+                label: "Understand the model",
+                pressed: scenariosOpen,
+                "aria-controls": "side-panel",
+                icon: /* @__PURE__ */ jsx13(IconSchool, {}),
+                onClick: onScenarios
+              }
+            ) })
+          ] })
         ] }),
-        /* @__PURE__ */ jsxs9(Island, { label: "Diagram tools", className: "island-end", children: [
-          /* @__PURE__ */ jsx14(
+        /* @__PURE__ */ jsxs9("div", { className: "coord-overlay-end", children: [
+          /* @__PURE__ */ jsx13(
             CameraControls,
             {
               ...{ zoomStore, onZoom, onReset, onFit },
               compact: density > 2
             }
           ),
-          /* @__PURE__ */ jsx14(IslandDivider, {}),
-          hasScenarios && /* @__PURE__ */ jsxs9(Fragment4, { children: [
-            /* @__PURE__ */ jsx14(
-              ToolButton,
+          /* @__PURE__ */ jsxs9(Bar, { label: "File", className: "coord-bar-file", children: [
+            themeToggle && /* @__PURE__ */ jsx13(Toolbar4.Item, { render: /* @__PURE__ */ jsx13(ThemeToggle, { id: "theme-toggle" }) }),
+            /* @__PURE__ */ jsx13(
+              ExportMenu,
               {
-                id: "scenarios-toggle",
-                label: "Understand the model",
-                pressed: scenariosOpen,
-                "aria-controls": "side-panel",
-                icon: /* @__PURE__ */ jsx14(IconSchool, {}),
-                onClick: onScenarios
+                items: exportChoices({
+                  exports,
+                  viewKey,
+                  theme,
+                  diagramURL
+                })
               }
             ),
-            /* @__PURE__ */ jsx14(IslandDivider, {})
-          ] }),
-          themeToggle && /* @__PURE__ */ jsx14(ThemeToggle, { id: "theme-toggle" }),
-          /* @__PURE__ */ jsx14(
-            ExportMenu,
-            {
-              items: exportChoices({
-                exports,
-                viewKey,
-                theme,
-                diagramURL
-              })
-            }
-          ),
-          /* @__PURE__ */ jsx14(
-            ToolButton,
-            {
-              id: "info",
-              label: "About and controls",
-              "aria-haspopup": "dialog",
-              "aria-expanded": aboutOpen,
-              icon: /* @__PURE__ */ jsx14(IconInfo, {}),
-              onClick: onAbout
-            }
-          )
+            /* @__PURE__ */ jsx13(
+              Toolbar4.Button,
+              {
+                id: "info",
+                label: "About and controls",
+                "aria-haspopup": "dialog",
+                "aria-expanded": aboutOpen,
+                icon: /* @__PURE__ */ jsx13(IconInfo, {}),
+                onClick: onAbout
+              }
+            )
+          ] })
         ] })
       ]
     }
@@ -2875,7 +2828,7 @@ var ViewerToolbar = forwardRef2(function ViewerToolbar2({
 });
 
 // src/viewer/About.jsx
-import { Kbd as Kbd2, Column as Column2, Text as Text4 } from "@envsemble/envui";
+import { Kbd, Column as Column2, Text as Text4 } from "@envsemble/envui";
 
 // src/ui/DownloadLink.jsx
 import { Button as Button2 } from "@envsemble/envui";
@@ -2893,15 +2846,15 @@ function useBlobURL(data, type = "text/plain;charset=utf-8") {
 }
 
 // src/ui/DownloadLink.jsx
-import { jsx as jsx15 } from "react/jsx-runtime";
+import { jsx as jsx14 } from "react/jsx-runtime";
 function DownloadLink({ data, filename, type, children, ...props }) {
   const href = useBlobURL(data, type);
-  return /* @__PURE__ */ jsx15(
+  return /* @__PURE__ */ jsx14(
     Button2,
     {
       ...props,
       variant: "text",
-      start: /* @__PURE__ */ jsx15(IconDownload, {}),
+      start: /* @__PURE__ */ jsx14(IconDownload, {}),
       ...href ? { href, download: filename } : { disabled: true },
       children
     }
@@ -2909,30 +2862,30 @@ function DownloadLink({ data, filename, type, children, ...props }) {
 }
 
 // src/viewer/About.jsx
-import { Fragment as Fragment5, jsx as jsx16, jsxs as jsxs10 } from "react/jsx-runtime";
+import { Fragment as Fragment3, jsx as jsx15, jsxs as jsxs10 } from "react/jsx-runtime";
 function About({ model, exports, provenance }) {
   return /* @__PURE__ */ jsxs10(Column2, { gap: 4, className: "coord-portal about-content", children: [
-    /* @__PURE__ */ jsx16(ProvenanceBadge, { document: provenance, className: "inline" }),
-    /* @__PURE__ */ jsx16(Text4, { emphasis: "muted", children: model.status }),
-    /* @__PURE__ */ jsx16("dl", { className: "shortcut-list", children: [
+    /* @__PURE__ */ jsx15(ProvenanceBadge, { document: provenance, className: "inline" }),
+    /* @__PURE__ */ jsx15(Text4, { emphasis: "muted", children: model.status }),
+    /* @__PURE__ */ jsx15("dl", { className: "shortcut-list", children: [
       ["Scroll or pinch", "Zoom"],
       ["Drag", "Pan"],
       [
-        /* @__PURE__ */ jsxs10(Fragment5, { children: [
-          /* @__PURE__ */ jsx16(Kbd2, { children: "+" }),
+        /* @__PURE__ */ jsxs10(Fragment3, { children: [
+          /* @__PURE__ */ jsx15(Kbd, { children: "+" }),
           " ",
-          /* @__PURE__ */ jsx16(Kbd2, { children: "\u2212" })
+          /* @__PURE__ */ jsx15(Kbd, { children: "\u2212" })
         ] }),
         "Zoom in or out"
       ],
-      [/* @__PURE__ */ jsx16(Kbd2, { children: "0" }), "Fit the diagram"],
-      [/* @__PURE__ */ jsx16(Kbd2, { children: "Esc" }), "Clear the selection"]
+      [/* @__PURE__ */ jsx15(Kbd, { children: "0" }), "Fit the diagram"],
+      [/* @__PURE__ */ jsx15(Kbd, { children: "Esc" }), "Clear the selection"]
     ].map(([keys, action], i) => /* @__PURE__ */ jsxs10("div", { className: "shortcut", children: [
-      /* @__PURE__ */ jsx16("dt", { children: keys }),
-      /* @__PURE__ */ jsx16("dd", { children: action })
+      /* @__PURE__ */ jsx15("dt", { children: keys }),
+      /* @__PURE__ */ jsx15("dd", { children: action })
     ] }, i)) }),
     /* @__PURE__ */ jsxs10(Column2, { gap: 1, align: "start", children: [
-      /* @__PURE__ */ jsx16(
+      /* @__PURE__ */ jsx15(
         DownloadLink,
         {
           data: exports.readText(`${exports.slug}-model-notes.txt`),
@@ -2940,7 +2893,7 @@ function About({ model, exports, provenance }) {
           children: "Source notes"
         }
       ),
-      /* @__PURE__ */ jsx16(
+      /* @__PURE__ */ jsx15(
         DownloadLink,
         {
           data: exports.readText(`${exports.slug}-validation.json`),
@@ -3070,6 +3023,9 @@ function useOverlayInsets(viewerRef, topRef) {
 import { useLayoutEffect as useLayoutEffect5, useRef as useRef4, useState as useState5 } from "react";
 var MAX_LEVEL = 3;
 var HYSTERESIS = 24;
+var truncated = (bar) => [...bar.querySelectorAll("*")].some(
+  (node) => node.clientWidth > 0 && node.scrollWidth > node.clientWidth + 1
+);
 function useToolbarDensity(topRef, resetKey, contentKey) {
   const [level, setLevel] = useState5(0);
   const limits = useRef4([]);
@@ -3082,26 +3038,17 @@ function useToolbarDensity(topRef, resetKey, contentKey) {
     if (!top || typeof ResizeObserver !== "function") return;
     const check = () => {
       const width = top.clientWidth;
-      const islands = [...top.children].filter(
-        (child) => child.classList.contains("coord-island")
+      const bars = [...top.querySelectorAll(".coord-bar")];
+      if (!width || !bars.length) return;
+      const row = Math.min(...bars.map((bar) => bar.offsetTop));
+      const crowded = bars.some(
+        (bar) => bar.offsetTop > row + 4 || bar.scrollWidth > bar.clientWidth + 1
       );
-      if (!width || !islands.length) return;
-      const stacked = top.classList.contains("stacked");
-      const row = Math.min(...islands.map((island) => island.offsetTop));
-      const wrapped = (island) => {
-        const controls = Math.max(
-          0,
-          ...[...island.children].map((child) => child.offsetHeight)
-        );
-        return island.offsetHeight > controls * 1.5 + 12;
-      };
-      const crowded = islands.some(
-        (island) => !stacked && island.offsetTop > row + 4 || wrapped(island)
-      );
+      const cut = bars.some(truncated);
       setLevel((current) => {
         if (current > 0 && width > limits.current[current - 1] + HYSTERESIS)
           return current - 1;
-        if (crowded && current < MAX_LEVEL) {
+        if ((crowded || cut) && current < MAX_LEVEL) {
           limits.current[current] = width;
           return current + 1;
         }
@@ -3111,7 +3058,7 @@ function useToolbarDensity(topRef, resetKey, contentKey) {
     check();
     const observer = new ResizeObserver(check);
     observer.observe(top);
-    for (const child of top.children) observer.observe(child);
+    for (const bar of top.querySelectorAll(".coord-bar")) observer.observe(bar);
     return () => observer.disconnect();
   }, [topRef, level, resetKey, contentKey]);
   return level;
@@ -3221,26 +3168,65 @@ function useHover() {
 
 // src/review/useChangeReview.jsx
 import { useCallback as useCallback4, useMemo as useMemo4, useState as useState8 } from "react";
-import { Badge as Badge3, Button as Button3, Tooltip as Tooltip4 } from "@envsemble/envui";
+import { Badge as Badge4, Button as Button4, Toolbar as Toolbar5, Tooltip as Tooltip4 } from "@envsemble/envui";
 
 // src/review/ChangesOverview.jsx
-import { memo as memo3, useState as useState7 } from "react";
-import { Badge as Badge2, Column as Column3, Disclosure, Text as Text5 } from "@envsemble/envui";
+import { memo as memo3, useId as useId2, useState as useState7 } from "react";
+import {
+  Badge as Badge3,
+  Button as Button3,
+  Column as Column3,
+  Disclosure,
+  List,
+  Row,
+  Text as Text5
+} from "@envsemble/envui";
+
+// src/ui/ToolButton.jsx
+import { IconButton, Tooltip as Tooltip3 } from "@envsemble/envui";
+import { jsx as jsx16 } from "react/jsx-runtime";
+function ToolButton({
+  label,
+  tooltip = label,
+  icon,
+  side = "bottom",
+  ...props
+}) {
+  return /* @__PURE__ */ jsx16(Tooltip3, { content: tooltip, side, children: /* @__PURE__ */ jsx16(
+    IconButton,
+    {
+      ...props,
+      "aria-label": label,
+      icon,
+      variant: "ghost",
+      size: "sm"
+    }
+  ) });
+}
 
 // src/review/ChangeMark.jsx
+import { Badge as Badge2 } from "@envsemble/envui";
 import { jsx as jsx17 } from "react/jsx-runtime";
 function ChangeMark({ status }) {
   if (!CHANGE_LABELS[status]) return null;
-  return /* @__PURE__ */ jsx17("span", { className: "change-mark", "data-change": status, "aria-hidden": "true", children: changeGlyph(status) });
+  return /* @__PURE__ */ jsx17(
+    Badge2,
+    {
+      count: changeGlyph(status),
+      className: "change-mark",
+      "data-change": status,
+      "aria-hidden": "true"
+    }
+  );
 }
 
 // src/review/ChangesOverview.jsx
-import { Fragment as Fragment6, jsx as jsx18, jsxs as jsxs11 } from "react/jsx-runtime";
+import { Fragment as Fragment4, jsx as jsx18, jsxs as jsxs11 } from "react/jsx-runtime";
 function Summary({ row }) {
   const { summary } = row;
   const note = summary.note && /* @__PURE__ */ jsx18("span", { className: "change-row-note", children: summary.note });
   if (summary.tokens.length)
-    return /* @__PURE__ */ jsxs11(Fragment6, { children: [
+    return /* @__PURE__ */ jsxs11(Fragment4, { children: [
       /* @__PURE__ */ jsxs11("span", { className: "change-row-summary", children: [
         summary.tokens.map((token, i) => /* @__PURE__ */ jsxs11("span", { className: "change-token", "data-change": token.status, children: [
           /* @__PURE__ */ jsx18("span", { className: "change-token-glyph", "aria-hidden": "true", children: changeGlyph(token.status) }),
@@ -3259,7 +3245,7 @@ function Summary({ row }) {
       note
     ] });
   if (!summary.text && !summary.more) return note || null;
-  return /* @__PURE__ */ jsxs11(Fragment6, { children: [
+  return /* @__PURE__ */ jsxs11(Fragment4, { children: [
     /* @__PURE__ */ jsxs11("span", { className: "change-row-summary", children: [
       summary.text,
       summary.more > 0 && /* @__PURE__ */ jsxs11("span", { className: "change-token more", children: [
@@ -3273,37 +3259,49 @@ function Summary({ row }) {
   ] });
 }
 function ChangeRow({ row, active, onSelect, onHover }) {
-  const content = /* @__PURE__ */ jsxs11(Fragment6, { children: [
-    /* @__PURE__ */ jsx18(ChangeMark, { status: row.status }),
-    /* @__PURE__ */ jsxs11("span", { className: "change-row-text", children: [
-      /* @__PURE__ */ jsxs11("span", { className: "change-row-title", children: [
-        /* @__PURE__ */ jsx18("span", { className: "change-row-name", children: row.name }),
-        row.tag && /* @__PURE__ */ jsx18("span", { className: "change-row-tag", children: row.tag })
-      ] }),
-      /* @__PURE__ */ jsx18(Summary, { row })
-    ] })
-  ] });
-  if (!row.target)
-    return /* @__PURE__ */ jsx18("li", { className: "change-row static", "data-change": row.status, children: content });
-  return /* @__PURE__ */ jsx18("li", { children: /* @__PURE__ */ jsx18(
-    "button",
+  const summary = useId2();
+  const name = /* @__PURE__ */ jsx18("span", { className: "change-row-name", children: row.name });
+  return /* @__PURE__ */ jsx18(
+    List.Item,
     {
-      type: "button",
-      className: "change-row",
+      className: "change-row-item",
       "data-change": row.status,
-      "data-key": row.key,
-      "aria-current": active ? "true" : void 0,
-      onClick: () => onSelect(row),
-      onPointerEnter: () => onHover?.(row.target),
-      onPointerLeave: () => onHover?.(null),
-      onFocus: () => onHover?.(row.target),
-      onBlur: () => onHover?.(null),
-      children: content
+      interactive: !!row.target,
+      current: !!row.target && active,
+      start: /* @__PURE__ */ jsx18(ChangeMark, { status: row.status }),
+      label: /* @__PURE__ */ jsxs11("span", { className: "change-row-title", children: [
+        row.target ? /* @__PURE__ */ jsx18(
+          Button3,
+          {
+            variant: "text",
+            "data-row-target": true,
+            className: "change-row",
+            "data-key": row.key,
+            "aria-describedby": summary,
+            onClick: () => onSelect(row),
+            onPointerEnter: () => onHover?.(row.target),
+            onPointerLeave: () => onHover?.(null),
+            onFocus: () => onHover?.(row.target),
+            onBlur: () => onHover?.(null),
+            children: name
+          }
+        ) : name,
+        row.tag && /* @__PURE__ */ jsx18(
+          Text5,
+          {
+            render: /* @__PURE__ */ jsx18("span", {}),
+            variant: "body-sm",
+            className: "change-row-tag",
+            children: row.tag
+          }
+        )
+      ] }),
+      children: /* @__PURE__ */ jsx18("span", { id: summary, className: "change-row-text", children: /* @__PURE__ */ jsx18(Summary, { row }) })
     }
-  ) });
+  );
 }
 function RowList({ rows, label, active, onSelect, onHover }) {
-  return /* @__PURE__ */ jsx18("ul", { className: "change-rows", "aria-label": label, children: rows.map((row) => /* @__PURE__ */ jsx18(
+  return /* @__PURE__ */ jsx18(List.Root, { density: "xs", className: "change-rows", "aria-label": label, children: rows.map((row) => /* @__PURE__ */ jsx18(
     ChangeRow,
     {
       row,
@@ -3328,7 +3326,7 @@ function RelationRows({ group, active, onSelect, onHover }) {
     }
   );
   if (rows.length <= 3)
-    return /* @__PURE__ */ jsxs11(Fragment6, { children: [
+    return /* @__PURE__ */ jsxs11(Fragment4, { children: [
       /* @__PURE__ */ jsx18(Text5, { render: /* @__PURE__ */ jsx18("h4", {}), variant: "body-sm", className: "change-subheading", children: "Relations" }),
       list
     ] });
@@ -3351,7 +3349,7 @@ function shown(item) {
 function moveFocus(event) {
   if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
   const buttons = [
-    ...event.currentTarget.querySelectorAll("button.change-row, summary")
+    ...event.currentTarget.querySelectorAll(".change-row, summary")
   ].filter(shown);
   const at = buttons.indexOf(document.activeElement);
   if (at < 0 && !["Home", "End"].includes(event.key)) return;
@@ -3374,18 +3372,10 @@ var ChangesOverview = memo3(function ChangesOverview2({
   return /* @__PURE__ */ jsxs11(Column3, { gap: 4, className: "changes-overview", children: [
     /* @__PURE__ */ jsx18(Text5, { variant: "body-sm", children: rollup.total ? `Compared with ${source}${baselineDate ? ` captured ${baselineDate}` : ""}.` : `No changes to ${source}${baselineDate ? ` captured ${baselineDate}` : ""}.` }),
     rollup.conflicts.length > 0 && /* @__PURE__ */ jsxs11("section", { className: "change-group", "data-change": "conflict", children: [
-      /* @__PURE__ */ jsxs11(
-        Text5,
-        {
-          render: /* @__PURE__ */ jsx18("h3", {}),
-          variant: "title",
-          className: "coord-section-heading change-group-heading",
-          children: [
-            "Conflicts",
-            /* @__PURE__ */ jsx18(Badge2, { count: rollup.conflicts.length })
-          ]
-        }
-      ),
+      /* @__PURE__ */ jsxs11(Row, { gap: 2, align: "center", className: "change-group-heading", children: [
+        /* @__PURE__ */ jsx18(Text5, { render: /* @__PURE__ */ jsx18("h3", {}), children: "Conflicts" }),
+        /* @__PURE__ */ jsx18(Badge3, { count: rollup.conflicts.length })
+      ] }),
       rollup.conflicts.map((conflict) => /* @__PURE__ */ jsx18(
         Disclosure,
         {
@@ -3402,19 +3392,11 @@ var ChangesOverview = memo3(function ChangesOverview2({
         "data-change": group.status,
         "aria-label": `${group.label}, ${group.elements.length + group.relations.length}`,
         children: [
-          /* @__PURE__ */ jsxs11(
-            Text5,
-            {
-              render: /* @__PURE__ */ jsx18("h3", {}),
-              variant: "title",
-              className: "coord-section-heading change-group-heading",
-              children: [
-                /* @__PURE__ */ jsx18(ChangeMark, { status: group.status }),
-                group.label,
-                /* @__PURE__ */ jsx18(Badge2, { count: group.elements.length + group.relations.length })
-              ]
-            }
-          ),
+          /* @__PURE__ */ jsxs11(Row, { gap: 2, align: "center", className: "change-group-heading", children: [
+            /* @__PURE__ */ jsx18(ChangeMark, { status: group.status }),
+            /* @__PURE__ */ jsx18(Text5, { render: /* @__PURE__ */ jsx18("h3", {}), children: group.label }),
+            /* @__PURE__ */ jsx18(Badge3, { count: group.elements.length + group.relations.length })
+          ] }),
           group.elements.length > 0 && /* @__PURE__ */ jsx18(
             RowList,
             {
@@ -3472,7 +3454,7 @@ function ChangeNavigation({ position, total, name, onStep }) {
 }
 
 // src/review/useChangeReview.jsx
-import { Fragment as Fragment7, jsx as jsx19, jsxs as jsxs12 } from "react/jsx-runtime";
+import { Fragment as Fragment5, jsx as jsx19, jsxs as jsxs12 } from "react/jsx-runtime";
 var ROOMY_WIDTH = 1280;
 var overviewByDefault = () => typeof window !== "undefined" && window.innerWidth >= ROOMY_WIDTH;
 function useChangeReview({
@@ -3530,29 +3512,34 @@ function useChangeReview({
     position,
     total,
     /** Toolbar controls: the Changes panel's toggle and fading. */
-    controls: (showing, onToggle) => /* @__PURE__ */ jsxs12(Fragment7, { children: [
+    controls: (showing, onToggle) => /* @__PURE__ */ jsxs12(Fragment5, { children: [
       /* @__PURE__ */ jsx19(
         Tooltip4,
         {
           content: showing ? "Hide the changes" : "Show every change",
           side: "bottom",
+          delay: 0,
           children: /* @__PURE__ */ jsx19(
-            Button3,
+            Toolbar5.Item,
             {
-              variant: showing ? "secondary" : "ghost",
-              className: "changes-toggle",
-              "aria-pressed": showing,
-              "aria-label": `Changes, ${rollup.count}`,
-              start: /* @__PURE__ */ jsx19(IconDifference, {}),
-              end: /* @__PURE__ */ jsx19(Badge3, { count: rollup.count }),
-              onClick: onToggle,
-              children: /* @__PURE__ */ jsx19("span", { className: "collapsible-label", children: "Changes" })
+              render: /* @__PURE__ */ jsx19(
+                Button4,
+                {
+                  className: "changes-toggle",
+                  "aria-pressed": showing,
+                  "aria-label": `Changes, ${rollup.count}`,
+                  start: /* @__PURE__ */ jsx19(IconDifference, {}),
+                  end: /* @__PURE__ */ jsx19(Badge4, { count: rollup.count }),
+                  onClick: onToggle,
+                  children: /* @__PURE__ */ jsx19("span", { className: "collapsible-label", children: "Changes" })
+                }
+              )
             }
           )
         }
       ),
       /* @__PURE__ */ jsx19(
-        ToolButton,
+        Toolbar5.Button,
         {
           label: "Fade unchanged elements",
           pressed: fade,
@@ -3707,13 +3694,13 @@ function useViewerState({
 import { useMemo as useMemo6 } from "react";
 import {
   Alert,
-  Badge as Badge4,
-  Button as Button4,
+  Badge as Badge5,
+  Button as Button5,
   Column as Column4,
   Disclosure as Disclosure2,
   Text as Text6
 } from "@envsemble/envui";
-import { Fragment as Fragment8, jsx as jsx20, jsxs as jsxs13 } from "react/jsx-runtime";
+import { Fragment as Fragment6, jsx as jsx20, jsxs as jsxs13 } from "react/jsx-runtime";
 function verdict(scenario) {
   const met = scenario.result.expectationMet;
   const expected = scenario.expected === "invalid" ? "Invalid" : "Valid";
@@ -3739,15 +3726,15 @@ function Examples({ examples, model, names, onInspect }) {
             children: scenario.title
           }
         ),
-        /* @__PURE__ */ jsx20(Badge4, { tone, children: text })
+        /* @__PURE__ */ jsx20(Badge5, { tone, children: text })
       ] }),
       scenario.description && /* @__PURE__ */ jsx20(Text6, { children: scenario.description }),
       scenario.result.issues.map((issue, i) => /* @__PURE__ */ jsxs13(Alert, { tone: "warning", children: [
         issue.message,
-        issue.elementId && names.has(issue.elementId) && /* @__PURE__ */ jsxs13(Fragment8, { children: [
+        issue.elementId && names.has(issue.elementId) && /* @__PURE__ */ jsxs13(Fragment6, { children: [
           " ",
           /* @__PURE__ */ jsx20(
-            Button4,
+            Button5,
             {
               variant: "text",
               className: "inline-action",
@@ -3835,7 +3822,6 @@ function Panel({
     Surface3,
     {
       render: /* @__PURE__ */ jsx21("aside", {}),
-      background: "default",
       padding: 0,
       id,
       className: `panel${open ? " open" : ""}${className ? ` ${className}` : ""}`,
@@ -3843,15 +3829,7 @@ function Panel({
       ...props,
       children: /* @__PURE__ */ jsxs14("div", { className: "panel-scroll", children: [
         /* @__PURE__ */ jsxs14("div", { className: "panel-header", children: [
-          /* @__PURE__ */ jsx21(
-            Text7,
-            {
-              render: /* @__PURE__ */ jsx21("h2", {}),
-              variant: "title",
-              className: "coord-section-heading panel-title",
-              children: title
-            }
-          ),
+          /* @__PURE__ */ jsx21(Text7, { render: /* @__PURE__ */ jsx21("h2", {}), variant: "title", className: "panel-title", children: title }),
           toolbar,
           onClose && /* @__PURE__ */ jsx21(
             ToolButton,
@@ -3903,13 +3881,13 @@ function SidePanel({ state, model, scenarios }) {
 }
 
 // src/review/ChangesSwitch.jsx
+import { Toolbar as Toolbar6 } from "@envsemble/envui";
 import { jsx as jsx23 } from "react/jsx-runtime";
 function ChangesSwitch({ shown: shown2, onChange }) {
   return /* @__PURE__ */ jsx23(
-    ToolButton,
+    Toolbar6.Button,
     {
       label: "Show changes",
-      tooltip: shown2 ? "Show the diagram plainly" : "Colour what the proposal changes",
       pressed: shown2,
       icon: /* @__PURE__ */ jsx23(IconPalette, {}),
       onClick: () => onChange(!shown2)
@@ -3918,7 +3896,7 @@ function ChangesSwitch({ shown: shown2, onChange }) {
 }
 
 // src/viewer/DiagramViewer.jsx
-import { Fragment as Fragment9, jsx as jsx24, jsxs as jsxs16 } from "react/jsx-runtime";
+import { Fragment as Fragment7, jsx as jsx24, jsxs as jsxs16 } from "react/jsx-runtime";
 function DiagramViewer(props) {
   const { payload, review, plain, provenanceDocument } = reviewedPayload(props);
   if (!payload.views.length)
@@ -4007,7 +3985,7 @@ function ViewerContent({ plain = null, ...changeView }) {
           {
             ref: toolbarRef,
             density,
-            reviewControls: plain && /* @__PURE__ */ jsxs16(Fragment9, { children: [
+            reviewControls: plain && /* @__PURE__ */ jsxs16(Fragment7, { children: [
               /* @__PURE__ */ jsx24(ChangesSwitch, { shown: changesShown, onChange: setChangesShown }),
               changes?.controls(
                 panel === "changes",
@@ -4077,7 +4055,7 @@ function ViewerContent({ plain = null, ...changeView }) {
 
 // src/viewer/DiagramPanel.jsx
 import { memo as memo4, useMemo as useMemo9, useRef as useRef8, useState as useState12 } from "react";
-import { Theme } from "@envsemble/envui";
+import { Theme, Toolbar as Toolbar7 } from "@envsemble/envui";
 
 // src/viewer/useArrangement.js
 import { useCallback as useCallback6, useEffect as useEffect5, useMemo as useMemo8, useRef as useRef7, useState as useState11 } from "react";
@@ -5407,9 +5385,12 @@ function useArrangement(base, arrangement, onArrange) {
 }
 
 // src/viewer/DiagramPanel.jsx
-import { Fragment as Fragment10, jsx as jsx25, jsxs as jsxs17 } from "react/jsx-runtime";
-function overlayClass(sections, density = 0) {
-  return `coord-overlay-top${sections ? " stacked" : ""}${density > 1 ? " tight" : ""}${density > 2 ? " tighter" : ""}`;
+import { jsx as jsx25, jsxs as jsxs17 } from "react/jsx-runtime";
+function overlayClass(density = 0) {
+  return `coord-overlay-top${density > 1 ? " tight" : ""}${density > 2 ? " tighter" : ""}`;
+}
+function Sections({ children }) {
+  return /* @__PURE__ */ jsx25(BarSurface, { className: "coord-bar-sections coord-overlay-sections", children });
 }
 var DiagramPanel = memo4(function DiagramPanel2(props) {
   const { payload, review, plain } = reviewedPayload(props.payload);
@@ -5422,10 +5403,10 @@ var DiagramPanel = memo4(function DiagramPanel2(props) {
         className: "coord-panel coord-empty",
         "data-theme": theme,
         children: /* @__PURE__ */ jsxs17("div", { className: "viewer", children: [
-          (props.leading || props.sections) && /* @__PURE__ */ jsxs17("div", { className: overlayClass(props.sections), children: [
-            props.sections && /* @__PURE__ */ jsx25("div", { className: "coord-overlay-sections", children: props.sections }),
-            props.leading && /* @__PURE__ */ jsx25(Island, { label: "Diagram navigation", className: "island-start", children: /* @__PURE__ */ jsx25("div", { className: "island-leading", children: props.leading }) })
-          ] }),
+          (props.leading || props.sections) && /* @__PURE__ */ jsx25("div", { className: overlayClass(), children: /* @__PURE__ */ jsxs17("div", { className: "coord-overlay-start", children: [
+            props.sections && /* @__PURE__ */ jsx25(Sections, { children: props.sections }),
+            props.leading && /* @__PURE__ */ jsx25(Bar, { label: "Diagram tools", className: "coord-bar-tools", children: /* @__PURE__ */ jsx25("div", { className: "bar-leading", children: props.leading }) })
+          ] }) }),
           /* @__PURE__ */ jsx25(
             EmptyState,
             {
@@ -5486,74 +5467,80 @@ function DiagramPanelContent({
     `${views.map((v) => v.key).join()}:${!!plain}:${changesShown}`
   );
   const showViews = views.length > 1;
-  const hasStart = !!leading || showViews || !!plain;
+  const resettable = !!onArrange && arranged.arranged;
+  const hasTools = !!leading || showViews || !!plain || resettable || !!scenarios;
   return /* @__PURE__ */ jsx25(Theme, { theme, className: "coord-panel", "data-theme": theme, children: /* @__PURE__ */ jsxs17(
     "div",
     {
       ref: viewerRef,
       className: `viewer${panel ? " with-panel" : ""}${changes?.fade ? " fade-unchanged" : ""}`,
       children: [
-        /* @__PURE__ */ jsxs17("div", { className: overlayClass(sections, density), ref: topRef, children: [
-          sections && /* @__PURE__ */ jsx25("div", { className: "coord-overlay-sections", children: sections }),
-          hasStart && /* @__PURE__ */ jsxs17(Island, { label: "Diagram navigation", className: "island-start", children: [
-            leading && /* @__PURE__ */ jsx25("div", { className: "island-leading", children: leading }),
-            leading && (showViews || plain) && /* @__PURE__ */ jsx25(IslandDivider, {}),
-            showViews && /* @__PURE__ */ jsx25(
-              ViewSwitcher,
-              {
-                items: views,
-                compact: density > 0,
-                value: view.key,
-                onChange: state.changeView
-              }
-            ),
-            showViews && plain && /* @__PURE__ */ jsx25(IslandDivider, {}),
-            plain && /* @__PURE__ */ jsx25(
-              ChangesSwitch,
-              {
-                shown: changesShown,
-                onChange: setChangesShown
-              }
-            ),
-            changes?.controls(
-              panel === "changes",
-              () => state.togglePanel("changes")
-            )
-          ] }),
-          /* @__PURE__ */ jsxs17(Island, { label: "Diagram tools", className: "island-end", children: [
-            /* @__PURE__ */ jsx25(
-              CameraControls,
-              {
-                zoomStore,
-                compact: density > 2,
-                onZoom: (factor) => camera.current?.zoomBy(factor),
-                onReset: () => camera.current?.reset(),
-                onFit: () => camera.current?.fit()
-              }
-            ),
-            onArrange && arranged.arranged && /* @__PURE__ */ jsx25(
-              ToolButton,
-              {
-                label: "Reset layout",
-                tooltip: "Lay the diagram out again, as Coord arranges it",
-                icon: /* @__PURE__ */ jsx25(IconRestartAlt, {}),
-                onClick: arranged.reset
-              }
-            ),
-            scenarios && /* @__PURE__ */ jsxs17(Fragment10, { children: [
-              /* @__PURE__ */ jsx25(IslandDivider, {}),
-              /* @__PURE__ */ jsx25(
-                ToolButton,
+        /* @__PURE__ */ jsxs17("div", { className: overlayClass(density), ref: topRef, children: [
+          /* @__PURE__ */ jsxs17("div", { className: "coord-overlay-start", children: [
+            sections && /* @__PURE__ */ jsx25(Sections, { children: sections }),
+            hasTools && /* @__PURE__ */ jsxs17(Bar, { label: "Diagram tools", className: "coord-bar-tools", children: [
+              leading && /* @__PURE__ */ jsx25("div", { className: "bar-leading", children: leading }),
+              showViews && /* @__PURE__ */ jsx25(
+                ViewSwitcher,
                 {
-                  label: "Understand the model",
-                  pressed: panel === "scenarios",
-                  "aria-controls": "side-panel",
-                  icon: /* @__PURE__ */ jsx25(IconSchool, {}),
-                  onClick: () => state.togglePanel("scenarios")
+                  items: views,
+                  compact: density > 0,
+                  value: view.key,
+                  onChange: state.changeView
                 }
-              )
+              ),
+              plain && /* @__PURE__ */ jsxs17(
+                Toolbar7.Group,
+                {
+                  "aria-label": "Changes",
+                  className: "coord-bar-group",
+                  children: [
+                    /* @__PURE__ */ jsx25(
+                      ChangesSwitch,
+                      {
+                        shown: changesShown,
+                        onChange: setChangesShown
+                      }
+                    ),
+                    changes?.controls(
+                      panel === "changes",
+                      () => state.togglePanel("changes")
+                    )
+                  ]
+                }
+              ),
+              (resettable || scenarios) && /* @__PURE__ */ jsxs17(Toolbar7.Group, { "aria-label": "Model", className: "coord-bar-group", children: [
+                resettable && /* @__PURE__ */ jsx25(
+                  Toolbar7.Button,
+                  {
+                    label: "Reset layout",
+                    icon: /* @__PURE__ */ jsx25(IconRestartAlt, {}),
+                    onClick: arranged.reset
+                  }
+                ),
+                scenarios && /* @__PURE__ */ jsx25(
+                  Toolbar7.Button,
+                  {
+                    label: "Understand the model",
+                    pressed: panel === "scenarios",
+                    "aria-controls": "side-panel",
+                    icon: /* @__PURE__ */ jsx25(IconSchool, {}),
+                    onClick: () => state.togglePanel("scenarios")
+                  }
+                )
+              ] })
             ] })
-          ] })
+          ] }),
+          /* @__PURE__ */ jsx25("div", { className: "coord-overlay-end", children: /* @__PURE__ */ jsx25(
+            CameraControls,
+            {
+              zoomStore,
+              compact: density > 2,
+              onZoom: (factor) => camera.current?.zoomBy(factor),
+              onReset: () => camera.current?.reset(),
+              onFit: () => camera.current?.fit()
+            }
+          ) })
         ] }),
         /* @__PURE__ */ jsx25(
           DiagramCanvas,
@@ -5579,7 +5566,7 @@ function DiagramPanelContent({
 
 // src/viewer/ViewerErrorBoundary.jsx
 import { Component } from "react";
-import { Alert as Alert2, Button as Button5 } from "@envsemble/envui";
+import { Alert as Alert2, Button as Button6 } from "@envsemble/envui";
 import { jsx as jsx26 } from "react/jsx-runtime";
 var ViewerErrorBoundary = class extends Component {
   constructor() {
@@ -5601,7 +5588,7 @@ var ViewerErrorBoundary = class extends Component {
           tone: "danger",
           announce: true,
           title: "The model could not be displayed",
-          actions: /* @__PURE__ */ jsx26(Button5, { variant: "secondary", onClick: () => location.reload(), children: "Reload" }),
+          actions: /* @__PURE__ */ jsx26(Button6, { variant: "secondary", onClick: () => location.reload(), children: "Reload" }),
           children: "Rebuild the viewer from the model and check its validation report."
         }
       ) });

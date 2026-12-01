@@ -3,9 +3,10 @@ import { ToolButton } from "./ToolButton";
 import { CloseIcon } from "./icons";
 
 /**
- * A floating pane beside the canvas. Its header holds the title, a `toolbar`
- * (such as change navigation) after it, and the close button; the content
- * scrolls below it.
+ * A floating pane beside the canvas, on the same fill and shadow as the bars
+ * over it (viewer.css). Its header holds the title, a `toolbar` (such as
+ * change navigation) after it, and the close button; the content scrolls
+ * below it.
  */
 export function Panel({
   open,
@@ -22,7 +23,6 @@ export function Panel({
   return (
     <Surface
       render={<aside />}
-      background="default"
       padding={0}
       id={id}
       className={`panel${open ? " open" : ""}${className ? ` ${className}` : ""}`}
@@ -31,11 +31,7 @@ export function Panel({
     >
       <div className="panel-scroll">
         <div className="panel-header">
-          <Text
-            render={<h2 />}
-            variant="title"
-            className="coord-section-heading panel-title"
-          >
+          <Text render={<h2 />} variant="title" className="panel-title">
             {title}
           </Text>
           {toolbar}
