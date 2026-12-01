@@ -3,6 +3,7 @@
 // message, and the timeline's span and scale. Pure, so it is unit-tested.
 import type { Work, WorkSession, WorkTimeline } from '../types';
 import { duration } from '../ui/format';
+import { noDesign } from '@envsemble/coord/planning/ledger';
 
 export const harnessNames: Record<WorkSession['harness'], string> = { 'claude-code': 'Claude Code', codex: 'Codex', unknown: 'Agent' };
 
@@ -22,8 +23,8 @@ const at = (value: string | null | undefined) => value ? Date.parse(value.length
  * completed or now. Work with no planning stage (`design: none`) was never planned: it is implemented
  * from its creation.
  */
-export function timelineLine(timeline: WorkTimeline | null, work: Pick<Work, 'created' | 'accepted' | 'completed'> & { design?: string }, now = Date.now()): string | null {
-  const unplanned = work.design === 'none', began = unplanned ? work.created : work.accepted;
+export function timelineLine(timeline: WorkTimeline | null, work: Pick<Work, 'created' | 'accepted' | 'completed'> & Partial<Pick<Work, 'design'>>, now = Date.now()): string | null {
+  const unplanned = work.design === noDesign, began = unplanned ? work.created : work.accepted;
   const planned = timeline?.plannedMs ?? (!unplanned && Number.isFinite(at(work.created)) && Number.isFinite(at(work.accepted)) ? Math.max(0, at(work.accepted) - at(work.created)) : null);
   const implementing = timeline?.implementingMs ?? (Number.isFinite(at(began)) ? Math.max(0, (Number.isFinite(at(work.completed)) ? at(work.completed) : now) - at(began)) : null);
   const parts = [

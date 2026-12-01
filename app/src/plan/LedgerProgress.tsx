@@ -1,13 +1,15 @@
 // The ledger's agreed steps: a progress bar with the work left, and the steps themselves. Planning
-// steps (settling the design) and implementation steps form one list, told apart by colour, and by
-// name for assistive technology; work with no planning stage has only its steps, named as such. The steps a plan proposes while it is designed follow the planning
-// steps, dimmed under a "Proposed" label, outside the progress. While an agent works on the plan, the step in progress pulses, in
-// the list and in the bar; while one waits for the person, it turns amber.
+// steps (settling the design) and the work's own steps form one list, told apart by colour, and by
+// name for assistive technology; work with no planning stage has only its own steps. The steps a
+// plan proposes while it is designed follow the planning steps, dimmed under a "Proposed" label,
+// outside the progress. While an agent works on the plan, the step in progress pulses, in the list
+// and in the bar; while one waits for the person, it turns amber.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { stepCounts, stepSummary } from '@envsemble/coord/planning/ledger';
 import type { LedgerStep, LedgerStepStatus, StepCounts } from '@envsemble/coord/planning/types';
 import { CompleteIcon, InProgressIcon, OpenIcon } from '../ui/icons';
 import { stepPhase, type StepPhase } from './work';
+import { Hint } from '../ui/Hint';
 
 const statusLabels: Record<LedgerStepStatus, string> = { done: 'Done', doing: 'In progress', todo: 'To do' };
 const phaseNames: Record<StepPhase, string> = { planning: 'Planning', proposed: 'Proposed', implementation: 'Implementation' };
@@ -59,18 +61,17 @@ export function LedgerSteps({ steps, found = null, before = null, after = null, 
   }, [found, shown]);
   const counts = stepCounts(steps);
   const planning = stepCounts(steps.filter(step => stepPhase(step) === 'planning'));
-  // Without a planning stage (nor proposed steps) there is no other phase to tell a step from.
-  const staged = steps.some(step => stepPhase(step) !== 'implementation');
   return <div className="ledger-progress">
     <StepBar counts={counts} planning={planning} />
     <p className="ledger-progress-summary">{stepSummary(counts)}</p>
     {(steps.length > 0 || before || after) && <ol ref={list} className="ledger-steps">{before}{steps.map((step, index) => {
       const phase = stepPhase(step);
       const fresh = finished?.has(step.title);
-      const item = <li key={step.title} className={'ledger-step ledger-step-' + step.status} data-phase={phase} data-step={step.title} data-found={marked === step.title ? '' : undefined} data-finished={fresh ? '' : undefined}
-        title={(staged ? phaseNames[phase] + ' step: ' : 'Step: ') + step.title + ', ' + statusLabels[step.status].toLowerCase() + (fresh ? ', finished since you last read the plan' : '')}>
+      // A planning or proposed step says so; the work's own steps are steps.
+      const named = (phase === 'implementation' ? 'Step' : phaseNames[phase] + ' step') + ': ' + step.title + ', ' + statusLabels[step.status].toLowerCase() + (fresh ? ', finished since you last read the plan' : '');
+      const item = <Hint key={step.title} rest content={named}><li className={'ledger-step ledger-step-' + step.status} data-phase={phase} data-step={step.title} data-found={marked === step.title ? '' : undefined} data-finished={fresh ? '' : undefined}>
         <StepIcon status={step.status} phase={phase} /><span>{step.title}</span>
-      </li>;
+      </li></Hint>;
       return phase === 'proposed' && (index === 0 || stepPhase(steps[index - 1]) !== 'proposed') ? [<li key=" proposed" className="ledger-proposed" aria-hidden>Proposed</li>, item] : item;
     })}{after}</ol>}
   </div>;

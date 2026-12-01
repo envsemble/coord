@@ -8,6 +8,8 @@
 import type { LedgerStep, LedgerStepStatus, StepCounts, WorkProgress } from '../types.ts';
 
 export const ledgerStepStatuses: readonly LedgerStepStatus[] = ['todo', 'doing', 'done'];
+/** The design status (`design_status`) of work with no planning stage: there is no design to accept; it is under way on its steps from its creation. */
+export const noDesign = 'none';
 const ledgerFields = ['schema_version', 'kind', 'work_id', 'updated', 'blocked', 'steps'];
 const stepFields = ['title', 'status', 'phase'];
 const phases = ['planning', 'proposed', 'implementation'];

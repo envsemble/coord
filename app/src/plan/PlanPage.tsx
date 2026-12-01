@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import { Alert, Button, Link, Text, VisuallyHidden } from '@envsemble/envui';
 import { EmptyState } from '../ui/EmptyState';
-import { stepCounts } from '@envsemble/coord/planning/ledger';
+import { noDesign, stepCounts } from '@envsemble/coord/planning/ledger';
 import type { Document, LedgerStep, ProjectWork, Snapshot, Target, Work, WorkSession } from '../types';
 import { defaultDocument, planDocument, stepPhase } from './work';
 import { slateTarget, workStatisticsTarget, workTarget } from '../navigation/targets';
@@ -169,7 +169,8 @@ export function PlanPage({ work, snapshot, target }: { work: Work; snapshot: Sna
       <div className="work-main">
         {changes && <ChangesNote changes={changes} sections={readsPlan} />}
         {reading ? <div id="plan-reading"><Reader key={reading.path} file={reading} snapshot={snapshot} anchor={target.anchor ?? null} references={references} hideTitle={work.title} plan={reading === plan}
-          sections={changes && readsPlan ? { changed: changes.sections, onDigests: changes.onDigests } : undefined} /></div>
+          sections={changes && readsPlan ? { changed: changes.sections, onDigests: changes.onDigests } : undefined}
+          empty={reading === plan && (work.design === noDesign ? 'No plan text: this work is tracked by its steps.' : 'The plan has no text yet.')} /></div>
           : <EmptyState className="page-empty" title="Nothing to read here" description="This work item has no plan." />}
         {parts && <NextPart parts={parts} />}
       </div>

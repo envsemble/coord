@@ -1,5 +1,5 @@
 import { createContext, createElement, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
-import { Button, Link, Spinner, VisuallyHidden } from '@envsemble/envui';
+import { Button, Link, Spinner, Text, VisuallyHidden } from '@envsemble/envui';
 import { EmptyState } from '../ui/EmptyState';
 import { Markdown } from '@envsemble/envui/markdown';
 import { ChevronRightIcon, DiagramIcon, FileIcon, FolderOpenIcon, NewWindowIcon, SlateIcon } from '../ui/icons';
@@ -49,6 +49,9 @@ export function DiagramLink({ id, title, onOpen, children, slate = false, attent
     <Icon className="diagram-link-icon" />{children}{attention && <AttentionDot text={attention} />}
   </Link>;
 }
+
+/** A Markdown document's text without its level-one heading and comments: empty when it says nothing but its title. */
+const untitled = (body: string) => body.replace(/^\s*#[ \t]+[^\n]*\n?/, '').replace(/<!--[^]*?-->/g, '').trim();
 
 function text(node: unknown): string {
   if (!node || typeof node !== 'object') return '';
@@ -121,11 +124,12 @@ function FoldToggle({ id, children }: { id?: string; children?: ReactNode }) {
   return <Button variant="text" className="request-fold-toggle" aria-expanded={folds.open.has(id)} start={<ChevronRightIcon className="request-fold-icon" />} onClick={() => folds.toggle(id)}>{children}</Button>;
 }
 
-export function Reader({ file, snapshot, anchor, references = noReferences, hideTitle, plan = false, sections }: {
+export function Reader({ file, snapshot, anchor, references = noReferences, hideTitle, plan = false, sections, empty }: {
   file: Document; snapshot: Snapshot; anchor: string | null; references?: DiagramReference[];
   /** A level-one heading repeating the page title is omitted. */ hideTitle?: string;
   /** A work item's plan: its request shows folded. */ plan?: boolean;
   /** A plan read against when it was last read: its sections' digests are reported, and those changed marked. */ sections?: ReaderSections;
+  /** What a Markdown document with no text but its title says in its place. */ empty?: ReactNode;
 }) {
   const { projectId, open, notify, remote, sibling, openPath } = useWindowActions();
   // The links read the snapshot as they draw; they are drawn again only when what they link to
@@ -235,7 +239,8 @@ export function Reader({ file, snapshot, anchor, references = noReferences, hide
       : !content ? <div className="reader-loading"><Spinner label="Loading the document" /></div>
       : content.format === 'markdown' ? <div className="prose">
         <ReferencesContext.Provider value={referenceScope}><FoldsContext.Provider value={folds}><ChangedContext.Provider value={sections?.changed ?? noChanges}>
-          <ReaderMarkdown body={content.body} plugins={plugins} components={components} />
+          {empty && !untitled(content.body) ? <Text render={<p />} emphasis="muted" className="reader-empty">{empty}</Text>
+            : <ReaderMarkdown body={content.body} plugins={plugins} components={components} />}
         </ChangedContext.Provider></FoldsContext.Provider></ReferencesContext.Provider>
       </div>
       : content.format === 'text' ? <pre className="source-text">{content.body}</pre>

@@ -96,6 +96,11 @@ test('work with no planning stage starts on its own steps, has nothing to accept
   const idea = await createWork(root, { title: 'An idea' }, today);
   await archiveWork(root, idea.workId, { disposition: 'abandoned', reason: 'Not now.' }, today);
   assert.equal((await reopenWork(root, idea.workId, { steps: ['Try it'] }, today)).designStatus, 'none');
+  // A draft abandoned, its planning steps gone, is still a draft: it is not reopened as work with no design.
+  const draft = await createWork(root, { title: 'A design', planning: true }, today);
+  for (const step of ['Understand the request', 'Settle the design', 'Write the plan', 'Accepted']) await removeStep(root, draft.workId, step, today);
+  await archiveWork(root, draft.workId, { disposition: 'abandoned', reason: 'Not now.' }, today);
+  await assert.rejects(reopenWork(root, draft.workId, { steps: ['Try it'] }, today), /accept it before reopening/);
   assert.deepEqual(errorsOf(root), []);
 });
 

@@ -638,6 +638,8 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 
 /* Reader */
 .reader { min-inline-size: 0; }
+/* A plan with no text but its title says so, quietly, where its text would be. */
+.reader-empty { margin: 0; }
 /* A file's metadata header, above its text: field names muted, values as written. */
 .reader-loading { display: grid; place-content: center; padding-block: var(--env-space-8); }
 .prose :is(h1, h2, h3, h4, h5, h6) { scroll-margin-block-start: calc(var(--coord-sticky-top, var(--app-sticky-top, 0px)) + var(--env-space-4)); }

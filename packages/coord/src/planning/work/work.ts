@@ -11,7 +11,7 @@ import path from 'node:path';
 import { parseFrontmatter, type Metadata } from '../check/check.ts';
 import { appendToSection, setFields, setSteps, yamlValue } from './headerText.ts';
 import { HandoffGraph, parseHandoff, type HandoffReference } from '../handoffs/handoffs.ts';
-import { agreed, ledgerStatus, ledgerStepStatuses, stepCounts, stepSummary } from './ledger.ts';
+import { agreed, ledgerStatus, ledgerStepStatuses, noDesign, stepCounts, stepSummary } from './ledger.ts';
 import { normalTag, tagCounts, tagsOf } from './tags.ts';
 import { compareWorkIds, firstPartId, formerIds, isWorkId, parseWorkId, partId, resolveWorkId, writtenWorkId } from './ids.ts';
 import { isProjectName, projectKey, projectsOf } from './projects.ts';
@@ -391,8 +391,6 @@ export const summaryLimit = 1000;
  */
 const planningSteps = ['Understand the request', 'Settle the design', 'Write the plan', 'Accepted'];
 
-/** The design status of work with no planning stage: there is no design to accept. */
-export const noDesign = 'none';
 
 /** A new work item's ledger: only its header, with its steps (by default the planning stage, the first under way). */
 export function planningLedger(workId: string, today: string, steps: LedgerStep[] = planningSteps.map((step, index) => ({ title: step, status: index ? 'todo' : 'doing', phase: 'planning' }))) {
@@ -910,10 +908,11 @@ export async function reopenWork(root: string, workId: string, request: { steps:
   if (!titles.length) throw new WorkError('Give the steps that reopen the work.');
   const loaded = await load(root, workId);
   if (locationOf(loaded.entry.path) !== 'archive') throw new WorkError(`${workId} is not archived (${loaded.entry.path}).`);
-  // Superseded or abandoned work that had been accepted is accepted again once reopened; such work
-  // that never had a planning stage (under way with no acceptance and no planning step) again has none.
+  // Superseded or abandoned work that had been accepted is accepted again once reopened. Such work
+  // that was under way but never accepted had no planning stage, and again has none: a draft never
+  // starts (work_start needs an accepted design), so it keeps implementation_status not_started.
   const design = loaded.planMetadata.design_status, disposed = design === 'superseded' || design === 'abandoned';
-  const undesigned = disposed && !loaded.planMetadata.accepted_at && loaded.planMetadata.implementation_status !== 'not_started' && !loaded.ledgerSteps.some(step => step.phase === 'planning');
+  const undesigned = disposed && !loaded.planMetadata.accepted_at && loaded.planMetadata.implementation_status !== 'not_started';
   if (design !== 'accepted' && design !== noDesign && !(disposed && loaded.planMetadata.accepted_at) && !undesigned) throw new WorkError(`The design is ${String(design)}; accept it before reopening its implementation.`);
   const taken = titles.filter(title => loaded.ledgerSteps.some(step => step.title === title));
   if (taken.length) throw new WorkError('The ledger already has these steps: ' + taken.join(', ') + '. Give new titles.');
