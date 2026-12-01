@@ -1054,7 +1054,9 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .window-body.is-filled .roadmap-page { display: flex; flex: 1; flex-direction: column; min-block-size: 0; padding-block-end: var(--env-space-5); }
 .roadmap-page > .env-page-content, .roadmap-page > .env-page-content > * { display: flex; flex: 1; flex-direction: column; min-block-size: 0; }
 /* The frame's own background repeats the axis band at its top, so the band runs on under the scrollbar's rail. */
-.roadmap { flex: 1 1 auto; min-block-size: 0; overflow: auto; scroll-padding: calc(var(--roadmap-axis) + var(--env-space-4)) var(--env-space-6) var(--env-space-4); border: 1px solid var(--env-color-border-muted); border-radius: var(--env-radius-lg); overscroll-behavior: contain;
+/* The frame holds the canvas, which scrolls inside it, and the two fades at its sides. */
+.roadmap-frame { position: relative; display: flex; flex: 1 1 auto; min-block-size: 0; overflow: hidden; border: 1px solid var(--env-color-border-muted); border-radius: var(--env-radius-lg); --roadmap-fade: var(--env-space-6); }
+.roadmap { flex: 1 1 auto; min-inline-size: 0; overflow: auto; scroll-padding: calc(var(--roadmap-axis) + var(--env-space-4)) var(--env-space-6) var(--env-space-4); overscroll-behavior: contain;
   --roadmap-rule: 0.0625rem;
   background: linear-gradient(var(--env-color-bg-neutral-muted), var(--env-color-bg-neutral-muted)) 0 0 / 100% calc(var(--roadmap-axis) - var(--roadmap-rule)) no-repeat,
     linear-gradient(var(--env-color-border-muted), var(--env-color-border-muted)) 0 calc(var(--roadmap-axis) - var(--roadmap-rule)) / 100% var(--roadmap-rule) no-repeat, var(--env-color-bg-page); }
@@ -1073,10 +1075,16 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .roadmap-week-label { position: sticky; inset-inline-start: 0; display: inline-block; padding-inline-start: var(--env-space-2); line-height: 1.25rem; }
 .roadmap-week[data-today] .roadmap-week-label { color: var(--env-color-fg-default); font-weight: var(--env-font-weight-medium); }
 .roadmap-later-label { position: absolute; inset-block: 0; display: flex; align-items: center; padding-inline-start: var(--env-space-2); border-inline-start: 1px dashed var(--env-color-border-muted); color: var(--env-color-fg-default); font-size: var(--env-font-size-body-sm); font-weight: var(--env-font-weight-medium); }
-/* The work and its lines fade where they run on past the frame's edge (--roadmap-from and --roadmap-to:
-   the frame's place in the canvas), so a node cut there reads as going on, as the parts strip's do. */
-.roadmap { --roadmap-fade: var(--env-space-6); }
-.roadmap-edges, .roadmap-nodes { mask-image: linear-gradient(to right, transparent var(--roadmap-from, 0px), CanvasText calc(var(--roadmap-from, 0px) + var(--roadmap-fade)), CanvasText calc(var(--roadmap-to, 100%) - var(--roadmap-fade)), transparent var(--roadmap-to, 100%)); }
+/* A label that would be cut at the frame's edge (too little of its column shows) fades out. */
+.roadmap-month-label, .roadmap-week-label { transition: opacity var(--env-motion-duration-fast) var(--env-motion-ease); }
+:is(.roadmap-month, .roadmap-week)[data-cut] :is(.roadmap-month-label, .roadmap-week-label) { opacity: 0; }
+/* The work and its lines fade where they run on past the frame's sides, so a node cut there reads as
+   going on, as the parts strip's do: a still overlay at each side, under the axis, in the page's fill,
+   clear of the scrollbars (--roadmap-bar-inline and --roadmap-bar-block, measured as the frame resizes). */
+.roadmap-fade { position: absolute; inset-block: var(--roadmap-axis) var(--roadmap-bar-block, 0px); z-index: calc(var(--env-z-raised) + 1); inline-size: var(--roadmap-fade); pointer-events: none; }
+.roadmap-fade[data-end='start'] { inset-inline-start: 0; background: linear-gradient(to right, var(--env-color-bg-page), transparent); }
+.roadmap-fade[data-end='end'] { inset-inline-end: var(--roadmap-bar-inline, 0px); background: linear-gradient(to left, var(--env-color-bg-page), transparent); }
+@media (forced-colors: active) { .roadmap-fade { display: none; } }
 .roadmap-edges { position: absolute; inset-block-start: 0; inset-inline-start: 0; overflow: visible; pointer-events: none; }
 /* Handoffs are hairlines in the outline colour; a work item's parts, a heavier line in the muted text
    colour. Pointing at a node (or moving to it with the keys) brings its lines forward in the text

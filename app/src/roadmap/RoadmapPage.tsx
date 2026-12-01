@@ -35,9 +35,10 @@ import type { Snapshot } from '../types';
  * The canvas' measures in rem: a day of the axis where time runs evenly, a node's width and height
  * (a title of up to two lines, then its facts), the least gap between two nodes in a lane, the least
  * width of a column (room for its date), a lane (a node and the channel under it, where lines run),
- * the axis band and the inset around the nodes.
+ * the axis band, the inset around the nodes, and the least room on the axis for a month's long name
+ * ("November 2026") and for its short one ("Nov").
  */
-const measures = { day: 2, node: 14, gap: 1.75, column: 4.5, height: 4.375, lane: 5.625, axis: 3.25, inset: 1.5 };
+const measures = { day: 2, node: 14, gap: 1.75, column: 4.5, height: 4.375, lane: 5.625, axis: 3.25, inset: 1.5, monthLong: 9, monthShort: 3 };
 type Metrics = Record<keyof typeof measures, number>;
 /** The lanes the roadmap fills before it grows along time instead: about a window's height of them. */
 const laneLimit = 6;
@@ -57,8 +58,8 @@ function useRem(): number {
 const showLabels: Record<RoadmapShow, string> = { open: 'Open', closed: 'Closed', all: 'All' };
 const monthName = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' });
 const monthShort = new Intl.DateTimeFormat(undefined, { month: 'short' });
-/** A month's name for the room its days have on the axis (in rems): long, short, or none (then no mark either: the weeks' dates say it). */
-const monthLabel = (at: number, room: number) => room >= 9 ? monthName.format(at) : room >= 3 ? monthShort.format(at) : null;
+/** A month's name for the room its days have on the axis: long, short, or none (then no mark either: the weeks' dates say it). */
+const monthLabel = (at: number, room: number, m: Metrics) => room >= m.monthLong ? monthName.format(at) : room >= m.monthShort ? monthShort.format(at) : null;
 const iso = (time: number) => new Date(time).toISOString();
 
 /** A node's box on the canvas, in pixels. */
@@ -142,21 +143,34 @@ function RoadmapCanvas({ map, m, projectName, scrollKey, fresh }: { map: Roadmap
     const box = boxOf(latest, m);
     if (box.bottom > element.clientHeight) element.scrollTop = box.middle - (element.clientHeight + m.axis) / 2;
   }, [scrollKey]);
-  // The work fades out at the frame's edges, as the parts strip does, where it runs on out of sight:
-  // the fade follows the frame's place in the canvas as it scrolls or resizes.
+  // The work fades out at the frame's edges, as the parts strip does: two still overlays beside the
+  // canvas, clear of its scrollbars, which only a resize (of the frame or of the canvas) measures again.
+  // Nothing is done as it scrolls.
+  const frame = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
+    const element = scroller.current, outer = frame.current, canvas = element?.firstElementChild;
+    if (!element || !outer || !canvas) return;
+    const measure = () => {
+      outer.style.setProperty('--roadmap-bar-inline', element.offsetWidth - element.clientWidth + 'px');
+      outer.style.setProperty('--roadmap-bar-block', element.offsetHeight - element.clientHeight + 'px');
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, []);
+  // A month's name or a week's date stays at the frame's edge while its column shows; where what shows
+  // of the column is too narrow for it, it would be cut there, so it fades instead. The browser says
+  // when a label is cut (an observer, not a handler of every scroll).
+  useEffect(() => {
     const element = scroller.current;
     if (!element) return;
-    const follow = () => {
-      element.style.setProperty('--roadmap-from', element.scrollLeft + 'px');
-      element.style.setProperty('--roadmap-to', element.scrollLeft + element.clientWidth + 'px');
-    };
-    follow();
-    const observer = new ResizeObserver(follow);
-    observer.observe(element);
-    element.addEventListener('scroll', follow, { passive: true });
-    return () => { observer.disconnect(); element.removeEventListener('scroll', follow); };
-  }, []);
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) entry.target.closest('.roadmap-month, .roadmap-week')?.toggleAttribute('data-cut', entry.intersectionRatio < 1);
+    }, { root: element, threshold: 1 });
+    for (const label of element.querySelectorAll('.roadmap-axis-text')) observer.observe(label);
+    return () => observer.disconnect();
+  }, [map, m]);
   const move = (event: KeyboardEvent<HTMLOListElement>) => {
     const moves: Record<string, RoadmapMove> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Home: 'first', End: 'last' };
     const way = moves[event.key];
@@ -170,60 +184,63 @@ function RoadmapCanvas({ map, m, projectName, scrollKey, fresh }: { map: Roadmap
   const weeks = map.weeks;
   const datedEnd = map.later ?? map.width;
   const columns = [...weeks.map(week => week.x), map.today, datedEnd];
-  const rem = m.day / measures.day;
-  return <div ref={scroller} className="roadmap" style={{ '--roadmap-axis': m.axis + 'px' } as CSSProperties}>
-    <div className="roadmap-canvas" style={{ inlineSize: width, minBlockSize: `max(100%, ${height}px)` }}>
-      {columns.slice(0, -1).map((x, index) => <div key={x} className="roadmap-column" data-shaded={(columns.length - 2 - index) % 2 ? '' : undefined} aria-hidden="true"
-        style={{ insetInlineStart: m.inset + x, inlineSize: columns[index + 1] - x }} />)}
-      {map.later !== null && <div className="roadmap-later" aria-hidden="true" style={{ insetInlineStart: m.inset + datedEnd }} />}
-      {/* The month's name and each column's date stay in sight at the frame's edge while their column shows. */}
-      <div className="roadmap-axis" aria-hidden="true">
-        {map.months.map((month, index) => {
-          const end = Math.min(map.months[index + 1]?.x ?? datedEnd, datedEnd);
-          const label = monthLabel(month.at, (end - month.x) / rem);
-          return label && <div key={month.at} className="roadmap-month" style={{ insetInlineStart: m.inset + month.x, inlineSize: end - month.x }}><span className="roadmap-month-label">{label}</span></div>;
-        })}
-        {[...weeks.map(week => shortDate(iso(week.at))), 'Today'].map((label, index) => {
-          const x = columns[index], end = columns[index + 1];
-          return end > x && <div key={x} className="roadmap-week" data-today={index === weeks.length ? '' : undefined} style={{ insetInlineStart: m.inset + x, inlineSize: end - x }}><span className="roadmap-week-label">{label}</span></div>;
-        })}
-        {map.later !== null && <span className="roadmap-later-label" style={{ insetInlineStart: m.inset + datedEnd }}>Not started</span>}
+  return <div ref={frame} className="roadmap-frame" style={{ '--roadmap-axis': m.axis + 'px' } as CSSProperties}>
+    <div ref={scroller} className="roadmap">
+      <div className="roadmap-canvas" style={{ inlineSize: width, minBlockSize: `max(100%, ${height}px)` }}>
+        {columns.slice(0, -1).map((x, index) => <div key={x} className="roadmap-column" data-shaded={(columns.length - 2 - index) % 2 ? '' : undefined} aria-hidden="true"
+          style={{ insetInlineStart: m.inset + x, inlineSize: columns[index + 1] - x }} />)}
+        {map.later !== null && <div className="roadmap-later" aria-hidden="true" style={{ insetInlineStart: m.inset + datedEnd }} />}
+        {/* The month's name and each column's date stay in sight at the frame's edge while their column shows. */}
+        <div className="roadmap-axis" aria-hidden="true">
+          {map.months.map((month, index) => {
+            const end = Math.min(map.months[index + 1]?.x ?? datedEnd, datedEnd);
+            const label = monthLabel(month.at, end - month.x, m);
+            return label && <div key={month.at} className="roadmap-month" style={{ insetInlineStart: m.inset + month.x, inlineSize: end - month.x }}><span className="roadmap-month-label"><span className="roadmap-axis-text">{label}</span></span></div>;
+          })}
+          {[...weeks.map(week => shortDate(iso(week.at))), 'Today'].map((label, index) => {
+            const x = columns[index], end = columns[index + 1];
+            return end > x && <div key={x} className="roadmap-week" data-today={index === weeks.length ? '' : undefined} style={{ insetInlineStart: m.inset + x, inlineSize: end - x }}><span className="roadmap-week-label"><span className="roadmap-axis-text">{label}</span></span></div>;
+          })}
+          {map.later !== null && <span className="roadmap-later-label" style={{ insetInlineStart: m.inset + datedEnd }}>Not started</span>}
+        </div>
+        <svg className="roadmap-edges" width={width} height={height} aria-hidden="true" data-lit={lit ? '' : undefined}>
+          <Arrowheads />
+          {lines.map(({ edge, points }) => {
+            const on = lit !== null && (edge.from === lit || edge.to === lit);
+            return <path key={edge.from + '>' + edge.to} data-kind={edge.kind} data-lit={on ? '' : undefined} d={pathOf(points)} markerEnd={'url(#roadmap-arrow-' + (on ? 'lit' : edge.kind) + ')'} />;
+          })}
+        </svg>
+        {/* A node reached by the keyboard comes wholly into view, clear of the axis. */}
+        <ol className="roadmap-nodes" aria-label={'Work of ' + projectName + ', in the order it started'} onKeyDown={move}
+          onPointerOver={event => setPointed(keyAt(event.target))} onPointerLeave={() => setPointed(null)}
+          onFocus={event => {
+            const item = event.target.closest<HTMLElement>('.roadmap-node');
+            item?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            if (item?.dataset.key) setActive(item.dataset.key);
+            setFocused(event.target.matches(':focus-visible') ? keyAt(event.target) : null);
+          }}
+          onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(null); }}>
+          {map.nodes.map(node => {
+            const isNew = node.kind === 'work' && fresh.has(node.workId);
+            const box = boxOf(node, m), label = labelOf(node, map, byKey, isNew), tabIndex = node.key === stop ? 0 : -1;
+            let content: ReactNode;
+            if (node.kind === 'work') {
+              const work = node.work!, facts = nodeFacts(work);
+              content = <WorkNode reference={workNumber(work.id)} title={work.title} status={facts.status} counts={facts.counts} planning={facts.planning} quiet={node.closed}
+                mark={isNew && <SeenMark mark="new" />} label={label} tabIndex={tabIndex} onOpen={() => open(workTarget(work.id))} />;
+            } else if (node.kind === 'elsewhere') {
+              const link = node.link!;
+              content = <ElsewhereNode node={node} label={label} tabIndex={tabIndex} onOpen={link.projectId && link.title !== null ? () => open(workTarget(link.workId), { projectId: link.projectId! }) : null} />;
+            } else {
+              content = <MissingNode workId={node.workId} label={label} tabIndex={tabIndex} />;
+            }
+            return <li key={node.key} data-key={node.key} className="roadmap-node" style={{ insetInlineStart: box.left, insetBlockStart: box.top, inlineSize: box.right - box.left, blockSize: m.height }}>{content}</li>;
+          })}
+        </ol>
       </div>
-      <svg className="roadmap-edges" width={width} height={height} aria-hidden="true" data-lit={lit ? '' : undefined}>
-        <Arrowheads />
-        {lines.map(({ edge, points }) => {
-          const on = lit !== null && (edge.from === lit || edge.to === lit);
-          return <path key={edge.from + '>' + edge.to} data-kind={edge.kind} data-lit={on ? '' : undefined} d={pathOf(points)} markerEnd={'url(#roadmap-arrow-' + (on ? 'lit' : edge.kind) + ')'} />;
-        })}
-      </svg>
-      {/* A node reached by the keyboard comes wholly into view, clear of the axis. */}
-      <ol className="roadmap-nodes" aria-label={'Work of ' + projectName + ', in the order it started'} onKeyDown={move}
-        onPointerOver={event => setPointed(keyAt(event.target))} onPointerLeave={() => setPointed(null)}
-        onFocus={event => {
-          const item = event.target.closest<HTMLElement>('.roadmap-node');
-          item?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-          if (item?.dataset.key) setActive(item.dataset.key);
-          setFocused(event.target.matches(':focus-visible') ? keyAt(event.target) : null);
-        }}
-        onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(null); }}>
-        {map.nodes.map(node => {
-          const isNew = node.kind === 'work' && fresh.has(node.workId);
-          const box = boxOf(node, m), label = labelOf(node, map, byKey, isNew), tabIndex = node.key === stop ? 0 : -1;
-          let content: ReactNode;
-          if (node.kind === 'work') {
-            const work = node.work!, facts = nodeFacts(work);
-            content = <WorkNode reference={workNumber(work.id)} title={work.title} status={facts.status} counts={facts.counts} planning={facts.planning} quiet={node.closed}
-              mark={isNew && <SeenMark mark="new" />} label={label} tabIndex={tabIndex} onOpen={() => open(workTarget(work.id))} />;
-          } else if (node.kind === 'elsewhere') {
-            const link = node.link!;
-            content = <ElsewhereNode node={node} label={label} tabIndex={tabIndex} onOpen={link.projectId && link.title !== null ? () => open(workTarget(link.workId), { projectId: link.projectId! }) : null} />;
-          } else {
-            content = <MissingNode workId={node.workId} label={label} tabIndex={tabIndex} />;
-          }
-          return <li key={node.key} data-key={node.key} className="roadmap-node" style={{ insetInlineStart: box.left, insetBlockStart: box.top, inlineSize: box.right - box.left, blockSize: m.height }}>{content}</li>;
-        })}
-      </ol>
     </div>
+    <div className="roadmap-fade" data-end="start" aria-hidden="true" />
+    <div className="roadmap-fade" data-end="end" aria-hidden="true" />
   </div>;
 }
 
