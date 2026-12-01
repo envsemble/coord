@@ -2,8 +2,6 @@ import { Button } from '@envsemble/envui';
 import { FolderOpenIcon } from '../ui/icons';
 import { api } from '../api';
 import type { Document, Snapshot } from '../types';
-import { workTarget } from '../navigation/targets';
-import { workNumber } from '../ui/format';
 import { Trail } from '../ui/Trail';
 import { Page } from '../ui/Page';
 import { Reader, useReferences } from './Reader';
@@ -21,7 +19,7 @@ export function FilePage({ file, snapshot, anchor }: { file: Document; snapshot:
   const reveal = () => { api.reveal(projectId, file.path).catch(error => notify((error as Error).message, 'warning')); };
   const name = <span className="file-name" title={file.path}>{file.name}</span>;
   return <Page className="file-page" width="md" title={file.title === file.name ? name : file.title} meta={file.title === file.name ? undefined : name}
-    breadcrumbs={<Trail work={owner?.id} items={owner ? [{ label: workNumber(owner.id), target: workTarget(owner.id) }] : []} />}
+    breadcrumbs={<Trail work={owner?.id} />}
     actions={!remote && <Button variant="secondary" size="sm" start={<FolderOpenIcon />} onClick={reveal} title="Show this file in your file manager">Show in folder</Button>}>
     <Reader key={file.path} file={file} snapshot={snapshot} anchor={anchor} references={references} hideTitle={file.title} />
   </Page>;

@@ -15,7 +15,7 @@ Usage:
 ${planningUsage}
   coord capture <source.json> (--work <work-id> | --out <file>) [--name <name>] [--compares <capture.puml>] [--force] [--planning-dir <dir>]
   coord mcp
-  coord hook <SessionStart|UserPromptSubmit|PageChoices|PostToolUse|ToolUse|Stop|StopFailure|Interrupt|SubagentStop|SessionEnd>
+  coord hook <SessionStart|UserPromptSubmit|SlateChoices|PostToolUse|ToolUse|Stop|StopFailure|Interrupt|SubagentStop|SessionEnd>
   coord setup [--dry-run]
   coord work report <planning-root> --work <work-id> [--step <title>] [--model <model>] [--session <id>] [--tokens <n>]
   coord serve [--address <ip>] [--port <n>] [--home <dir>]

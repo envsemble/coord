@@ -9,8 +9,18 @@ export interface Document {
  * they are to do), or blocked. Coord never guesses it.
  */
 export type StateKind = 'planning' | 'working' | 'waiting' | 'your_turn' | 'blocked';
-/** A declared state: its kind, the line saying what for, and when it was set. */
-export interface WorkState { kind: StateKind; note: string | null; since: string | null }
+/**
+ * A slate of a work item: its name (its folder's), its folder in the planning folder
+ * (`<work>/slates/<name>`, or `<work>/pages/<name>` from before slates), and the title its source
+ * gives it (`export const title = '…'`), when it gives one.
+ */
+export interface WorkSlate { name: string; path: string; title?: string }
+/**
+ * Whose turn a work item is, as its plan declares: the kind, what for (`note`), since when, and the
+ * slate the user is asked to look at or decide on (`slate`, its folder's name in the work item; only
+ * with your_turn, and absent when the ask names none).
+ */
+export interface WorkState { kind: StateKind; note: string | null; since: string | null; slate?: string | null }
 export interface Work {
   id: string; path: string; currentPlan: string | null;
   title: string; location: string; design: string; implementation: string;
@@ -33,6 +43,11 @@ export interface Work {
   parts?: string[]; partOf?: string | null;
   /** The state its plan's header declares, or null when it declares none. */
   state?: WorkState | null;
+  /**
+   * Its slates, by name: each folder of its `slates/` that holds files, and each of its `pages/` from
+   * before slates that no slate of the same name shadows.
+   */
+  slates?: WorkSlate[];
 }
 /**
  * A work item at the other end of a handoff: its project (`projectId`, the project's ID, its own
@@ -67,7 +82,8 @@ export interface ModelShare {
 }
 /**
  * A work item's stage when a report was made: planning until its plan's design is accepted, and
- * again while a session amends an accepted plan; implementation otherwise.
+ * again while a session amends an accepted plan; implementation otherwise, and all along for work
+ * with no planning stage.
  */
 export type WorkStage = 'planning' | 'implementation';
 /** The agent time and tokens of the reports of one stage, measured and estimated as for the work item. */
@@ -125,8 +141,8 @@ export interface WorkStatistics {
 }
 export type LedgerStepStatus = 'todo' | 'doing' | 'done';
 /**
- * A ledger step. `phase` is `planning` for the steps of designing the work, which the ledger has from
- * the work's creation, and `proposed` for the implementation steps a plan proposes before the work
+ * A ledger step. `phase` is `planning` for the steps of designing the work, which the ledger of
+ * work with a planning stage has from its creation, and `proposed` for the implementation steps a plan proposes before the work
  * starts (todo, not counted as progress); a step without it is an implementation step.
  */
 export interface LedgerStep { title: string; status: LedgerStepStatus; phase?: 'planning' | 'proposed' }

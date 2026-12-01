@@ -7,7 +7,8 @@
    that theme sets. */
 :root,
 .coord-page,
-.coord-panel {
+.coord-panel,
+.coord-portal {
   --canvas: var(--env-color-bg-page);
   /* Elements sit on the canvas as surfaces sit on a page: white boxes in light, which raise them off
      the white canvas by their edges, and the default surface in dark. */

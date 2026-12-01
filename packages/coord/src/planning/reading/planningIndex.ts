@@ -9,15 +9,18 @@ import { ledgerStatus } from '../work/ledger.ts';
 import { firstPartId, formerIds, partsByWorkItem, writtenWorkId } from '../work/ids.ts';
 import { moveForward, registryVersion } from '../registry/moveForward.ts';
 import { stateOf } from '../work/state.ts';
+import { slateTitle } from '../slates/slates.ts';
+import { slatesInFiles } from '../slates/listing.ts';
 import { workStatistics } from '../reports/reports.ts';
 import { planningName, type HomeDatabase } from '../../home/database.ts';
-import type { Document, DocumentContent, HistoryEntry, Issue, PlanningIndex, Work } from '../types.ts';
+import type { Document, DocumentContent, HistoryEntry, Issue, PlanningIndex, Work, WorkSlate } from '../types.ts';
 import { runProgram as execute, runProgramBytes } from '../../platform/run.ts';
 import { headCommit, topLevel } from '../../platform/git.ts';
 
 const textExtensions = new Set(['.md', '.txt', '.json', '.yaml', '.yml', '.csv', '.puml', '.mmd', '.mermaid', '.dot', '.html', '.css', '.js', '.ts', '.tsx', '.py', '.ps1', '.sh', '.sql', '.log']);
 const excludedDirectories = new Set(['node_modules', '__pycache__', 'dist', 'build']);
-const designStates = new Set(['draft', 'accepted', 'superseded', 'abandoned']);
+/** `none`: work with no planning stage, so no design to accept. */
+const designStates = new Set(['draft', 'accepted', 'none', 'superseded', 'abandoned']);
 const implementationStates = new Set(['unknown', 'not_started', 'in_progress', 'partial', 'complete']);
 /** Whether a value is a work ID as registries write it. */
 const workIdentity = { test: (value: string) => writtenWorkId(value) === value };
@@ -97,7 +100,7 @@ export async function readText(root: string, relative: string): Promise<string> 
   return (await readFile(filename, 'utf8')).replace(/^﻿/, '');
 }
 /**
- * Write a text file in a planning folder (a page's choices or data), as readDocument reads one: a
+ * Write a text file in a planning folder (a slate's choices or data), as readDocument reads one: a
  * path inside it, outside hidden and excluded folders. Its folders are made, and the file is
  * replaced whole, through a temporary file beside it.
  */
@@ -361,7 +364,7 @@ export async function loadPlanning(inputRoot: string, options: { home?: string; 
       title: path.basename(relative).replace(/^\d+-/, '').replaceAll('-', ' '),
       location: location.startsWith('active/') ? 'active' : location.startsWith('archive/') ? 'archived' : 'retained',
       design: 'unknown', implementation: 'unknown', created: null, updated: null, accepted: null,
-      completed: null, durationDays: null, documents: [], parts: [], partOf: null, state: null,
+      completed: null, durationDays: null, documents: [], parts: [], partOf: null, state: null, slates: [],
     };
     if (currentPlan === null || locationIdentity(currentPlan) !== locationIdentity(relative + '/plan.md')) {
       issues.push({ level: 'error', workId: item.id, message: "The work item's main plan must be plan.md in its folder." });
@@ -393,9 +396,11 @@ export async function loadPlanning(inputRoot: string, options: { home?: string; 
         const chronologyInvalid = (updated && [entry.created, entry.accepted, entry.completed].some(milestone => milestone && updated < milestone)) || (entry.created && entry.accepted && entry.accepted < entry.created) || (entry.completed && (entry.accepted && entry.completed < entry.accepted || entry.created && entry.completed < entry.created));
         if (chronologyInvalid) issues.push({ level: 'error', workId: item.id, message: 'Recorded lifecycle dates are out of order.' });
         if (entry.completed && entry.implementation !== 'complete') issues.push({ level: 'error', workId: item.id, message: 'A completion date requires complete implementation status.' });
-        if (entry.accepted && entry.design === 'draft') issues.push({ level: 'error', workId: item.id, message: 'A draft cannot claim an acceptance date.' });
-        if (entry.implementation === 'complete' && designStates.has(entry.design) && entry.design !== 'draft' && entry.accepted && entry.completed && !chronologyInvalid) {
-          entry.durationDays = Math.round((Date.parse(entry.completed) - Date.parse(entry.accepted)) / 86400000);
+        if (entry.accepted && (entry.design === 'draft' || entry.design === 'none')) issues.push({ level: 'error', workId: item.id, message: entry.design === 'draft' ? 'A draft cannot claim an acceptance date.' : 'Work with no design cannot claim an acceptance date.' });
+        // Implemented from its acceptance, or from its creation when it has no design to accept.
+        const began = entry.design === 'none' ? entry.created : entry.accepted;
+        if (entry.implementation === 'complete' && designStates.has(entry.design) && entry.design !== 'draft' && began && entry.completed && !chronologyInvalid) {
+          entry.durationDays = Math.round((Date.parse(entry.completed) - Date.parse(began)) / 86400000);
         }
       } catch (error) { issues.push({ level: 'error', workId: item.id, message: error instanceof Error ? error.message : 'The selected plan could not be read.' }); }
     }
@@ -455,8 +460,17 @@ export async function loadPlanning(inputRoot: string, options: { home?: string; 
     }
     item.documents.sort((a, b) => Number(b.category === 'plan') - Number(a.category === 'plan') || a.path.localeCompare(b.path));
   }
+  await Promise.all(work.map(async item => { item.slates = await slatesOf(root, item); }));
   const [history, statistics, name] = await Promise.all([gitHistory(root, work, caseSensitivePaths, normalizationInsensitivePaths), workStatistics(root, work, options), planningName(root)]);
   for (const item of work) item.statistics = statistics[item.id];
   if (!history.available) issues.push({ level: 'warning', message: 'Local planning Git history is unavailable.' });
   return { root, name, loadedAt: new Date().toISOString(), caseSensitivePaths, normalizationInsensitivePaths, work, documents, issues, history: history.history, gitAvailable: history.available, ...former.size && { former: Object.fromEntries(former) } };
+}
+
+/** A work item's slates, from its files: the folders of its slates/ (and pages/, from before slates) that hold any, with the titles they give themselves. */
+async function slatesOf(root: string, work: Work): Promise<WorkSlate[]> {
+  return Promise.all(slatesInFiles(work.path, work.documents.map(document => document.path)).map(async (slate): Promise<WorkSlate> => {
+    const at = work.path + '/' + slate.folder, title = await slateTitle(path.join(root, ...at.split('/')));
+    return { name: slate.name, path: at, ...title && { title } };
+  }));
 }

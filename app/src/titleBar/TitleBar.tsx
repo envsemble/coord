@@ -12,7 +12,7 @@ import type { AppCommand } from '../../shared/contract';
 import type { SettingsSection, WindowInfo } from '../types';
 import { api, CoordError } from '../api';
 import { ComputerMenu } from '../computers/ComputerMenu';
-import { EditionMark, EditionSky, editionOf, type Edition } from './Edition';
+import { EditionMark, editionOf, type Edition } from './Edition';
 import { UpdateButton } from '../settings/Updates';
 
 /** What the window adds to the title bar: back and forward, Plans and Settings. */
@@ -55,13 +55,12 @@ export function AppMenus({ menus, onError }: { menus: WindowMenus; onError(messa
   </div>;
 }
 
-/** The start of the title bar: the edition's sky, the logo and the edition, back and forward, the commands, the computer and the update. */
+/** The start of the title bar: the logo and the edition, back and forward, the commands, the computer and the update. */
 export function TitleBarStart({ info, menus, onError }: { info: WindowInfo; menus: WindowMenus; onError(message: string): void }) {
-  // The edition shown: the build's own, or in Coord Dev another one to compare its sky.
+  // The edition shown: the build's own, or in Coord Dev another one to compare it.
   const [chosen, setEdition] = useState<Edition | null>(null);
   const edition = chosen ?? editionOf(info);
   return <div className="title-bar-start">
-    <EditionSky edition={edition} />
     <CoordLogo />
     <EditionMark info={info} shown={edition} onShow={setEdition} run={command => runCommand(command, onError)} />
     <HistoryButtons platform={info.platform} menus={menus} />

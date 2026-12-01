@@ -43,8 +43,6 @@ function openSpans(activity: WorkActivity | null, now: number): { start: number;
   });
 }
 
-/** Whether any session on the work item has time not yet reported. */
-export const unreported = (activity: WorkActivity | null) => Boolean(activity?.sessions.some(session => session.countsFrom));
 
 /** Every agent's time: the reported sum, and each session's time not yet reported. */
 export function liveAgentMs(reported: number, activity: WorkActivity | null, now: number): number {

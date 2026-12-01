@@ -2,13 +2,13 @@
 // the planning check (validatePlanning), whose findings are attributed to the file they name; other
 // kinds of file are checked by the checker registered for their extension. A diagram in a work
 // folder that no Markdown document of its work item links is a warning: plans link their diagrams.
-// A work item's page is built, as Coord shows it, whenever any of its files is checked.
+// A work item's slate is built, as Coord shows it, whenever any of its files is checked.
 import { readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import coord from '@envsemble/coord-diagrams';
 import { validatePlanning } from './check.ts';
 import { moveForward } from '../registry/moveForward.ts';
-import { buildPage, listPages, pageFile, pageOf, readPageFile } from '../pages/pages.ts';
+import { buildSlate, legacyPageFile, listSlates, readPageFile, slateOf } from '../slates/slates.ts';
 
 export interface CheckResult {
   /** The planning folder checked. */
@@ -117,37 +117,37 @@ export async function checkPaths(paths: string[]): Promise<CheckResult[]> {
     }
     const diagrams = files.filter(file => /\.puml$/i.test(file));
     if (diagrams.length) result.warnings.push(...await unlinkedDiagrams(root, diagrams));
-    const touched = group.files.map(pageOf).filter((page): page is string => page !== null);
-    const pages = group.whole || touched.length ? await everyPage(root) : [];
-    result.errors.push(...await pageProblems(root, group.whole ? pages : touched.filter(page => pages.includes(page))));
+    const touched = group.files.map(slateOf).filter((slate): slate is string => slate !== null);
+    const slates = group.whole || touched.length ? await everySlate(root) : [];
+    result.errors.push(...await slateProblems(root, group.whole ? slates : touched.filter(slate => slates.includes(slate))));
     results.push(result);
   }
   return results;
 }
 
-/** Every page of the folder's work items, by its folder. */
-async function everyPage(root: string): Promise<string[]> {
+/** Every slate of the folder's work items, by its folder (a page of before in `pages/` too, unless a slate has its name). */
+async function everySlate(root: string): Promise<string[]> {
   let items: { path?: unknown }[];
   try { items = JSON.parse(readFileSync(path.join(root, 'planning.json'), 'utf8').replace(/^\uFEFF/, '')).work_items; } catch { return []; }
   if (!Array.isArray(items)) return [];
-  const pages: string[] = [];
+  const slates: string[] = [];
   for (const item of items) {
     if (typeof item?.path !== 'string') continue;
     const location = item.path.replace(/\/+$/, '');
-    for (const name of await listPages(path.join(root, ...location.split('/')))) pages.push(location + '/pages/' + name);
+    for (const slate of await listSlates(path.join(root, ...location.split('/')))) slates.push(location + '/' + slate.folder);
   }
-  return pages;
+  return slates;
 }
-/** Why the pages given (their folders) do not build, as `file:line:column: problem`. */
-async function pageProblems(root: string, pages: string[]): Promise<string[]> {
+/** Why the slates given (their folders) do not build, as `file:line:column: problem`, and a page.json of before that does not read. */
+async function slateProblems(root: string, slates: string[]): Promise<string[]> {
   const problems: string[] = [];
-  for (const page of new Set(pages)) {
-    if (!statSync(path.join(root, ...page.split('/')), { throwIfNoEntry: false })?.isDirectory()) continue;
-    const read = await readPageFile(path.join(root, ...page.split('/')));
-    if (!read.ok) problems.push(`${page}/${pageFile}: ${read.problem}`);
-    const built = await buildPage(root, path.join(root, ...page.split('/')));
+  for (const slate of new Set(slates)) {
+    if (!statSync(path.join(root, ...slate.split('/')), { throwIfNoEntry: false })?.isDirectory()) continue;
+    const read = await readPageFile(path.join(root, ...slate.split('/')));
+    if (!read.ok) problems.push(`${slate}/${legacyPageFile}: ${read.problem}`);
+    const built = await buildSlate(root, path.join(root, ...slate.split('/')));
     if (built.ok) continue;
-    for (const problem of built.problems) problems.push(`${problem.file ?? page}${problem.line ? `:${problem.line}:${problem.column ?? 1}` : ''}: ${problem.text}`);
+    for (const problem of built.problems) problems.push(`${problem.file ?? slate}${problem.line ? `:${problem.line}:${problem.column ?? 1}` : ''}: ${problem.text}`);
   }
   return problems;
 }
@@ -174,7 +174,7 @@ function workFiles(folder: string, relative = ''): string[] {
  */
 async function unlinkedDiagrams(root: string, diagrams: string[]): Promise<string[]> {
   let items: { id?: unknown; path?: unknown }[];
-  try { items = JSON.parse(readFileSync(path.join(root, 'planning.json'), 'utf8').replace(/^﻿/, '')).work_items; } catch { return []; }
+  try { items = JSON.parse(readFileSync(path.join(root, 'planning.json'), 'utf8').replace(/^\uFEFF/, '')).work_items; } catch { return []; }
   if (!Array.isArray(items)) return [];
   const [{ diagramLinks }, { markdownBody }] = await Promise.all([import('../reading/diagramLinks.ts'), import('../reading/headings.ts')]);
   const key = (value: string) => process.platform === 'win32' || process.platform === 'darwin' ? value.toLowerCase() : value;

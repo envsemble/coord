@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CommandPalette, type CommandPaletteGroup, type CommandPaletteItem } from '@envsemble/envui';
-import { AddIcon, DiagramIcon, FileIcon, FolderIcon, LedgerIcon, PageIcon, PlanIcon, SearchIcon, SettingsIcon, StatisticsIcon, WorkIcon } from '../ui/icons';
+import { AddIcon, DiagramIcon, FileIcon, FolderIcon, LedgerIcon, SlateIcon, PlanIcon, SearchIcon, SettingsIcon, StatisticsIcon, WorkIcon } from '../ui/icons';
 import type { DiagramIndexEntry, Project, SearchKind, SearchResult, Snapshot, Target } from '../types';
 import { api } from '../api';
 import { escapeRegExp, hasWords, rankItems, type QuickItem } from './quickMatch';
@@ -28,10 +28,10 @@ function paletteGroups(rows: readonly Grouped[]): CommandPaletteGroup[] {
 }
 /** The prefixes that narrow the search to a kind (`step: release`), and the kinds each keeps. */
 const narrowers: Record<string, SearchKind[]> = {
-  plan: ['plan'], step: ['step'], doc: ['document', 'heading', 'page'], diagram: ['diagram', 'element'], term: ['term'], project: ['project'],
+  plan: ['plan'], step: ['step'], doc: ['document', 'heading', 'slate'], diagram: ['diagram', 'element'], term: ['term'], project: ['project'],
 };
-const kindPrefixes: Partial<Record<SearchKind, string>> = { plan: 'plan', step: 'step', document: 'doc', heading: 'doc', page: 'doc', diagram: 'diagram', element: 'diagram', term: 'term', project: 'project' };
-const kindNames: Record<SearchKind, string> = { plan: 'plans', step: 'steps', document: 'documents', heading: 'headings', diagram: 'diagrams', page: 'pages', element: 'elements', term: 'glossary terms', project: 'projects' };
+const kindPrefixes: Partial<Record<SearchKind, string>> = { plan: 'plan', step: 'step', document: 'doc', heading: 'doc', slate: 'doc', diagram: 'diagram', element: 'diagram', term: 'term', project: 'project' };
+const kindNames: Record<SearchKind, string> = { plan: 'plans', step: 'steps', document: 'documents', heading: 'headings', diagram: 'diagrams', slate: 'slates', element: 'elements', term: 'glossary terms', project: 'projects' };
 /** A query's narrowing prefix, if it has one, and its words without it. */
 function narrowing(text: string): { kinds: SearchKind[] | null; prefix: string | null; words: string } {
   const match = /^(plan|step|doc|diagram|term|project)s?:\s*(.*)$/i.exec(text);
@@ -82,7 +82,7 @@ function marked(text: string, query: string): ReactNode {
 const planWhere = ({ project, work }: Pick<HubItem, 'project' | 'work'>) => project.name + ' \u00b7 ' + workNumber(work.id);
 const localKinds: Record<QuickItem['kind'], SearchKind> = { work: 'plan', diagram: 'diagram', file: 'document' };
 const kindIcons: Record<SearchKind, ReactNode> = {
-  plan: <PlanIcon />, step: <LedgerIcon />, document: <FileIcon />, heading: <FileIcon />, diagram: <DiagramIcon />, page: <PageIcon />, element: <DiagramIcon />, term: <SearchIcon />, project: <FolderIcon />,
+  plan: <PlanIcon />, step: <LedgerIcon />, document: <FileIcon />, heading: <FileIcon />, diagram: <DiagramIcon />, slate: <SlateIcon />, element: <DiagramIcon />, term: <SearchIcon />, project: <FolderIcon />,
 };
 /** A place opened from the search, remembered by main for the window's computer to show under Recent. */
 interface Recent { id: string; kind: SearchKind; label: string; detail: string; destination: SearchDestination; key: string | null; plan: string | null }
@@ -91,7 +91,9 @@ const lastRecent = new Map<string, Recent[]>();
 function readRecent(json: string): Recent[] {
   try {
     const value = JSON.parse(json) as unknown;
-    return Array.isArray(value) ? value.filter((each): each is Recent => Boolean(each && typeof each.id === 'string' && typeof each.label === 'string' && each.destination)).slice(0, 5) : [];
+    // A slate opened before slates were named so was remembered as a page.
+    return Array.isArray(value) ? value.filter((each): each is Recent => Boolean(each && typeof each.id === 'string' && typeof each.label === 'string' && each.destination)).slice(0, 5)
+      .map(each => (each.kind as string) === 'page' ? { ...each, kind: 'slate' } : each) : [];
   } catch { return []; }
 }
 /** Whether the user moved the highlight off the first result (by key or pointer). */

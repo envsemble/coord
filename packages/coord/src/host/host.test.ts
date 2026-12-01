@@ -47,6 +47,10 @@ test('the owner reads any folder it opens; a request with the wrong shape or sco
   // Each document comes once: the work items get theirs back from the snapshot's, the plan first.
   assert.ok(snapshot.work.every(work => !('documents' in work)));
   assert.equal(withWorkDocuments(snapshot).work.find(work => work.id === 'work-0001')?.documents[0]?.path, 'active/0001-saved-payment-methods/plan.md');
+  // A host from before slates were listed sends none: the window finds them in the documents.
+  const page = { ...snapshot.documents[0], path: 'active/0001-saved-payment-methods/pages/notes/page.tsx', workId: 'work-0001' };
+  const older = { ...snapshot, documents: [...snapshot.documents, page], work: snapshot.work.map(({ slates: _slates, ...work }) => work) };
+  assert.deepEqual(withWorkDocuments(older).work.find(work => work.id === 'work-0001')?.slates?.map(slate => slate.path), ['active/0001-saved-payment-methods/slates/card-picker', 'active/0001-saved-payment-methods/pages/notes']);
   const plan = await connection.request('project.document', { projectId: opened.id, path: 'active/0001-saved-payment-methods/plan.md' });
   assert.equal(plan.title, 'Saved payment methods');
   await assert.rejects(connection.request('project.document', { projectId: opened.id, path: '../outside.md' }), (error: HostRequestError) => error.code === 'invalid-argument');

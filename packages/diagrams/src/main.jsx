@@ -1,22 +1,18 @@
 import { createRoot } from "react-dom/client";
-import { defineTheme, ThemePreferenceProvider } from "@envsemble/envui";
+import { ThemePreferenceProvider } from "@envsemble/envui";
 import { useStoredThemePreference } from "@envsemble/envui/theme-storage";
 import { DiagramViewer } from "./viewer/DiagramViewer";
 import { ViewerErrorBoundary } from "./viewer/ViewerErrorBoundary";
 
 // The offline file has no host, so it keeps its own theme: the stored choice
 // (key shared with the startup script in buildViewer) or the system theme.
-const theme = defineTheme({ selection: "accent" });
+// Its selection is envUI's neutral one, as in the app: blue is for links.
 const themeStorage = { storageKey: "coord-theme" };
 
 function Themed({ children }) {
   const storedTheme = useStoredThemePreference(themeStorage);
   return (
-    <ThemePreferenceProvider
-      theme={theme}
-      {...storedTheme}
-      className="coord-page"
-    >
+    <ThemePreferenceProvider {...storedTheme} className="coord-page">
       {children}
     </ThemePreferenceProvider>
   );

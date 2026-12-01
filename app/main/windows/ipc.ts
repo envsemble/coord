@@ -9,9 +9,11 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, shell, typ
 import { HostRequestError, parsePairing, type HostClient } from '@envsemble/coord/host';
 import { resolveDocument } from '@envsemble/coord/planning';
 import { accessSettings, deviceText } from '@envsemble/coord/host/validate';
-import { agentNames, defaultUiState, fullPath, invokeChannels, limits, type AboutInfo, type AgentId, type AccessSettings, type InvokeChannel, type LoadedUi, type PairingGrant, type Project, type PairingLinkView, type ProjectChangeRequest, type ReferenceInput, type Result, type ThemePreference, type UiState, type UpdateChannel } from '../../shared/contract.ts';
-import { agentId, argumentsOf, array, boolean, command, diagramPath, diagramPositions, fileContent, folderPath, pagePath, toolInput, toolName, integer, ipAddress, nullable, object, oneOf, optional, pairingCode, projectId, projectName, referenceInput, referenceInputs, relativePath, string, statisticsUnit, isoTime, themePreference, uiState, updateChannel, url, workId, type Validator } from '../../shared/validate.ts';
+import { agentNames, defaultUiState, fullPath, invokeChannels, limits, type AboutInfo, type AgentId, type AccessSettings, type InvokeChannel, type LoadedUi, type PairingGrant, type Project, type PairingLinkView, type ProjectChangeRequest, type SlateExportRequest, type ReferenceInput, type Result, type ThemePreference, type UiState, type UpdateChannel } from '../../shared/contract.ts';
+import type { SeenPatch } from '../../shared/seen.ts';
+import { agentId, argumentsOf, array, boolean, command, diagramPath, diagramPositions, fileContent, folderPath, slateExportRequest, slatePath, toolInput, toolName, integer, ipAddress, nullable, object, oneOf, optional, pairingCode, projectId, projectName, referenceInput, referenceInputs, relativePath, seenPatch, string, statisticsUnit, isoTime, themePreference, uiState, updateChannel, url, workId, type Validator } from '../../shared/validate.ts';
 import { CoordError, toErrorValue } from '../errors.ts';
+import { exportSlate, SlateExportError } from '../slates/exportSlate.ts';
 import type { ProjectView } from '../computers/projectView.ts';
 import type { Agents } from '../agent/agents.ts';
 import type { Updates } from '../updates.ts';
@@ -184,8 +186,17 @@ function channels(manager: WindowManager, actions: IpcActions): Record<InvokeCha
     'project:arrange': { args: [projectId, workId, diagramPath, nullable(diagramPositions)], handle: async (window, projectId: string, work: string, file: string, positions: Record<string, [number, number]> | null) => remoteErrors((await window.readable(projectId)).request('project.arrange', { projectId, work, path: file, positions })) },
     'project:references': { args: [projectId, nullable(workId), relativePath], handle: async (window, projectId: string, work: string | null, file: string) => (await window.readable(projectId)).request('project.references', { projectId, work, path: file }) },
     'project:diagramIndex': { args: [projectId], handle: async (window, projectId: string) => (await window.readable(projectId)).request('project.diagramIndex', { projectId }) },
-    // A page: its build, the files it writes and the Coord tools it calls, on the project's computer.
-    'project:page': { args: [projectId, pagePath], handle: async (window, projectId: string, folder: string) => remoteErrors((await window.readable(projectId)).request('project.page', { projectId, path: folder }, { timeout: 60000 })) },
+    // A slate: its build, the files it writes and the Coord tools it calls, on the project's computer. The host
+    // builds a slate with `project.page`, the name it had before slates, so this app and paired hosts of
+    // either version still talk (host/contract.ts).
+    'project:slate': { args: [projectId, slatePath], handle: async (window, projectId: string, folder: string) => remoteErrors((await window.readable(projectId)).request('project.page', { projectId, path: folder }, { timeout: 60000 })) },
+    // A slate as one HTML file: built on the project's computer, bundled here with the stack the app carries.
+    'project:exportSlate': { args: [projectId, slatePath, slateExportRequest], handle: async (window, projectId: string, folder: string, request: SlateExportRequest) => {
+      const built = await remoteErrors((await window.readable(projectId)).request('project.page', { projectId, path: folder }, { timeout: 60000 }));
+      if (!built.ok) throw new CoordError('invalid-argument', 'This slate does not build, so it cannot be exported: ' + (built.problems[0]?.text ?? 'see its problems.'));
+      try { return await exportSlate(path.join(manager.context.rendererDirectory, '..', 'slate-stack'), { ...request, slate: { ...request.slate, folder }, build: built, exportedAt: new Date().toISOString() }); }
+      catch (error) { if (error instanceof SlateExportError) throw new CoordError('unavailable', error.message); throw error; }
+    } },
     'project:readText': { args: [projectId, relativePath], handle: async (window, projectId: string, file: string) => remoteErrors((await window.readable(projectId)).request('project.readText', { projectId, path: file })) },
     'project:write': { args: [projectId, relativePath, fileContent], handle: async (window, projectId: string, file: string, content: string) => remoteErrors((await window.readable(projectId)).request('project.write', { projectId, path: file, content })) },
     'project:tool': { args: [projectId, toolName, toolInput], handle: async (window, projectId: string, name: string, input: Record<string, unknown>) => remoteErrors((await window.readable(projectId)).request('project.tool', { projectId, name, input }, { timeout: 60000 })) },
@@ -200,6 +211,8 @@ function channels(manager: WindowManager, actions: IpcActions): Record<InvokeCha
     'ui:load': { args: [], handle: window => loadUi(manager, window) },
     'ui:save': { args: [uiState], handle: (window, state: UiState) => queueSave(manager, window, state) },
     'shell:reveal': { args: [projectId, relativePath], handle: (window, projectId: string, file: string) => revealInside(window, projectId, file) },
+    // Only the file this window saved where the user chose: never a path the page names.
+    'shell:revealSaved': { args: [], handle: (window) => { if (!window.saved) throw new CoordError('not-found', 'This window has saved no file.'); shell.showItemInFolder(window.saved); } },
     'shell:openExternal': {
       args: [url],
       handle: async (window, value: string) => {
@@ -217,6 +230,16 @@ function channels(manager: WindowManager, actions: IpcActions): Record<InvokeCha
     'app:theme': { args: [], handle: () => manager.context.state.theme },
     'search:recent': { args: [string({ min: 1, max: 400 })], handle: (_window, computer: string) => manager.context.state.recentSearches(computer) },
     'search:remember': { args: [string({ min: 1, max: 400 }), string({ min: 2, max: 50_000 })], handle: (_window, computer: string, recent: string) => { manager.context.state.setRecentSearches(computer, recent); } },
+    // What the user has seen of the window's computer's projects, kept here; every window of that computer hears of a change.
+    'seen:load': { args: [array(projectId, 1000)], handle: (window, projectIds: string[]) => manager.context.state.seen(window.computer, projectIds) },
+    'seen:update': {
+      args: [projectId, seenPatch],
+      handle: (window, projectId: string, patch: SeenPatch) => {
+        const record = manager.context.state.updateSeen(window.computer, projectId, patch);
+        manager.seenChanged(window.computer, projectId, record);
+        return record;
+      },
+    },
     // Every window follows the native theme through prefers-color-scheme, so one change reaches them all.
     'app:setTheme': { args: [themePreference], handle: (_window, preference: ThemePreference) => { manager.context.state.setTheme(preference); nativeTheme.themeSource = preference; } },
     // About Coord, which the window shows: versions and the data folder, nothing a page could misuse.

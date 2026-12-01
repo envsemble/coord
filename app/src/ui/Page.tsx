@@ -5,8 +5,10 @@ import { Code, Column, Page as EnvPage, PageHeader } from '@envsemble/envui';
 import { EmptyState } from './EmptyState';
 import { ErrorIcon } from './icons';
 
-export function Page({ title, breadcrumbs, meta, description, actions, toolbar, controlSize, width = 'lg', className, children }: {
+export function Page({ title, breadcrumbs, trailEnd, meta, description, actions, toolbar, controlSize, width = 'lg', className, children }: {
   title?: ReactNode; breadcrumbs?: ReactNode; meta?: ReactNode; description?: ReactNode; actions?: ReactNode; toolbar?: ReactNode;
+  /** The page's controls at the end of its trail's row, for a page with no header of its own, such as a canvas. */
+  trailEnd?: ReactNode;
   /** sm on a dense page: the toolbar's controls and the actions at the small height. */
   controlSize?: 'sm' | 'md';
   /** envUI's page widths: sm for a form or settings, md for a document, lg for a list (the default), full for a canvas. */
@@ -17,7 +19,7 @@ export function Page({ title, breadcrumbs, meta, description, actions, toolbar, 
   // centred column, so it stays put whatever the page's width; it floats over the page as it scrolls
   // (coord.css's .breadcrumb).
   return <>
-    {breadcrumbs != null && <div className="page-trail">{breadcrumbs}</div>}
+    {breadcrumbs != null && <div className="page-trail">{breadcrumbs}{trailEnd && <div className="page-trail-end">{trailEnd}</div>}</div>}
     <EnvPage className={'page' + (className ? ' ' + className : '')} width={width}
       header={title ? <PageHeader title={title} meta={meta} description={description} actions={actions} toolbar={toolbar} controlSize={controlSize} /> : undefined}>
       <Column gap={5}>{children}</Column>

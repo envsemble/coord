@@ -9,6 +9,8 @@ test('the timeline line says how long the work was planned, implemented and wait
   assert.equal(timelineLine({ plannedMs: day, implementingMs: 4 * day, waitedMs: 3 * hour, lanes: [] }, dates), 'Planned 1 day · implementing 4 days · waited on you 3 h');
   assert.equal(timelineLine(null, dates, Date.parse('2026-10-13T12:00:00')), 'Planned 1 day · implementing 2 days');
   assert.equal(timelineLine(null, { created: null, accepted: null, completed: null }), null);
+  // Work with no planning stage is implemented from its creation.
+  assert.equal(timelineLine(null, { ...dates, accepted: null, design: 'none' }, Date.parse('2026-10-13T12:00:00')), 'Implementing 3 days');
 });
 
 test('the timeline shows its stretches, up to now while agents are on the plan', () => {

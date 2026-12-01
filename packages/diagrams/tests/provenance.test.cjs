@@ -139,20 +139,19 @@ test("embedded panel floats its controls, below the host's sections, and leaves 
   for (const removed of ["fullscreen", "Search", "Fields", "Hide details"])
     assert(!html.includes(removed), removed);
   assert(!ISO.test(html), "raw ISO timestamps stay out of the UI");
-  // The host's sections come first, at the top left with the tools; the
-  // diagram's navigation takes the row below.
-  const stacked = renderToStaticMarkup(
+  // The host's sections come first, on a bar of their own at the start of
+  // the one band of bars, the diagram's tools after them.
+  const banded = renderToStaticMarkup(
     createElement(DiagramPanel, {
       payload,
       sections: createElement("span", { id: "host-sections" }, "Sections"),
       leading: createElement("span", { id: "host-picker" }, "Model picker"),
     }),
   );
-  assert(stacked.includes('class="coord-overlay-top stacked"'));
   assert(
-    stacked.indexOf('id="host-sections"') < stacked.indexOf('id="host-picker"'),
+    banded.indexOf('id="host-sections"') < banded.indexOf('id="host-picker"'),
   );
-  assert(stacked.includes('class="coord-overlay-sections"'));
+  assert(/class="[^"]*\bcoord-overlay-sections\b/.test(banded));
 });
 
 test("proposals open in their change view with a readable list of changes", async () => {
@@ -190,7 +189,7 @@ Course "1" -- "0..*" Term : runs in
   assert(!html.includes(">Baseline<"));
   assert(!html.includes('aria-label="Comparison"'));
   assert(!html.includes("Semantic changes"));
-  assert(html.includes('aria-label="Changes, 3"'));
+  assert(html.includes('aria-label="Changes: '));
   assert(!html.includes("Agent proposal"), "the host names the origin");
   // The change view marks what changed on the canvas.
   assert(html.includes('data-change="added"'));

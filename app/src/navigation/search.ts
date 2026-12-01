@@ -7,7 +7,7 @@ import { workNumber } from '../ui/format';
 import { diagramTarget, hubPlace, stepTarget, workTarget, type Place } from './targets';
 
 const searchKindLabels: Record<SearchKind, string> = {
-  plan: 'Plans', step: 'Steps', document: 'Documents', heading: 'Headings', diagram: 'Diagrams', page: 'Pages', element: 'Elements', term: 'Glossary terms', project: 'Projects',
+  plan: 'Plans', step: 'Steps', document: 'Documents', heading: 'Headings', diagram: 'Diagrams', slate: 'Slates', element: 'Elements', term: 'Glossary terms', project: 'Projects',
 };
 
 /** Where a result opens: a place, or a file of a project (by its path in the planning folder) that the window resolves. */
@@ -61,10 +61,11 @@ export function hostEntries(results: SearchResult[], projects: Project[]): Searc
   for (const project of projects) for (const work of [...project.summary?.active ?? [], ...project.summary?.closed ?? []]) titles.set(workKey(project.id, work.id), work.title);
   // An archived project stays out of the way: its results are left out, should the host send any.
   const archived = new Set(projects.filter(project => project.state !== 'active').map(project => project.id));
-  return results.filter(result => !archived.has(result.projectId)).map((result, index) => {
+  // A host from before slates calls a slate a page.
+  return results.filter(result => !archived.has(result.projectId)).map(result => (result.kind as string) === 'page' ? { ...result, kind: 'slate' as const } : result).map((result, index) => {
     const work = result.work && result.kind !== 'plan' ? [workNumber(result.work), titles.get(workKey(result.projectId, result.work))].filter(Boolean).join(' ') : result.work ? workNumber(result.work) : null;
     const key = result.kind === 'plan' && result.work ? workKey(result.projectId, result.work)
-      : (result.kind === 'document' || result.kind === 'diagram' || result.kind === 'page') && result.path && !result.anchor && !result.element ? pathKey(result.projectId, result.path) : null;
+      : (result.kind === 'document' || result.kind === 'diagram' || result.kind === 'slate') && result.path && !result.anchor && !result.element ? pathKey(result.projectId, result.path) : null;
     // A plan's own files read as what they are: its ledger is its steps, its plan.md its text.
     const file = result.kind === 'document' && result.work && result.path ? result.path.slice(result.path.lastIndexOf('/') + 1) : null;
     // A document with no title of its own, only its file's name, is named by where it is in its plan's

@@ -13,7 +13,7 @@ import { useOverlayInsets } from "./useOverlayInsets";
 import { useToolbarDensity } from "./useToolbarDensity";
 import { useViewerState } from "./useViewerState";
 import { SidePanel } from "./SidePanel";
-import { ChangesSwitch } from "../review/ChangesSwitch";
+import { CameraControls } from "./CameraControls";
 
 // A proposal shows its change view, its review data travelling as an extra
 // prop, and the provenance of the proposal itself. A reader can turn its
@@ -77,7 +77,7 @@ function ViewerContent({ plain = null, ...changeView }) {
   const cameraRef = useRef(null);
   const viewerRef = useRef(null),
     toolbarRef = useRef(null);
-  const fitInsets = useOverlayInsets(viewerRef, toolbarRef);
+  const fitInsets = useOverlayInsets(viewerRef);
   const density = useToolbarDensity(
     toolbarRef,
     `${model.id}:${views.map((v) => v.key).join()}:${!!plain}:${changesShown}`,
@@ -106,16 +106,21 @@ function ViewerContent({ plain = null, ...changeView }) {
       <ViewerToolbar
         ref={toolbarRef}
         density={density}
-        reviewControls={
-          plain && (
-            <>
-              <ChangesSwitch shown={changesShown} onChange={setChangesShown} />
-              {changes?.controls(panel === "changes", () =>
-                state.togglePanel("changes"),
-              )}
-            </>
-          )
-        }
+        reviewControls={changes?.controls()}
+        viewOptions={[
+          plain && {
+            key: "changes",
+            label: "Show changes",
+            checked: changesShown,
+            onChange: setChangesShown,
+          },
+          changes && {
+            key: "fade",
+            label: "Fade what stays the same",
+            checked: changes.fade,
+            onChange: changes.setFade,
+          },
+        ]}
         provenance={provenanceDocument}
         hasScenarios={!!scenarios}
         scenariosOpen={panel === "scenarios"}
@@ -124,7 +129,6 @@ function ViewerContent({ plain = null, ...changeView }) {
           views,
           exports,
           theme,
-          zoomStore,
           diagramURL,
         }}
         viewKey={view.key}
@@ -133,6 +137,10 @@ function ViewerContent({ plain = null, ...changeView }) {
         themeToggle={!!preference}
         onScenarios={() => state.togglePanel("scenarios")}
         onAbout={() => setAboutOpen(true)}
+      />
+      <CameraControls
+        className="coord-overlay-zoom"
+        zoomStore={zoomStore}
         onZoom={(factor) => cameraRef.current.zoomBy(factor)}
         onReset={() => cameraRef.current.reset()}
         onFit={() => cameraRef.current.fit()}

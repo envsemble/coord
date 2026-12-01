@@ -1,12 +1,15 @@
 // The ledger status header (PLANS.md, "Ledger status"), schema version 2: the agreed steps of the
-// work, each todo, doing or done, so progress and the work left can be shown: the planning steps
-// (`phase: planning`) from the work's creation, the steps the plan proposes while it is designed
-// (`phase: proposed`, todo, outside the progress), then the implementation steps (no phase). Both the
+// work, each todo, doing or done, so progress and the work left can be shown: for work with a
+// planning stage, its planning steps (`phase: planning`) from its creation and the steps the plan
+// proposes while it is designed (`phase: proposed`, todo, outside the progress); then the steps of
+// the work itself (no phase). Both the
 // YAML reader (planningIndex.ts) and the restricted checker (check.ts) validate headers here, so they
 // cannot disagree. No imports: the app window uses this module too.
 import type { LedgerStep, LedgerStepStatus, StepCounts, WorkProgress } from '../types.ts';
 
 export const ledgerStepStatuses: readonly LedgerStepStatus[] = ['todo', 'doing', 'done'];
+/** The design status (`design_status`) of work with no planning stage: there is no design to accept; it is under way on its steps from its creation. */
+export const noDesign = 'none';
 const ledgerFields = ['schema_version', 'kind', 'work_id', 'updated', 'blocked', 'steps'];
 const stepFields = ['title', 'status', 'phase'];
 const phases = ['planning', 'proposed', 'implementation'];
