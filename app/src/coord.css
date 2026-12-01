@@ -488,7 +488,7 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
    after the side column, and the page grows by it; with less, it goes over the plan, its cards in a row. */
 .work-page.env-page { container: work-page / inline-size; }
 .work-page.env-page:has(.plan-shelf:not(:empty)) { max-inline-size: calc(var(--coord-reading) + 2 * var(--env-space-7) + 20rem + var(--coord-shelf) + 2 * var(--env-space-5)); }
-.work-page { --coord-shelf: 13rem; }
+.work-page { --coord-tile: 7.25rem; --coord-shelf: calc(2 * var(--coord-tile) + var(--env-space-2)); }
 .work-layout { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; grid-template-rows: auto auto 1fr; gap: 0 var(--env-space-7); align-items: start; inline-size: 100%; }
 .work-layout > .work-header { grid-area: 1 / 1; }
 .work-layout > .plan-shelf { grid-area: 2 / 1; padding-block-end: var(--env-space-6); }
@@ -527,36 +527,34 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .facts > div { display: contents; }
 .facts dt { color: var(--env-color-fg-muted); }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
-/* What there is to open: a heading with its count, then a card for each (envUI's muted fill, no
-   outline), its icon on a tile in its kind's colour (as in Files), its name under it on up to two lines (its hint says it whole), and a
-   diagram's layer, muted, under that. Its name is a link stretched over the card, so the card shows
-   hover and press by its fill alone. The slate asked about breathes with the Halo in the colour of
-   Your turn. Over the plan, Slates and Diagrams stand side by side where they fit. */
+/* What there is to open: a heading with its count, then a grid of square cards (envUI's muted fill,
+   no outline), two to a row in the column, its icon on a tile in its kind's colour (as in Files), its
+   name at its foot on up to two lines (its hint says it whole), and a diagram's layer, muted, under
+   that; a diagram's later layers follow its first. Its name is a link stretched over the card, so
+   the card shows hover and press by its fill alone. The slate asked about breathes with the Halo in
+   the colour of Your turn. Over the plan, Slates and Diagrams stand side by side where they fit. */
 .plan-aside-count { color: var(--env-color-fg-muted); font-weight: 400; }
-.plan-shelf { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); align-items: start; gap: var(--env-space-5) var(--env-space-7); }
+.plan-shelf { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--coord-shelf)), 1fr)); align-items: start; gap: var(--env-space-5) var(--env-space-7); }
 .plan-shelf:empty { display: none; }
 .shelf { display: grid; align-content: start; gap: var(--env-space-2); }
-.shelf-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); gap: var(--env-space-1); margin: 0; padding: 0; list-style: none; }
+.shelf-list { display: grid; grid-template-columns: repeat(auto-fill, var(--coord-tile)); gap: var(--env-space-2); margin: 0; padding: 0; list-style: none; }
 .shelf-item { display: grid; }
 .shelf-item[data-placeholder] { visibility: hidden; }
-.shelf-card { display: grid; grid-template-areas: 'icon name mark' 'icon layer mark'; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 0 var(--env-space-2); padding: var(--env-space-2); border-radius: var(--env-radius-control); font-size: var(--env-font-size-body-sm); line-height: 1.25rem; }
-.shelf-card-icon { grid-area: icon; display: grid; place-items: center; inline-size: 1.75rem; block-size: 1.75rem; border-radius: var(--env-radius-sm); }
-.shelf-card-icon > svg { inline-size: 1rem; block-size: 1rem; }
+/* A square tile: its icon on a tinted tile at the top, a mark at the other end of that line, and at
+   its foot its name on up to two lines and a diagram's layer. */
+.shelf-card { display: flex; flex-direction: column; justify-content: space-between; gap: var(--env-space-1); aspect-ratio: 1; padding: var(--env-space-2); border-radius: var(--env-radius-control); font-size: var(--env-font-size-caption); line-height: 1rem; }
+.shelf-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--env-space-1); margin-block-end: auto; }
+.shelf-card-icon { display: grid; flex: none; place-items: center; inline-size: 2rem; block-size: 2rem; border-radius: var(--env-radius-sm); }
+.shelf-card-icon > svg { inline-size: 1.125rem; block-size: 1.125rem; }
 .shelf-card[data-kind='slate'] .shelf-card-icon { background: var(--env-color-bg-avatar-seafoam); color: var(--env-color-fg-avatar-seafoam); }
 .shelf-card[data-kind='diagram'] .shelf-card-icon { background: var(--env-color-bg-accent-muted); color: var(--env-color-fg-accent); }
-/* Without a layer, the name is centred on the tile; with one, the two stand beside it. */
-.shelf-card-name { grid-area: name; position: static; align-self: center; min-inline-size: 0; color: var(--env-color-fg-default); font-weight: var(--env-font-weight-medium); }
-.shelf-card:not(:has(.shelf-card-layer)) .shelf-card-name { grid-row: 1 / span 2; }
+.shelf-card-name { position: static; min-inline-size: 0; color: var(--env-color-fg-default); font-size: var(--env-font-size-body-sm); font-weight: var(--env-font-weight-medium); line-height: 1.125rem; }
 .shelf-card-name-text { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.shelf-card-layer { grid-area: layer; color: var(--env-color-fg-muted); font-size: var(--env-font-size-caption); line-height: 1rem; }
-.shelf-card-mark { grid-area: mark; grid-row: 1 / span 2; align-self: center; }
-/* A diagram's later layers follow its first, set in a little, as Files nests a folder's files. */
-.shelf-item[data-nested] { padding-inline-start: var(--env-space-3); }
+.shelf-card-layer { margin-block-start: calc(-1 * var(--env-space-1)); overflow: hidden; color: var(--env-color-fg-muted); text-overflow: ellipsis; white-space: nowrap; }
 @container work-page (min-width: 68rem) {
   .work-layout:has(> .plan-shelf:not(:empty)) { grid-template-columns: minmax(0, 1fr) 20rem var(--coord-shelf); }
   /* Its own column, held still as the side column is, and scrolling on its own when taller than the window. */
   .work-layout > .plan-shelf { grid-area: 1 / 3 / span 3; position: sticky; inset-block-start: calc(var(--coord-sticky-top) + var(--env-space-6)); display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--env-space-6); max-block-size: calc(100dvh - max(env(titlebar-area-height, 0rem), var(--env-title-bar-height)) - var(--coord-sticky-top) - var(--env-space-6)); overflow-y: auto; margin-inline: calc(-1 * var(--env-space-3)); padding-inline: var(--env-space-3); scrollbar-width: none; }
-  .shelf-list { grid-template-columns: minmax(0, 1fr); }
 }
 /* What is new to the user (seen/marks.ts): envUI's neutral Badge, static, at the end of its line,
    so it takes and gives back its room without moving what comes before it. What changed in a plan

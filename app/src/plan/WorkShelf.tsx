@@ -23,22 +23,24 @@ type MarkOf = (path: string, revision?: string) => SeenMarkKind | null;
 const markWords = { new: 'not opened yet', updated: 'changed since you last opened it' } as const;
 
 /**
- * A card: the icon of what it opens, beside it its name (up to two lines, the rest in its hint) and,
- * under that, a diagram's layer, and a mark at its end; a later layer of a diagram follows its first, set in. Pointed at, it says what it
- * opens (`hint`, a line each).
+ * A square card: the icon of what it opens on a tile, a mark at the other end of its top, and at its
+ * foot its name (up to two lines, the rest in its hint) and a diagram's layer. Pointed at, it says what it opens
+ * (`hint`, a line each).
  */
-function ShelfCard({ kind, name, layer, hint, asked, mark, nested, onOpen }: { kind: 'slate' | 'diagram'; name: string; layer?: string | null; hint: string[]; asked?: boolean; mark?: SeenMarkKind | null; nested?: boolean; onOpen(): void }) {
+function ShelfCard({ kind, name, layer, hint, asked, mark, onOpen }: { kind: 'slate' | 'diagram'; name: string; layer?: string | null; hint: string[]; asked?: boolean; mark?: SeenMarkKind | null; onOpen(): void }) {
   const Icon = kind === 'slate' ? SlateIcon : DiagramIcon;
   const open = (event: MouseEvent) => { event.preventDefault(); onOpen(); };
-  const card = <Card interactive padding={0} className="shelf-card" data-kind={kind} data-asked={asked ? '' : undefined} data-nested={nested ? '' : undefined}>
-    <span className="shelf-card-icon"><Icon /></span>
+  const card = <Card interactive padding={0} className="shelf-card" data-kind={kind} data-asked={asked ? '' : undefined}>
+    <span className="shelf-card-head">
+      <span className="shelf-card-icon"><Icon /></span>
+      {mark && <SeenMark mark={mark} className="shelf-card-mark" />}
+    </span>
     <Hint rest content={lines(...hint, mark && (mark === 'new' ? 'New' : 'Updated') + ': ' + markWords[mark])}>
       <Link href="#" underline={false} data-row-target draggable={false} className="shelf-card-name" onClick={open}><span className="shelf-card-name-text">{name}</span></Link>
     </Hint>
     {layer && <span className="shelf-card-layer">{layer}</span>}
-    {mark && <SeenMark mark={mark} className="shelf-card-mark" />}
   </Card>;
-  return <li className="shelf-item" data-nested={nested ? '' : undefined}>{asked ? <Halo render={<div />} className="shelf-halo">{card}</Halo> : card}</li>;
+  return <li className="shelf-item">{asked ? <Halo render={<div />} className="shelf-halo">{card}</Halo> : card}</li>;
 }
 
 function ShelfSection({ title, count, children }: { title: string; count: number; children: ReactNode }) {
@@ -96,7 +98,7 @@ function DiagramsSection({ work, listed, mark }: { work: Work; listed: DiagramEn
   const rows = listed ? diagramRows(listed) : null;
   const revisions = new Map(listed?.map(entry => [entry.path, entry.revision]));
   return <ShelfSection title="Diagrams" count={count}>
-    {rows ? rows.map(row => <ShelfCard key={row.path} kind="diagram" name={row.name} layer={row.layer} nested={row.nested} mark={mark(row.path, revisions.get(row.path))} hint={['Open the diagram ' + row.title + (row.layer ? ' · ' + row.layer : '')]} onOpen={() => open(diagramTarget(work.id, row.path))} />)
-      : Array.from({ length: count }, (_, index) => <li key={index} className="shelf-item" data-placeholder="" aria-hidden="true"><div className="shelf-card"><span className="shelf-card-icon"><DiagramIcon /></span><span className="shelf-card-name">{' '}</span><span className="shelf-card-layer">{' '}</span></div></li>)}
+    {rows ? rows.map(row => <ShelfCard key={row.path} kind="diagram" name={row.name} layer={row.layer} mark={mark(row.path, revisions.get(row.path))} hint={['Open the diagram ' + row.title + (row.layer ? ' · ' + row.layer : '')]} onOpen={() => open(diagramTarget(work.id, row.path))} />)
+      : Array.from({ length: count }, (_, index) => <li key={index} className="shelf-item" data-placeholder="" aria-hidden="true"><div className="shelf-card"><span className="shelf-card-head"><span className="shelf-card-icon"><DiagramIcon /></span></span><span className="shelf-card-name">{' '}</span><span className="shelf-card-layer">{' '}</span></div></li>)}
   </ShelfSection>;
 }
