@@ -1054,8 +1054,12 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .window-body.is-filled .roadmap-page { display: flex; flex: 1; flex-direction: column; min-block-size: 0; padding-block-end: var(--env-space-5); }
 .roadmap-page > .env-page-content, .roadmap-page > .env-page-content > * { display: flex; flex: 1; flex-direction: column; min-block-size: 0; }
 /* The frame's own background repeats the axis band at its top, so the band runs on under the scrollbar's rail.
-   It is a container, so the fades can be as wide as what it shows of the canvas (100cqi). */
-.roadmap { flex: 1 1 auto; min-block-size: 0; overflow: auto; scroll-padding: calc(var(--roadmap-axis) + var(--env-space-4)) var(--env-space-6) var(--env-space-4); border: 1px solid var(--env-color-border-muted); border-radius: var(--env-radius-lg); overscroll-behavior: contain; container-type: inline-size;
+   It is a container, so the fades can be as wide as what it shows of the canvas (100cqi). Its side
+   scrollbar's rail is always there, lanes overflowing or not: a container's size leaves out only a
+   scrollbar known before layout, so with one that came and went, 100cqi would take in its rail once
+   the lanes overflowed and the fades would stand that far off what shows. (scrollbar-gutter: stable
+   keeps the rail too, but then the scroll stops short of the canvas' end by the rail.) */
+.roadmap { flex: 1 1 auto; min-block-size: 0; overflow: auto scroll; scroll-padding: calc(var(--roadmap-axis) + var(--env-space-4)) var(--env-space-6) var(--env-space-4); border: 1px solid var(--env-color-border-muted); border-radius: var(--env-radius-lg); overscroll-behavior: contain; container-type: inline-size;
   --roadmap-fade: var(--env-space-6);
   --roadmap-rule: 0.0625rem;
   background: linear-gradient(var(--env-color-bg-neutral-muted), var(--env-color-bg-neutral-muted)) 0 0 / 100% calc(var(--roadmap-axis) - var(--roadmap-rule)) no-repeat,
