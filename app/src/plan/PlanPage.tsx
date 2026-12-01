@@ -119,10 +119,7 @@ function partCounts(work: Work) {
 function PartsProgress({ partsAside: { parts, unfolded }, work, found, finished }: { partsAside: PartsAside; work: Work; found: string | null; finished?: ReadonlySet<string> }) {
   const known = parts.parts.filter((part): part is Part & { work: Work } => Boolean(part.work));
   const total = stepCounts(known.flatMap(part => shownSteps(part.work)));
-  // Whether the part opened had steps finished since its last read, held once known (Mark as read empties them).
-  const latched = useRef(false);
-  if (finished?.size) latched.current = true;
-  const hadFinished = latched.current;
+  // What the part opened marks arrives after the page opens (`finished` is set then, once for the visit).
   return <div className="ledger-progress">
     <span className="parts-bar" role="progressbar" aria-label="Ledger progress" aria-valuetext={stepSummary(total)} aria-valuemin={0} aria-valuemax={total.total} aria-valuenow={total.done}>
       {known.map(part => { const { counts, planning } = partCounts(part.work); return <span key={part.id} className="parts-bar-part" style={{ flexGrow: Math.max(1, counts.total) }}><StepBar counts={counts} planning={planning} compact /></span>; })}
@@ -131,8 +128,8 @@ function PartsProgress({ partsAside: { parts, unfolded }, work, found, finished 
     <div className="part-ledgers">
       {known.map(part => {
         const { counts } = partCounts(part.work), opened = part.work.id === work.id;
-        // Its finished steps are known after the page opens: the ledger is drawn again then, open, once.
-        return <Disclosure key={part.id + (opened && hadFinished ? ' finished' : '')} className="part-ledger" defaultOpen={unfolded.has(part.id) || (opened && (Boolean(found) || hadFinished))} title={<span className="part-ledger-title">
+        // The part opened's ledger is drawn again once, as its marks arrive, open if steps finished since its last read.
+        return <Disclosure key={part.id + (opened && finished ? ' read' : '')} className="part-ledger" defaultOpen={unfolded.has(part.id) || (opened && Boolean(found || finished?.size))} title={<span className="part-ledger-title">
           <StatusIcon status={statusOf(part.work)} />
           <span className="part-ledger-name">{part.number}. {part.work.title}</span>
           {counts.total > 0 && <span className="part-ledger-count">{counts.done}/{counts.total}</span>}
@@ -278,9 +275,12 @@ function PartSections({ parts, unfolded, snapshot, target, changes, readsPlan }:
   // back at the top as they grow, until anything else moves the page (the person, with the wheel,
   // keys or the scrollbar) or a few seconds pass.
   const parted = useRef<HTMLDivElement>(null);
+  // Set once this page placed the part, so an effect run again (development's StrictMode) carries on.
+  const placing = useRef(false);
   useEffect(() => {
     const element = section.current, list = parted.current, scroller = element && scrollParent(element);
-    if (parts.open === 0 || target.anchor || !element || !list || !scroller || 'restoring' in scroller.dataset || scroller.scrollTop !== 0) return;
+    if (parts.open === 0 || target.anchor || !element || !list || !scroller || 'restoring' in scroller.dataset || (!placing.current && scroller.scrollTop !== 0)) return;
+    placing.current = true;
     let placed = 0;
     const place = () => { element.scrollIntoView({ block: 'start' }); placed = scroller.scrollTop; };
     const moved = () => Math.abs(scroller.scrollTop - placed) > 1;
