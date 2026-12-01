@@ -1,22 +1,24 @@
-// A project's roadmap: all its work in the order it happened, as a graph. Each work item is a node
-// placed at the time its work started; a work item's parts are joined in their order, and each handoff
-// (`continues`) joins the work to the work that continues it. The other end of a handoff in another
-// project is a node of its own that names that project's work; a part the project does not have is
-// one too. Work with no edge still shows, unconnected, at its time.
+// A project's roadmap: all its work in the order it happened, as a graph that reads top to bottom.
+// Each work item is a node placed at the time its work started; a work item's parts are joined in
+// their order, and each handoff (`continues`) joins the work to the work that continues it. The other
+// end of a handoff in another project is a node of its own that names that project's work; a part the
+// project does not have is one too. Work with no edge still shows, unconnected, at its time.
 //
 // The layout is small and deterministic, in four steps: the graph (`graph`), the order of its nodes
-// (`order`), their lanes and places (`place`), and the axis' dates (`dates`). The nodes are taken in time
-// order and packed into lanes, a node going on in the lane of the work it follows (so a chain or a
-// work item's parts stay in one lane), anything else into the first free lane at its time.
+// (`order`), their lanes and places (`place`), and the time line's dates (`dates`). The nodes are
+// taken in time order and packed into lanes, side by side: a node goes on down the lane of the work
+// it follows (so a chain or a work item's parts stay in one lane), anything else into the first free
+// lane at its time.
 //
-// The axis is a row of weeks, each as wide as the work that started in it needs: a day takes a day's
-// width where time runs evenly, and where a node going on in its lane would overlap the node before
-// it, the axis stretches there, for every lane, so every node stands in the week it started, in the
-// order it started. A week holds its nodes whole: it ends after the last of them, so a busy week is
-// wider than a quiet one, and the page draws the weeks as columns so it shows. The dated axis ends
-// with today, a column of its own. Work nobody has started yet has no date to stand at: it
-// goes after today, in a part of its own ("Not started"), in the order it is to be done. Pure, so it
-// is unit-tested; RoadmapPage draws it, and routes.ts draws its edges.
+// Time runs down the page, oldest at the top. The time line is cut into weeks, each as long as the
+// work that started in it needs: a day takes a day's length where time runs evenly, and where a node
+// going on in its lane would overlap the node above it, time stretches there, for every lane, so
+// every node stands in the week it started, in the order it started. A week holds its nodes whole: it
+// ends below the last of them, so the page can set a week's date beside where it starts and a line
+// for today across the lanes, and neither ever runs beside or through work of another week. The
+// dated part ends with today. Work nobody has started yet has no date to stand at: it goes below
+// today, in a part of its own ("Not started"), in the order it is to be done. Pure, so it is
+// unit-tested; RoadmapPage draws it, and routes.ts draws its edges.
 import type { HandoffLink } from '@envsemble/coord/planning/types';
 import type { Work } from '../types';
 import { workStarted } from '@envsemble/coord/planning/started';
@@ -39,10 +41,10 @@ export interface RoadmapNode {
   start: number | null; end: number | null;
   /** Closed work: in the archive. */
   closed: boolean;
-  /** It stands after today, with the work not started yet. */
+  /** It stands below today, with the work not started yet. */
   later: boolean;
-  /** Its lane, from 0 at the top, and its place on the axis (from `origin`, in the options' unit). */
-  lane: number; x: number;
+  /** Its lane, from 0 at the left, and its place down the time line (from `origin`, in the options' unit). */
+  lane: number; y: number;
 }
 /** An edge: a part to the next part, or a handoff from work to the work that continues it. */
 export interface RoadmapEdge { from: string; to: string; kind: 'part' | 'handoff' }
@@ -51,14 +53,14 @@ export interface Roadmap {
   nodes: RoadmapNode[];
   edges: RoadmapEdge[];
   lanes: number;
-  /** The start of the axis (local midnight of a Monday, epoch ms), and its length. */
-  origin: number; width: number;
-  /** The axis' weeks (from Mondays) and months (from their first days), up to today: their place and their start. */
-  weeks: { x: number; at: number }[];
-  months: { x: number; at: number }[];
-  /** Where today begins on the axis. */
+  /** The start of the time line (local midnight of a Monday, epoch ms), and its length. */
+  origin: number; height: number;
+  /** The time line's weeks (from Mondays) and months (from their first days), up to today: their place and their start. */
+  weeks: { y: number; at: number }[];
+  months: { y: number; at: number }[];
+  /** Where today begins on the time line: below all the work of the days before, above today's. */
   today: number;
-  /** Where the part of the work not started yet begins, after today's column (its nodes a gap after it); null when there is none. */
+  /** Where the part of the work not started yet begins, below today's (its nodes a gap below it); null when there is none. */
   later: number | null;
   /** The work items in each state, whatever is shown: for the filter's counts. */
   counts: Record<RoadmapShow, number>;
@@ -67,15 +69,15 @@ export interface RoadmapOptions {
   show?: RoadmapShow;
   now?: number;
   /**
-   * The axis' measures, in any unit (the view's pixels): the width of a day where time runs evenly,
-   * a node's width, the least gap between two nodes in a lane, and the least width of a column (a
-   * week, or today), room for its date.
+   * The time line's measures, in any unit (the view's pixels): the length of a day where time runs
+   * evenly, a node's height, the least gap between two nodes in a lane, and the least length of a
+   * week (or of today), room for its date.
    */
-  dayWidth?: number; nodeWidth?: number; gap?: number; column?: number;
+  dayHeight?: number; nodeHeight?: number; gap?: number; week?: number;
   /**
-   * The lanes to fill before the axis stretches instead: past them, work that finds no free lane
-   * goes into the lane that frees first, the axis stretching there to make room, so the roadmap grows
-   * along time rather than down. Unbounded by default.
+   * The lanes to fill before time stretches instead: past them, work that finds no free lane goes
+   * into the lane that frees first, time stretching there to make room, so the roadmap grows down,
+   * along time, rather than wider than its window. Unbounded by default.
    */
   lanes?: number;
 }
@@ -127,8 +129,8 @@ function graph(work: readonly Work[], projectId: string, show: RoadmapShow, now:
 
   const drafts = new Map<string, Draft>();
   const edges: RoadmapEdge[] = [];
-  const add = (node: Omit<Draft, 'preds' | 'succs' | 'time' | 'lane' | 'x' | 'later'>) => {
-    drafts.set(node.key, { ...node, preds: [], succs: [], time: 0, lane: 0, x: 0, later: false });
+  const add = (node: Omit<Draft, 'preds' | 'succs' | 'time' | 'lane' | 'y' | 'later'>) => {
+    drafts.set(node.key, { ...node, preds: [], succs: [], time: 0, lane: 0, y: 0, later: false });
   };
   const join = (from: string, to: string, kind: RoadmapEdge['kind']) => {
     if (from === to || edges.some(edge => edge.from === from && edge.to === to)) return;
@@ -219,23 +221,23 @@ function order({ drafts }: Graph): Draft[] {
   return [...drafts.values()].sort((a, b) => Number(a.later) - Number(b.later) || a.time - b.time || a.key.localeCompare(b.key, 'en', { numeric: true }));
 }
 
-/** The axis as the nodes are placed: knots of time and place, between which time runs evenly. */
-class Axis {
-  private knots: { time: number; x: number }[] = [];
-  constructor(private dayWidth: number) {}
+/** The time line as the nodes are placed: knots of time and place, between which time runs evenly. */
+class TimeLine {
+  private knots: { time: number; y: number }[] = [];
+  constructor(private dayHeight: number) {}
   get last() { return this.knots.at(-1) ?? null; }
-  add(time: number, x: number) { this.knots.push({ time, x }); }
-  /** Where a time falls: between its knots, or a day to a day's width beyond them. */
-  x(time: number): number {
+  add(time: number, y: number) { this.knots.push({ time, y }); }
+  /** Where a time falls: between its knots, or a day to a day's length beyond them. */
+  y(time: number): number {
     const knots = this.knots;
     if (!knots.length) return 0;
     const first = knots[0], last = knots.at(-1)!;
-    if (time <= first.time) return first.x - (first.time - time) / day * this.dayWidth;
-    if (time >= last.time) return last.x + (time - last.time) / day * this.dayWidth;
+    if (time <= first.time) return first.y - (first.time - time) / day * this.dayHeight;
+    if (time >= last.time) return last.y + (time - last.time) / day * this.dayHeight;
     let low = 0, high = knots.length - 1;
     while (high - low > 1) { const middle = (low + high) >> 1; if (knots[middle].time < time) low = middle; else high = middle; }
     const before = knots[low], next = knots[high];
-    return before.x + (next.x - before.x) * (time - before.time) / (next.time - before.time);
+    return before.y + (next.y - before.y) * (time - before.time) / (next.time - before.time);
   }
 }
 
@@ -271,33 +273,33 @@ function chooseLane(draft: Draft, anchor: Draft | null, at: number, { drafts, la
   return lanes.push({ end: -Infinity, tail: null }) - 1;
 }
 
-/** Where the column after the one starting at `after` starts: the next Monday, or today where today comes first. */
+/** Where the week after the one starting at `after` starts: the next Monday, or today where today comes first. */
 function nextEdge(after: number, today: number): number {
   const monday = addDays(weekStart(after), 7);
   return after < today && today < monday ? today : monday;
 }
 
 /**
- * Lanes and the axis together. Each node goes in its lane (`chooseLane`) at its time on the axis. The
- * axis runs a day to a day's width at least, and wider where a node going on in its lane would
- * otherwise overlap the node before it: there time stretches, for every lane, so each node sits at
- * its own time. The axis is cut into columns, a week each from its Monday, the last from today, and
- * a column holds the nodes that started in it whole: it ends after the last of them ends, and is
- * never narrower than `column` (room for its date). The work not started begins after today's column.
+ * Lanes and the time line together. Each node goes in its lane (`chooseLane`) at its time on the
+ * time line. Time runs a day to a day's length at least, and longer where a node going on in its lane
+ * would otherwise overlap the node above it: there time stretches, for every lane, so each node sits
+ * at its own time. The time line is cut into weeks, each from its Monday, the last from today, and a
+ * week holds the nodes that started in it whole: it ends below the last of them, and is never shorter
+ * than `week` (room for its date). The work not started begins below today's.
  */
-function place(nodes: Draft[], drafts: Map<string, Draft>, now: number, { dayWidth, nodeWidth, gap, column, laneLimit }: { dayWidth: number; nodeWidth: number; gap: number; column: number; laneLimit: number }) {
-  const axis = new Axis(dayWidth);
+function place(nodes: Draft[], drafts: Map<string, Draft>, now: number, { dayHeight, nodeHeight, gap, week, laneLimit }: { dayHeight: number; nodeHeight: number; gap: number; week: number; laneLimit: number }) {
+  const line = new TimeLine(dayHeight);
   const placing: Placing = { drafts, lanes: [], waiting: new Map(nodes.map(draft => [draft.key, draft.succs.length])), laneOf: new Map(), gap, laneLimit };
   const { lanes } = placing;
   const today = midnight(now);
-  // The column being filled: where it starts, in time and on the axis.
-  let edge: { time: number; x: number } | null = null;
-  /** Starts the columns up to `time`, each after the one before and after every node placed so far. */
+  // The week being filled: where it starts, in time and on the time line.
+  let edge: { time: number; y: number } | null = null;
+  /** Starts the weeks up to `time`, each below the one before and below every node placed so far. */
   const reach = (time: number) => {
-    if (!edge) { edge = { time: weekStart(time), x: 0 }; axis.add(edge.time, 0); }
+    if (!edge) { edge = { time: weekStart(time), y: 0 }; line.add(edge.time, 0); }
     for (let next = nextEdge(edge.time, today); next <= time; next = nextEdge(edge.time, today)) {
-      edge = { time: next, x: Math.max(axis.x(next), edge.x + column, ...lanes.map(lane => lane.end + gap)) };
-      axis.add(edge.time, edge.x);
+      edge = { time: next, y: Math.max(line.y(next), edge.y + week, ...lanes.map(lane => lane.end + gap)) };
+      line.add(edge.time, edge.y);
     }
     return edge;
   };
@@ -306,104 +308,87 @@ function place(nodes: Draft[], drafts: Map<string, Draft>, now: number, { dayWid
     const anchor = draft.anchor ? drafts.get(draft.anchor.key)! : null;
     if (draft.later && later === null) {
       const last = reach(today);
-      later = Math.max(axis.x(addDays(today, 1)), last.x + column, ...lanes.map(lane => lane.end + gap));
+      later = Math.max(line.y(addDays(today, 1)), last.y + week, ...lanes.map(lane => lane.end + gap));
     }
-    // A node keeps a gap from its column's start, so a line turning into it turns between the two.
-    const inside = draft.later ? -Infinity : reach(draft.time).x + gap;
-    // A node of no time of its own sits a node before its work (at its time as the axis stands), or after it.
+    // A node keeps a gap from its week's start, so a line turning into it turns between the two.
+    const inside = draft.later ? -Infinity : reach(draft.time).y + gap;
+    // A node of no time of its own sits a node above its work (at its time as the line stands), or below it.
     const timed = !anchor && !draft.later;
-    const time = timed ? Math.max(draft.time, (axis.last?.time ?? -Infinity) + 1) : draft.time;
-    const at = timed ? Math.max(axis.x(time), inside)
-      : anchor && draft.anchor!.side === 1 ? anchor.x + nodeWidth + gap
-      : draft.later ? later! + gap : Math.max(axis.x(anchor!.time) - nodeWidth - gap, inside);
+    const time = timed ? Math.max(draft.time, (line.last?.time ?? -Infinity) + 1) : draft.time;
+    const at = timed ? Math.max(line.y(time), inside)
+      : anchor && draft.anchor!.side === 1 ? anchor.y + nodeHeight + gap
+      : draft.later ? later! + gap : Math.max(line.y(anchor!.time) - nodeHeight - gap, inside);
     const lane = chooseLane(draft, anchor, at, placing);
-    const x = Math.max(at, lanes[lane].end + gap);
-    if (timed) axis.add(time, x);
-    lanes[lane] = { end: x + nodeWidth, tail: draft.key };
+    const y = Math.max(at, lanes[lane].end + gap);
+    if (timed) line.add(time, y);
+    lanes[lane] = { end: y + nodeHeight, tail: draft.key };
     for (const key of draft.preds) placing.waiting.set(key, (placing.waiting.get(key) ?? 1) - 1);
     placing.laneOf.set(draft.key, lane);
     draft.lane = lane;
-    draft.x = x;
+    draft.y = y;
   }
-  // Today's column, also where no work started today.
+  // Today's week, also where no work started today.
   reach(today);
-  return { axis, lanes: lanes.length, later };
+  return { line, lanes: lanes.length, later };
 }
 
 /**
- * The axis from the Monday on or before the first node (which may be drawn before the first start)
- * to past today and the last node, with the nodes moved onto it. Dates stop at today: what comes
- * after it has not started.
+ * The time line from the Monday on or before the first node (which may be drawn above the first
+ * start) to below today and the last node, with the nodes moved onto it. Dates stop at today: what
+ * comes below it has not started.
  */
-function dates(nodes: Draft[], axis: Axis, now: number, { nodeWidth, gap, column }: { nodeWidth: number; gap: number; column: number }, later: number | null) {
-  const left = Math.min(...nodes.map(draft => draft.x));
+function dates(nodes: Draft[], line: TimeLine, now: number, { nodeHeight, gap, week }: { nodeHeight: number; gap: number; week: number }, later: number | null) {
+  const top = Math.min(...nodes.map(draft => draft.y));
   let origin = weekStart(Math.min(now, ...nodes.flatMap(draft => draft.start === null ? [] : [draft.start])));
-  while (axis.x(origin) > left + 1e-9) origin = addDays(origin, -7);
-  const shift = -axis.x(origin);
-  for (const draft of nodes) draft.x += shift;
-  const at = (time: number) => axis.x(time) + shift;
+  while (line.y(origin) > top + 1e-9) origin = addDays(origin, -7);
+  const shift = -line.y(origin);
+  for (const draft of nodes) draft.y += shift;
+  const at = (time: number) => line.y(time) + shift;
   const today = midnight(now);
-  const right = Math.max(at(today) + column, at(addDays(today, 1)), ...nodes.map(draft => draft.x + nodeWidth + gap));
+  const bottom = Math.max(at(today) + week, at(addDays(today, 1)), ...nodes.map(draft => draft.y + nodeHeight + gap));
   const weeks: Roadmap['weeks'] = [], months: Roadmap['months'] = [];
-  for (let week = origin; week <= now; week = addDays(week, 7)) weeks.push({ x: at(week), at: week });
+  for (let monday = origin; monday <= now; monday = addDays(monday, 7)) weeks.push({ y: at(monday), at: monday });
   for (let month = new Date(origin); month.getTime() <= now; month.setMonth(month.getMonth() + 1, 1)) {
-    if (month.getDate() === 1) months.push({ x: at(month.getTime()), at: month.getTime() });
+    if (month.getDate() === 1) months.push({ y: at(month.getTime()), at: month.getTime() });
   }
   // The origin's own month starts the list when it begins later.
-  if (!months.length || months[0].x > 0) months.unshift({ x: 0, at: origin });
-  return { origin, width: right, weeks, months, today: at(today), later: later === null ? null : later + shift };
+  if (!months.length || months[0].y > 0) months.unshift({ y: 0, at: origin });
+  return { origin, height: bottom, weeks, months, today: at(today), later: later === null ? null : later + shift };
 }
 
 /** The roadmap of a project's work (`work`, its snapshot's), the project being `projectId`. */
 export function roadmap(work: readonly Work[], projectId: string, options: RoadmapOptions = {}): Roadmap {
-  const { show = 'all', now = Date.now(), dayWidth = 1, nodeWidth = 7, gap = 1, column = 0, lanes: laneLimit = Infinity } = options;
+  const { show = 'all', now = Date.now(), dayHeight = 1, nodeHeight = 7, gap = 1, week = 0, lanes: laneLimit = Infinity } = options;
   const built = graph(work, projectId, show, now);
   const nodes = order(built);
-  const placed = place(nodes, built.drafts, now, { dayWidth, nodeWidth, gap, column, laneLimit });
-  const axis = dates(nodes, placed.axis, now, { nodeWidth, gap, column }, placed.later);
+  const placed = place(nodes, built.drafts, now, { dayHeight, nodeHeight, gap, week, laneLimit });
+  const line = dates(nodes, placed.line, now, { nodeHeight, gap, week }, placed.later);
   return {
     nodes: nodes.map(({ preds: _preds, succs: _succs, anchor: _anchor, time: _time, ...node }) => node),
-    edges: built.edges, lanes: placed.lanes, ...axis, counts: built.counts,
+    edges: built.edges, lanes: placed.lanes, ...line, counts: built.counts,
   };
 }
 
 export type RoadmapMove = 'left' | 'right' | 'up' | 'down' | 'first' | 'last';
 /**
- * The node a key moves to from another: along its lane (left, right), to the nearest node in the
- * nearest lane above or below that has one (up, down), or to the first or last in time; null when there is none.
+ * The node a key moves to from another: along its lane, in time (up, down), to the nearest node in
+ * the nearest lane to the left or right that has one (left, right), or to the first or last in time;
+ * null when there is none.
  */
 export function neighbour(map: Pick<Roadmap, 'nodes'>, key: string, move: RoadmapMove): string | null {
   const nodes = map.nodes;
   if (move === 'first' || move === 'last') return (move === 'first' ? nodes[0] : nodes.at(-1))?.key ?? null;
   const from = nodes.find(node => node.key === key);
   if (!from) return null;
-  if (move === 'left' || move === 'right') {
-    const lane = nodes.filter(node => node.lane === from.lane).sort((a, b) => a.x - b.x);
-    return lane[lane.indexOf(from) + (move === 'left' ? -1 : 1)]?.key ?? null;
+  if (move === 'up' || move === 'down') {
+    const lane = nodes.filter(node => node.lane === from.lane).sort((a, b) => a.y - b.y);
+    return lane[lane.indexOf(from) + (move === 'up' ? -1 : 1)]?.key ?? null;
   }
-  const step = move === 'up' ? -1 : 1;
+  const step = move === 'left' ? -1 : 1;
   const lanes = Math.max(...nodes.map(node => node.lane)) + 1;
   for (let lane = from.lane + step; lane >= 0 && lane < lanes; lane += step) {
     const there = nodes.filter(node => node.lane === lane);
-    if (there.length) return there.reduce((best, node) => Math.abs(node.x - from.x) < Math.abs(best.x - from.x) ? node : best).key;
+    if (there.length) return there.reduce((best, node) => Math.abs(node.y - from.y) < Math.abs(best.y - from.y) ? node : best).key;
   }
   return null;
-}
-
-/**
- * Where a canvas scrolled sideways opens: at its end (`end`, as far as it scrolls), or a little back
- * from it where the end leaves a node's edge washed out by the fade at the view's start (`fade` wide),
- * as if the node ran on out of sight when it does not: an edge under the fade, or a node cut by less
- * than a fade. Back by at most a fade, and only as far as the newest work still stands whole and clear
- * of the fade at the view's other side (`view` wide); else the end, as it is. Each node is its span on
- * the canvas; spans are fractional (time is), the places it opens at whole pixels.
- */
-export function openingScroll(spans: readonly { left: number; right: number }[], end: number, view: number, fade: number): number {
-  if (end <= 0) return 0;
-  const washed = (at: number) => spans.some(({ left, right }) => (left > at - fade && left < at + fade) || (right > at && right <= at + fade));
-  if (!washed(end)) return end;
-  // Going back, a start leaves the fade's reach at or before left - fade, an end before right - fade.
-  const places = spans.flatMap(({ left, right }) => [Math.floor(left - fade), Math.ceil(right - fade) - 1]);
-  const least = Math.max(0, end - fade, ...spans.map(span => span.right + fade - view));
-  return places.filter(at => at >= least && at < end).sort((a, b) => b - a).find(at => !washed(at)) ?? end;
 }

@@ -1058,58 +1058,50 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .env-segmented-control-item:has(.env-segmented-control-item-count) { flex-wrap: wrap; align-content: center; align-items: baseline; }
 
 
-/* A project's roadmap: its header, then the canvas filling the rest of the window in a frame like a
-   table's, scrolling both ways inside it (its scrollbars show while the pointer is on it, as the side
-   column's do); its axis band of months and weeks stays at the top, and the current month's name at
-   the left. Each week is a column, every other one faintly shaded, so a busy week shows as a wider
-   one; after today, the work not started stands on the page's own fill, under its own label. Edges
-   run in the channels between the lanes in the nodes' outline colour, a work item's parts heavier
-   than a handoff. */
-.window-body.is-filled .roadmap-page { display: flex; flex: 1; flex-direction: column; min-block-size: 0; padding-block-end: var(--env-space-5); }
+/* A project's roadmap: its header in the page's column, then a canvas filling the rest of the window
+   edge to edge, as a diagram does: the page's own fill with the diagram canvas' dots (their colour is
+   canvas.css's --grid), no frame and nothing like a table. The roadmap on it moves with the camera
+   (useRoadmapCamera sets the transforms); the dates at its side follow the camera without zooming,
+   and the zoom controls float at its top right as the diagram viewer's do. */
+.window-body.is-filled .roadmap-page { display: flex; flex: 1; flex-direction: column; min-block-size: 0; max-inline-size: none; padding-inline: 0; padding-block-end: 0; }
+.roadmap-page > .env-page-header { box-sizing: border-box; inline-size: 100%; max-inline-size: calc(var(--env-page-width-lg) + 2 * var(--env-page-gutter)); margin-inline: auto; padding-inline: var(--env-page-gutter); }
+.roadmap-page > .env-page-content { margin-block-start: var(--env-space-3); }
 .roadmap-page > .env-page-content, .roadmap-page > .env-page-content > * { display: flex; flex: 1; flex-direction: column; min-block-size: 0; }
-/* The frame's own background repeats the axis band at its top, so the band runs on under the scrollbar's rail.
-   It is a container, so the fades can be as wide as what it shows of the canvas (100cqi). Its side
-   scrollbar's rail is always there, lanes overflowing or not: a container's size leaves out only a
-   scrollbar known before layout, so with one that came and went, 100cqi would take in its rail once
-   the lanes overflowed and the fades would stand that far off what shows. (scrollbar-gutter: stable
-   keeps the rail too, but then the scroll stops short of the canvas' end by the rail.) */
-.roadmap { flex: 1 1 auto; min-block-size: 0; overflow: auto scroll; scroll-padding: calc(var(--roadmap-axis) + var(--env-space-4)) var(--env-space-6) var(--env-space-4); border: 1px solid var(--env-color-border-muted); border-radius: var(--env-radius-lg); overscroll-behavior: contain; container-type: inline-size;
-  --roadmap-fade: var(--env-space-6);
-  --roadmap-rule: 0.0625rem;
-  background: linear-gradient(var(--env-color-bg-neutral-muted), var(--env-color-bg-neutral-muted)) 0 0 / 100% calc(var(--roadmap-axis) - var(--roadmap-rule)) no-repeat,
-    linear-gradient(var(--env-color-border-muted), var(--env-color-border-muted)) 0 calc(var(--roadmap-axis) - var(--roadmap-rule)) / 100% var(--roadmap-rule) no-repeat, var(--env-color-bg-page); }
-.roadmap::-webkit-scrollbar-thumb { background-color: transparent; }
-.roadmap:is(:hover, :focus-within)::-webkit-scrollbar-thumb { background-color: var(--env-color-border-default); }
-.roadmap:is(:hover, :focus-within)::-webkit-scrollbar-thumb:is(:hover, :active) { background-color: var(--env-color-border-default-pressed); }
-.roadmap-canvas { position: relative; min-inline-size: 100%; min-block-size: 100%; }
-.roadmap-column, .roadmap-later { position: absolute; inset-block: var(--roadmap-axis) 0; border-inline-start: 1px solid var(--env-color-border-muted); }
-.roadmap-column[data-shaded] { background: color-mix(in srgb, var(--env-color-bg-neutral-muted) 60%, transparent); }
-.roadmap-later { inset-inline-end: 0; border-inline-start-style: dashed; }
-.roadmap-axis { position: sticky; inset-block-start: 0; z-index: calc(var(--env-z-raised) + 2); block-size: var(--roadmap-axis); border-block-end: 1px solid var(--env-color-border-muted); background: linear-gradient(var(--env-color-bg-neutral-muted), var(--env-color-bg-neutral-muted)), var(--env-color-bg-page); color: var(--env-color-fg-muted); font-size: var(--env-font-size-caption); font-variant-numeric: tabular-nums; white-space: nowrap; }
-/* A month's name, and each column's date under it, stay at the frame's edge while their month or column shows. */
-.roadmap-month { position: absolute; inset-block-start: 0; block-size: 50%; border-inline-start: 1px solid var(--env-color-border-default); }
-.roadmap-month-label { position: sticky; inset-inline-start: 0; display: inline-block; padding: var(--env-space-1) var(--env-space-2) 0; color: var(--env-color-fg-default); font-size: var(--env-font-size-body-sm); font-weight: var(--env-font-weight-medium); }
-.roadmap-week { position: absolute; inset-block-end: var(--env-space-1); block-size: 1.25rem; border-inline-start: 1px solid var(--env-color-border-muted); }
-.roadmap-week-label { position: sticky; inset-inline-start: 0; display: inline-block; padding-inline-start: var(--env-space-2); line-height: 1.25rem; }
-.roadmap-week[data-today] .roadmap-week-label { color: var(--env-color-fg-default); font-weight: var(--env-font-weight-medium); }
-.roadmap-later-label { position: absolute; inset-block: 0; display: flex; align-items: center; padding-inline-start: var(--env-space-2); border-inline-start: 1px dashed var(--env-color-border-muted); color: var(--env-color-fg-default); font-size: var(--env-font-size-body-sm); font-weight: var(--env-font-weight-medium); }
-/* A label that would be cut at the frame's edge (too little of its column shows) fades out. */
-.roadmap-month-label, .roadmap-week-label { transition: opacity var(--env-motion-duration-fast) var(--env-motion-ease); }
-:is(.roadmap-month, .roadmap-week)[data-cut] :is(.roadmap-month-label, .roadmap-week-label) { opacity: 0; }
-/* The work and its lines fade where they run on past the frame's sides, so a node cut there reads as
-   going on, as the parts strip's do; the shaded columns under them and the axis do not. The fades are
-   a mask the frame's width, which the scroll itself carries along the canvas (a scroll-driven
-   animation from the canvas' start, 0%, to its end, 100%), so nothing runs as it scrolls. In forced
-   colours the work is cut plainly at the sides. --roadmap-fade is a length, so the page can read it in
-   pixels when it opens the canvas clear of the fades. */
-@property --roadmap-fade { syntax: '<length>'; inherits: true; initial-value: 0; }
-.roadmap-edges, .roadmap-nodes {
-  mask-image: linear-gradient(to right, transparent, CanvasText var(--roadmap-fade), CanvasText calc(100% - var(--roadmap-fade)), transparent);
-  mask-size: 100cqi 100%; mask-repeat: no-repeat; mask-position: 0% 0;
-  animation-name: roadmap-fades; animation-duration: auto; animation-timing-function: linear; animation-fill-mode: both; animation-timeline: scroll(nearest inline);
+.roadmap {
+  --roadmap-grid: light-dark(var(--env-color-border-muted), color-mix(in srgb, var(--env-color-border-muted) 55%, var(--env-color-bg-page)));
+  /* A date's line: RoadmapPage's measures.date. */
+  --roadmap-date-line: 1.25rem;
+  position: relative; flex: 1 1 auto; min-block-size: 0; overflow: hidden; touch-action: none; overscroll-behavior: none; cursor: grab; user-select: none; background-color: var(--env-color-bg-page);
 }
-@keyframes roadmap-fades { from { mask-position: 0% 0; } to { mask-position: 100% 0; } }
-@media (forced-colors: active) { .roadmap-edges, .roadmap-nodes { mask-image: none; animation: none; } }
+.roadmap.is-dragging, .roadmap.is-dragging * { cursor: grabbing; }
+/* The dots, as canvas.css draws them: a layer wider than the canvas by more than their spacing, which
+   the camera slides and scales from its corner (useRoadmapCamera sets their sizes). */
+/* stylelint-disable envui/no-px, envui/no-off-scale-values -- the dots' measures are the diagram canvas' pixels (canvas.css) */
+.roadmap-grid { position: absolute; inset: -64px; pointer-events: none; background-position: 64px 64px; transform-origin: 64px 64px; will-change: transform; }
+/* stylelint-enable envui/no-px, envui/no-off-scale-values */
+/* The roadmap fades into the header where it runs on past the canvas' top, rather than being cut there. */
+.roadmap-fade { position: absolute; inset-block-start: 0; inset-inline: 0; block-size: var(--env-space-5); background: linear-gradient(var(--env-color-bg-page), transparent); pointer-events: none; }
+/* The camera's transform is physical (across, then down), so the layers it moves are placed physically too. */
+.roadmap-world { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+/* The dates at the side, right-aligned to the lanes' left: a month's name in the text colour, a week's
+   date muted, Today and Not started in the text colour; where two would crowd, the lesser hides.
+   Today's line is a hairline across the lanes, the one line of the time line. */
+.roadmap-dates { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.roadmap-date { position: absolute; top: 0; left: 0; block-size: var(--roadmap-date-line); color: var(--env-color-fg-muted); font-size: var(--env-font-size-caption); font-variant-numeric: tabular-nums; line-height: var(--roadmap-date-line); white-space: nowrap; }
+.roadmap-date[data-kind='month'] { color: var(--env-color-fg-default); font-size: var(--env-font-size-body-sm); font-weight: var(--env-font-weight-medium); }
+.roadmap-date:is([data-kind='today'], [data-kind='later']) { color: var(--env-color-fg-default); font-weight: var(--env-font-weight-medium); }
+.roadmap-date[data-crowded] { visibility: hidden; }
+.roadmap-today { position: absolute; top: 0; left: 0; border-block-start: 1px solid var(--env-color-border-default); }
+/* The zoom controls, as the diagram viewer's (viewer.css's .coord-island and --coord-elevation): small
+   controls on a raised pill with a hairline and a soft shadow, at the canvas' top right. */
+.roadmap-zoom {
+  position: absolute; z-index: var(--env-z-sticky); inset-block-start: var(--env-space-3); inset-inline-end: var(--env-space-3); display: flex; align-items: center; gap: var(--env-space-1); cursor: default;
+  --env-control-height: var(--env-control-height-sm);
+  --env-surface-container: var(--env-color-bg-raised);
+  box-shadow: 0 0 0 0.0625rem color-mix(in srgb, var(--env-color-fg-default) 9%, transparent), 0 0.0625rem 0.1875rem oklch(from var(--env-color-bg-page) calc(l * 0.2) c h / 0.14), 0 0.5rem 1.5rem -0.5rem oklch(from var(--env-color-bg-page) calc(l * 0.2) c h / 0.28);
+}
+.roadmap-zoom-readout { min-inline-size: 4rem; }
+@media (forced-colors: active) { .roadmap-grid { display: none; } }
 .roadmap-edges { position: absolute; inset-block-start: 0; inset-inline-start: 0; overflow: visible; pointer-events: none; }
 /* Handoffs are dashed hairlines in the outline colour, so a long one running along a channel reads as
    a line from one work item to another, not a rule between lanes; a work item's parts, a heavier solid
