@@ -275,7 +275,7 @@ test('steps are added, set, renamed and removed, and the state is declared, bloc
   assert.deepEqual([turn.blocked, turn.state?.kind, turn.state?.note], [null, 'your_turn', 'Merge owner/repo#12']);
   assert.doesNotMatch(read(root, 'active/0001-existing/plan.md'), /state_slate/, 'a plan that names no slate gets no field for one');
   // An ask at a slate names one of the work item's slates (a page from before slates is one), with your_turn only; the next state clears it.
-  mkdirSync(path.join(root, 'active/0001-existing/slates/layout'), { recursive: true });
+  write(path.join(root, 'active/0001-existing/slates/layout/slate.tsx'), 'export default function Slate() { return null; }\n');
   await assert.rejects(setState(root, 'work-0001', { kind: 'your_turn', note: 'Pick a layout', slate: 'colours' }, today), /has no slate "colours": its slates are layout/);
   await assert.rejects(setState(root, 'work-0001', { kind: 'waiting', note: 'CI', slate: 'layout' }, today), /goes with your_turn only/);
   const asking = await setState(root, 'work-0001', { kind: 'your_turn', note: 'Pick a layout', slate: 'layout' }, today);
