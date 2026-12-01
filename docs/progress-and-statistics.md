@@ -42,7 +42,7 @@ In the app:
 
 ## The roadmap
 
-A project's roadmap in the app ([app guide](../app/README.md#roadmap)) places each work item where its work started: the time of its first report when agents have reported on it, else the day its plan was made (`created`), else when it was accepted or last changed. A part, or work that continues other work, never comes before the work it follows. Its node's label also says when it was last worked on: its last report, its completion, the last change of its plan or of its state, whichever is latest. Nothing is estimated: work not yet started has no date of its own, and a part waiting on the part before it stands after it.
+A project's roadmap in the app ([app guide](../app/README.md#roadmap)) places each work item where its work started: the time of its first report when agents have reported on it, else the day its plan was made (`created`), else when it was accepted or last changed. A part, or work that continues other work, never comes before the work it follows. Its node's label also says when it was last worked on: its last report, its completion, the last change of its plan or of its state, whichever is latest. Nothing is estimated: work nobody has started (no report, no state, no step done, nothing implemented) has no date of its own, and stands after today, under **Not started**, a part after the part before it. A plan made ahead that later work already went on from keeps the day it was made.
 
 ## Work statistics
 
