@@ -130,10 +130,10 @@ function Arrowheads() {
 /** The zoom controls, as the diagram viewer has them at the top right of its canvas: out, the zoom (back to 100%), in, and the whole roadmap. */
 function ZoomControls({ camera }: { camera: RoadmapCamera }) {
   const zoom = useSyncExternalStore(camera.zoom.subscribe, camera.zoom.getSnapshot);
-  return <Surface background="raised" radius="full" padding={1} className="roadmap-zoom" render={<Toolbar.Root aria-label="Zoom" size="sm" />}>
+  return <Surface radius="full" padding={1} className="roadmap-zoom" render={<Toolbar.Root aria-label="Zoom" size="sm" tooltipDelay={0} />}>
     <Toolbar.Button icon={<ZoomOutIcon />} label="Zoom out" shortcut="-" onClick={() => camera.zoomBy(1 / 1.25)} />
-    <Tooltip content="Reset to 100%" side="bottom">
-      <Toolbar.Item render={<Button variant="secondary" className="roadmap-zoom-readout" />} aria-label={`Zoom ${zoom}%; reset to 100%`} onClick={camera.reset}>{zoom}%</Toolbar.Item>
+    <Tooltip content="Reset to 100%" side="bottom" delay={0}>
+      <Toolbar.Item render={<Button className="roadmap-zoom-readout" />} aria-label={`Zoom ${zoom}%; reset to 100%`} onClick={camera.reset}>{zoom}%</Toolbar.Item>
     </Tooltip>
     <Toolbar.Button icon={<ZoomInIcon />} label="Zoom in" shortcut="+" onClick={() => camera.zoomBy(1.25)} />
     <Toolbar.Button icon={<FitIcon />} label="Fit roadmap" shortcut="0" onClick={camera.fit} />

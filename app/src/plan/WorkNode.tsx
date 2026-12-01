@@ -1,6 +1,6 @@
 // A work item drawn as a node, and the edge from one node to the next: the parts strip under a plan's
 // title joins its parts with them, and a roadmap of a project's work is drawn from the same pieces.
-// A node is envUI's interactive Card: its title a link stretched over it, so it shows hover and
+// A node is envUI's interactive Card on its muted fill, with no outline: its title a link stretched over it, so it shows hover and
 // press by its fill alone, and the open one takes the selected fill. One that waits on the person
 // breathes with envUI's Halo, in the colour of Your turn; it holds still where motion is reduced.
 // Closed work on the roadmap is quiet: its title and edge muted. A title takes up to two lines, the
@@ -44,7 +44,7 @@ export interface WorkNodeProps {
 export function WorkNode({ number = null, reference = null, title, status, counts = null, planning, current = false, asked = false, quiet = false, mark, label, tabIndex, onOpen }: WorkNodeProps) {
   const open = (event: MouseEvent) => { event.preventDefault(); onOpen(); };
   const steps = counts && counts.total > 0 ? counts : null;
-  const node = <Card interactive padding={0} background="page" className="work-node" data-current={current ? '' : undefined} data-asked={asked ? '' : undefined} data-quiet={quiet ? '' : undefined}>
+  const node = <Card interactive padding={0} className="work-node" data-current={current ? '' : undefined} data-asked={asked ? '' : undefined} data-quiet={quiet ? '' : undefined}>
     <span className="work-node-head">
       {number !== null && <span className="work-node-number" aria-hidden="true">{number}</span>}
       <StatusIcon status={status} decorative />
