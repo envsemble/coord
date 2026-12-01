@@ -8,9 +8,9 @@
 // read; then they leave (the work item was seen until then). Each step returns what to remember, if
 // anything. A section counts as read once its heading has been on screen (so a long section counts
 // from its first lines), a step once its line has, never because it was drawn below the fold. The
-// plan counts as read when something new to the user came on screen (or they marked it read), so the
-// next visit's "since you last read it" says when they last did; a visit that showed nothing new leaves
-// that time as it was.
+// plan counts as read once all that was new to the user has come on screen (or they marked it read),
+// so the next visit's "since you last read it" says when they last caught up; a visit that showed
+// nothing new, or only part of it, leaves that time as it was (each section shown is still remembered).
 import type { SeenRecord, SeenWork } from '../../shared/seen';
 import { doneDigests, finishedSteps, openedPatch, readDone, readSections, sectionChanges, type SectionChange } from './marks';
 
@@ -49,20 +49,23 @@ const merged = (visit: PlanVisit, remember: SeenWork | null): VisitStep => ({ vi
 /**
  * What the visit has read so far, to remember: the sections on screen and the steps finished that have
  * been on screen, and, when that is something the user had not read (a section new or changed, a step
- * finished, or the plan read for the first time), that the plan was read now.
+ * finished, or the plan read for the first time) and it leaves nothing new unshown (every section as it
+ * is now, every step done), that the plan was read now.
  */
 function reading(visit: PlanVisit, at: string): VisitStep {
-  let remember: SeenWork | null = null, fresh = false;
+  let remember: SeenWork | null = null, fresh = false, all = false;
   if (visit.sections) {
     const stored = visit.stored.sections, sections = readSections(stored, visit.sections, visit.shown.sections);
     if (!same(stored, sections)) remember = { sections };
     fresh = !stored || Object.entries(sections).some(([id, text]) => stored[id] !== text);
+    all = same(sections, visit.sections);
   }
   const done = readDone(visit.stored.done, visit.steps, visit.shown.steps);
   if (!same(visit.stored.done, done)) remember = { ...remember, done };
   const known = new Set(visit.stored.done);
   fresh ||= done.some(step => !known.has(step));
-  return merged(visit, remember && fresh ? { ...remember, read: at } : remember);
+  all &&= same(done, doneDigests(visit.steps));
+  return merged(visit, remember && fresh && all ? { ...remember, read: at } : remember);
 }
 
 /**

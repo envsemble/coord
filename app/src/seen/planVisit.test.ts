@@ -6,7 +6,7 @@ import { openVisit, visitMarks, visitStep, type PlanVisit, type PlanVisitEvent }
 
 const at = (hour: number) => `2026-11-30T${String(hour).padStart(2, '0')}:00:00.000Z`;
 
-test('a visit to a plan: opened, its sections read as they come on screen, marked read, left, marked again next time only for what changed since, and read only when something new shows', () => {
+test('a visit to a plan: opened, its sections read as they come on screen, marked read, left, marked again next time only for what changed since, and read only once all that is new has shown', () => {
   const read = { why: 'a', design: 'b' };
   const steps = [{ title: 'Build', status: 'done' }, { title: 'Test', status: 'done' }];
   let record: SeenRecord = { since: at(0), work: { 'work-0001': { opened: at(1), read: at(1), sections: read, done: doneDigests(steps.slice(0, 1)) } }, roadmap: null };
@@ -25,10 +25,15 @@ test('a visit to a plan: opened, its sections read as they come on screen, marke
   assert.deepEqual(written, [{ opened: at(5) }], 'drawn below the fold is not read');
   assert.deepEqual(visitMarks(visit), { sections: new Map([['design', 'changed'], ['risks', 'added']]), steps: new Set(['Test']), read: at(1) });
 
-  // Coming on screen: read, while the marks stay for the visit.
+  // Coming on screen: read, while the marks stay for the visit; the plan counts as read only once
+  // nothing new is left unshown, so a partial read leaves "last read" as it was.
   visit = on(visit, { type: 'shown', sections: ['design'], steps: ['Test'], at: at(6) });
-  assert.deepEqual(written.at(-1), { sections: { why: 'a', design: 'c' }, read: at(6), done: doneDigests(steps) });
+  assert.deepEqual(written.at(-1), { sections: { why: 'a', design: 'c' }, done: doneDigests(steps) });
+  assert.equal(record.work['work-0001']!.read, at(1), 'the added section is not read yet');
   assert.equal(on(visit, { type: 'shown', sections: ['design'], steps: [], at: at(6) }), visit, 'seen again: nothing new');
+  const half = '2026-11-30T06:30:00.000Z';
+  visit = on(visit, { type: 'shown', sections: ['risks'], steps: [], at: half });
+  assert.deepEqual(written.at(-1), { sections: now, read: half });
   assert.equal(visitMarks(visit).sections.size, 2);
 
   // Mark as read: all of it, and the marks go.
