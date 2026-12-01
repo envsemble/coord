@@ -54,6 +54,15 @@ export function openedPatch(record: SeenRecord | null | undefined, workId: strin
 }
 
 /**
+ * The changes that put a record's entries of `ids` back as they are now, to undo taking them as
+ * seen: forget them, then restore those it had, whole.
+ */
+export function restorePatches(record: SeenRecord | null | undefined, ids: readonly string[]): Pick<SeenPatch, 'work'>[] {
+  const had = ids.filter(id => record?.work[id]);
+  return [{ work: Object.fromEntries(ids.map(id => [id, null])) }, ...had.length ? [{ work: Object.fromEntries(had.map(id => [id, record!.work[id]])) }] : []];
+}
+
+/**
  * The slates and diagrams of a work item the user has opened, by their path in the work folder: none
  * opened for work that appeared since the app began remembering; undefined while what it had is not
  * taken as seen yet (work that was there then, until its plan shows).

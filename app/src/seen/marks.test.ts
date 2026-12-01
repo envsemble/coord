@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mergeSeen, readSeen, type SeenRecord } from '../../shared/seen.ts';
-import { doneDigests, fileMark, filesPatch, finishedSteps, openedPatch, prunePatch, readDone, readSections, roadmapNew, sectionChanges, startPatch, workMark, type SeenSubject } from './marks.ts';
+import { doneDigests, fileMark, filesPatch, finishedSteps, openedPatch, prunePatch, restorePatches, readDone, readSections, roadmapNew, sectionChanges, startPatch, workMark, type SeenSubject } from './marks.ts';
 import { sectionDigests } from './sections.ts';
 import type { HeadingNode } from '../reader/headings.ts';
 
@@ -20,6 +20,7 @@ test('what was there when the app began remembering counts as seen; work that ap
   const opened = mergeSeen(record, { work: { 'work-0004': openedPatch(record, 'work-0004', '2026-11-26T09:00:00.000Z'), 'work-0001': { opened: '2026-11-26T09:00:00.000Z' } } });
   assert.equal(workMark(opened, open('work-0004')), null, 'opening its plan clears it');
   assert.equal(workMark(opened, open('work-0001', { kind: 'your_turn', since: '2026-11-25T09:00:00.000Z' })), null);
+  assert.deepEqual(restorePatches(record, ['work-0004', 'work-0001']).reduce(mergeSeen, opened), record, 'taking work as seen is undone: new and updated again');
   assert.equal(mergeSeen(opened, { start: startPatch('2026-12-01T00:00:00.000Z', []) }).since, start, 'a start never replaces a record');
   assert.equal(mergeSeen({ since: '', work: {}, roadmap: null }, { start: startPatch(start, []) }).since, start, 'but begins one a change without its start left unbegun');
   // Forgetting work closed or gone from the project.

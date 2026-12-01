@@ -9,7 +9,7 @@
 // line with that project's statistics and roadmap; the search stays in the title bar. One click opens a plan. A connected agent that does not run Coord (Codex not trusting its hooks, say)
 // has a notice above the plans, linking to Settings › Agents, until it does.
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import { Alert, Button, IconButton, Link, Menu, Row, SegmentedControl, Table, Text, Tooltip } from '@envsemble/envui';
+import { Alert, Button, IconButton, Link, Menu, Row, SegmentedControl, Table, Text, Tooltip, useToast } from '@envsemble/envui';
 import { IconChevronRight } from '@envsemble/envui/icons/ChevronRight';
 import { IconFilterList } from '@envsemble/envui/icons/FilterList';
 import { IconExpandMore } from '@envsemble/envui/icons/ExpandMore';
@@ -27,7 +27,7 @@ import { ProjectAvatar, ProjectMenu } from '../projects/ProjectMenu';
 import type { ProjectActions } from '../projects/ProjectDialogs';
 import { AgentWarnings, useAgentChecks } from '../settings/AgentList';
 import { SeenMark, StatusIcon } from '../ui/badges';
-import { listedSubject, openedPatch, prunePatch, workMark } from '../seen/marks';
+import { listedSubject, openedPatch, prunePatch, restorePatches, workMark } from '../seen/marks';
 import { rememberSeen, startSeen, useSeen } from '../seen/seenStore';
 import { StepBar } from '../plan/LedgerProgress';
 import { ModelName } from '../ui/ModelName';
@@ -474,11 +474,17 @@ function useHubMarks(projects: Project[] | null, entries: HubEntry[]) {
   }, [projects, seen]);
   const marks = useMemo(() => new Map(entries.map(entry => [entryKey(entry), members(entry).map(member => workMark(seen.get(member.project.id), listedSubject(member.work)))])), [entries, seen]);
   const marked = entries.flatMap(entry => members(entry).filter((_, at) => marks.get(entryKey(entry))?.[at]));
+  const toast = useToast();
   const markSeen = marked.length ? { count: marked.length, run: () => {
     const at = new Date().toISOString();
     const byProject = new Map<string, string[]>();
     for (const item of marked) byProject.set(item.project.id, [...byProject.get(item.project.id) ?? [], item.work.id]);
+    // What they were, for Undo: they are marked again as they were.
+    const undo = [...byProject].map(([projectId, workIds]) => [projectId, restorePatches(seen.get(projectId), workIds)] as const);
     for (const [projectId, workIds] of byProject) rememberSeen(projectId, { work: Object.fromEntries(workIds.map(id => [id, openedPatch(seen.get(projectId), id, at)])) }, []);
+    toast.show({ message: 'Marked ' + marked.length + ' as seen', tone: 'neutral', duration: 8000, actions: [{ label: 'Undo', onClick: () => {
+      for (const [projectId, patches] of undo) for (const patch of patches) rememberSeen(projectId, patch, []);
+    } }] });
   } } : null;
   return { marks, markSeen };
 }
