@@ -1,23 +1,40 @@
 import type { ReactNode } from 'react';
 import { Breadcrumbs } from '@envsemble/envui';
-import type { Target } from '../types';
+import type { Snapshot, Target } from '../types';
 import { hubPlace, workTarget } from '../navigation/targets';
-import { wholeNumber } from './format';
+import { workNumber, wholeNumber } from './format';
 import { useWindow } from '../window/windowContext';
 import { ProjectAvatar } from '../projects/ProjectMenu';
+import { workParts } from '../plan/parts';
+
+type Crumb = { label: ReactNode; target?: Target };
 
 /**
- * The breadcrumbs of a page of a project: Plans (every plan), the project with its avatar (its plans), then the
- * items given, the last the current page. `work`, the part the page is of, adds its work item before
- * it when it is a later part: Plans › Northwind › #0005 › #0005-2.
+ * The crumbs that name a work item: its number (#0005-1); for a part of a work item of several, the
+ * work item's number, which opens its first part, then the part (#0005 › Part 2). The last opens the
+ * work too, unless the page is the work's own (`here`).
  */
-export function Trail({ items, work }: { items: { label: ReactNode; target?: Target }[]; work?: string }) {
+export function workCrumbs(id: string, snapshot: Pick<Snapshot, 'work'>, here = false): Crumb[] {
+  const work = snapshot.work.find(item => item.id === id);
+  const parts = work && workParts(work, snapshot);
+  const own = here ? undefined : workTarget(id);
+  return parts
+    ? [{ label: wholeNumber(parts.whole.id), target: workTarget(parts.whole.id) }, { label: 'Part ' + parts.parts[parts.open].number, target: own }]
+    : [{ label: workNumber(id), target: own }];
+}
+
+/**
+ * The breadcrumbs of a page of a project: Plans (every plan), the project with its avatar (its plans),
+ * then, on a page of a work item (`work`), the crumbs that name it (workCrumbs: #0005-1, or #0005 ›
+ * Part 2 for a part), then the items given, the last the current page. On the work's own page
+ * (`here`), its crumbs end the trail: Plans › Northwind › #0005 › Part 2.
+ */
+export function Trail({ items = [], work, here = false }: { items?: Crumb[]; work?: string; here?: boolean }) {
   const { open, go, projectId, projectName, snapshot } = useWindow();
-  const group = work ? snapshot.work.find(item => item.id === work)?.partOf : null;
+  const crumbs = [...work ? workCrumbs(work, snapshot, here) : [], ...items];
   return <Breadcrumbs className="breadcrumb" wrap={false} items={[
     { label: 'Plans', onClick: () => go(hubPlace()) },
     { label: <><ProjectAvatar project={{ id: projectId, name: projectName }} />{projectName}</>, onClick: () => go(hubPlace(projectId)) },
-    ...group ? [{ label: wholeNumber(group), onClick: () => open(workTarget(group)) }] : [],
-    ...items.map(item => ({ label: item.label, onClick: item.target ? () => open(item.target!) : undefined })),
+    ...crumbs.map(item => ({ label: item.label, onClick: item.target ? () => open(item.target!) : undefined })),
   ]} />;
 }

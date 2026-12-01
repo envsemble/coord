@@ -200,7 +200,7 @@ export function WorkStatisticsPage({ work }: { work: Work }) {
   const statistics = work.statistics;
   // Headed like a project's statistics: the breadcrumb, then the heading, here with the plan's title.
   return <Page className="plan-statistics-page" title="Statistics" description={work.title}
-    breadcrumbs={<Trail work={work.id} items={[{ label: workNumber(work.id), target: workTarget(work.id) }, { label: 'Statistics' }]} />}>
+    breadcrumbs={<Trail work={work.id} items={[{ label: 'Statistics' }]} />}>
     <Headline work={work} live={live} sessions={sessions} timeline={timeline} />
     {timeline && <Timeline timeline={timeline} sessions={sessions} live={live} />}
     <Section title="By model and effort"><ByModel work={work} /></Section>

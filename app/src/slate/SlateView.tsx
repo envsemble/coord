@@ -137,7 +137,7 @@ export function SlateView({ work, folder, name, title }: { work: Work; folder: s
       diagrams: Object.fromEntries(diagrams.filter(entry => entry !== null)) as Record<string, Record<string, unknown>> });
     downloadText(html, name + '.html', 'text/html;charset=utf-8');
   };
-  const trail = <Trail work={work.id} items={[{ label: workNumber(work.id), target: workTarget(work.id) }, { label: title }]} />;
+  const trail = <Trail work={work.id} items={[{ label: title }]} />;
   const problems = build && !build.ok ? build.problems : null;
   return <section className="slate-view" aria-label={title}>
     <VisuallyHidden render={<h1 />}>{title}</VisuallyHidden>

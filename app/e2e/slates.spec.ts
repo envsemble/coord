@@ -19,8 +19,8 @@ test('a slate opens in place from its plan link, Files and search, saves a choic
   // The work item is the person's turn at the slate: its status line offers it, and its link and Files mark it.
   const row = window.locator('.plan-files [role="treeitem"][data-id="d:active/0001-saved-payment-methods/slates/card-picker"]');
   await expect(window.locator('.work-status .work-status-slate .slate-link')).toHaveText('Choosing a saved card');
-  // The side column lists its slates, the one asked about breathing.
-  const asked = window.locator('.plan-shelf .shelf-row[data-asked]');
+  // The column of what there is to open lists its slates, the one asked about breathing.
+  const asked = window.locator('.plan-shelf .shelf-card[data-asked]');
   await expect(asked).toHaveText('Choosing a saved card');
   await expect(window.locator('.plan-shelf .shelf-halo')).toHaveCount(1);
   await expect(window.locator('.prose .slate-link .attention-dot')).toBeVisible();
@@ -51,9 +51,9 @@ test('a slate opens in place from its plan link, Files and search, saves a choic
   const plan = path.join(folder, 'active/0001-saved-payment-methods/plan.md');
   writeFileSync(plan, readFileSync(plan, 'utf8').replace(/^state: your_turn$/m, 'state: working').replace(/^state_slate: card-picker$/m, 'state_slate: null'));
   await expect(row.locator('.attention-dot')).toHaveCount(0);
-  // The plan's side column stops breathing, and its row opens the slate.
+  // Its card stops breathing, and opens the slate.
   await window.locator('.plan-files [role="treeitem"]', { hasText: 'plan.md' }).click();
-  await expect(window.locator('.plan-shelf .shelf-row')).toHaveCount(4);
+  await expect(window.locator('.plan-shelf .shelf-card')).toHaveCount(4);
   await expect(window.locator('.plan-shelf .shelf-halo')).toHaveCount(0);
   await window.locator('.plan-shelf').getByRole('link', { name: 'Choosing a saved card', exact: true }).click();
   await expect(window.locator('.slate-view .breadcrumb')).toContainText('#0001-1');

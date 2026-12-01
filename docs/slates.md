@@ -11,7 +11,7 @@ A slate is a folder of the work item's `slates/` folder, `slates/<name>/`, which
 - `slate.tsx` (or `slate.jsx`, `slate.ts`, `slate.js`), whose default export is the slate's component, and what it imports: components, CSS, JSON, text and images;
 - the data it reads as it runs, and `choices.json`, the user's choices.
 
-A slate is called by the title its entry exports, `export const title = 'Choosing a saved card';` (a plain string, read from the file's first 16 kB without running it), or else by its folder's name in words (`card-picker` is "Card picker"). The title names it in the plan's side column, the hub, the status line, its breadcrumb and an exported copy; the folder's name stays in its hint and in Files.
+A slate is called by the title its entry exports, `export const title = 'Choosing a saved card';` (a plain string, read from the file's first 16 kB without running it), or else by its folder's name in words (`card-picker` is "Card picker"). The title names it on its card beside the plan, the hub, the status line, its breadcrumb and an exported copy; the folder's name stays in its hint and in Files.
 
 In Files, a slate's folder opens the slate, with the slate icon, and its chevron lists its files. A plan links a slate as it links a diagram (`[the card layouts](slates/card-layout)`): the link shows with the slate icon and opens the slate. Search finds a slate by its folder's name.
 

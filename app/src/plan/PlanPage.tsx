@@ -60,13 +60,12 @@ function useScrollsMark<T extends HTMLElement>() {
 }
 
 /**
- * The side column: first what there is to open (the work's slates and diagrams), then its progress,
- * its sessions and its headline statistics, with the way to all of them and the timeline. It stays
- * where it is while the page scrolls, and scrolls on its own; in one column, what there is to open
- * comes before the plan and the rest after it.
+ * The side column: the work's progress, its sessions and its headline statistics, with the way to all
+ * of them and the timeline. It stays where it is while the page scrolls, and scrolls on its own; in
+ * one column, it comes after the plan.
  */
-function PlanAside({ work, snapshot, found, listed, sessions, asks, finished }: {
-  work: Work; snapshot: Snapshot; found: string | null; listed: ProjectWork | undefined; sessions: WorkSession[]; asks: SlateAsk[];
+function PlanAside({ work, snapshot, found, listed, sessions, finished }: {
+  work: Work; snapshot: Snapshot; found: string | null; listed: ProjectWork | undefined; sessions: WorkSession[];
   /** Ledger steps finished since the user last read the plan, by title. */
   finished?: ReadonlySet<string>;
 }) {
@@ -83,7 +82,6 @@ function PlanAside({ work, snapshot, found, listed, sessions, asks, finished }: 
   const after = links.continuedIn.length > 0 ? <HandoffEntries items={links.continuedIn} kind="continuedIn" open={openHandoff} /> : null;
   const handoffList = (before || after) && <ol className="ledger-steps ledger-handoffs">{before}{after}</ol>;
   return <div ref={column} className="plan-side">
-    <WorkShelf work={work} asks={asks} />
     <aside className="plan-aside" aria-label="About this work">
     {issues.length > 0 && <Alert tone={issues.some(issue => issue.level === 'error') ? 'danger' : 'warning'}>{issues.map((issue, index) => <p key={index}>{issue.message}</p>)}</Alert>}
     {progress && <AsideSection title="Progress" note={progress.updated && <Hint content={absoluteDate(progress.updated)}><span>{relativeDate(progress.updated)}</span></Hint>}>
@@ -146,8 +144,8 @@ function StatusLine({ work, status, projects, asks }: { work: Work; status: Stat
  * the slate it asks the person to open), and the plan's summary. A work item of several parts is
  * titled as the whole, with its parts in a strip under the title, the open one selected, and the
  * open part's summary and status line under them; the end of its plan offers the next part. Beside
- * the plan, what there is to open (its slates and diagrams), then its progress, sessions and
- * statistics.
+ * the plan, its progress, sessions and statistics, and beside them, in a column of their own, what
+ * there is to open (its slates and diagrams), which goes over the plan where the page is narrower.
  */
 export function PlanPage({ work, snapshot, target }: { work: Work; snapshot: Snapshot; target: WorkTarget }) {
   const { listed } = useWindow();
@@ -162,7 +160,7 @@ export function PlanPage({ work, snapshot, target }: { work: Work; snapshot: Sna
   const parts = workParts(work, snapshot);
   const readsPlan = reading === plan && reading?.format === 'markdown';
   const changes = usePlanSeen(work, snapshot, readsPlan);
-  return <Page className="work-page" breadcrumbs={<Trail work={work.id} items={[{ label: workNumber(work.id) }]} />}
+  return <Page className="work-page" breadcrumbs={<Trail work={work.id} here />}
     title={parts ? parts.whole.title : work.title} meta={parts && <span className="work-number">{wholeNumber(work.id)} · {plural(parts.parts.length, 'part')}</span>} toolbar={<StatusLine work={work} status={status} projects={listing?.projects} asks={asks} />}
     description={parts ? <PartHead parts={parts} work={work} summary={summary} /> : summary}>
     <div className="work-layout">
@@ -175,7 +173,8 @@ export function PlanPage({ work, snapshot, target }: { work: Work; snapshot: Sna
           : <EmptyState className="page-empty" title="Nothing to read here" description="This work item has no plan." />}
         {parts && <NextPart parts={parts} />}
       </div>
-      <PlanAside work={work} snapshot={snapshot} found={target.step ?? null} listed={listing} sessions={sessions?.sessions ?? []} asks={asks} finished={changes?.steps} />
+      <WorkShelf work={work} asks={asks} />
+      <PlanAside work={work} snapshot={snapshot} found={target.step ?? null} listed={listing} sessions={sessions?.sessions ?? []} finished={changes?.steps} />
     </div>
   </Page>;
 }

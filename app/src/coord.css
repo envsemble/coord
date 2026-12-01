@@ -483,10 +483,17 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .request-fold:not([data-open]) > :not(:first-child) { display: none; }
 .work-number { color: var(--env-color-fg-muted); font: var(--env-type-body-sm); font-variant-numeric: tabular-nums; }
 /* The tags and the plan in the first column, the side column beside both. */
-.work-layout { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; grid-template-rows: auto 1fr; gap: 0 var(--env-space-7); align-items: start; inline-size: 100%; }
+/* The tags, what there is to open and the plan in the first column, the side column beside them. Where
+   the page has room, what there is to open (the work's slates and diagrams) takes a column of its own
+   after the side column, and the page grows by it; with less, it goes over the plan, its cards in a row. */
+.work-page.env-page { container: work-page / inline-size; }
+.work-page.env-page:has(.plan-shelf:not(:empty)) { max-inline-size: calc(var(--coord-reading) + 2 * var(--env-space-7) + 20rem + var(--coord-shelf) + 2 * var(--env-space-5)); }
+.work-page { --coord-shelf: 13rem; }
+.work-layout { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; grid-template-rows: auto auto 1fr; gap: 0 var(--env-space-7); align-items: start; inline-size: 100%; }
 .work-layout > .work-header { grid-area: 1 / 1; }
-.work-layout > .work-main { grid-area: 2 / 1; }
-.work-layout > .plan-side { grid-area: 1 / 2 / span 2; }
+.work-layout > .plan-shelf { grid-area: 2 / 1; padding-block-end: var(--env-space-6); }
+.work-layout > .work-main { grid-area: 3 / 1; }
+.work-layout > .plan-side { grid-area: 1 / 2 / span 3; }
 .work-main { min-inline-size: 0; }
 
 /* The side column stays where it starts, below the title bar and the sections, whatever the page
@@ -504,8 +511,7 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .plan-side:is(:hover, :focus-within)::-webkit-scrollbar-thumb { background-color: var(--env-color-border-default); }
 .plan-side:is(:hover, :focus-within)::-webkit-scrollbar-thumb:is(:hover, :active) { background-color: var(--env-color-border-default-pressed); }
 .plan-side[data-scrolls] { overscroll-behavior: contain; }
-.plan-aside, .plan-shelf { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--env-space-6); }
-.plan-shelf:empty { display: none; }
+.plan-aside { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--env-space-6); }
 .plan-aside-section { display: grid; align-content: start; gap: var(--env-space-2); }
 .plan-aside-heading { display: block; }
 .plan-aside-note { color: var(--env-color-fg-muted); font-weight: 400; }
@@ -521,36 +527,43 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .facts > div { display: contents; }
 .facts dt { color: var(--env-color-fg-muted); }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
-/* What there is to open, at the top of the side column: a heading and its rows. A row is the name
-   with its icon (in its kind's colour, as in Files) and a muted word after it; its link is stretched
-   over it, so the row shows hover and press by its fill alone, as Files' rows do. The slate asked
-   about breathes with the Halo in the colour of Your turn. */
+/* What there is to open: a heading with its count, then a card for each (envUI's muted fill, no
+   outline), its icon on a tile in its kind's colour (as in Files), its name under it on up to two lines (its hint says it whole), and a
+   diagram's layer, muted, under that. Its name is a link stretched over the card, so the card shows
+   hover and press by its fill alone. The slate asked about breathes with the Halo in the colour of
+   Your turn. Over the plan, Slates and Diagrams stand side by side where they fit. */
 .plan-aside-count { color: var(--env-color-fg-muted); font-weight: 400; }
-.shelf-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.125rem; margin: 0 0 0 calc(-1 * var(--env-space-2)); padding: 0; list-style: none; }
+.plan-shelf { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); align-items: start; gap: var(--env-space-5) var(--env-space-7); }
+.plan-shelf:empty { display: none; }
+.shelf { display: grid; align-content: start; gap: var(--env-space-2); }
+.shelf-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); gap: var(--env-space-1); margin: 0; padding: 0; list-style: none; }
+.shelf-item { display: grid; }
 .shelf-item[data-placeholder] { visibility: hidden; }
-/* A row's icon lines up with the column, its fill reaching past it. */
-.shelf-row { position: relative; display: flex; align-items: flex-start; gap: var(--env-space-2); min-block-size: 1.75rem; padding: 0.25rem var(--env-space-2); line-height: 1.25rem; border-radius: var(--env-radius-sm); font-size: var(--env-font-size-body-sm); transition: background-color var(--env-motion-duration-fast) var(--env-motion-ease-enter); }
-.shelf-row:hover { background: var(--env-color-bg-row-hover); }
-.shelf-row:active { background: var(--env-color-bg-row-pressed); }
-.shelf-row:has(:focus-visible) { outline: 2px solid var(--env-color-border-focus); outline-offset: -2px; }
-.shelf-row-icon { flex: none; inline-size: 1.125rem; block-size: 1.125rem; margin-block: 0.0625rem; }
-.shelf-row[data-kind='slate'] .shelf-row-icon { color: var(--env-color-fg-avatar-seafoam); }
-.shelf-row[data-kind='diagram'] .shelf-row-icon { color: var(--env-color-fg-accent); }
-/* A name is one line, cut where it is too long (its hint says it whole); a diagram's layer is a
-   muted line under it, so the diagrams' rows are of one height, as the slates' are. */
-.shelf-row-text { display: flex; flex: 1 1 auto; flex-direction: column; min-inline-size: 0; }
-.shelf-row-name { position: static; display: block; overflow: hidden; color: var(--env-color-fg-default); text-overflow: ellipsis; white-space: nowrap; }
-.shelf-row-layer { color: var(--env-color-fg-muted); font-size: var(--env-font-size-caption); line-height: 1rem; }
-.shelf-row[data-asked] .shelf-row-name { font-weight: var(--env-font-weight-medium); }
-/* A diagram's later layers, under its first, as Files nests a folder's files. */
-.shelf-row[data-nested] { padding-inline-start: calc(var(--env-space-2) + 1.125rem + var(--env-space-2)); }
+.shelf-card { display: grid; grid-template-areas: 'icon name mark' 'icon layer mark'; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 0 var(--env-space-2); padding: var(--env-space-2); border-radius: var(--env-radius-control); font-size: var(--env-font-size-body-sm); line-height: 1.25rem; }
+.shelf-card-icon { grid-area: icon; display: grid; place-items: center; inline-size: 1.75rem; block-size: 1.75rem; border-radius: var(--env-radius-sm); }
+.shelf-card-icon > svg { inline-size: 1rem; block-size: 1rem; }
+.shelf-card[data-kind='slate'] .shelf-card-icon { background: var(--env-color-bg-avatar-seafoam); color: var(--env-color-fg-avatar-seafoam); }
+.shelf-card[data-kind='diagram'] .shelf-card-icon { background: var(--env-color-bg-accent-muted); color: var(--env-color-fg-accent); }
+/* Without a layer, the name is centred on the tile; with one, the two stand beside it. */
+.shelf-card-name { grid-area: name; position: static; align-self: center; min-inline-size: 0; color: var(--env-color-fg-default); font-weight: var(--env-font-weight-medium); }
+.shelf-card:not(:has(.shelf-card-layer)) .shelf-card-name { grid-row: 1 / span 2; }
+.shelf-card-name-text { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.shelf-card-layer { grid-area: layer; color: var(--env-color-fg-muted); font-size: var(--env-font-size-caption); line-height: 1rem; }
+.shelf-card-mark { grid-area: mark; grid-row: 1 / span 2; align-self: center; }
+/* A diagram's later layers follow its first, set in a little, as Files nests a folder's files. */
+.shelf-item[data-nested] { padding-inline-start: var(--env-space-3); }
+@container work-page (min-width: 68rem) {
+  .work-layout:has(> .plan-shelf:not(:empty)) { grid-template-columns: minmax(0, 1fr) 20rem var(--coord-shelf); }
+  /* Its own column, held still as the side column is, and scrolling on its own when taller than the window. */
+  .work-layout > .plan-shelf { grid-area: 1 / 3 / span 3; position: sticky; inset-block-start: calc(var(--coord-sticky-top) + var(--env-space-6)); display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--env-space-6); max-block-size: calc(100dvh - max(env(titlebar-area-height, 0rem), var(--env-title-bar-height)) - var(--coord-sticky-top) - var(--env-space-6)); overflow-y: auto; margin-inline: calc(-1 * var(--env-space-3)); padding-inline: var(--env-space-3); scrollbar-width: none; }
+  .shelf-list { grid-template-columns: minmax(0, 1fr); }
+}
 /* What is new to the user (seen/marks.ts): envUI's neutral Badge, static, at the end of its line,
    so it takes and gives back its room without moving what comes before it. What changed in a plan
    since it was last read is a thin bar in the margin beside its heading or step, in the neutral
    strong border colour: quieter than a tag, and in no colour of links or of Your turn. */
 .seen-mark { flex: none; margin-block: -0.1875rem; }
 .hub-row-mark { display: inline-flex; flex: none; }
-.shelf-row-mark { margin-block: -0.0625rem; }
 .work-node-head > .seen-mark { margin-block: 0; margin-inline-start: auto; }
 .prose :is(h1, h2, h3, h4, h5, h6)[data-changed], .ledger-step[data-finished] { position: relative; }
 .section-change-mark::before, .ledger-step[data-finished]::before, .plan-changes-mark {
@@ -571,16 +584,15 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
    whose darker token is meant). */
 .shelf-halo, .work-node-halo { --env-halo-indicator: var(--env-color-bg-warning-emphasis); }
 .env-theme:not([data-env-theme='dark'], [data-env-contrast='high']) :is(.shelf-halo, .work-node-halo) { --env-halo-indicator: oklch(from var(--env-color-bg-warning-emphasis) 0.74 calc(c * 1.4) h); }
-.shelf-halo { --env-halo-radius: var(--env-radius-sm); }
+.shelf-halo { display: grid; --env-halo-radius: var(--env-radius-control); }
 .work-node-halo { --env-halo-radius: var(--env-radius-control); }
 @media (max-width: 62rem) {
   .work-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; row-gap: var(--env-space-6); }
-  .work-layout > :is(.work-header, .work-main) { grid-area: auto; }
+  .work-layout > :is(.work-header, .plan-shelf, .work-main) { grid-area: auto; }
   /* One column: the tags, what there is to open, the plan, then the rest. */
   .plan-side { display: contents; }
   .work-layout > .work-header { order: -2; padding-block-end: 0; }
-  /* Slates and Diagrams side by side, each as tall as its own rows, so their lists start on one line. */
-  .plan-shelf { order: -1; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); align-items: start; gap: var(--env-space-4) var(--env-space-6); }
+  .work-layout > .plan-shelf { order: -1; padding-block-end: 0; }
 }
 
 /* A work item's parts under its title: nodes in a line, joined by edges, scrolling sideways when they
