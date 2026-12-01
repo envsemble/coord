@@ -39,6 +39,10 @@ export type PlanVisitEvent =
 /** A visit and what it says to remember now (null: nothing). */
 export interface VisitStep { visit: PlanVisit; remember: SeenWork | null }
 
+/**
+ * Whether two of a visit's values (sections by id, digests in order) are alike. By their JSON, so the
+ * order of an object's keys counts: sound as each is built the one way, in the plan's order.
+ */
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const merged = (visit: PlanVisit, remember: SeenWork | null): VisitStep => ({ visit: remember ? { ...visit, stored: { ...visit.stored, ...remember } } : visit, remember });
 

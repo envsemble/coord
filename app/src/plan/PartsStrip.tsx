@@ -20,6 +20,13 @@ function partLabel(part: Part, count: number, title: string, facts: ReturnType<t
   return 'Part ' + part.number + ' of ' + count + ': ' + title + ', ' + facts.status.label + steps + (fresh ? ', new' : '');
 }
 
+/** Where an item stands in a list that scrolls sideways, from the start of what the list holds (however it is scrolled). */
+const placeIn = (list: HTMLElement, item: HTMLElement) => { const start = item.offsetLeft - list.offsetLeft; return { start, end: start + item.offsetWidth }; };
+/** Whether any of an item shows in its list as it is scrolled. */
+function inSight(list: HTMLElement, item: HTMLElement): boolean {
+  const { start, end } = placeIn(list, item);
+  return start < list.scrollLeft + list.clientWidth && end > list.scrollLeft;
+}
 /** How far the strip fades at an end where it has more parts, in rem; the button that scrolls on stands in the clear start of it. */
 const fadeRem = 4.5;
 
@@ -44,7 +51,7 @@ export function PartsStrip({ parts }: { parts: Parts }) {
     const list = strip.current, item = list?.children[parts.open] as HTMLElement | undefined;
     if (!list || !item || list.scrollWidth <= list.clientWidth + 1) return;
     const fade = fadeRem * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
-    const start = item.offsetLeft - list.offsetLeft, end = start + item.offsetWidth, last = list.scrollWidth - list.clientWidth;
+    const { start, end } = placeIn(list, item), last = list.scrollWidth - list.clientWidth;
     const from = list.scrollLeft + (list.scrollLeft > 1 ? fade : 0), to = list.scrollLeft + list.clientWidth - (list.scrollLeft < last - 1 ? fade : 0);
     if (start < from || end > to) list.scrollLeft = Math.min(last, Math.max(0, start - (list.clientWidth - item.offsetWidth) / 2));
   };
@@ -57,8 +64,8 @@ export function PartsStrip({ parts }: { parts: Parts }) {
     const mark = () => {
       const start = list.scrollLeft > 1, end = list.scrollLeft + list.clientWidth < list.scrollWidth - 1;
       setMore(was => was.start === start && was.end === end ? was : { start, end });
-      const item = list.children[parts.open] as HTMLElement | undefined, left = item ? item.offsetLeft - list.offsetLeft - list.scrollLeft : 0;
-      follows.current = !item || (left < list.clientWidth && left + item.offsetWidth > 0);
+      const item = list.children[parts.open] as HTMLElement | undefined;
+      follows.current = !item || inSight(list, item);
     };
     const wheel = (event: WheelEvent) => {
       if (event.ctrlKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
