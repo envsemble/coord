@@ -1,5 +1,5 @@
 import { createContext, createElement, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
-import { Button, Link, Spinner } from '@envsemble/envui';
+import { Button, Link, Spinner, VisuallyHidden } from '@envsemble/envui';
 import { EmptyState } from '../ui/EmptyState';
 import { Markdown } from '@envsemble/envui/markdown';
 import { ChevronRightIcon, DiagramIcon, FileIcon, FolderOpenIcon, NewWindowIcon, SlateIcon } from '../ui/icons';
@@ -14,6 +14,7 @@ import { useWindow, useWindowActions } from '../window/windowContext';
 import { appSchemes, fromUrl, referenceKey, rehypeReferences, type Found } from './references';
 import { PullMark, ReferenceLink, ReferencesContext, useCollectedReferences, useResolvedReferences } from './ReferenceLink';
 import { rehypeSectionDigests, type SectionDigests } from '../seen/sections';
+import type { SectionChange } from '../seen/marks';
 
 /** The diagrams a document links to, refetched when the folder's files change. */
 export function useReferences(file: Document | undefined, workId: string | null | undefined, enabled = true) {
@@ -66,7 +67,7 @@ const ReaderMarkdown = memo(function ReaderMarkdown({ body, plugins, components 
   return <Markdown rehypePlugins={plugins} components={components}>{body}</Markdown>;
 });
 const noReferences: DiagramReference[] = [];
-const noChanges: ReadonlySet<string> = new Set();
+const noChanges: ReadonlyMap<string, SectionChange> = new Map();
 /** An application's link, by its scheme. */
 const appLinkPattern = new RegExp('^(?:' + appSchemes.join('|') + '):', 'i');
 
@@ -83,10 +84,30 @@ function WebLink({ href, id, children }: { href: string; id?: string; children?:
  * document's rendering, so they stay open while the document is drawn again as its folder changes.
  */
 const FoldsContext = createContext<{ open: ReadonlySet<string>; toggle(id: string): void } | null>(null);
-/** The sections changed since the plan was last read, by their heading's id: their headings carry a mark in the margin. */
-const ChangedContext = createContext<ReadonlySet<string>>(new Set());
-/** What a plan's reader says of its sections: those to mark as changed, and where it reports each section's digest as it draws. */
-export interface ReaderSections { changed: ReadonlySet<string>; onDigests(digests: Record<string, string>): void }
+/** The sections changed or added since the plan was last read, by their heading's id: their headings carry a mark in the margin. */
+const ChangedContext = createContext<ReadonlyMap<string, SectionChange>>(noChanges);
+/** What a plan's reader says of its sections: those to mark as changed or added, and where it reports each section's digest as it draws. */
+export interface ReaderSections { changed: ReadonlyMap<string, SectionChange>; onDigests(digests: Record<string, string>): void }
+/** What a changed heading's mark says to assistive technology, which does not see the bar in the margin. */
+const changeLabels: Record<SectionChange, string> = { changed: 'changed since you last read it', added: 'added since you last read it' };
+
+/**
+ * Bring a heading of a document (`root`, the reader's or an element around it) into view, by its id
+ * or a name close to it (headings.ts); a heading inside a folded request opens it first.
+ */
+export function revealHeading(root: ParentNode | null | undefined, target: string) {
+  const nodes = Array.from(root?.querySelectorAll<HTMLElement>('[id]') ?? []);
+  const id = findHeadingId(target, nodes.map(node => node.id));
+  const heading = nodes.find(node => node.id === id);
+  const fold = heading?.closest('.request-fold:not([data-open])');
+  if (heading && fold && fold.firstElementChild !== heading) {
+    fold.querySelector<HTMLButtonElement>('.request-fold-toggle')?.click();
+    requestAnimationFrame(() => heading.scrollIntoView());
+    return;
+  }
+  // Scroll-margin on headings keeps them clear of the top of the page.
+  heading?.scrollIntoView();
+}
 
 /** A plan's request, folded until its heading is pressed. */
 function FoldedSection({ id, children }: { id: string; children?: ReactNode }) {
@@ -117,20 +138,7 @@ export function Reader({ file, snapshot, anchor, references = noReferences, hide
   const [openFolds, setOpenFolds] = useState<ReadonlySet<string>>(new Set());
   const folds = useMemo(() => ({ open: openFolds, toggle: (id: string) => setOpenFolds(current => { const next = new Set(current); if (!next.delete(id)) next.add(id); return next; }) }), [openFolds]);
   const [error, setError] = useState('');
-  function scrollToHeading(target: string) {
-    const nodes = Array.from(article.current?.querySelectorAll<HTMLElement>('[id]') ?? []);
-    const id = findHeadingId(target, nodes.map(node => node.id));
-    const heading = nodes.find(node => node.id === id);
-    // A heading inside a folded request opens it first.
-    const fold = heading?.closest('.request-fold:not([data-open])');
-    if (heading && fold && fold.firstElementChild !== heading) {
-      fold.querySelector<HTMLButtonElement>('.request-fold-toggle')?.click();
-      requestAnimationFrame(() => heading.scrollIntoView());
-      return;
-    }
-    // Scroll-margin on headings keeps them clear of the top of the page.
-    heading?.scrollIntoView();
-  }
+  const scrollToHeading = (target: string) => revealHeading(article.current, target);
   useEffect(() => {
     let current = true;
     setError('');
@@ -175,10 +183,10 @@ export function Reader({ file, snapshot, anchor, references = noReferences, hide
   }
   const components = useMemo(() => {
     const heading = (level: number) => function Heading({ node, children, id }: { node?: unknown; children?: ReactNode; id?: string }) {
-      const changed = useContext(ChangedContext).has(id ?? '');
+      const changed = useContext(ChangedContext).get(id ?? '');
       const repeated = level === 1 && hideTitle !== undefined && text(node).trim() === hideTitle.trim();
       const toggles = Boolean((node as { properties?: { dataFoldToggle?: unknown } } | undefined)?.properties?.dataFoldToggle);
-      return repeated ? <span id={id} /> : createElement('h' + level, { id, 'data-changed': changed ? '' : undefined }, toggles ? <FoldToggle id={id}>{children}</FoldToggle> : children);
+      return repeated ? <span id={id} /> : createElement('h' + level, { id, 'data-changed': changed }, toggles ? <FoldToggle id={id}>{children}</FoldToggle> : children, changed && <VisuallyHidden key="changed"> ({changeLabels[changed]})</VisuallyHidden>);
     };
     return {
       ...Object.fromEntries([1, 2, 3, 4, 5, 6].map(level => ['h' + level, heading(level)])),

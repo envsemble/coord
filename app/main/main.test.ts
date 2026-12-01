@@ -55,9 +55,9 @@ test('windows, their places per computer and the shared settings are kept in the
     // What the user has seen, per computer and project: a change merges into what is stored, a start
     // never replaces a record, and forgetting a paired computer forgets its projects' records only.
     const project = 'f-' + 'b'.repeat(32);
-    const begin = { at: '2026-11-20T10:00:00.000Z', open: ['work-0001'], all: ['work-0001', 'work-0002'] };
+    const begin = { at: '2026-11-20T10:00:00.000Z', opened: ['work-0001'], all: ['work-0001', 'work-0002'] };
     state.updateSeen(null, project, { start: begin });
-    state.updateSeen(null, project, { start: { ...begin, open: [] }, work: { 'work-0001': { files: { 'slates/a': '' } } } });
+    state.updateSeen(null, project, { start: { ...begin, opened: [] }, work: { 'work-0001': { files: { 'slates/a': '' } } } });
     state.updateSeen('host-0001', project, { start: begin, work: { 'work-0001': { files: { 'slates/b': '' } } } });
     state.updateSeen(null, project, { work: { 'work-0001': { files: { 'diagrams/x.puml': 'r1' } } } });
     assert.deepEqual(new AppState(database).seen(null, [project, 'f-' + 'c'.repeat(32)]), {

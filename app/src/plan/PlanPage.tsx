@@ -1,5 +1,5 @@
-import { Fragment, useEffect, useRef, type ReactNode } from 'react';
-import { Alert, Button, Text, VisuallyHidden } from '@envsemble/envui';
+import { Fragment, useEffect, useRef, type MouseEvent, type ReactNode } from 'react';
+import { Alert, Button, Link, Text, VisuallyHidden } from '@envsemble/envui';
 import { EmptyState } from '../ui/EmptyState';
 import { stepCounts } from '@envsemble/coord/planning/ledger';
 import type { Document, LedgerStep, ProjectWork, Snapshot, Target, Work, WorkSession } from '../types';
@@ -8,7 +8,7 @@ import { slateTarget, workStatisticsTarget, workTarget } from '../navigation/tar
 import { absoluteDate, plural, relativeDate, shortDate, wholeNumber, workNumber } from '../ui/format';
 import { statusOf, type StatusLook } from './status';
 import { StatusBadge } from '../ui/badges';
-import { DiagramLink, Reader, useReferences } from '../reader/Reader';
+import { DiagramLink, Reader, revealHeading, useReferences } from '../reader/Reader';
 import { LedgerSteps } from './LedgerProgress';
 import { continuation, handoffs } from './handoffs';
 import { ContinuedIn, HandoffEntries, type OpenHandoff } from './HandoffLinks';
@@ -16,6 +16,7 @@ import { WorkStatisticsSummary } from '../statistics/WorkStatisticsSummary';
 import { SessionsList, StateNote, useWorkSessions } from './WorkSessions';
 import { TargetLink, useWindow, useWindowActions } from '../window/windowContext';
 import { Trail } from '../ui/Trail';
+import { Hint } from '../ui/Hint';
 import { Page } from '../ui/Page';
 import { TagList } from './TagList';
 import { slateAsks, type SlateAsk } from './shelf';
@@ -179,17 +180,23 @@ export function PlanPage({ work, snapshot, target }: { work: Work; snapshot: Sna
 
 /**
  * Over the plan, while something in it changed since the user last read it: how many sections
- * changed (their headings marked in the margin) and steps finished (marked in Progress), since when,
- * and a way to take it as read.
+ * changed or were added (their headings marked in the margin) and steps finished (marked in
+ * Progress), each a link to the first of them, since when, and a way to take it all as read.
  */
 function ChangesNote({ changes, sections: drawn }: { changes: PlanChanges; sections: boolean }) {
-  const sections = drawn ? changes.sections.size : 0, steps = changes.steps.size;
-  if (!sections && !steps) return null;
-  const what = [sections && plural(sections, 'section') + ' changed', steps && plural(steps, 'step') + ' finished'].filter(Boolean).join(' and ');
+  const marked = drawn ? [...changes.sections] : [];
+  const changed = marked.filter(([, how]) => how === 'changed').length, added = marked.length - changed, steps = changes.steps.size;
+  if (!marked.length && !steps) return null;
+  const sections = [changed > 0 && plural(changed, 'section') + ' changed', added > 0 && (changed ? added : plural(added, 'section')) + ' added'].filter(Boolean).join(', ');
+  const toSections = (event: MouseEvent) => { event.preventDefault(); revealHeading(document.getElementById('plan-reading'), marked[0][0]); };
+  const toSteps = (event: MouseEvent) => { event.preventDefault(); document.querySelector('.ledger-step[data-finished]')?.scrollIntoView({ block: 'nearest' }); };
   return <Text render={<p />} variant="body-sm" emphasis="muted" className="plan-changes">
     <span className="plan-changes-mark" aria-hidden="true" />
-    <span>{what} since you last read it{changes.read && <span title={absoluteDate(changes.read)}>, {relativeDate(changes.read)}</span>}.</span>
-    <Button variant="ghost" size="sm" className="plan-changes-clear" onClick={changes.markRead}>Mark as read</Button>
+    <span>
+      {sections && <Link href="#" onClick={toSections}>{sections}</Link>}{sections && steps > 0 && ' and '}{steps > 0 && <Link href="#" onClick={toSteps}>{plural(steps, 'step')} finished</Link>}
+      {' '}since you last read it{changes.read && <Hint content={absoluteDate(changes.read)}><span>, {relativeDate(changes.read)}</span></Hint>}.{' '}
+      <Button variant="text" className="plan-changes-clear" onClick={changes.markRead}>Mark as read</Button>
+    </span>
   </Text>;
 }
 

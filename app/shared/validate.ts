@@ -101,7 +101,8 @@ const seenWork: Validator<SeenWork> = object<SeenWork>({
 const workIds = (limit: number) => array(workId, limit);
 /** A change to what the app remembers the user has seen of a project (shared/seen.ts). */
 export const seenPatch: Validator<SeenPatch> = object<SeenPatch>({
-  start: optional(object<NonNullable<SeenPatch['start']>>({ at: isoTime, open: workIds(seenLimits.work), all: workIds(seenLimits.ids) })),
+  start: optional(object<NonNullable<SeenPatch['start']>>({ at: isoTime, opened: workIds(seenLimits.ids), all: workIds(seenLimits.ids) })),
   work: optional(recordOf(workId, nullable(seenWork), seenLimits.work)),
+  closed: optional(workIds(seenLimits.work)),
   roadmap: optional(object<NonNullable<SeenPatch['roadmap']>>({ at: isoTime, ids: workIds(seenLimits.ids) })),
 });

@@ -162,9 +162,12 @@ const oneProjectWidths = [55, 17, 18, 10];
 /** A group's parts as its row says them: whether they show, the element that holds them, how many they are, how many are the user's turn and how many are new to the user, and each in a line (`list`) for the folded group's hint. */
 interface Fold { open: boolean; controls: string; count: number; turn: number; fresh: number; list: string[] }
 
-/** What a row's mark says (seen/marks.ts): new since the user last looked, or turned their turn since they last opened it. */
+/**
+ * What a row's mark says (seen/marks.ts): New, work the user has not opened yet; Updated, work that
+ * turned their turn since they last opened it (not new: they have seen it).
+ */
 type RowMark = 'new' | 'turn' | null;
-const markHints = { new: 'New: you have not opened it yet', turn: 'New: it turned your turn after you last opened it' } as const;
+const markHints = { new: 'New: you have not opened it yet', turn: 'Your turn since you last opened it' } as const;
 
 /** The projects a plan is in: one with its name (whole when pointed at, where it is cut short), several as their avatars (their names when pointed at). */
 function InProjects({ projects }: { projects: Project[] }) {
@@ -254,7 +257,7 @@ const HubRow = memo(function HubRow({ item, go, projects, waiting, waited, resol
         </Hint>}
         {/* Folded away, its parts are said in a word: how many, and how many wait on the user. Unfolded, the word is there with no room, so it takes and gives its room gradually. */}
         {fold && <Hint content={fold.open ? null : lines(...fold.list)}><span className="hub-row-parts" data-kind="group" aria-hidden={fold.open || undefined}>{plural(fold.count, 'part')}{fold.turn > 0 && <span className="hub-row-parts-turn"> · {fold.turn} your turn</span>}{fold.fresh > 0 && ' · ' + fold.fresh + ' new'}</span></Hint>}
-        {mark && <Hint content={markHints[mark]}><span className="hub-row-mark"><SeenMark mark="new" /></span></Hint>}
+        {mark && <Hint content={markHints[mark]}><span className="hub-row-mark"><SeenMark mark={mark === 'new' ? 'new' : 'updated'} /></span></Hint>}
       </span>
       {/* A line cut short says itself whole once the pointer rests on it, under the row so its title stays in sight; a step says its phase. */}
       {large && (facts.blocked ? <Hint rest cut side="bottom" align="start" content={'Blocked: ' + facts.blocked}><small className="cell-note hub-row-blocked">Blocked: <Note note={facts.blocked} resolved={resolved} notify={notify} /></small></Hint>
@@ -320,7 +323,7 @@ const HubEntryRows = memo(function HubEntryRows({ entry, marks, open, toggleFold
   const partMark = (at: number) => whole ? null : marks[at] ?? null;
   return <Table.Body id={facts ? controls : undefined} className={facts ? 'hub-entry hub-entry-group' : 'hub-entry'} data-open={facts && open ? '' : undefined}>
     <HubRow item={item} go={go} projects={showProject ? inProjects(item) : null} waiting={waiting} waited={waited(item)} resolved={resolved} notify={notify}
-      gutter={gutter} fold={facts ? { open, controls, ...facts, fresh: whole ? 0 : marks.filter(Boolean).length, list: partLines(parts) } : undefined} toggle={facts ? toggle : undefined}
+      gutter={gutter} fold={facts ? { open, controls, ...facts, fresh: whole ? 0 : marks.filter(mark => mark === 'new').length, list: partLines(parts) } : undefined} toggle={facts ? toggle : undefined}
       mark={parts.length ? whole ? 'new' : null : marks[0] ?? null} />
     {open && parts.map((part, at) => <HubRow key={part.work.id} item={part} index={parseWorkId(part.work.id)?.part ?? at + 1} go={go} projects={showProject ? projectsOf(part).join('\n') === own ? [] : inProjects(part) : null}
       waiting={waiting} waited={waited(part)} resolved={resolved} notify={notify} mark={partMark(at)} />)}
@@ -450,7 +453,8 @@ function RoadmapButton({ projects, chosen, go }: { projects: Project[]; chosen: 
 /**
  * What the hub marks as new to the user (seen/marks.ts), by entry: each of its plans' marks. A project's
  * record begins when the hub first lists it (all its work then counts as seen), and forgets the work
- * that has closed or gone. `markSeen` takes every plan shown as seen (null when none is marked).
+ * that has gone (of closed work, all but when it was opened). `markSeen` takes every plan shown and
+ * marked as seen, with how many they are (null when none is marked).
  */
 function useHubMarks(projects: Project[] | null, entries: HubEntry[]) {
   const ids = useMemo(() => (projects ?? []).map(project => project.id), [projects]);
@@ -465,26 +469,27 @@ function useHubMarks(projects: Project[] | null, entries: HubEntry[]) {
       if (pruned.current.has(summary)) continue;
       pruned.current.add(summary);
       const gone = prunePatch(record, { open: new Set(summary.active.map(work => work.id)), closed: new Set(summary.closed.map(work => work.id)) }, Date.now());
-      if (gone) rememberSeen(project.id, { work: gone }, []);
+      if (gone) rememberSeen(project.id, gone, []);
     }
   }, [projects, seen]);
   const marks = useMemo(() => new Map(entries.map(entry => [entryKey(entry), members(entry).map(member => workMark(seen.get(member.project.id), listedSubject(member.work)))])), [entries, seen]);
   const marked = entries.flatMap(entry => members(entry).filter((_, at) => marks.get(entryKey(entry))?.[at]));
-  const markSeen = marked.length ? () => {
+  const markSeen = marked.length ? { count: marked.length, run: () => {
     const at = new Date().toISOString();
     const byProject = new Map<string, string[]>();
     for (const item of marked) byProject.set(item.project.id, [...byProject.get(item.project.id) ?? [], item.work.id]);
     for (const [projectId, workIds] of byProject) rememberSeen(projectId, { work: Object.fromEntries(workIds.map(id => [id, openedPatch(seen.get(projectId), id, at)])) }, []);
-  } : null;
+  } } : null;
   return { marks, markSeen };
 }
 const noMarks: RowMark[] = [];
 
 /**
  * The hub's filter button: a menu of filters that narrow the plans shown, each on or off; the button
- * marks that some are on. Under them, while plans are marked new, a way to take them all as seen.
+ * marks that some are on. Under them, while plans shown are marked New or Updated, a group of its own
+ * with a way to take them as seen, saying how many (only those the filters show).
  */
-function FilterMenu({ only, onChange, markSeen }: { only: readonly HubOnly[]; onChange(only: HubOnly[]): void; markSeen: (() => void) | null }) {
+function FilterMenu({ only, onChange, markSeen }: { only: readonly HubOnly[]; onChange(only: HubOnly[]): void; markSeen: { count: number; run(): void } | null }) {
   const set = (filter: HubOnly, on: boolean) => onChange(hubOnlyFilters.filter(item => item === filter ? on : only.includes(item)));
   const label = only.length ? 'Filters, ' + only.length + ' on' : 'Filters';
   return <Menu.Root aria-label="Filters" align="end"
@@ -494,6 +499,6 @@ function FilterMenu({ only, onChange, markSeen }: { only: readonly HubOnly[]; on
       {hubOnlyFilters.map(filter => <Menu.CheckboxItem key={filter} checked={only.includes(filter)} onCheckedChange={on => set(filter, on)}>{hubOnlyLabels[filter]}</Menu.CheckboxItem>)}
     </Menu.Group>
     {only.length > 0 && <><Menu.Separator /><Menu.Item onClick={() => onChange([])}>Clear filters</Menu.Item></>}
-    {markSeen && <><Menu.Separator /><Menu.Item onClick={markSeen}>Mark all as seen</Menu.Item></>}
+    {markSeen && <Menu.Group label={only.length ? 'New and updated, of those shown' : 'New and updated'}><Menu.Item onClick={markSeen.run}>Mark {markSeen.count} as seen</Menu.Item></Menu.Group>}
   </Menu.Root>;
 }

@@ -27,42 +27,72 @@ export interface SeenWork {
  */
 export interface SeenRecord { since: string; work: Record<string, SeenWork>; roadmap: { at: string; ids: string[] } | null }
 /**
- * A change to a record. `start`: the record to begin with when there is none (its work open then
- * counts as opened, and the roadmap as visited with all its work); never replaces one. `work`: fields
- * of work items to set (`files` adds to those opened), or null to forget one (work closed or gone).
- * `roadmap`: the roadmap as the user leaves it.
+ * A change to a record. `start`: the record to begin with when there is none (its work then, open or
+ * closed, counts as opened, and the roadmap as visited with all its work); never replaces one. `work`:
+ * fields of work items to set (`files` adds to those opened), or null to forget one (work gone).
+ * `closed`: work closed, of which only when it was last opened is kept (its slates, diagrams and
+ * plan no longer marked), so it does not read as never opened if it opens again. `roadmap`: the
+ * roadmap as the user leaves it.
  */
 export interface SeenPatch {
-  start?: { at: string; open: string[]; all: string[] };
+  start?: { at: string; opened: string[]; all: string[] };
   work?: Record<string, SeenWork | null>;
+  closed?: string[];
   roadmap?: { at: string; ids: string[] };
 }
 
 /** How much a record holds: enough for a project of thousands of work items, never unbounded. */
 export const seenLimits = { work: 5000, files: 500, sections: 1000, done: 1000, ids: 10000, key: 300, digest: 64 } as const;
 
+/** The record a start begins: its work counted as opened then, its roadmap as visited with all of it. */
+function begun(start: NonNullable<SeenPatch['start']>): SeenRecord {
+  return { since: start.at, work: Object.fromEntries(start.opened.map(id => [id, { opened: start.at }])), roadmap: { at: start.at, ids: [...start.all] } };
+}
+
 /** A record with the change made. */
 export function mergeSeen(record: SeenRecord | null, patch: SeenPatch): SeenRecord {
   // A record that never began (a change that came without its start) is no record: a start begins it.
-  const base: SeenRecord = (record?.since ? record : null) ?? (patch.start
-    ? { since: patch.start.at, work: Object.fromEntries(patch.start.open.map(id => [id, { opened: patch.start!.at }])), roadmap: { at: patch.start.at, ids: [...patch.start.all] } }
-    : record ?? { since: '', work: {}, roadmap: null });
+  let base: SeenRecord;
+  if (record?.since) base = record;
+  else if (patch.start) base = begun(patch.start);
+  else base = record ?? { since: '', work: {}, roadmap: null };
   const work = { ...base.work };
   for (const [id, change] of Object.entries(patch.work ?? {})) {
     if (change === null) { delete work[id]; continue; }
     const before = work[id] ?? {};
     work[id] = { ...before, ...change, ...change.files && { files: { ...before.files, ...change.files } } };
   }
+  for (const id of patch.closed ?? []) {
+    const opened = work[id]?.opened;
+    if (opened) work[id] = { opened };
+    else delete work[id];
+  }
   return { since: base.since, work, roadmap: patch.roadmap ? { at: patch.roadmap.at, ids: [...patch.roadmap.ids] } : base.roadmap };
 }
 
-/** A stored record as read back: null when it is not one (written by another version, say). */
+const isText = (value: unknown): value is string => typeof value === 'string';
+const isTexts = (value: unknown): value is Record<string, string> => Boolean(value) && typeof value === 'object' && !Array.isArray(value) && Object.values(value as object).every(isText);
+/** A stored work item's entry as read back: null when it is damaged (a field of the wrong kind), so it is dropped rather than read. */
+function readWork(value: unknown): SeenWork | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const { opened, files, read, sections, done } = value as Record<string, unknown>;
+  const fine = (opened === undefined || isText(opened)) && (read === undefined || isText(read))
+    && (files === undefined || isTexts(files)) && (sections === undefined || isTexts(sections))
+    && (done === undefined || Array.isArray(done) && done.every(isText));
+  return fine ? value as SeenWork : null;
+}
+
+/** A stored record as read back: null when it is not one (written by another version, say); a damaged work entry is dropped. */
 export function readSeen(text: string | null): SeenRecord | null {
   if (!text) return null;
   try {
     const value = JSON.parse(text) as Partial<SeenRecord>;
     if (!value || typeof value !== 'object' || typeof value.since !== 'string' || !value.work || typeof value.work !== 'object') return null;
-    const roadmap = value.roadmap && typeof value.roadmap.at === 'string' && Array.isArray(value.roadmap.ids) ? { at: value.roadmap.at, ids: value.roadmap.ids.filter(id => typeof id === 'string') } : null;
-    return { since: value.since, work: value.work, roadmap };
+    const work = Object.fromEntries(Object.entries(value.work).flatMap(([id, entry]) => {
+      const read = readWork(entry);
+      return read ? [[id, read]] : [];
+    }));
+    const roadmap = value.roadmap && typeof value.roadmap.at === 'string' && Array.isArray(value.roadmap.ids) ? { at: value.roadmap.at, ids: value.roadmap.ids.filter(isText) } : null;
+    return { since: value.since, work, roadmap };
   } catch { return null; }
 }

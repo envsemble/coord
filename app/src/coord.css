@@ -550,9 +550,10 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 }
 .prose :is(h1, h2, h3, h4, h5, h6)[data-changed]::before { position: absolute; inset-block: 0.2em; inset-inline-start: calc(-1 * var(--env-space-4)); }
 .ledger-step[data-finished]::before { position: absolute; inset-block: 0.125rem; inset-inline-start: calc(-1 * var(--env-space-3)); }
-.plan-changes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--env-space-1) var(--env-space-2); margin: 0 0 var(--env-space-4); }
-.plan-changes-mark { flex: none; align-self: stretch; }
-.plan-changes-clear { margin-inline-start: var(--env-space-1); }
+/* The note over the plan: its bar, then one sentence that runs on into Mark as read, as text does. */
+.plan-changes { display: flex; gap: var(--env-space-2); margin: 0 0 var(--env-space-4); }
+.plan-changes-mark { flex: none; }
+.plan-changes-clear { vertical-align: baseline; }
 .shelf-halo, .work-node-halo { --env-halo-indicator: var(--env-color-bg-warning-emphasis); }
 .shelf-halo { --env-halo-radius: var(--env-radius-sm); }
 .work-node-halo { --env-halo-radius: var(--env-radius-control); }
