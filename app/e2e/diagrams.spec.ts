@@ -216,7 +216,8 @@ test('a class diagram opens from its link with its scenarios as its guide; a lin
   await openPlan(window, 'Order fulfilment model');
   // A link to a diagram shows as the diagram's, its tooltip naming it and where it came from.
   const link = window.locator('.prose .diagram-link', { hasText: 'class diagram' });
-  await expect(link).toHaveAttribute('title', 'Fulfilment · conceptual model · Agent-authored');
+  await link.hover();
+  await expect(window.locator('.env-tooltip')).toHaveText('Fulfilment · conceptual model · Agent-authored');
   await link.click();
   // The diagram is named by its heading and its row in the Files tree, marked there; nothing floats over the canvas to name it.
   await expect(window.locator('.diagrams .diagram-title')).toHaveText('Fulfilment · conceptual model');

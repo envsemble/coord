@@ -157,7 +157,11 @@ test("a plan opens from the hub with its summary and its side column, and with i
   // One list of steps: the planning steps in a colour of their own, and named so.
   const steps = window.locator('.plan-aside .ledger-step');
   await expect(steps.nth(0).locator('.step-icon')).toHaveAttribute('aria-label', 'Planning step, done');
-  await expect(steps.nth(0)).toHaveAttribute('title', /^Planning step: .+, done$/);
+  // Its hint (envUI's tooltip, not a native title) names it too.
+  await steps.nth(0).hover();
+  await expect(window.locator('.env-tooltip')).toHaveText(/^Planning step: .+, done$/);
+  await window.mouse.move(0, 0);
+  await expect(window.locator('.env-tooltip')).toHaveCount(0);
   await expect(steps.nth(2).locator('.step-icon')).toHaveAttribute('aria-label', 'In progress');
   const colour = (index: number) => steps.nth(index).locator('.step-icon').evaluate(element => getComputedStyle(element).color);
   expect(await colour(0)).not.toBe(await colour(2));
