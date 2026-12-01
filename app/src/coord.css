@@ -645,7 +645,7 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .work-node-reference { color: var(--env-color-fg-default); }
 .work-node[data-quiet] .work-node-reference { color: inherit; }
 .work-node-status[data-tone='attention'] { color: var(--env-color-fg-warning); }
-.work-node-missing { border: 1px dashed var(--env-color-border-default); border-radius: var(--env-radius-control); color: var(--env-color-fg-muted); }
+.work-node-missing { border-radius: var(--env-radius-control); color: var(--env-color-fg-muted); }
 /* Closed work on the roadmap: its text quiet, its status icon as it is. */
 .work-node[data-quiet] { --env-card-content: var(--env-color-fg-muted); }
 /* The next part, at the end of a part's plan, at the end of the line, set apart from the plan by space. */
@@ -726,6 +726,11 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 /* Over a diagram the breadcrumb stands at the start of the viewer's band, plain on its fade; while the
    diagram loads, it stands where it will be, looking the same. */
 .diagrams .coord-bar-sections .breadcrumb { padding: 0; background: none; }
+/* Short of room (a narrow window, the Changes panel open), the trail starts at the work item: Plans and
+   the project give way, so the diagram's own name keeps its room. */
+@container coord-band (max-width: 36rem) {
+  .diagrams .coord-bar-sections .breadcrumb .env-breadcrumbs-item:nth-child(-n + 2) { display: none; }
+}
 .diagrams-trail { position: absolute; inset-block-start: var(--env-space-2); inset-inline-start: calc(2 * var(--env-space-3)); z-index: calc(var(--env-z-raised) + 1); }
 .diagrams-trail .breadcrumb { box-sizing: border-box; display: flex; align-items: center; block-size: calc(var(--env-control-height-sm) + 2 * var(--env-space-1)); padding: 0; background: none; }
 .diagrams-state { position: absolute; inset: 0; display: grid; place-content: center; padding: var(--env-space-6); background: var(--env-color-bg-page); }
@@ -1061,11 +1066,11 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .env-segmented-control-item:has(.env-segmented-control-item-count) { flex-wrap: wrap; align-content: center; align-items: baseline; }
 
 
-/* A project's roadmap: its header in the page's column, then a canvas filling the rest of the window
+/* A project's roadmap: its trail's row, ending in its controls, then a canvas filling the rest of the window
    edge to edge, as a diagram does: the page's own fill with the diagram canvas' dots (their colour is
    canvas.css's --grid), no frame and nothing like a table. The roadmap on it moves with the camera
    (useRoadmapCamera sets the transforms); the dates at its side follow the camera without zooming,
-   and the zoom controls float at its top right as the diagram viewer's do. */
+   and the zoom control stands in its bottom corner as the diagram viewer's does. */
 .window-body.is-filled .roadmap-page { display: flex; flex: 1; flex-direction: column; min-block-size: 0; max-inline-size: none; padding-inline: 0; padding-block-end: 0; }
 /* No header: the page's content, and the column in it, fill the page under the trail. */
 .roadmap-page > *, .roadmap-page > * > * { display: flex; flex: 1; flex-direction: column; min-block-size: 0; }
@@ -1095,10 +1100,16 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .roadmap-date[data-crowded] { visibility: hidden; }
 .roadmap-today { position: absolute; top: 0; left: 0; border-block-start: 1px solid var(--env-color-border-default); }
 /* The zoom control, the diagram viewer's, in the canvas' bottom corner as there. */
-.roadmap-zoom { position: absolute; z-index: var(--env-z-sticky); inset-block-end: var(--env-space-2); inset-inline-end: var(--env-space-2); }
-/* Zoomed out past reading (RoadmapPage's farZoom), a node is its block alone: the roadmap's shape, beside its dates. */
-.roadmap[data-far] .roadmap-node .work-node > * { visibility: hidden; }
-.roadmap[data-far] .roadmap-node .work-node[data-asked] { --env-card-container: var(--env-color-bg-warning-muted); }
+.roadmap-zoom { position: absolute; z-index: var(--env-z-sticky); inset-block-end: var(--env-space-4); inset-inline-end: var(--env-space-4); }
+/* Zoomed out past reading (RoadmapPage's farZoom), a node is its block alone, its text unseen but still
+   its link (a click opens it, Tab and the arrow keys reach it): the roadmap's shape beside its dates,
+   toned by state in both themes: closed work quiet whatever its outcome, open work that is your turn
+   in its amber, blocked in red. */
+.roadmap[data-far] .roadmap-node .work-node > * { opacity: 0; }
+.roadmap[data-far] .roadmap-node .work-node { --env-card-container: color-mix(in srgb, var(--env-color-fg-default) 22%, var(--env-color-bg-page)); }
+.roadmap[data-far] .roadmap-node .work-node[data-quiet] { --env-card-container: color-mix(in srgb, var(--env-color-fg-default) 9%, var(--env-color-bg-page)); }
+.roadmap[data-far] .roadmap-node[data-tone='attention'] .work-node:not([data-quiet]) { --env-card-container: color-mix(in srgb, var(--env-color-fg-warning) 55%, var(--env-color-bg-page)); }
+.roadmap[data-far] .roadmap-node[data-tone='danger'] .work-node:not([data-quiet]) { --env-card-container: color-mix(in srgb, var(--env-color-fg-danger) 55%, var(--env-color-bg-page)); }
 @media (forced-colors: active) { .roadmap-grid { display: none; } }
 .roadmap-edges { position: absolute; inset-block-start: 0; inset-inline-start: 0; overflow: visible; pointer-events: none; }
 /* Handoffs are dashed hairlines in the outline colour, so a long one running along a channel reads as
@@ -1119,8 +1130,9 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .roadmap-node :is(.work-node-missing, .work-node-elsewhere):focus-visible { outline: 2px solid var(--env-color-border-focus); outline-offset: 2px; }
 /* Its number starts its facts' line, under its status icon, so its title has the node's width. */
 .roadmap-node .work-node:not(.work-node-elsewhere) .work-node-facts { padding-inline-start: 0; }
-/* The other end of a handoff in another project: dashed, its project's avatar in place of the status icon. */
-.work-node-elsewhere { --env-card-content: var(--env-color-fg-muted); border-radius: var(--env-radius-control); color: var(--env-color-fg-muted); padding: var(--env-space-2) var(--env-space-3); opacity: 0.72; }
+/* The other end of a handoff in another project, and a part not in this project: no fill of their own
+   (a fill on pointing, where one opens), quiet text, its project's avatar in place of the status icon. */
+.work-node-elsewhere { --env-card-container: transparent; --env-card-content: var(--env-color-fg-muted); border-radius: var(--env-radius-control); color: var(--env-color-fg-muted); padding: var(--env-space-2) var(--env-space-3); }
 .work-node-elsewhere .project-avatar { flex: none; }
 .work-node-elsewhere .work-node-facts { padding-inline-start: calc(1.25rem + var(--env-space-2)); }
 .hub-roadmap { flex: none; }

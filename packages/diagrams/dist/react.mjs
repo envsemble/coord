@@ -1697,7 +1697,7 @@ function createCamera({
     const height = Math.max(...anchors.map((n) => n.y + n.h)) - Math.min(...anchors.map((n) => n.y));
     const scale = Math.max(
       camera.scale,
-      0.5,
+      0.25,
       Math.min(
         0.7,
         (area.width - 2 * FIT_PADDING) / Math.max(1, width),
@@ -3334,6 +3334,13 @@ var ChangesOverview = memo3(function ChangesOverview2({
 function ChangeNavigation({ position, total, name, onStep }) {
   if (!total) return null;
   return /* @__PURE__ */ jsxs11("span", { className: "change-stepper", role: "group", "aria-label": "Changes", children: [
+    /* @__PURE__ */ jsxs11("span", { className: "change-position", "aria-live": "polite", "aria-atomic": "true", children: [
+      position >= 0 ? `${position + 1} of ${total}` : `${total} ${total === 1 ? "change" : "changes"}`,
+      position >= 0 && name && /* @__PURE__ */ jsxs11("span", { className: "visually-hidden", children: [
+        ": ",
+        name
+      ] })
+    ] }),
     /* @__PURE__ */ jsx18(
       ToolButton,
       {
@@ -3343,13 +3350,6 @@ function ChangeNavigation({ position, total, name, onStep }) {
         onClick: () => onStep(-1)
       }
     ),
-    /* @__PURE__ */ jsxs11("span", { className: "change-position", "aria-live": "polite", "aria-atomic": "true", children: [
-      position >= 0 && `${position + 1} of ${total}`,
-      position >= 0 && name && /* @__PURE__ */ jsxs11("span", { className: "visually-hidden", children: [
-        ": ",
-        name
-      ] })
-    ] }),
     /* @__PURE__ */ jsx18(
       ToolButton,
       {
@@ -3776,7 +3776,7 @@ function SidePanel({ state, model, scenarios }) {
 import { useSyncExternalStore } from "react";
 import { Button as Button7, Menu as Menu3, Surface as Surface3 } from "@envsemble/envui";
 import { jsx as jsx23, jsxs as jsxs15 } from "react/jsx-runtime";
-function ZoomMenu({ zoom, onZoom, onReset, onFit, fitLabel }) {
+function ZoomMenu({ zoom, onZoom, onReset, onFit }) {
   return /* @__PURE__ */ jsxs15(
     Menu3.Root,
     {
@@ -3810,7 +3810,7 @@ function ZoomMenu({ zoom, onZoom, onReset, onFit, fitLabel }) {
           }
         ),
         /* @__PURE__ */ jsx23(Menu3.Item, { onClick: onReset, children: "Zoom to 100%" }),
-        fitLabel && /* @__PURE__ */ jsx23(Menu3.Item, { shortcut: "0", onClick: onFit, children: fitLabel })
+        onFit && /* @__PURE__ */ jsx23(Menu3.Item, { shortcut: "0", onClick: onFit, children: "Zoom to fit" })
       ]
     }
   );
@@ -3829,10 +3829,9 @@ function CameraControls({
   onZoom,
   onReset,
   onFit,
-  fitLabel = "Zoom to fit",
   className = ""
 }) {
-  const props = { onZoom, onReset, onFit, fitLabel };
+  const props = { onZoom, onReset, onFit };
   return /* @__PURE__ */ jsx23(
     Surface3,
     {

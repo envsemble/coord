@@ -3,8 +3,8 @@
 // goes down in lanes side by side. Each work item is a node drawn as the parts strip draws a part
 // (plan/WorkNode), joined by quiet lines that run between the lanes, never under a node: a work
 // item's parts in their order (the heavier line), and each handoff to the work that continues it
-// (dashed). The other end of a handoff in another project is a dashed node naming that project's
-// work. Closed work is quieter than open; nothing pulses here (the hub and the plan page point at
+// (dashed). The other end of a handoff in another project is a node with no fill, its project's
+// avatar and its work's name. Closed work is quieter than open; nothing pulses here (the hub and the plan page point at
 // what waits on the person); work new since the user's last visit of the roadmap is marked New, until
 // they leave it.
 //
@@ -12,7 +12,8 @@
 // page's own fill with the diagram canvas' dots, no frame and no table. Time is told quietly at the
 // side: the months' names and the weeks' dates beside where they start, and one line across the lanes
 // for today. It pans and zooms as a diagram does, up and down only (useRoadmapCamera), with the
-// diagram viewer's zoom controls at its top right, and opens at its newest end. Its nodes are a list
+// diagram viewer's zoom control in its bottom corner, and opens at its newest end; zoomed out past
+// reading (farZoom), its work is drawn as blocks, toned by state, still links. Its nodes are a list
 // in time order, each a link that says what it is and what it is joined to, and one stop for Tab:
 // the arrow keys move up and down a lane and between lanes. The layout is roadmap.ts's, the lines
 // routes.ts's, the camera's limits camera.ts's.
@@ -103,7 +104,7 @@ function labelOf(node: RoadmapNode, map: Roadmap, byKey: Map<string, RoadmapNode
   return [workNumber(work.id) + ' ' + work.title + ': ' + facts.status.label + steps, when(node), ...joined, fresh && 'new since your last visit'].filter(Boolean).join('; ');
 }
 
-/** The other end of a handoff in another project: dashed, its project's avatar and name; it opens there when Coord has that work. */
+/** The other end of a handoff in another project: no fill of its own, its project's avatar and name; it opens there when Coord has that work. */
 function ElsewhereNode({ node, label, tabIndex, onOpen }: { node: RoadmapNode; label: string; tabIndex: number; onOpen: (() => void) | null }) {
   const link = node.link!;
   const ended = link.state === 'closed' && link.outcome ? statuses[link.outcome].label : null;
@@ -135,7 +136,7 @@ function ZoomControls({ camera }: { camera: RoadmapCamera }) {
 }
 
 /** The zoom below which a node is drawn as its block alone: its text too small to read, the roadmap's shape and its dates still readable. */
-const farZoom = 50;
+const farZoom = 60;
 /** Whether the camera is zoomed out past farZoom. */
 function useFar(camera: RoadmapCamera) {
   return useSyncExternalStore(camera.zoom.subscribe, () => camera.zoom.getSnapshot() < farZoom);
@@ -273,7 +274,8 @@ function RoadmapCanvas({ map, m, projectName, openKey, fresh }: { map: Roadmap; 
           } else {
             content = <MissingNode workId={node.workId} label={label} tabIndex={tabIndex} />;
           }
-          return <li key={node.key} data-key={node.key} className="roadmap-node" style={{ insetInlineStart: box.left, insetBlockStart: box.top, inlineSize: m.node, blockSize: m.height }}>{content}</li>;
+          const tone = node.kind === 'work' ? nodeFacts(node.work!).status.tone : undefined;
+          return <li key={node.key} data-key={node.key} data-tone={tone} className="roadmap-node" style={{ insetInlineStart: box.left, insetBlockStart: box.top, inlineSize: m.node, blockSize: m.height }}>{content}</li>;
         })}
       </ol>
     </div>
@@ -335,20 +337,9 @@ export function RoadmapPage({ trail }: { trail: ReactNode }) {
       items={(['open', 'closed', 'all'] as const).map(value => ({ value, label: showLabels[value], count: map.counts[value] }))} />}
     <Popover aria-label="How to read the roadmap" title="How to read the roadmap" width="lg" trigger={<Button variant="ghost" size="sm">Guide</Button>}>
       <div className="info-body">
-        <p>
-          Every work item of the project, from the oldest at the top, at the week its work started (its first agent report, or when it was made), in the order it started.
-          Each week is as long as its work needs, so a busy week takes more room than a quiet one. Work joined to work before it goes on down the same lane.
-        </p>
-        <p>Work nobody has started yet has no date: it stands below today, under Not started, in the order it is to be done.</p>
-        <p>
-          The heavier lines join a work item’s parts in their order; the dashed ones, a handoff to the work that continues it. Point at a work item to
-          bring its lines forward. Work in another project is dashed; it opens there. Closed work is quieter.
-        </p>
-        <p>
-          Scroll or drag to move up and down; Ctrl and the wheel, or a pinch, zoom, as do + and − and the zoom in the corner, and 0 fits the whole roadmap, its work drawn as blocks with its dates beside them.
-          The arrow keys move up and down a lane and between lanes.
-        </p>
-        <p>All the work shows, closed too, so its history shows; Open and Closed narrow it. Work that is new since you last left the roadmap is marked New, until you leave it again.</p>
+        <p>Every work item, the oldest at the top, at the week it started; under Today, the work not started yet, in the order it is to be done. Work that continues other work goes on down its lane.</p>
+        <p>Solid lines join a work item’s parts; dashed ones, a handoff. Work in another project has no fill and names its project. Closed work is quieter; New marks what came since your last visit.</p>
+        <p>Scroll or drag to move, Ctrl and the wheel or a pinch to zoom (+, −, and 0 to fit it all: zoomed out, work is drawn as blocks). The arrow keys move along a lane and between lanes.</p>
       </div>
     </Popover>
   </>;

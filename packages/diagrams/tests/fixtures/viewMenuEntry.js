@@ -10,4 +10,3 @@ export function ViewMenu(props) {
     createElement(Menu, props),
   );
 }
-export { CameraControls as ZoomControl } from "../../src/viewer/CameraControls";

@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { Button, Menu, Surface } from "@envsemble/envui";
 import { ExpandUpIcon } from "../ui/icons";
 
-function ZoomMenu({ zoom, onZoom, onReset, onFit, fitLabel }) {
+function ZoomMenu({ zoom, onZoom, onReset, onFit }) {
   return (
     <Menu.Root
       aria-label="Zoom"
@@ -32,9 +32,9 @@ function ZoomMenu({ zoom, onZoom, onReset, onFit, fitLabel }) {
         Zoom out
       </Menu.Item>
       <Menu.Item onClick={onReset}>Zoom to 100%</Menu.Item>
-      {fitLabel && (
+      {onFit && (
         <Menu.Item shortcut="0" onClick={onFit}>
-          {fitLabel}
+          Zoom to fit
         </Menu.Item>
       )}
     </Menu.Root>
@@ -56,8 +56,7 @@ function ObservedZoomMenu({ store, ...props }) {
  * it): the zoom level alone, which
  * opens a menu to zoom in, out, to 100% and to fit, with their keys. The
  * wheel, a pinch and the keys zoom without it. `zoomStore` (subscribe,
- * getSnapshot) or `zoom` gives the level; `fitLabel` names fitting the whole,
- * or, null, leaves it out.
+ * getSnapshot) or `zoom` gives the level; without `onFit`, no fitting.
  */
 export function CameraControls({
   zoom,
@@ -65,10 +64,9 @@ export function CameraControls({
   onZoom,
   onReset,
   onFit,
-  fitLabel = "Zoom to fit",
   className = "",
 }) {
-  const props = { onZoom, onReset, onFit, fitLabel };
+  const props = { onZoom, onReset, onFit };
   return (
     <Surface
       radius="full"

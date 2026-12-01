@@ -488,10 +488,8 @@ test("the zoom control alone shows the zoom level, as a menu's trigger, with sty
   assert(html.includes('aria-haspopup="menu"'));
 });
 
-test("the View menu keeps its place for its options; an action alone is a button; the zoom can leave out fitting", () => {
-  const { ViewMenu, ZoomControl } = loadComponents(
-    "tests/fixtures/viewMenuEntry.js",
-  );
+test("the View menu keeps its place for its options; an action alone is a button", () => {
+  const { ViewMenu } = loadComponents("tests/fixtures/viewMenuEntry.js");
   const render = (items) =>
     renderToStaticMarkup(createElement(ViewMenu, { items }));
   const check = {
@@ -506,14 +504,4 @@ test("the View menu keeps its place for its options; an action alone is a button
   const alone = render([null, reset]);
   assert(alone.includes(">Reset layout<") && !alone.includes(">View<"));
   assert(!render([null, false]).includes("<button"));
-  const zoom = renderToStaticMarkup(
-    createElement(ZoomControl, {
-      zoom: 40,
-      onZoom() {},
-      onReset() {},
-      fitLabel: null,
-    }),
-  );
-  assert(zoom.includes('class="') && zoom.includes("coord-zoom"));
-  assert(zoom.includes(">40%<"));
 });

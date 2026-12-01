@@ -272,20 +272,24 @@ export const ChangesOverview = memo(function ChangesOverview({
  */
 export function ChangeNavigation({ position, total, name, onStep }) {
   if (!total) return null;
+  // Where you are, in words, before the arrows: "15 changes" until one is
+  // chosen, then "1 of 15", in a box of its own width, so the arrows never move.
   return (
     <span className="change-stepper" role="group" aria-label="Changes">
+      <span className="change-position" aria-live="polite" aria-atomic="true">
+        {position >= 0
+          ? `${position + 1} of ${total}`
+          : `${total} ${total === 1 ? "change" : "changes"}`}
+        {position >= 0 && name && (
+          <span className="visually-hidden">: {name}</span>
+        )}
+      </span>
       <ToolButton
         label="Previous change"
         icon={<PreviousIcon />}
         aria-disabled={position === 0 || undefined}
         onClick={() => onStep(-1)}
       />
-      <span className="change-position" aria-live="polite" aria-atomic="true">
-        {position >= 0 && `${position + 1} of ${total}`}
-        {position >= 0 && name && (
-          <span className="visually-hidden">: {name}</span>
-        )}
-      </span>
       <ToolButton
         label="Next change"
         icon={<NextIcon />}

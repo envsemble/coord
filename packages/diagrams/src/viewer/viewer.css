@@ -14,6 +14,8 @@
   /* Code in panels: the typeface and size of envUI's Code, which keeps
      them to itself. */
   --coord-font-code: ui-monospace, "Cascadia Code", Consolas, monospace;
+  /* The zoom's inset from the canvas's corner (the roadmap's too). */
+  --coord-corner: var(--env-space-4);
   /* The docked panel's width: its own, or less of a narrow canvas; and its
      fill, set off from the canvas by tone, not by a rule. */
   --coord-panel-width: min(22rem, 42%);
@@ -52,6 +54,7 @@ body {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--env-space-2) var(--env-space-4);
+  container: coord-band / inline-size;
   /* The start as every page's trail stands: its padding and the breadcrumb's. */
   padding: var(--coord-gutter) var(--coord-gutter) var(--env-space-5)
     calc(2 * var(--env-space-3));
@@ -109,9 +112,12 @@ body {
 /* The zoom control (CameraControls, ZoomControl): a frosted popup pill, its
    own scope, so a host canvas can use it outside the viewer. */
 .coord-zoom {
+  /* On a white canvas in light the popup's white would vanish: the panel's
+     tone there, frosted. */
   --env-surface-container: color-mix(
     in srgb,
-    var(--env-color-bg-popup) var(--env-popup-opacity),
+    light-dark(var(--env-color-bg-default), var(--env-color-bg-popup))
+      var(--env-popup-opacity),
     transparent
   );
   --env-control-height: var(--env-control-height-sm);
@@ -127,12 +133,12 @@ body {
 .coord-overlay-zoom {
   position: absolute;
   z-index: var(--env-z-sticky);
-  right: var(--coord-gutter);
-  bottom: var(--coord-gutter);
+  right: var(--coord-corner);
+  bottom: var(--coord-corner);
   display: flex;
 }
 .viewer.with-panel .coord-overlay-zoom {
-  right: calc(var(--coord-panel-width) + var(--coord-gutter));
+  right: calc(var(--coord-panel-width) + var(--coord-corner));
 }
 .viewer.with-panel .coord-overlay-top {
   right: var(--coord-panel-width);
@@ -245,7 +251,9 @@ body {
 }
 .panel-title {
   flex: 1 1 auto;
+  min-width: 0;
   margin: 0;
+  white-space: nowrap;
 }
 .panel-content {
   display: flex;
@@ -364,15 +372,14 @@ body {
   flex: none;
   align-items: center;
 }
-.change-position:empty {
-  display: none;
-}
 .change-position {
   min-width: 4.5rem;
+  white-space: nowrap;
+  margin-inline-end: var(--env-space-1);
   color: var(--env-color-fg-muted);
   font: var(--env-type-body-sm);
   font-variant-numeric: tabular-nums;
-  text-align: center;
+  text-align: end;
 }
 
 /* Scenarios: the examples of a class diagram. */
@@ -454,7 +461,7 @@ body {
     width: auto;
   }
   .viewer.with-panel .coord-overlay-zoom {
-    right: var(--coord-gutter);
+    right: var(--coord-corner);
   }
 }
 @container coord-viewer (max-width: 40rem) {

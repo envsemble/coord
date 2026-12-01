@@ -212,8 +212,10 @@ export function createCamera({
         Math.max(...anchors.map((n) => n.y + n.h))) /
       2;
     const area = visibleArea();
-    // Zoom out from 0.7 only as far as the focused nodes need to fit together,
-    // and not below 0.5, where names stay readable: a larger focus is centred.
+    // Zoom out from 0.7 as far as the focused nodes need to fit together in
+    // the visible area (beside the panel), down to 0.25: a focus that would
+    // need less is centred at that. A view cut at a larger, still unreadable
+    // scale shows neither the whole nor a part.
     const width =
       Math.max(...anchors.map((n) => n.x + n.w)) -
       Math.min(...anchors.map((n) => n.x));
@@ -222,7 +224,7 @@ export function createCamera({
       Math.min(...anchors.map((n) => n.y));
     const scale = Math.max(
       camera.scale,
-      0.5,
+      0.25,
       Math.min(
         0.7,
         (area.width - 2 * FIT_PADDING) / Math.max(1, width),
