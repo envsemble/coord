@@ -332,8 +332,12 @@ export async function launchProject(options: { dataDirectory?: string; folder?: 
 
 /** The plan's files, at the left of its pages, with the files of the plan's own folder. */
 export const filesSidebar = (window: Page) => window.getByRole('navigation', { name: /^Files of / });
+/** The plan's files, opened from the title bar's Files toggle when they are closed (they start closed). */
 export async function showFiles(window: Page) {
   const sidebar = filesSidebar(window);
+  const toggle = titleBar(window).getByRole('button', { name: 'Files', exact: true });
+  await expect(toggle).toBeVisible();
+  if (await toggle.getAttribute('aria-pressed') !== 'true') await toggle.click();
   await expect(sidebar.getByRole('tree')).toBeVisible();
   return sidebar;
 }

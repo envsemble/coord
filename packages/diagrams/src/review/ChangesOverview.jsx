@@ -1,5 +1,13 @@
-import { memo, useState } from "react";
-import { Badge, Column, Disclosure, Text } from "@envsemble/envui";
+import { memo, useId, useState } from "react";
+import {
+  Badge,
+  Button,
+  Column,
+  Disclosure,
+  List,
+  Row,
+  Text,
+} from "@envsemble/envui";
 import { ToolButton } from "../ui/ToolButton";
 import { NextIcon, PreviousIcon } from "../ui/icons";
 import { CHANGE_LABELS, changeGlyph } from "./changes";
@@ -48,48 +56,57 @@ function Summary({ row }) {
   );
 }
 
+// One change as a row of envUI's List: its mark, its name (the row's
+// button, stretched over the row) and kind, and what changed under them.
 function ChangeRow({ row, active, onSelect, onHover }) {
-  const content = (
-    <>
-      <ChangeMark status={row.status} />
-      <span className="change-row-text">
+  const summary = useId();
+  const name = <span className="change-row-name">{row.name}</span>;
+  return (
+    <List.Item
+      className="change-row-item"
+      data-change={row.status}
+      interactive={!!row.target}
+      current={!!row.target && active}
+      label={
         <span className="change-row-title">
-          <span className="change-row-name">{row.name}</span>
-          {row.tag && <span className="change-row-tag">{row.tag}</span>}
+          {row.target ? (
+            <Button
+              variant="text"
+              data-row-target
+              className="change-row"
+              data-key={row.key}
+              aria-describedby={summary}
+              onClick={() => onSelect(row)}
+              onPointerEnter={() => onHover?.(row.target)}
+              onPointerLeave={() => onHover?.(null)}
+              onFocus={() => onHover?.(row.target)}
+              onBlur={() => onHover?.(null)}
+            >
+              {name}
+            </Button>
+          ) : (
+            name
+          )}
         </span>
+      }
+      end={
+        row.tag && (
+          <Text render={<span />} variant="body-sm" className="change-row-tag">
+            {row.tag}
+          </Text>
+        )
+      }
+    >
+      <span id={summary} className="change-row-text">
         <Summary row={row} />
       </span>
-    </>
-  );
-  if (!row.target)
-    return (
-      <li className="change-row static" data-change={row.status}>
-        {content}
-      </li>
-    );
-  return (
-    <li>
-      <button
-        type="button"
-        className="change-row"
-        data-change={row.status}
-        data-key={row.key}
-        aria-current={active ? "true" : undefined}
-        onClick={() => onSelect(row)}
-        onPointerEnter={() => onHover?.(row.target)}
-        onPointerLeave={() => onHover?.(null)}
-        onFocus={() => onHover?.(row.target)}
-        onBlur={() => onHover?.(null)}
-      >
-        {content}
-      </button>
-    </li>
+    </List.Item>
   );
 }
 
 function RowList({ rows, label, active, onSelect, onHover }) {
   return (
-    <ul className="change-rows" aria-label={label}>
+    <List.Root density="xs" className="change-rows" aria-label={label}>
       {rows.map((row) => (
         <ChangeRow
           key={row.key}
@@ -99,7 +116,7 @@ function RowList({ rows, label, active, onSelect, onHover }) {
           onHover={onHover}
         />
       ))}
-    </ul>
+    </List.Root>
   );
 }
 
@@ -151,7 +168,7 @@ function shown(item) {
 function moveFocus(event) {
   if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
   const buttons = [
-    ...event.currentTarget.querySelectorAll("button.change-row, summary"),
+    ...event.currentTarget.querySelectorAll(".change-row, summary"),
   ].filter(shown);
   const at = buttons.indexOf(document.activeElement);
   if (at < 0 && !["Home", "End"].includes(event.key)) return;
@@ -197,14 +214,10 @@ export const ChangesOverview = memo(function ChangesOverview({
       </Text>
       {rollup.conflicts.length > 0 && (
         <section className="change-group" data-change="conflict">
-          <Text
-            render={<h3 />}
-            variant="title"
-            className="coord-section-heading change-group-heading"
-          >
-            Conflicts
+          <Row gap={2} align="center" className="change-group-heading">
+            <Text render={<h3 />}>Conflicts</Text>
             <Badge count={rollup.conflicts.length} />
-          </Text>
+          </Row>
           {rollup.conflicts.map((conflict) => (
             <Disclosure
               key={conflict.id}
@@ -223,15 +236,11 @@ export const ChangesOverview = memo(function ChangesOverview({
             data-change={group.status}
             aria-label={`${group.label}, ${group.elements.length + group.relations.length}`}
           >
-            <Text
-              render={<h3 />}
-              variant="title"
-              className="coord-section-heading change-group-heading"
-            >
+            <Row gap={2} align="center" className="change-group-heading">
               <ChangeMark status={group.status} />
-              {group.label}
+              <Text render={<h3 />}>{group.label}</Text>
               <Badge count={group.elements.length + group.relations.length} />
-            </Text>
+            </Row>
             {group.elements.length > 0 && (
               <RowList
                 rows={group.elements}
@@ -257,28 +266,29 @@ export const ChangesOverview = memo(function ChangesOverview({
 });
 
 /**
- * In the Changes panel's header: the previous and next change in the list's
+ * In the changes popover's header: the previous and next change in the list's
  * order, and which one is selected. At either end a step button stays
  * focusable, marked unavailable, so keyboard focus is not lost.
  */
 export function ChangeNavigation({ position, total, name, onStep }) {
   if (!total) return null;
+  // Where you are, before the arrows, once a change is chosen ("1 of 15"; the
+  // panel's title says how many), in a box of its own width, so the arrows
+  // never move.
   return (
     <span className="change-stepper" role="group" aria-label="Changes">
+      <span className="change-position" aria-live="polite" aria-atomic="true">
+        {position >= 0 && `${position + 1} of ${total}`}
+        {position >= 0 && name && (
+          <span className="visually-hidden">: {name}</span>
+        )}
+      </span>
       <ToolButton
         label="Previous change"
         icon={<PreviousIcon />}
         aria-disabled={position === 0 || undefined}
         onClick={() => onStep(-1)}
       />
-      <span className="change-position" aria-live="polite" aria-atomic="true">
-        {position >= 0
-          ? `${position + 1} of ${total}`
-          : `${total} ${total === 1 ? "change" : "changes"}`}
-        {position >= 0 && name && (
-          <span className="visually-hidden">: {name}</span>
-        )}
-      </span>
       <ToolButton
         label="Next change"
         icon={<NextIcon />}

@@ -5,26 +5,22 @@
 import type { ReactNode } from 'react';
 import { Text } from '@envsemble/envui';
 import type { ProjectWork } from '../types';
-import { cardLeaves, cutShort, hinted, hints, pressed, restDelay, type Asked } from '../ui/Hint';
-import type { HubItem } from './hubPlans';
+import { cardLeaves, cutShort, hinted, hints, lines, pressed, restDelay, type Asked } from '../ui/Hint';
+import { stepAtHand, type HubItem } from './hubPlans';
 
-/** A hint's lines, one under the other; those with nothing to say are left out. */
-export function lines(...items: (string | null | false | undefined)[]): ReactNode {
-  const said = items.filter(Boolean);
-  return said.length ? said.map((line, index) => <span key={index} className="hint-line">{line}</span>) : null;
-}
+export { lines };
 
 /** The steps bar spelled out: steps done of all, split into planning and implementation, and the step worked on or next. */
 export function stepsHint(work: ProjectWork, planningOnly: boolean): ReactNode {
   const steps = work.steps;
   if (!steps) return null;
-  const doing = work.step?.status === 'doing';
+  const step = stepAtHand(work), doing = step?.status === 'doing';
   const all = steps.total - steps.planning.total;
   const counted = planningOnly ? steps.planning.done + ' of ' + steps.planning.total + ' planning steps done' : steps.done + ' of ' + steps.total + ' steps done';
   return lines(
     counted + (doing ? ', one in progress' : ''),
     !planningOnly && steps.planning.total > 0 && all > 0 && 'Planning ' + steps.planning.done + ' of ' + steps.planning.total + ' · Implementation ' + (steps.done - steps.planning.done) + ' of ' + all,
-    work.step && (doing ? 'Now: ' : 'Next: ') + work.step.title,
+    step && (doing ? 'Now: ' : 'Next: ') + step.title,
   );
 }
 

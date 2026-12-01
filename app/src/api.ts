@@ -41,7 +41,8 @@ export const api: Omit<Unwrapped, 'snapshot'> & { snapshot(projectId: string): P
   arrange: (projectId, work, path, positions) => unwrap(bridge().arrange(projectId, work, path, positions)),
   references: (projectId, work, path) => unwrap(bridge().references(projectId, work, path)),
   diagramIndex: projectId => unwrap(bridge().diagramIndex(projectId)),
-  page: (projectId, path) => unwrap(bridge().page(projectId, path)),
+  slate: (projectId, path) => unwrap(bridge().slate(projectId, path)),
+  exportSlate: (projectId, path, request) => unwrap(bridge().exportSlate(projectId, path, request)),
   readText: (projectId, path) => unwrap(bridge().readText(projectId, path)),
   writeFile: (projectId, path, content) => unwrap(bridge().writeFile(projectId, path, content)),
   tool: (projectId, name, input) => unwrap(bridge().tool(projectId, name, input)),
@@ -53,6 +54,7 @@ export const api: Omit<Unwrapped, 'snapshot'> & { snapshot(projectId: string): P
   workSessions: (projectId, work) => unwrap(bridge().workSessions(projectId, work)),
   workTimeline: (projectId, work) => unwrap(bridge().workTimeline(projectId, work)),
   reveal: (projectId, path) => unwrap(bridge().reveal(projectId, path)),
+  revealSaved: () => unwrap(bridge().revealSaved()),
   openExternal: url => unwrap(bridge().openExternal(url)),
   openReference: (projectId, reference) => unwrap(bridge().openReference(projectId, reference)),
   copy: text => unwrap(bridge().copy(text)),
@@ -61,6 +63,8 @@ export const api: Omit<Unwrapped, 'snapshot'> & { snapshot(projectId: string): P
   setTheme: preference => unwrap(bridge().setTheme(preference)),
   recentSearches: computer => unwrap(bridge().recentSearches(computer)),
   rememberSearches: (computer, recent) => unwrap(bridge().rememberSearches(computer, recent)),
+  seen: projectIds => unwrap(bridge().seen(projectIds)),
+  rememberSeen: (projectId, patch) => unwrap(bridge().rememberSeen(projectId, patch)),
   about: () => unwrap(bridge().about()),
   computers: () => unwrap(bridge().computers()),
   switchComputer: (hostId, newWindow) => unwrap(bridge().switchComputer(hostId, newWindow)),
@@ -93,6 +97,8 @@ export const api: Omit<Unwrapped, 'snapshot'> & { snapshot(projectId: string): P
   onLink: listener => bridge().onLink(listener),
   onAccessChanged: listener => bridge().onAccessChanged(listener),
   onUpdatesChanged: listener => bridge().onUpdatesChanged(listener),
+  onSeenChanged: listener => bridge().onSeenChanged(listener),
+  onFileSaved: listener => bridge().onFileSaved(listener),
 };
 
 /** A file inside a project's planning folder, served by the window's own `coord:` protocol. */

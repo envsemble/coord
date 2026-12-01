@@ -19,30 +19,32 @@ import type { LiveActivity } from './agentTime';
 /** What changes when the plan's activity does: the sessions' states and since when. */
 export const activityKey = (activity: LiveActivity | null) => activity ? activity.state + ':' + activity.sessions.map(session => session.session + session.state + session.since + (session.countsFrom ?? '')).join(',') : '';
 
-/** A work item's sessions and the commits and PRs they made, read again when its activity (`key`) or its folder changes; null until read. */
-export function useWorkSessions(work: string, key: string) {
+/**
+ * What the host says of each of several work items (a work item's parts), in their order, read again
+ * when the activity (`key`) or the project's folder changes; null until all are read.
+ */
+function useEach<T>(works: readonly string[], key: string, read: (projectId: string, work: string) => Promise<T>, failed: T): T[] | null {
   const { projectId, revision } = useWindow();
-  const [value, setValue] = useState<{ work: string; sessions: WorkSession[]; commits: WorkCommit[] } | null>(null);
+  const ids = works.join('\n');
+  const [value, setValue] = useState<{ ids: string; values: T[] } | null>(null);
   useEffect(() => {
     let current = true;
-    // Kept as it was when nothing changed, so the page does not draw it again.
-    const set = (next: { work: string; sessions: WorkSession[]; commits: WorkCommit[] }) => setValue(previous => previous && JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
-    api.workSessions(projectId, work).then(next => { if (current) set({ work, ...next }); }, () => { if (current) set({ work, sessions: [], commits: [] }); });
+    void Promise.all(works.map(work => read(projectId, work).catch(() => failed))).then(values => {
+      if (current) setValue(previous => previous?.ids === ids && JSON.stringify(previous.values) === JSON.stringify(values) ? previous : { ids, values });
+    });
     return () => { current = false; };
-  }, [projectId, work, key, revision]);
-  return value?.work === work ? value : null;
+  }, [projectId, ids, key, revision]);
+  return value?.ids === ids ? value.values : null;
 }
 
-/** A work item's timeline, read again when its activity (`key`) or its folder changes; null until read. */
-export function useWorkTimeline(work: string, key: string) {
-  const { projectId, revision } = useWindow();
-  const [value, setValue] = useState<{ work: string; timeline: WorkTimeline } | null>(null);
-  useEffect(() => {
-    let current = true;
-    api.workTimeline(projectId, work).then(timeline => { if (current) setValue(previous => previous?.work === work && JSON.stringify(previous.timeline) === JSON.stringify(timeline) ? previous : { work, timeline }); }, () => { if (current) setValue(null); });
-    return () => { current = false; };
-  }, [projectId, work, key, revision]);
-  return value?.work === work ? value.timeline : null;
+/** The sessions of each of several work items (a work item's parts), in their order; null until read. */
+export function usePartsSessions(works: readonly string[], key: string) {
+  return useEach(works, key, (projectId, work) => api.workSessions(projectId, work).then(value => value.sessions), [] as WorkSession[]);
+}
+
+/** The timeline of each of several work items (a work item's parts), in their order; null until read. */
+export function usePartsTimelines(works: readonly string[], key: string) {
+  return useEach<WorkTimeline | null>(works, key, (projectId, work) => api.workTimeline(projectId, work), null);
 }
 
 /** A session's name: its own title, else its harness and when it started. */

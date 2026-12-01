@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { agentId, argumentsOf, command, diagramPath, folderPath, isProjectListing, place, relativePath, target, uiState, ValidationError, workId } from './validate.ts';
+import { agentId, argumentsOf, command, diagramPath, folderPath, isProjectListing, place, relativePath, seenPatch, target, uiState, ValidationError, workId } from './validate.ts';
 import { defaultUiState } from './contract.ts';
 
 const projectId = 'f-' + 'a'.repeat(32);
@@ -44,9 +44,10 @@ test("a place is a plan, a diagram or a file of a project, or one of the window'
   assert.deepEqual(place({ page: 'hub', projectId: null }), { page: 'hub', projectId: null });
   assert.deepEqual(place({ page: 'hub', projectId }), { page: 'hub', projectId });
   assert.deepEqual(place({ page: 'statistics', projectId }), { page: 'statistics', projectId });
+  assert.deepEqual(place({ page: 'roadmap', projectId }), { page: 'roadmap', projectId });
   assert.deepEqual(place({ page: 'projects', projectId }), { page: 'hub', projectId: null });
   assert.deepEqual(place({ page: 'settings', section: 'computers', projectId }), { page: 'settings', section: 'computers' });
-  for (const bad of [{ page: 'project', projectId }, { page: 'hub', projectId: '../x' }, { page: 'hub' }, { page: 'settings' }, { page: 'settings', section: 'theme' }, { projectId: '../x', target: { kind: 'file', path: 'a.md' } }, { projectId }, null]) assert.throws(() => place(bad), JSON.stringify(bad));
+  for (const bad of [{ page: 'project', projectId }, { page: 'hub', projectId: '../x' }, { page: 'hub' }, { page: 'roadmap', projectId: null }, { page: 'settings' }, { page: 'settings', section: 'theme' }, { projectId: '../x', target: { kind: 'file', path: 'a.md' } }, { projectId }, null]) assert.throws(() => place(bad), JSON.stringify(bad));
 });
 
 test('window state is checked deeply', () => {
@@ -67,5 +68,13 @@ test("a host's listing of its projects is taken only when it reads as one", () =
   assert.equal(isProjectListing([listed, { ...listed, summary: undefined }]), true);
   for (const bad of [undefined, null, 'projects', { length: 1 }, [null], [{ ...listed, id: '../x' }], [{ ...listed, state: 'gone' }], [{ ...listed, folders: '/home/me/work' }], [{ ...listed, folders: [1] }], [{ ...listed, position: '0' }], [{ ...listed, summary: 'x' }]]) {
     assert.equal(isProjectListing(bad), false, JSON.stringify(bad));
+  }
+});
+
+test('what the window remembers as seen is checked: work by its ID, files inside the work folder, times as ISO times', () => {
+  const patch = { work: { 'work-0001-2': { opened: '2026-11-30T10:00:00.000Z', files: { 'slates/picker': '', 'diagrams/a.puml': '0123456789abcdef' }, done: ['1x2y'] }, 'work-0002': null }, extra: 1 };
+  assert.deepEqual(seenPatch(patch), { work: patch.work });
+  for (const bad of [{ work: { '../x': null } }, { work: { 'work-0001': { files: { '../../x': '' } } } }, { work: { 'work-0001': { opened: 'yesterday' } } }, { roadmap: { at: '2026-11-30T10:00:00.000Z', ids: Array(20000).fill('work-0001') } }]) {
+    assert.throws(() => seenPatch(bad), ValidationError);
   }
 });

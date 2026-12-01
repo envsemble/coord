@@ -1,13 +1,14 @@
 // The Coord host protocol: what crosses the connection between the host (which owns the planning
 // folders) and its clients (the desktop app's windows, another computer's Coord, later a phone).
-// Only types and constants live here, so every client can import it. Every method declares the
+// Only types, constants and pure functions live here, so every client can import it. Every method declares the
 // scope it requires; the host checks it before any handler runs.
 import type { DocumentContent, HandoffLink, PlanningIndex, ProjectState, ProjectSummary as PlanningProjectSummary, ProjectWork, ProjectWorkState, ProjectWorkStatistics, Work } from '../planning/index.ts';
 import type { DiagramEntry, DiagramIndexEntry, DiagramReference } from '../planning/reading/diagrams.ts';
-import type { PageBuild, PageProblem } from '../planning/pages/pages.ts';
+import type { SlateBuild, SlateProblem } from '../planning/slates/slates.ts';
+import { slatesInFiles } from '../planning/slates/listing.ts';
 
-export type { DiagramEntry, DiagramIndexEntry, DiagramReference, HandoffLink, PageBuild, PageProblem, ProjectState, ProjectWork, ProjectWorkState, ProjectWorkStatistics };
-/** A Coord tool's result for a page: its value, or the refusal an agent would read. */
+export type { DiagramEntry, DiagramIndexEntry, DiagramReference, HandoffLink, SlateBuild, SlateProblem, ProjectState, ProjectWork, ProjectWorkState, ProjectWorkStatistics };
+/** A Coord tool's result for a slate: its value, or the refusal an agent would read. */
 export type ToolOutcome = { ok: true; value: unknown } | { ok: false; error: string };
 
 /** Raised when the protocol changes incompatibly; a client refuses a host that speaks another version. */
@@ -56,7 +57,7 @@ export interface Project {
   summary?: ProjectSummary | null;
 }
 /** What the search finds: plans, steps, documents and their headings, diagrams and their elements, glossary terms and projects. */
-export type SearchKind = 'plan' | 'step' | 'document' | 'heading' | 'diagram' | 'page' | 'element' | 'term' | 'project';
+export type SearchKind = 'plan' | 'step' | 'document' | 'heading' | 'diagram' | 'slate' | 'element' | 'term' | 'project';
 /**
  * A search result in one of the computer's active projects: what it is, its title, a short snippet
  * around the match (null when the title matched), and where it opens: the project (`projectId`, and its
@@ -198,7 +199,11 @@ export interface ProjectStatistics {
 export interface Snapshot extends PlanningIndex {
   /** Every visible folder below the planning root (POSIX-relative), including empty ones. */
   folders: string[];
-  /** The work items' pages that need their user, by their folder: what each waits on (from its page.json). */
+  /**
+   * The work items' slates that need their user, by their folder: what each waits on. A work item
+   * that is the user's turn at a slate (its state's `slate`) asks there with its state's note; one
+   * whose state names no slate keeps what a `page.json` from before slates asked.
+   */
   attention?: Record<string, string>;
 }
 /** A work item as project.snapshot and project.work send it: without its documents, which the snapshot lists once. */
@@ -211,12 +216,18 @@ export function snapshotValue(snapshot: Snapshot): SnapshotValue {
 }
 /**
  * A snapshot as sent, with each work item's documents again: those of the snapshot it owns (`workId`),
- * its plan first, then by path, as the reader orders them.
+ * its plan first, then by path, as the reader orders them. A host from before slates were listed
+ * sends no `slates`: they are found in its documents, by the rule the host reads them with (without
+ * the titles they give themselves).
  */
 export function withWorkDocuments(value: SnapshotValue): Snapshot {
   const owned = new Map<string, Snapshot['documents']>();
   for (const document of value.documents) if (document.workId !== null) owned.set(document.workId, [...owned.get(document.workId) ?? [], document]);
-  return { ...value, work: value.work.map(item => ({ ...item, documents: (owned.get(item.id) ?? []).sort((a, b) => Number(b.category === 'plan') - Number(a.category === 'plan') || a.path.localeCompare(b.path)) })) };
+  return { ...value, work: value.work.map(item => {
+    const documents = (owned.get(item.id) ?? []).sort((a, b) => Number(b.category === 'plan') - Number(a.category === 'plan') || a.path.localeCompare(b.path));
+    const slates = item.slates ?? slatesInFiles(item.path, documents.map(document => document.path)).map(slate => ({ name: slate.name, path: item.path + '/' + slate.folder }));
+    return { ...item, documents, slates };
+  }) };
 }
 
 /** How the host can be reached from other devices. Off unless the owner turns it on. */
@@ -279,13 +290,17 @@ export interface Methods {
   'project.references': { params: { projectId: string; work: string | null; path: string }; result: DiagramReference[] };
   /** Every diagram of the project, for quick open. */
   'project.diagramIndex': { params: { projectId: string }; result: DiagramIndexEntry[] };
-  /** Build a page (`path`: its folder, `<work>/pages/<name>`) for a window to run: its code, or why it does not build. */
-  'project.page': { params: { projectId: string; path: string }; result: PageBuild };
-  /** A file of the planning folder as text, whatever its kind (a page's data, an SVG), at most 4 MB. */
+  /**
+   * Build a slate (`path`: its folder, `<work>/slates/<name>`, or `<work>/pages/<name>` from before)
+   * for a window to run: its code, or why it does not build. The method keeps the name it had before
+   * slates, so windows and hosts of either version still talk.
+   */
+  'project.page': { params: { projectId: string; path: string }; result: SlateBuild };
+  /** A file of the planning folder as text, whatever its kind (a slate's data, an SVG), at most 4 MB. */
   'project.readText': { params: { projectId: string; path: string }; result: string };
-  /** Write a text file in the planning folder (a page's choices or data), making its folders. */
+  /** Write a text file in the planning folder (a slate's choices or data), making its folders. */
   'project.write': { params: { projectId: string; path: string; content: string }; result: null };
-  /** Run one of the Coord tools agents use (work_status, step and the rest) in the project's planning folder, for a page. */
+  /** Run one of the Coord tools agents use (work_status, step and the rest) in the project's planning folder, for a slate. */
   'project.tool': { params: { projectId: string; name: string; input: Record<string, unknown> }; result: ToolOutcome };
   'access.state': { params: Record<string, never>; result: AccessState };
   'access.update': { params: { settings: AccessSettings }; result: AccessState };

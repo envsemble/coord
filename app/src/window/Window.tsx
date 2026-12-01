@@ -2,26 +2,25 @@
 // Plans, Settings and Help, the computer, Coord's update, search, record health and the window
 // buttons), above one place at a time: the hub, where it starts and returns when nothing else is
 // open and where projects are made and managed, a plan, a diagram or a file of a project, a
-// project's statistics or Settings. A plan and its pages have the plan's own files at their left,
-// and the parts of the work it belongs to in a rail at their right.
+// project's statistics or roadmap, or Settings. A plan and its pages have the plan's own files at their left.
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Alert, Breadcrumbs, Button, Panes, Popover, Scaffold, Sheet, TopBar, useContainerSize, useToast, windowClassOf } from '@envsemble/envui';
+import { Alert, Breadcrumbs, Button, IconButton, Popover, Scaffold, Tooltip, TopBar, useToast } from '@envsemble/envui';
+import { FilesCloseIcon, FilesOpenIcon } from '../ui/icons';
 import { EmptyState } from '../ui/EmptyState';
 import { Loading } from '../ui/Loading';
 import { ErrorIcon, WarningIcon } from '../ui/icons';
 import type { MenuCommand } from '../../shared/contract';
 import type { Issue, LoadedUi, OpenProjectChange, Project, ProjectChangeRequest, SettingsSection, Snapshot, SnapshotWork, Target, Work, WindowInfo } from '../types';
 import { api } from '../api';
-import { documentTarget, hubPlace, isPage, pageAt, pageTarget, placeId, placeProject, scrollKey, statisticsPlace, workTarget, type Place, type ProjectPlace } from '../navigation/targets';
+import { documentTarget, hubPlace, isPage, slateAt, slateTarget, placeId, placeProject, scrollKey, statisticsPlace, workTarget, type Place, type ProjectPlace } from '../navigation/targets';
 import { samePath, siblingProject } from '../reader/links';
 import { canGoBack, canGoForward, currentEntry, keyStep, record, samePlace, startHistory, step } from '../navigation/history';
-import { wholeNumber, workNumber } from '../ui/format';
+import { workNumber } from '../ui/format';
 import { FilesContext, focusPlanFiles, nodeForTarget, placeWork, PlanFiles, type FilesState } from '../files/Explorer';
 import { SearchPopup } from '../navigation/SearchPopup';
 import { SearchButton } from '../navigation/SearchButton';
 import type { SearchDestination } from '../navigation/search';
 import { PlanPage } from '../plan/PlanPage';
-import { PartsRail, partsGroup } from '../plan/PartsRail';
 import { FilePage } from '../reader/FilePage';
 import { Hub, type HubFilters } from '../hub/Hub';
 import { NewProjectDialog, type ProjectActions } from '../projects/ProjectDialogs';
@@ -35,10 +34,10 @@ import { SettingsDialog } from '../settings/SettingsPage';
 
 // The diagrams and the statistics pages load when they are first shown, so a window starts lighter.
 const DiagramsView = lazy(() => import('../diagrams/DiagramsView').then(module => ({ default: module.DiagramsView })));
-const PageView = lazy(() => import('../page/PageView').then(module => ({ default: module.PageView })));
-const WorkStatisticsPage = lazy(() => import('../statistics/WorkStatisticsPage').then(module => ({ default: module.WorkStatisticsPage })));
+const SlateView = lazy(() => import('../slate/SlateView').then(module => ({ default: module.SlateView })));
 const ProjectStatisticsPage = lazy(() => import('../statistics/ProjectStatisticsPage').then(module => ({ default: module.ProjectStatisticsPage })));
 const AllStatisticsPage = lazy(() => import('../statistics/ProjectStatisticsPage').then(module => ({ default: module.AllStatisticsPage })));
+const RoadmapPage = lazy(() => import('../roadmap/RoadmapPage').then(module => ({ default: module.RoadmapPage })));
 /** What shows while a page that loads when first shown arrives. */
 const loadingPage = <Loading label="Loading" />;
 
@@ -46,6 +45,8 @@ const toastTones = { info: 'neutral', warning: 'info', danger: 'danger' } as con
 
 /** Keys handled in the window; the same shortcuts in the application menu are the fallback. */
 // Ctrl+K opens the search, and Ctrl+P too, as editors have it.
+/** Where this computer remembers whether the plan's files show. */
+const FILES_OPEN_KEY = 'coord.files.open';
 const shortcuts: Record<string, MenuCommand> = { 'ctrl+k': 'quickOpen', 'ctrl+p': 'quickOpen', 'ctrl+shift+e': 'focusFiles', 'ctrl+,': 'settings' };
 /** Where the back and forward keys stay: fields, and open menus, lists and dialogs. */
 const keepsHistoryKeys = 'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="searchbox"], [role="combobox"], [role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"]';
@@ -64,14 +65,17 @@ interface Folder { change: OpenProjectChange | null; snapshot: Snapshot | null; 
 const listingText = (projects: Project[]) => JSON.stringify(projects, (key, value) => key === 'now' ? undefined : value);
 /**
  * The snapshot with its work items as read again (their statistics or handoffs changed): each keeps
- * its documents, and one that reads the same stays as it was, as does the snapshot when all do.
+ * its documents, and one that reads the same stays as it was, as does the snapshot when all do. A
+ * host from before slates were listed sends none: each keeps those found in its documents, which
+ * have not changed (else the whole snapshot is read again).
  */
 function withWork(snapshot: Snapshot, work: SnapshotWork[]): Snapshot {
   const before = new Map(snapshot.work.map(item => [item.id, item]));
   let changed = work.length !== snapshot.work.length;
-  const next = work.map((item, index) => {
-    const known = before.get(item.id);
-    if (!known) { changed = true; return { ...item, documents: [] }; }
+  const next = work.map((read, index) => {
+    const known = before.get(read.id);
+    if (!known) { changed = true; return { ...read, documents: [] }; }
+    const item = read.slates ? read : { ...read, slates: known.slates };
     const { documents, ...rest } = known;
     if (snapshot.work[index] === known && JSON.stringify(rest) === JSON.stringify(item)) return known;
     changed = true;
@@ -84,6 +88,10 @@ export function CoordWindow({ info, initialUi }: { info: WindowInfo; initialUi: 
   const toast = useToast();
   const notify = useCallback<Notify>((message, tone = 'info') => { toast.show({ message, tone: toastTones[tone] }); }, [toast]);
   const warn = useCallback((message: string) => notify(message, 'warning'), [notify]);
+  // A file saved where the user chose (an exported slate or diagram): where it went, a press away.
+  useEffect(() => api.onFileSaved(({ name }) => {
+    toast.show({ message: 'Saved ' + name, tone: 'neutral', duration: 8000, actions: [{ label: 'Show in Folder', onClick: () => { api.revealSaved().catch((error: Error) => warn(error.message)); } }] });
+  }), [toast, warn]);
 
   // ---- The computer's projects, and the folders the window follows ------------------------------
   // The window starts from the listing its layout loaded with, when it has one.
@@ -193,8 +201,8 @@ export function CoordWindow({ info, initialUi }: { info: WindowInfo; initialUi: 
     }, () => undefined);
   }, [projects]);
 
-  /** The project whose folder the window reads: that of a plan, diagram or file, or of the statistics. */
-  const reading = isPage(place) ? (place.page === 'statistics' ? place.projectId : null) : place.projectId;
+  /** The project whose folder the window reads: that of a plan, diagram or file, or of the statistics or the roadmap. */
+  const reading = isPage(place) ? (place.page === 'statistics' || place.page === 'roadmap' ? place.projectId : null) : place.projectId;
   const projectPlace = isPage(place) ? null : place;
   const readFolder = reading ? folders[reading] : undefined;
   // The hub filtered to a project follows its folder, so its plans' changes reach it. The hub of
@@ -240,6 +248,12 @@ export function CoordWindow({ info, initialUi }: { info: WindowInfo; initialUi: 
 
   // ---- The open plan's files ----------------------------------------------------------------------
   const [expanded, setExpanded] = useState<Record<string, string[]>>({});
+  // Whether the plan's files show at the left: closed unless asked for, as this computer last had it.
+  const [filesOpen, setFilesOpenState] = useState(() => { try { return localStorage.getItem(FILES_OPEN_KEY) === '1'; } catch { return false; } });
+  const setFilesOpen = useCallback((open: boolean) => {
+    setFilesOpenState(open);
+    try { localStorage.setItem(FILES_OPEN_KEY, open ? '1' : '0'); } catch { /* It lasts while the window does. */ }
+  }, []);
   const readSnapshot = readFolder?.snapshot ?? null;
   const node = projectPlace && readSnapshot ? nodeForTarget(projectPlace.target, readSnapshot) : null;
   // The plan whose files the Files card lists: the one shown, or the one whose file or diagram is,
@@ -285,7 +299,7 @@ export function CoordWindow({ info, initialUi }: { info: WindowInfo; initialUi: 
   const runCommand = useCallback((command: MenuCommand) => {
     switch (command) {
       // The plan's files take the keyboard.
-      case 'focusFiles': focusPlanFiles(); break;
+      case 'focusFiles': setFilesOpen(true); requestAnimationFrame(() => focusPlanFiles()); break;
       case 'quickOpen': openSearch(); break;
       case 'newProject': setCreatingProject(true); break;
       case 'plans': go(hubPlace()); break;
@@ -443,8 +457,8 @@ export function CoordWindow({ info, initialUi }: { info: WindowInfo; initialUi: 
       const snapshot = known ?? await api.snapshot(projectId);
       const file = snapshot.documents.find(document => samePath(document.path, path, snapshot.caseSensitivePaths, snapshot.normalizationInsensitivePaths));
       const work = snapshot.work.find(item => samePath(item.path, path.replace(/\/$/, ''), snapshot.caseSensitivePaths, snapshot.normalizationInsensitivePaths));
-      const page = pageAt(path, snapshot);
-      const target = file ? documentTarget(file, snapshot.work.find(item => item.id === file.workId), anchor) : page ? pageTarget(page.folder) : work ? workTarget(work.id, anchor) : null;
+      const slate = slateAt(path, snapshot);
+      const target = file ? documentTarget(file, snapshot.work.find(item => item.id === file.workId), anchor) : slate ? slateTarget(slate.folder) : work ? workTarget(work.id, anchor) : null;
       if (!target) { release(); notify('This document is not in ' + (projectOf(projectId)?.name ?? 'that project') + ': ' + path, 'warning'); return; }
       go({ projectId, target });
     } catch (error) { release(); notify((error as Error).message, 'warning'); }
@@ -496,8 +510,8 @@ export function CoordWindow({ info, initialUi }: { info: WindowInfo; initialUi: 
     if ('place' in destination) go(destination.place);
     else void openPath(destination.projectId, destination.path, destination.anchor);
   }, [go, openPath]);
-  // A diagram or a page fills the body.
-  const fills = Boolean(readSnapshot) && (projectPlace?.target.kind === 'diagram' || (projectPlace?.target.kind === 'file' && pageAt(projectPlace.target.path, readSnapshot!) !== null));
+  // A diagram, a slate or a roadmap fills the body.
+  const fills = (isPage(place) && place.page === 'roadmap') || (Boolean(readSnapshot) && (projectPlace?.target.kind === 'diagram' || (projectPlace?.target.kind === 'file' && slateAt(projectPlace.target.path, readSnapshot!) !== null)));
   /** The project the search lists the documents and diagrams of: the one a plan, diagram or file of shows. */
   const searchScope = useMemo(() => projectPlace && reading && readSnapshot ? { projectId: reading, snapshot: readSnapshot } : null, [Boolean(projectPlace), reading, readSnapshot]);
 
@@ -508,20 +522,24 @@ export function CoordWindow({ info, initialUi }: { info: WindowInfo; initialUi: 
   // All plans' statistics: every active project together.
   else if (isPage(placed) && !placed.projectId) content = <Suspense fallback={loadingPage}><AllStatisticsPage revision={statisticsMark} trail={<Breadcrumbs className="breadcrumb" wrap={false} items={[{ label: 'Plans', onClick: () => go(hubPlace()) }, { label: 'Statistics' }]} />} /></Suspense>;
   else content = <ProjectContent place={placed} folder={readFolder} project={owner} scope={scope} read={read}
-    statisticsTrail={<Breadcrumbs className="breadcrumb" wrap={false} items={[{ label: 'Plans', onClick: () => go(hubPlace()) }, { label: projectOf(reading) ? <><ProjectAvatar project={projectOf(reading)!} />{projectOf(reading)!.name}</> : 'Project', onClick: projectOf(reading)?.state === 'archived' ? undefined : () => go(hubPlace(reading)) }, { label: 'Statistics' }]} />} />;
+    pageTrail={<Breadcrumbs className="breadcrumb" wrap={false} items={[{ label: 'Plans', onClick: () => go(hubPlace()) }, { label: projectOf(reading) ? <><ProjectAvatar project={projectOf(reading)!} />{projectOf(reading)!.name}</> : 'Project', onClick: projectOf(reading)?.state === 'archived' ? undefined : () => go(hubPlace(reading)) }, { label: pageTitle(placed) }]} />} />;
 
   // The plan's files, in the Scaffold's navigation region at the left from a medium width up, while a
-  // plan, its pages or one of its files show.
+  // plan, its pages or one of its files show and the person has opened them (the title bar's toggle,
+  // or Ctrl+Shift+E); closed, the page has the window's width.
   const files = filesWork && scope && read ? <WindowContext.Provider value={scope}><ReadingContext.Provider value={read}>
     <FilesContext.Provider value={filesState}><PlanFiles work={filesWork} /></FilesContext.Provider>
   </ReadingContext.Provider></WindowContext.Provider> : null;
   return <Scaffold className="coord-window" scroll="body" topBarSpan="full" bodyRef={setScroller}
-    navigation={files ? { drawer: files } : undefined} navigationForms={files ? { compact: 'none', medium: 'drawer', expanded: 'drawer', large: 'drawer' } : { compact: 'none', medium: 'none', expanded: 'none', large: 'none' }}
+    navigation={files ? { drawer: files } : undefined} navigationForms={files && filesOpen ? { compact: 'none', medium: 'drawer', expanded: 'drawer', large: 'drawer' } : { compact: 'none', medium: 'none', expanded: 'none', large: 'none' }}
     topBar={<TopBar titleBar className="window-title-bar"
       start={<TitleBarStart info={info} menus={menus} onError={warn} />}
       end={<>
-        <SearchButton platform={info.platform} onClick={() => runCommand('quickOpen')} />
         {scope && read && <Health issues={read.snapshot.issues} open={work => go({ projectId: scope.projectId, target: workTarget(work) })} />}
+        <SearchButton platform={info.platform} onClick={() => runCommand('quickOpen')} />
+        {files && <Tooltip content={(filesOpen ? 'Hide' : 'Show') + " the plan's files (Ctrl+Shift+E)"} side="bottom">
+          <IconButton variant="ghost" size="sm" className="files-toggle" icon={filesOpen ? <FilesCloseIcon /> : <FilesOpenIcon />} aria-label="Files" aria-pressed={filesOpen} aria-keyshortcuts="Control+Shift+E" onClick={() => setFilesOpen(!filesOpen)} />
+        </Tooltip>}
       </>} />}>
     <div className={'window-body' + (fills ? ' is-filled' : '')}>
       <div ref={page} className="window-page">{content}</div>
@@ -557,10 +575,13 @@ function ScrollMemory({ scroller: element, shown, scrollKey: key, anchored, entr
     // reads this entry's content.
     let left = element.scrollTop;
     // The browser's scroll anchoring would move the page as it grows; the restore places it instead.
+    // While it comes back where it was left (a step back to the top too), the scroller says so
+    // (`data-restoring`), so a page does not place itself as well.
     if (restoring) element.style.overflowAnchor = 'none';
+    if (restoring || entryPositions.current.has(entry)) element.dataset.restoring = '';
     const content = contentRef.current;
     const observer = restoring && content ? new ResizeObserver(() => { if (restoring) { element.scrollTop = target!; placed = left = element.scrollTop; } }) : null;
-    const stop = () => { if (restoring) element.style.overflowAnchor = ''; restoring = false; observer?.disconnect(); };
+    const stop = () => { if (restoring) element.style.overflowAnchor = ''; delete element.dataset.restoring; restoring = false; observer?.disconnect(); };
     if (observer && content) observer.observe(content);
     const timer = window.setTimeout(stop, 3000);
     const remember = () => {
@@ -589,13 +610,18 @@ function ScrollMemory({ scroller: element, shown, scrollKey: key, anchored, entr
   return null;
 }
 
-/** What the window shows of a project, in its scope: a plan, a diagram, a file or its statistics; or why it cannot. */
-function ProjectContent({ place, folder, project, scope, read, statisticsTrail }: {
-  place: Place; folder: Folder | undefined; project: Project | undefined; scope: WindowActions | null; read: WindowReading | null; statisticsTrail: ReactNode;
+/** The title of a project's own page: its statistics or its roadmap. */
+const pageTitle = (place: Place) => isPage(place) && place.page === 'roadmap' ? 'Roadmap' : 'Statistics';
+
+/** What the window shows of a project, in its scope: a plan, a diagram, a file, its statistics or its roadmap; or why it cannot. */
+function ProjectContent({ place, folder, project, scope, read, pageTrail }: {
+  place: Place; folder: Folder | undefined; project: Project | undefined; scope: WindowActions | null; read: WindowReading | null;
+  /** The breadcrumb of the project's statistics or roadmap. */
+  pageTrail: ReactNode;
 }) {
   const change = folder?.change;
-  // A project's statistics keep their breadcrumb and heading above why they show nothing yet.
-  const frame = (state: ReactNode) => isPage(place) ? <Page className="statistics-page" title="Statistics" breadcrumbs={statisticsTrail}>{state}</Page> : state;
+  // A project's statistics and roadmap keep their breadcrumb and heading above why they show nothing yet.
+  const frame = (state: ReactNode) => isPage(place) ? <Page className={place.page === 'roadmap' ? 'roadmap-page' : 'statistics-page'} title={pageTitle(place)} breadcrumbs={pageTrail}>{state}</Page> : state;
   if (change?.status === 'missing' || (!folder?.snapshot && (change?.status === 'invalid' || folder?.failure))) {
     return frame(<EmptyState className="page-empty" icon={<ErrorIcon />} title={change?.status === 'missing' ? 'This project’s folder was moved or deleted' : 'This project can’t be read'}
       description={<>{(project?.path ?? folder?.snapshot?.root) && <bdi className="folder-problem-path">{project?.path ?? folder?.snapshot?.root}</bdi>} {change?.error ?? folder?.failure} Coord reads it again as soon as it can.</>} />);
@@ -603,27 +629,27 @@ function ProjectContent({ place, folder, project, scope, read, statisticsTrail }
   if (!scope || !read || !folder?.snapshot) return frame(<Loading label={'Reading ' + (project?.name ?? 'the project')} />);
   const snapshot = folder.snapshot;
   let content;
-  if (isPage(place)) content = <Suspense fallback={loadingPage}><ProjectStatisticsPage trail={statisticsTrail} /></Suspense>;
+  if (isPage(place)) content = <Suspense fallback={loadingPage}>{place.page === 'roadmap' ? <RoadmapPage trail={pageTrail} /> : <ProjectStatisticsPage trail={pageTrail} />}</Suspense>;
   else {
     const { target } = place as ProjectPlace;
     if (target.kind === 'work' || target.kind === 'diagram') {
       const item = snapshot.work.find(entry => entry.id === target.work);
       content = !item ? <Loading label="Reading the plan" />
         : target.kind === 'diagram' ? <div className="work-page is-diagrams"><Suspense fallback={loadingPage}><DiagramsView key={item.id} work={item} target={target} /></Suspense></div>
-        : <PlanFrame work={item} snapshot={snapshot}>{target.view === 'statistics' ? <Suspense fallback={loadingPage}><WorkStatisticsPage work={item} /></Suspense> : <PlanPage work={item} snapshot={snapshot} target={target} />}</PlanFrame>;
-    } else if (pageAt(target.path, snapshot)) {
-      // A work item's page fills the window beside Files, as a diagram does.
-      const page = pageAt(target.path, snapshot)!;
-      content = !snapshot.documents.some(document => document.path.startsWith(page.folder + '/')) ? <PlanFrame work={page.work} snapshot={snapshot}><Gone title="This page no longer exists" detail={target.path} /></PlanFrame>
-        : <div className="work-page is-page"><Suspense fallback={loadingPage}><PageView key={page.folder} work={page.work} folder={page.folder} name={page.name} /></Suspense></div>;
+        // A plan opened at its statistics is its page, starting at them.
+        : <PlanPage work={item} snapshot={snapshot} target={target} />;
+    } else if (slateAt(target.path, snapshot)) {
+      // A work item's slate fills the window beside Files, as a diagram does.
+      const slate = slateAt(target.path, snapshot)!;
+      content = !snapshot.documents.some(document => document.path.startsWith(slate.folder + '/')) ? <Gone title="This slate no longer exists" detail={target.path} />
+        : <div className="work-page is-slate"><Suspense fallback={loadingPage}><SlateView key={slate.folder} work={slate.work} folder={slate.folder} name={slate.name} title={slate.title} /></Suspense></div>;
     } else {
       const file = snapshot.documents.find(document => document.path === target.path);
       // A plan's plan.md and ledger.md are the plan page, as Coord shows them, however they are opened.
       const planned = file && snapshot.work.find(entry => entry.id === file.workId && (entry.currentPlan === file.path || file.category === 'ledger'));
-      const page = !file ? <Gone title="This file no longer exists" detail={target.path} />
+      content = !file ? <Gone title="This file no longer exists" detail={target.path} />
         : planned ? <PlanPage work={planned} snapshot={snapshot} target={{ kind: 'work', work: planned.id, anchor: target.anchor ?? null }} />
         : <FilePage file={file} snapshot={snapshot} anchor={target.anchor ?? null} />;
-      content = <PlanFrame work={planned ?? placeWork(target, snapshot)} snapshot={snapshot}>{page}</PlanFrame>;
     }
   }
   return <WindowContext.Provider value={scope}><ReadingContext.Provider value={read}>
@@ -633,35 +659,6 @@ function ProjectContent({ place, folder, project, scope, read, statisticsTrail }
     {change?.notice && <Alert className="folder-error" tone="info">{change.notice}</Alert>}
     {content}
   </ReadingContext.Provider></WindowContext.Provider>;
-}
-
-/**
- * A page of a plan (the plan, its statistics, a file): with the parts rail beside it, in a pane of
- * envUI's Panes, when the work item is made of parts or is one of them. Where the window is narrower
- * than the expanded class the rail is a sheet that Parts opens instead, which closes as another part
- * shows. A diagram fills the window instead.
- */
-function PlanFrame({ work, snapshot, children }: { work: Work | null; snapshot: Snapshot; children: ReactNode }) {
-  // The element itself, so the size follows it as it comes and goes with the work's parts.
-  const [frame, setFrame] = useState<HTMLDivElement | null>(null);
-  const size = useContainerSize(frame);
-  const [openFor, setOpenFor] = useState<string | null>(null);
-  const group = partsGroup(work, snapshot);
-  if (!group || !work) return children;
-  const label = 'Parts of ' + wholeNumber(group.id);
-  const rail = <PartsRail group={group} shown={work.id} />;
-  const beside = size === undefined || !['compact', 'medium'].includes(windowClassOf(size.inlineSize));
-  // The page keeps its place in the tree in both forms, so crossing the width doesn't remount it.
-  return <div ref={setFrame} className="plan-frame">
-    <Panes.Root sized="end" defaultWidth={18} className="plan-frame-panes">
-      <Panes.Pane label={work.title} className="plan-frame-page">
-        {!beside && <Sheet className="parts-sheet" aria-label={label} open={openFor === work.id} onOpenChange={open => setOpenFor(open ? work.id : null)}
-          trigger={<Button variant="secondary" size="sm" className="parts-trigger">Part {1 + [group.id, ...group.parts ?? []].indexOf(work.id)} of {1 + (group.parts?.length ?? 0)}</Button>}>{rail}</Sheet>}
-        {children}
-      </Panes.Pane>
-      <Panes.Pane label={label} className="plan-frame-parts" hidden={!beside}>{beside && rail}</Panes.Pane>
-    </Panes.Root>
-  </div>;
 }
 
 /** Record health of the shown project: problems in its planning records, each linking to its work item. */

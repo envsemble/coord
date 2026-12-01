@@ -1,0 +1,6 @@
+/* A slate's frame: the slate on the page's own background, filling the frame and scrolling inside it,
+   on the gutters of Coord's pages, in their centred column (envUI's Page, as the window's pages). */
+html, body, #root { block-size: 100%; margin: 0; }
+.slate-theme { box-sizing: border-box; min-block-size: 100%; background: var(--env-color-bg-page); color: var(--env-color-fg-default); }
+/* A diagram on a slate, framed by a hairline so its canvas stands apart from the slate around it. */
+.coord-slate-diagram { position: relative; box-sizing: border-box; inline-size: 100%; overflow: hidden; border: var(--env-control-border-width) solid var(--env-color-border-muted); border-radius: var(--env-radius-sm); }

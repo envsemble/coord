@@ -16,7 +16,7 @@ test('a folder finds its planning folder in the home and drives a work item thro
   assert.equal(JSON.parse((await inCheckout('where', '--cwd', root)).stdout).matches[0].via[0], 'inside');
 
   // Created in the project the folder belongs to.
-  const created = JSON.parse((await inCheckout('work', 'create', '--title', 'Checkout flow')).stdout);
+  const created = JSON.parse((await inCheckout('work', 'create', '--title', 'Checkout flow', '--planning')).stdout);
   assert.deepEqual([created.workId, created.path, created.planningFolder, created.designStatus], ['work-0002', 'active/0002-checkout-flow', root, 'draft']);
   assert.equal((await json('work', 'accept', 'work-0002')).designStatus, 'accepted');
   git(root, 'add', '-A'); git(root, 'commit', '-q', '-m', 'Plan');
@@ -39,7 +39,7 @@ test('a folder finds its planning folder in the home and drives a work item thro
   assert.deepEqual([closed.path, closed.implementationStatus], ['archive/0002-checkout-flow', 'complete']);
   assert.equal((await json('work', 'status', 'work-0002')).location, 'archive');
   assert.equal((await json('work', 'reopen', 'work-0002', '--step', 'Fix a bug')).path, 'active/0002-checkout-flow');
-  assert.match((await inRoot('work', 'close', 'work-0001')).stderr, /^coord: The design is draft; only accepted work is closed as complete/);
+  assert.match((await inRoot('work', 'close', 'work-0001')).stderr, /^coord: The design is draft; only accepted work/);
   const archived = await json('work', 'close', 'work-0001', '--superseded-by', 'work-0002', '--reason', 'The checkout flow covers it');
   assert.deepEqual([archived.path, archived.designStatus], ['archive/0001-cart', 'superseded']);
   assert.ok(readFileSync(path.join(root, 'README.md'), 'utf8').includes('[Cart](archive/0001-cart/plan.md)'), 'links follow the move');

@@ -11,12 +11,12 @@ test("Coord Dev's hooks do nothing outside a dev session; saying \"dev session\"
     const input = (session: string, extra: Record<string, unknown> = {}) => JSON.stringify({ session_id: session, ...extra });
     // Another session: nothing runs, nothing is said, nothing is marked.
     assert.deepEqual(devGate('SessionStart', input('s1'), home), { run: false, output: null });
-    assert.deepEqual(devGate('PageChoices', input('s1', { prompt: 'fix the build' }), home), { run: false, output: null });
+    assert.deepEqual(devGate('SlateChoices', input('s1', { prompt: 'fix the build' }), home), { run: false, output: null });
     assert.deepEqual(devGate('PostToolUse', input('s1'), home), { run: false, output: null });
     assert.equal(existsSync(path.join(home, 'agent', 'dev-sessions', 's1')), false);
 
     // The prompt that says so: the synchronous hook tells the agent, the state hook records it.
-    const started = devGate('PageChoices', input('s1', { prompt: 'Dev session: try the new grill' }), home);
+    const started = devGate('SlateChoices', input('s1', { prompt: 'Dev session: try the new grill' }), home);
     assert.equal(started.run, false);
     const note = JSON.parse(started.output!).hookSpecificOutput;
     assert.equal(note.hookEventName, 'UserPromptSubmit');
@@ -26,15 +26,15 @@ test("Coord Dev's hooks do nothing outside a dev session; saying \"dev session\"
 
     // The two prompt hooks run at once: the note comes however they finish.
     assert.deepEqual(devGate('UserPromptSubmit', input('s3', { prompt: 'dev session' }), home), { run: true, output: null });
-    assert.match(devGate('PageChoices', input('s3', { prompt: 'dev session' }), home).output!, /Coord Dev session/);
+    assert.match(devGate('SlateChoices', input('s3', { prompt: 'dev session' }), home).output!, /Coord Dev session/);
 
     // From then on its hooks run, without saying it again; other sessions stay as they were.
     assert.deepEqual(devGate('PostToolUse', input('s1'), home), { run: true, output: null });
     assert.deepEqual(devGate('SessionStart', input('s1'), home), { run: true, output: null });
     assert.deepEqual(devGate('PostToolUse', input('s2'), home), { run: false, output: null });
     // An unnamed or oddly named session never starts one.
-    assert.deepEqual(devGate('PageChoices', JSON.stringify({ prompt: 'dev session' }), home), { run: false, output: null });
-    assert.deepEqual(devGate('PageChoices', input('../x', { prompt: 'dev session' }), home), { run: false, output: null });
+    assert.deepEqual(devGate('SlateChoices', JSON.stringify({ prompt: 'dev session' }), home), { run: false, output: null });
+    assert.deepEqual(devGate('SlateChoices', input('../x', { prompt: 'dev session' }), home), { run: false, output: null });
   } finally { rmSync(home, { recursive: true, force: true }); }
 });
 

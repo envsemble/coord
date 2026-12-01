@@ -1,16 +1,36 @@
 import { useCallback, useMemo, useState } from "react";
-import { Badge, Button, Tooltip } from "@envsemble/envui";
-import { ToolButton } from "../ui/ToolButton";
-import { FadeIcon, ProposalIcon } from "../ui/icons";
+import { Button, Popover, Text, Toolbar } from "@envsemble/envui";
 import { ChangeNavigation, ChangesOverview } from "./ChangesOverview";
-import { cachedRollup, rowFor } from "./changes";
+import { CHANGE_LABELS, cachedRollup, changeGlyph, rowFor } from "./changes";
 
-// The Changes panel opens with a proposal when the window leaves the diagram
-// room beside it; in smaller windows the Changes button opens it.
-const ROOMY_WIDTH = 1280;
-/** Whether a proposal opens with its Changes panel showing. */
-export const overviewByDefault = () =>
-  typeof window !== "undefined" && window.innerWidth >= ROOMY_WIDTH;
+/**
+ * The changes in brief, as the band says them: each kind's glyph and count in
+ * its colour (+11 ~4 −2), and the same in words for assistive technology.
+ */
+function summarize(rollup) {
+  const kinds = rollup.groups
+    .map((group) => ({
+      status: group.status,
+      label: group.label,
+      count: group.elements.length + group.relations.length,
+    }))
+    .filter((kind) => kind.count > 0 && CHANGE_LABELS[kind.status]);
+  return {
+    marks: kinds.map((kind) => (
+      <span
+        key={kind.status}
+        className="change-count"
+        data-change={kind.status}
+      >
+        {changeGlyph(kind.status)}
+        {kind.count}
+      </span>
+    )),
+    words: kinds
+      .map((kind) => `${kind.count} ${kind.label.toLowerCase()}`)
+      .join(", "),
+  };
+}
 
 /**
  * Reviewing a proposal: the rolled-up changes, fading unchanged elements, and
@@ -27,7 +47,7 @@ export function useChangeReview({
   choose,
   hover,
 }) {
-  // The rollup is shared with the Changes button's count, computed once per
+  // The rollup is shared with the band's summary, computed once per
   // comparison.
   const rollup = useMemo(
     () => (review ? cachedRollup(review.comparison, model, views) : null),
@@ -74,53 +94,71 @@ export function useChangeReview({
     [rollup, baselineDate, profile, activeKey, open, hover],
   );
   if (!rollup) return null;
+  // The list's header: the previous and next change, and where you are.
+  const navigation = (
+    <ChangeNavigation
+      position={position}
+      total={total}
+      // Two keys between the same tables differ by their names.
+      name={
+        current?.label && current.label !== current.name
+          ? `${current.name}, ${current.label}`
+          : current?.name
+      }
+      onStep={step}
+    />
+  );
   return {
     rollup,
     fade,
     position,
     total,
-    /** Toolbar controls: the Changes panel's toggle and fading. */
-    controls: (showing, onToggle) => (
-      <>
-        <Tooltip
-          content={showing ? "Hide the changes" : "Show every change"}
+    /** Whether what stays the same fades, and setting it (the View menu's). */
+    setFade,
+    /**
+     * The changes on the band, in brief (+11 ~4 −2); pressed, the list of
+     * them in a popover, with stepping through them. The diagram carries the
+     * changes in its colours; the list is there when wanted.
+     */
+    controls: () => {
+      // A proposal with no changes has nothing to sum up: no summary.
+      if (!rollup.count) return null;
+      const summary = summarize(rollup);
+      return (
+        <Popover
+          aria-label="Changes in this proposal"
           side="bottom"
+          align="end"
+          width="lg"
+          trigger={
+            <Toolbar.Item
+              render={
+                <Button
+                  variant="ghost"
+                  className="changes-summary"
+                  aria-label={`Changes: ${summary.words}`}
+                >
+                  {summary.marks}
+                </Button>
+              }
+            />
+          }
         >
-          <Button
-            variant={showing ? "secondary" : "ghost"}
-            className="changes-toggle"
-            aria-pressed={showing}
-            aria-label={`Changes, ${rollup.count}`}
-            start={<ProposalIcon />}
-            end={<Badge count={rollup.count} />}
-            onClick={onToggle}
-          >
-            <span className="collapsible-label">Changes</span>
-          </Button>
-        </Tooltip>
-        <ToolButton
-          label="Fade unchanged elements"
-          pressed={fade}
-          icon={<FadeIcon />}
-          onClick={() => setFade((value) => !value)}
-        />
-      </>
-    ),
-    /** In the Changes panel's header: the previous and next change. */
-    navigation: (
-      <ChangeNavigation
-        position={position}
-        total={total}
-        // Two keys between the same tables differ by their names.
-        name={
-          current?.label && current.label !== current.name
-            ? `${current.name}, ${current.label}`
-            : current?.name
-        }
-        onStep={step}
-      />
-    ),
-    /** The overview list for the Changes panel. */
-    content,
+          <div className="coord-portal changes-popover">
+            <div className="changes-popover-head">
+              <Text
+                render={<h2 />}
+                variant="title"
+                className="changes-popover-title"
+              >
+                {`${rollup.count} ${rollup.count === 1 ? "change" : "changes"}`}
+              </Text>
+              {navigation}
+            </div>
+            {content}
+          </div>
+        </Popover>
+      );
+    },
   };
 }

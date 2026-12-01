@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveLink, siblingProject, siblingReference } from './links.ts';
 import type { Document, Work } from '../types.ts';
-import { documentTarget, hubPlace, pageAt, placeId, scrollKey, statisticsPlace, workTarget } from '../navigation/targets.ts';
+import { documentTarget, hubPlace, slateAt, placeId, scrollKey, statisticsPlace, workTarget } from '../navigation/targets.ts';
 
 const file = { path: 'active/0001-example/docs/decision.md' } as Document;
 const work = { path: 'active/0001-example', id: 'work-0001' } as Work;
@@ -24,15 +24,20 @@ test('links to a plan open the work item, and to other documents, its ledger too
   assert.notEqual(id(documentTarget(plan, owner)), id(documentTarget(plan, owner), 'f-' + 'b'.repeat(32)), 'another project, another thing');
 });
 
-test('a link to a folder of a work item\'s pages/ is a page; a file in pages/ stays a file', () => {
+test('a link to a folder of a work item\'s slates/, or its pages/ from before, is a slate; a file there stays a file', () => {
   const owner = { id: 'work-0001', path: 'active/0001-example' } as Work;
-  const documents = [{ path: 'active/0001-example/pages/layout/page.tsx' }, { path: 'active/0001-example/pages/notes.md' }] as Document[];
-  assert.equal(resolveLink('pages/layout', 'active/0001-example/plan.md', documents, [owner]).page, 'active/0001-example/pages/layout');
-  assert.equal(resolveLink('pages/layout/', 'active/0001-example/plan.md', documents, [owner]).page, 'active/0001-example/pages/layout');
-  assert.equal(resolveLink('pages/notes.md', 'active/0001-example/plan.md', documents, [owner]).page, undefined);
-  assert.deepEqual(pageAt('active/0001-example/pages/layout', { work: [owner], documents })?.name, 'layout');
-  assert.equal(pageAt('active/0001-example/pages/notes.md', { work: [owner], documents }), null);
-  assert.equal(pageAt('references/app/pages/home', { work: [owner], documents }), null);
+  const documents = [{ path: 'active/0001-example/slates/layout/slate.tsx' }, { path: 'active/0001-example/pages/picker/page.tsx' }, { path: 'active/0001-example/pages/notes.md' }] as Document[];
+  const link = (href: string) => resolveLink(href, 'active/0001-example/plan.md', documents, [owner]).slate;
+  assert.equal(link('slates/layout'), 'active/0001-example/slates/layout');
+  assert.equal(link('pages/picker/'), 'active/0001-example/pages/picker');
+  // A link written before slates opens the slate its page became.
+  assert.equal(link('pages/layout'), 'active/0001-example/slates/layout');
+  assert.equal(link('pages/notes.md'), undefined);
+  assert.deepEqual(slateAt('active/0001-example/slates/layout', { work: [owner], documents })?.name, 'layout');
+  assert.deepEqual(slateAt('active/0001-example/pages/layout', { work: [owner], documents })?.folder, 'active/0001-example/slates/layout');
+  assert.deepEqual(slateAt('active/0001-example/pages/picker', { work: [owner], documents })?.folder, 'active/0001-example/pages/picker');
+  assert.equal(slateAt('active/0001-example/pages/notes.md', { work: [owner], documents }), null);
+  assert.equal(slateAt('references/app/pages/home', { work: [owner], documents }), null);
 });
 
 test('a work item and the hub keep their own scroll positions', () => {

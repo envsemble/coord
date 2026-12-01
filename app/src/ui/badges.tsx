@@ -31,3 +31,13 @@ export function ProvenanceBadge({ provenance, title }: { provenance: Provenance;
   if (!provenance.label) return null;
   return <Badge tone={provenance.tone} title={title ?? (provenance.detail || undefined)}>{provenance.label}</Badge>;
 }
+
+/** What a mark says: new since the user last looked, or (a diagram) changed since they last opened it. */
+export type SeenMarkKind = 'new' | 'updated';
+/**
+ * Something new to the user, or changed since they opened it: a small static tag in a neutral tone,
+ * so it neither pulses (only an ask waiting on the user does) nor takes the colour of links or of Your turn.
+ */
+export function SeenMark({ mark, className }: { mark: SeenMarkKind; className?: string }) {
+  return <Badge className={'seen-mark' + (className ? ' ' + className : '')} tone="neutral" data-mark={mark}>{mark === 'new' ? 'New' : 'Updated'}</Badge>;
+}

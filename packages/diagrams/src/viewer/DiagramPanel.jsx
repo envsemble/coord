@@ -2,24 +2,32 @@ import { reviewedPayload } from "./reviewedPayload";
 import { useOverlayInsets } from "./useOverlayInsets";
 import { useToolbarDensity } from "./useToolbarDensity";
 import { memo, useMemo, useRef, useState } from "react";
-import { Theme } from "@envsemble/envui";
+import { Button, Theme, Toolbar } from "@envsemble/envui";
 import { EmptyState } from "../ui/EmptyState";
 import { DiagramCanvas } from "../canvas/DiagramCanvas";
 import { ViewSwitcher } from "../ui/ViewSwitcher";
-import { ToolButton } from "../ui/ToolButton";
 import { CameraControls } from "./CameraControls";
-import { Island, IslandDivider } from "../ui/Island";
-import { ResetLayoutIcon, ScenariosIcon } from "../ui/icons";
+import { Bar, BarSurface } from "../ui/Bar";
+import { ViewMenu } from "../ui/ViewMenu";
 import { useArrangement } from "./useArrangement";
 import { createZoomStore } from "./zoomStore";
 import { useViewerState } from "./useViewerState";
 import { SidePanel } from "./SidePanel";
-import { ChangesSwitch } from "../review/ChangesSwitch";
 
-// The overlay's first row starts with the host's own navigation (`sections`),
-// when there is any; the diagram's navigation island then takes a row below.
-function overlayClass(sections, density = 0) {
-  return `coord-overlay-top${sections ? " stacked" : ""}${density > 1 ? " tight" : ""}${density > 2 ? " tighter" : ""}`;
+// One band along the canvas's top, as a page's header: the host's own
+// navigation (`sections`) at its start, the diagram's tools, in words, at its
+// end, on a soft fade of the page colour rather than on surfaces of their own.
+// The zoom stands alone in the bottom corner. useToolbarDensity compacts the
+// band as it narrows.
+const overlayClass = "coord-overlay-top";
+
+/** The host's navigation, such as its breadcrumbs, at the band's start. */
+function Sections({ children }) {
+  return (
+    <BarSurface className="coord-bar-sections coord-overlay-sections">
+      {children}
+    </BarSurface>
+  );
 }
 
 // A proposal shows its change view, its review data travelling as an extra
@@ -42,14 +50,16 @@ export const DiagramPanel = memo(function DiagramPanel(props) {
       >
         <div className="viewer">
           {(props.leading || props.sections) && (
-            <div className={overlayClass(props.sections)}>
-              {props.sections && (
-                <div className="coord-overlay-sections">{props.sections}</div>
-              )}
+            <div className={overlayClass}>
+              <div className="coord-overlay-start">
+                {props.sections && <Sections>{props.sections}</Sections>}
+              </div>
               {props.leading && (
-                <Island label="Diagram navigation" className="island-start">
-                  <div className="island-leading">{props.leading}</div>
-                </Island>
+                <div className="coord-overlay-end">
+                  <Bar label="Diagram tools" className="coord-bar-tools">
+                    <div className="bar-leading">{props.leading}</div>
+                  </Bar>
+                </div>
               )}
             </div>
           )}
@@ -93,7 +103,7 @@ function DiagramPanelContent({
     zoomStore = useMemo(createZoomStore, []);
   const viewerRef = useRef(null),
     topRef = useRef(null);
-  const fitInsets = useOverlayInsets(viewerRef, topRef);
+  const fitInsets = useOverlayInsets(viewerRef);
   const state = useViewerState({
     model,
     views,
@@ -113,69 +123,78 @@ function DiagramPanelContent({
     `${views.map((v) => v.key).join()}:${!!plain}:${changesShown}`,
   );
   const showViews = views.length > 1;
-  const hasStart = !!leading || showViews || !!plain;
+  const resettable = !!onArrange && arranged.arranged;
+  const hasTools =
+    !!leading || showViews || !!plain || resettable || !!scenarios;
   return (
     <Theme theme={theme} className="coord-panel" data-theme={theme}>
       <div
         ref={viewerRef}
         className={`viewer${panel ? " with-panel" : ""}${changes?.fade ? " fade-unchanged" : ""}`}
       >
-        <div className={overlayClass(sections, density)} ref={topRef}>
-          {sections && <div className="coord-overlay-sections">{sections}</div>}
-          {hasStart && (
-            <Island label="Diagram navigation" className="island-start">
-              {leading && <div className="island-leading">{leading}</div>}
-              {leading && (showViews || plain) && <IslandDivider />}
-              {showViews && (
-                <ViewSwitcher
-                  items={views}
-                  compact={density > 0}
-                  value={view.key}
-                  onChange={state.changeView}
+        <div className={overlayClass} ref={topRef}>
+          <div className="coord-overlay-start">
+            {sections && <Sections>{sections}</Sections>}
+          </div>
+          {hasTools && (
+            <div className="coord-overlay-end">
+              <Bar label="Diagram tools" className="coord-bar-tools">
+                {leading && <div className="bar-leading">{leading}</div>}
+                {showViews && (
+                  <ViewSwitcher
+                    items={views}
+                    compact={density > 0}
+                    value={view.key}
+                    onChange={state.changeView}
+                  />
+                )}
+                {changes?.controls()}
+                {scenarios && (
+                  <Toolbar.Item
+                    render={
+                      <Button
+                        variant="ghost"
+                        aria-pressed={panel === "scenarios"}
+                        aria-controls="side-panel"
+                        onClick={() => state.togglePanel("scenarios")}
+                      >
+                        Model guide
+                      </Button>
+                    }
+                  />
+                )}
+                <ViewMenu
+                  items={[
+                    plain && {
+                      key: "changes",
+                      label: "Show changes",
+                      checked: changesShown,
+                      onChange: setChangesShown,
+                    },
+                    changes && {
+                      key: "fade",
+                      label: "Fade what stays the same",
+                      checked: changes.fade,
+                      onChange: changes.setFade,
+                    },
+                    resettable && {
+                      key: "reset",
+                      label: "Reset layout",
+                      onSelect: arranged.reset,
+                    },
+                  ]}
                 />
-              )}
-              {showViews && plain && <IslandDivider />}
-              {plain && (
-                <ChangesSwitch
-                  shown={changesShown}
-                  onChange={setChangesShown}
-                />
-              )}
-              {changes?.controls(panel === "changes", () =>
-                state.togglePanel("changes"),
-              )}
-            </Island>
+              </Bar>
+            </div>
           )}
-          <Island label="Diagram tools" className="island-end">
-            <CameraControls
-              zoomStore={zoomStore}
-              compact={density > 2}
-              onZoom={(factor) => camera.current?.zoomBy(factor)}
-              onReset={() => camera.current?.reset()}
-              onFit={() => camera.current?.fit()}
-            />
-            {onArrange && arranged.arranged && (
-              <ToolButton
-                label="Reset layout"
-                tooltip="Lay the diagram out again, as Coord arranges it"
-                icon={<ResetLayoutIcon />}
-                onClick={arranged.reset}
-              />
-            )}
-            {scenarios && (
-              <>
-                <IslandDivider />
-                <ToolButton
-                  label="Understand the model"
-                  pressed={panel === "scenarios"}
-                  aria-controls="side-panel"
-                  icon={<ScenariosIcon />}
-                  onClick={() => state.togglePanel("scenarios")}
-                />
-              </>
-            )}
-          </Island>
         </div>
+        <CameraControls
+          className="coord-overlay-zoom"
+          zoomStore={zoomStore}
+          onZoom={(factor) => camera.current?.zoomBy(factor)}
+          onReset={() => camera.current?.reset()}
+          onFit={() => camera.current?.fit()}
+        />
         <DiagramCanvas
           ref={camera}
           diagram={arranged.diagram}

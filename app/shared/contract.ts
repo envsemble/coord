@@ -7,24 +7,25 @@
 import type {
   AccessSettings, AccessState, DiagramEntry, DiagramIndexEntry, DiagramReference, ErrorCode, HostErrorValue, PairedDevice, PairingGrant, PairingLink, Project,
   ProjectState, ProjectStatistics, ProjectStatus, ProjectSummary, ProjectWork, ProjectWorkState, ReferenceInput, ResolvedReference, SearchKind, SearchResult, SessionActivity, Snapshot,
-  SnapshotValue, SnapshotWork, WorkActivity, WorkCommit, WorkSession, WorkTimeline, PageBuild, PageProblem, ToolOutcome,
+  SnapshotValue, SnapshotWork, WorkActivity, WorkCommit, WorkSession, WorkTimeline, SlateBuild, SlateProblem, ToolOutcome,
 } from '@envsemble/coord/host/contract';
 import type { DocumentContent } from '@envsemble/coord/planning/types';
+import type { SeenPatch, SeenRecord } from './seen.ts';
 
 export type {
   AccessSettings, AccessState, DiagramEntry, DiagramIndexEntry, DiagramReference, DocumentContent, ErrorCode, PairedDevice, PairingGrant, Project,
   ProjectState, ProjectStatistics, ProjectStatus, ProjectSummary, ProjectWork, ProjectWorkState, ReferenceInput, ResolvedReference, SearchKind, SearchResult, SessionActivity, Snapshot,
-  SnapshotValue, SnapshotWork, WorkActivity, WorkCommit, WorkSession, WorkTimeline, PageBuild, PageProblem, ToolOutcome,
+  SnapshotValue, SnapshotWork, WorkActivity, WorkCommit, WorkSession, WorkTimeline, SlateBuild, SlateProblem, ToolOutcome, SeenPatch, SeenRecord,
 };
 
 export const invokeChannels = [
   'window:info',
   'projects:list', 'projects:create', 'search:query', 'projects:chooseFolder', 'projects:update', 'project:open', 'project:close',
-  'project:snapshot', 'project:work', 'project:document', 'project:diagrams', 'project:diagram', 'project:arrangement', 'project:arrange', 'project:references', 'project:diagramIndex', 'project:page', 'project:readText', 'project:write', 'project:tool',
+  'project:snapshot', 'project:work', 'project:document', 'project:diagrams', 'project:diagram', 'project:arrangement', 'project:arrange', 'project:references', 'project:diagramIndex', 'project:slate', 'project:exportSlate', 'project:readText', 'project:write', 'project:tool',
   'project:statistics', 'projects:statistics', 'ui:load', 'ui:save',
   'references:resolve', 'work:sessions', 'work:timeline',
-  'shell:reveal', 'shell:openExternal', 'shell:openReference', 'shell:copy',
-  'app:command', 'app:theme', 'app:setTheme', 'app:about', 'search:recent', 'search:remember',
+  'shell:reveal', 'shell:revealSaved', 'shell:openExternal', 'shell:openReference', 'shell:copy',
+  'app:command', 'app:theme', 'app:setTheme', 'app:about', 'search:recent', 'search:remember', 'seen:load', 'seen:update',
   'computers:list', 'computers:switch', 'computers:pair', 'computers:forget',
   'access:state', 'access:update', 'access:pairingCreate', 'access:pairingRevoke', 'access:devices', 'access:deviceRevoke',
   'agents:list', 'agents:checks', 'agents:connect', 'agents:disconnect', 'agents:chooseProgram', 'agents:clearProgram', 'agents:byHand',
@@ -34,7 +35,7 @@ export const invokeChannels = [
 ] as const;
 export type InvokeChannel = typeof invokeChannels[number];
 
-export const eventChannels = ['project:changed', 'projects:changed', 'menu:command', 'access:changed', 'updates:changed', 'link:open'] as const;
+export const eventChannels = ['project:changed', 'projects:changed', 'menu:command', 'access:changed', 'updates:changed', 'link:open', 'seen:changed', 'file:saved'] as const;
 export type EventChannel = typeof eventChannels[number];
 
 /** Light, dark, or the operating system's choice: kept by main for every window and applied as Electron's native theme. */
@@ -101,6 +102,8 @@ export interface ProjectChangeRequest { name?: string; state?: ProjectState; pos
 export interface ProjectChange extends OpenProjectChange { projectId: string }
 /** The projects of a computer changed: `projects` as its host listed them, else the window lists them again. */
 export interface ProjectsChange { hostId: string | null; projects?: Project[] }
+/** What the app remembers the user has seen of a project of the window's computer changed (in any window): the record now. */
+export interface SeenChange { projectId: string; record: SeenRecord | null }
 /** Remote access changed on a computer this app manages access for. */
 export interface AccessChange { hostId: string | null; state: AccessState }
 
@@ -129,10 +132,10 @@ export const settingsSections = ['general', 'agents', 'computers', 'updates'] as
 export type SettingsSection = typeof settingsSections[number];
 /**
  * The window's own pages: the hub, with the plans of every project or of one (`projectId`), where
- * projects are made and managed too, a project's statistics (no project only while the computer has none), and a
- * section of the Settings page.
+ * projects are made and managed too, a project's statistics (no project only while the computer has none), a
+ * project's roadmap, and a section of the Settings page.
  */
-export type PagePlace = { page: 'hub'; projectId: string | null } | { page: 'statistics'; projectId: string | null } | { page: 'settings'; section: SettingsSection };
+export type PagePlace = { page: 'hub'; projectId: string | null } | { page: 'statistics'; projectId: string | null } | { page: 'roadmap'; projectId: string } | { page: 'settings'; section: SettingsSection };
 /** What a window shows: one place at a time. */
 export type Place = ProjectPlace | PagePlace;
 /** A window's layout: the place it shows. */
@@ -228,6 +231,17 @@ export interface AboutInfo {
  * one channel and resolves to a Result; errors arrive as structured values, never as exceptions.
  * A `projectId` is a project's ID on the window's computer; a `hostId` of null means this computer.
  */
+/**
+ * What a window hands main to export a slate (`project:exportSlate`), besides its folder: the slate
+ * as its frame knows it, and what it read as it ran, by planning-folder path: files (its data and
+ * choices) and the work item's diagrams as Coord drew them.
+ */
+export interface SlateExportRequest {
+  slate: { name: string; title: string; folder: string; work: { id: string; title: string; path: string }; project: { id: string; name: string } };
+  files: Record<string, string>;
+  diagrams: Record<string, Record<string, unknown>>;
+}
+
 export interface CoordBridge {
   info(): Promise<Result<WindowInfo>>;
   /** The projects of the window's computer, in their order. */
@@ -261,13 +275,15 @@ export interface CoordBridge {
   references(projectId: string, work: string | null, path: string): Promise<Result<DiagramReference[]>>;
   /** Every diagram of a project, for quick open. */
   diagramIndex(projectId: string): Promise<Result<DiagramIndexEntry[]>>;
-  /** Build a page, by its folder in the planning folder (`<work>/pages/<name>`), for its frame to run. */
-  page(projectId: string, path: string): Promise<Result<PageBuild>>;
-  /** A file of the planning folder as text, whatever its kind, for a page. */
+  /** Build a slate, by its folder in the planning folder (`<work>/slates/<name>`, or `<work>/pages/<name>` from before), for its frame to run. */
+  slate(projectId: string, path: string): Promise<Result<SlateBuild>>;
+  /** A slate (by its folder) as one HTML file that opens offline in a browser, from its build and what it read as it ran. */
+  exportSlate(projectId: string, path: string, request: SlateExportRequest): Promise<Result<string>>;
+  /** A file of the planning folder as text, whatever its kind, for a slate. */
   readText(projectId: string, path: string): Promise<Result<string>>;
-  /** Write a text file in the planning folder, for a page. */
+  /** Write a text file in the planning folder, for a slate. */
   writeFile(projectId: string, path: string, content: string): Promise<Result<null>>;
-  /** Run a Coord tool (work_status, step and the rest) in the project's planning folder, for a page. */
+  /** Run a Coord tool (work_status, step and the rest) in the project's planning folder, for a slate. */
   tool(projectId: string, name: string, input: Record<string, unknown>): Promise<Result<ToolOutcome>>;
   /** A project's statistics for a period (ISO times; `from` null: since its first report, `to` null: until now), by day or week. */
   projectStatistics(projectId: string, from: string | null, to: string | null, unit: 'day' | 'week'): Promise<Result<ProjectStatistics>>;
@@ -282,6 +298,8 @@ export interface CoordBridge {
   /** A work item's time and its sessions' working and waiting stretches. */
   workTimeline(projectId: string, work: string): Promise<Result<WorkTimeline>>;
   reveal(projectId: string, path: string): Promise<Result<void>>;
+  /** Show the file the window last saved (an exported slate or diagram) in its folder. */
+  revealSaved(): Promise<Result<void>>;
   /** Open a web address in the browser, or an application's link (`t3-thread://`…) in its application, this computer's only. */
   openExternal(url: string): Promise<Result<void>>;
   /** Open the file a path reference names in VS Code, at its line; only for a project on this computer. */
@@ -294,6 +312,13 @@ export interface CoordBridge {
   /** The places opened from the search lately on a computer (`local` for this one), as the search keeps them (JSON). */
   recentSearches(computer: string): Promise<Result<string>>;
   rememberSearches(computer: string, recent: string): Promise<Result<void>>;
+  /**
+   * What the app remembers the user has seen of these projects of the window's computer (shared/seen.ts),
+   * by project ID: null for a project it remembers nothing of yet.
+   */
+  seen(projectIds: string[]): Promise<Result<Record<string, SeenRecord | null>>>;
+  /** Change what the app remembers of a project; the record as it is now. Every window of the computer hears of it. */
+  rememberSeen(projectId: string, patch: SeenPatch): Promise<Result<SeenRecord>>;
   /** The versions and the Coord home About Coord shows. */
   about(): Promise<Result<AboutInfo>>;
   /** This computer and the computers this app paired with, each checked for whether it answers. */
@@ -346,4 +371,8 @@ export interface CoordBridge {
   onLink(listener: () => void): () => void;
   onAccessChanged(listener: (change: AccessChange) => void): () => void;
   onUpdatesChanged(listener: (state: UpdateState) => void): () => void;
+  /** What the app remembers the user has seen of a project changed, in this window or another of the computer. */
+  onSeenChanged(listener: (change: SeenChange) => void): () => void;
+  /** The window saved a file the user chose where to put (an exported slate or diagram), by its name. */
+  onFileSaved(listener: (saved: { name: string }) => void): () => void;
 }

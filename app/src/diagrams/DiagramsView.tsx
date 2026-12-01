@@ -4,16 +4,16 @@ import type { ViewerPayload } from '@envsemble/coord-diagrams';
 import '@envsemble/coord-diagrams/embedded.css';
 import type { DiagramEntry, Target, Work } from '../types';
 import { api } from '../api';
-import { diagramTarget, workTarget } from '../navigation/targets';
+import { diagramTarget } from '../navigation/targets';
 import { selectDiagram } from './diagramSelection';
 import { familyLayers, stepLayer } from './layers';
 import { elementId } from '@envsemble/coord/planning/provenance';
 import { Alert, Spinner, VisuallyHidden, useThemePreference } from '@envsemble/envui';
 import { EmptyState } from '../ui/EmptyState';
 import { Trail } from '../ui/Trail';
-import { workNumber } from '../ui/format';
 import { DiagramIcon } from '../ui/icons';
 import { useWindow } from '../window/windowContext';
+import { useOpenedFile } from '../seen/useOpenedFile';
 
 type DiagramTarget = Extract<Target, { kind: 'diagram' }>;
 
@@ -62,6 +62,8 @@ export function DiagramsView({ work, target }: { work: Work; target: DiagramTarg
   const family = entry?.family ? listed.filter(diagram => diagram.family === entry.family) : entry ? [entry] : [];
   const drawn = [...family, ...listed.filter(diagram => family.some(member => member.path === diagram.scenarioOf))];
   const expected = drawn.map(diagram => diagram.path + '@' + diagram.revision).sort().join(' ');
+  // Opened at its revision: the plan's side column no longer marks it New or Updated.
+  useOpenedFile(work, entry?.path ?? null, entry?.revision ?? '', diagrams);
 
   // The list is read again whenever the folder's files change, and kept when it reads the same.
   useEffect(() => {
@@ -151,7 +153,7 @@ export function DiagramsView({ work, target }: { work: Work; target: DiagramTarg
   const empty = diagrams && !listed.length && !selected;
   // The plan's breadcrumb, at the diagram's top left, as on the plan's other pages, ending at the diagram shown.
   const title = entry?.title;
-  const trail = useMemo(() => <Trail work={work.id} items={[{ label: workNumber(work.id), target: workTarget(work.id) }, ...title ? [{ label: title }] : []]} />, [work.id, title]);
+  const trail = useMemo(() => <Trail work={work.id} items={title ? [{ label: title }] : []} />, [work.id, title]);
 
   // The diagram is named by the Files tree, where it is marked; its name heads the page for assistive technology.
   return <section className="diagrams" aria-label="Work diagrams">

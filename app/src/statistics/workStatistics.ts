@@ -25,11 +25,6 @@ export function agentTimeNote(statistics: Timed): string {
 export function otherModels(statistics: Pick<WorkStatistics, 'models' | 'primaryModel'>): ModelShare[] {
   return statistics.models.filter(model => model.model !== statistics.primaryModel && (model.agentMs > 0 || (model.tokens ?? 0) > 0 || model.reports > 0));
 }
-/** What one model did: "20 min, 1.3K tokens". */
-export function modelShare(model: ModelShare) {
-  return [model.agentMs ? duration(model.agentMs) : null, model.tokens !== null ? compactNumber(model.tokens) + ' tokens' : null].filter(Boolean).join(', ');
-}
-
 /** A model's time and tokens at one reasoning effort; `effort` null for what no log recorded an effort for. */
 export interface EffortRow { model: string; effort: string | null; agentMs: number; tokens: number | null }
 /**

@@ -773,7 +773,7 @@ function rollupChanges(comparison, model, views) {
     navigable: ordered.filter((r) => r.target),
     conflicts,
     total: ordered.length,
-    // What the Changes button counts: every listed change, and conflicts.
+    // What the band's summary counts: every listed change, and conflicts.
     count: ordered.length + conflicts.length,
     names
   };
@@ -1536,6 +1536,8 @@ var ZOOM_EASING_MS = 90;
 var clampScale = (scale) => Math.max(0.08, Math.min(3.5, scale));
 var MAX_FIT_SCALE = 1.5;
 var FIT_PADDING = 24;
+var WHOLE_READABLE = 0.6;
+var FOCUS_READABLE = 0.5;
 var NO_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
 var GRID_OVERHANG = 64;
 var GRID_LEVELS = 8;
@@ -1676,7 +1678,7 @@ function createCamera({
   }
   function initialCamera() {
     fit(false);
-    if (camera.scale >= 0.6 || !initialFocus.length) return;
+    if (camera.scale >= WHOLE_READABLE || !initialFocus.length) return;
     const anchors = initialFocus.map((id) => {
       const node = worldRef.current.querySelector(
         `.node[data-node-id="${id}"]`
@@ -1695,15 +1697,13 @@ function createCamera({
     const area = visibleArea();
     const width = Math.max(...anchors.map((n) => n.x + n.w)) - Math.min(...anchors.map((n) => n.x));
     const height = Math.max(...anchors.map((n) => n.y + n.h)) - Math.min(...anchors.map((n) => n.y));
-    const scale = Math.max(
-      camera.scale,
-      0.5,
-      Math.min(
-        0.7,
-        (area.width - 2 * FIT_PADDING) / Math.max(1, width),
-        (area.height - 2 * FIT_PADDING) / Math.max(1, height)
-      )
+    const focusScale = Math.min(
+      0.7,
+      (area.width - 2 * FIT_PADDING) / Math.max(1, width),
+      (area.height - 2 * FIT_PADDING) / Math.max(1, height)
     );
+    if (focusScale < FOCUS_READABLE) return;
+    const scale = Math.max(camera.scale, focusScale);
     const b = worldRef.current.querySelector("svg").viewBox.baseVal;
     const within = (offset, start, size, extent) => {
       const low = start + size - FIT_PADDING - extent * scale;
@@ -2329,141 +2329,29 @@ function EmptyState({
 
 // src/viewer/ViewerToolbar.jsx
 import { forwardRef as forwardRef2 } from "react";
-import { Text as Text3, ThemeToggle } from "@envsemble/envui";
+import { Button as Button2, Text as Text3, ThemeToggle, Toolbar as Toolbar4 } from "@envsemble/envui";
 
-// src/ui/ToolButton.jsx
-import { IconButton, Tooltip as Tooltip2 } from "@envsemble/envui";
-import { jsx as jsx7 } from "react/jsx-runtime";
-function ToolButton({
-  label,
-  tooltip = label,
-  icon,
-  pressed,
-  variant,
-  side = "bottom",
-  ...props
-}) {
-  return /* @__PURE__ */ jsx7(Tooltip2, { content: tooltip, side, children: /* @__PURE__ */ jsx7(
-    IconButton,
-    {
-      ...props,
-      "aria-label": label,
-      "aria-pressed": pressed,
-      icon,
-      variant: variant ?? (pressed ? "secondary" : "ghost")
-    }
-  ) });
-}
-
-// src/viewer/CameraControls.jsx
-import { useSyncExternalStore } from "react";
-import { Button, ButtonGroup, Kbd, Tooltip as Tooltip3 } from "@envsemble/envui";
+// src/ui/ExportMenu.jsx
+import { Menu, Toolbar } from "@envsemble/envui";
 
 // src/ui/icons.jsx
-import { IconAdd } from "@envsemble/envui/icons/Add";
 import { IconChevronLeft } from "@envsemble/envui/icons/ChevronLeft";
 import { IconChevronRight } from "@envsemble/envui/icons/ChevronRight";
 import { IconClose } from "@envsemble/envui/icons/Close";
 import { IconCode } from "@envsemble/envui/icons/Code";
-import { IconContrast } from "@envsemble/envui/icons/Contrast";
 import { IconDatabase } from "@envsemble/envui/icons/Database";
 import { IconDescription } from "@envsemble/envui/icons/Description";
 import { IconDifference } from "@envsemble/envui/icons/Difference";
 import { IconDownload } from "@envsemble/envui/icons/Download";
 import { IconEditNote } from "@envsemble/envui/icons/EditNote";
-import { IconFitScreen } from "@envsemble/envui/icons/FitScreen";
+import { IconExpandLess } from "@envsemble/envui/icons/ExpandLess";
+import { IconExpandMore } from "@envsemble/envui/icons/ExpandMore";
 import { IconFolderZip } from "@envsemble/envui/icons/FolderZip";
 import { IconImage } from "@envsemble/envui/icons/Image";
 import { IconInfo } from "@envsemble/envui/icons/Info";
-import { IconPalette } from "@envsemble/envui/icons/Palette";
-import { IconRemove } from "@envsemble/envui/icons/Remove";
-import { IconRestartAlt } from "@envsemble/envui/icons/RestartAlt";
-import { IconSchool } from "@envsemble/envui/icons/School";
-
-// src/viewer/CameraControls.jsx
-import { Fragment as Fragment3, jsx as jsx8, jsxs as jsxs6 } from "react/jsx-runtime";
-function ZoomReadout({ zoom, onReset }) {
-  return /* @__PURE__ */ jsx8(Tooltip3, { content: "Reset to 100%", side: "bottom", children: /* @__PURE__ */ jsxs6(
-    Button,
-    {
-      id: "zoom-value",
-      variant: "secondary",
-      className: "zoom-readout",
-      "aria-label": `Zoom ${zoom}%; reset to 100%`,
-      onClick: onReset,
-      children: [
-        zoom,
-        "%"
-      ]
-    }
-  ) });
-}
-function ObservedZoomReadout({ store, onReset }) {
-  const zoom = useSyncExternalStore(
-    store.subscribe,
-    store.getSnapshot,
-    store.getSnapshot
-  );
-  return /* @__PURE__ */ jsx8(ZoomReadout, { zoom, onReset });
-}
-function CameraControls({
-  zoom,
-  zoomStore,
-  onZoom,
-  onReset,
-  onFit,
-  compact = false
-}) {
-  return /* @__PURE__ */ jsxs6(ButtonGroup, { "aria-label": "Zoom", className: "camera-controls", children: [
-    !compact && /* @__PURE__ */ jsx8(
-      ToolButton,
-      {
-        id: "zoom-out",
-        label: "Zoom out",
-        tooltip: /* @__PURE__ */ jsxs6(Fragment3, { children: [
-          "Zoom out ",
-          /* @__PURE__ */ jsx8(Kbd, { children: "\u2212" })
-        ] }),
-        "aria-keyshortcuts": "-",
-        icon: /* @__PURE__ */ jsx8(IconRemove, {}),
-        onClick: () => onZoom(1 / 1.25)
-      }
-    ),
-    zoomStore ? /* @__PURE__ */ jsx8(ObservedZoomReadout, { store: zoomStore, onReset }) : /* @__PURE__ */ jsx8(ZoomReadout, { zoom, onReset }),
-    !compact && /* @__PURE__ */ jsx8(
-      ToolButton,
-      {
-        id: "zoom-in",
-        label: "Zoom in",
-        tooltip: /* @__PURE__ */ jsxs6(Fragment3, { children: [
-          "Zoom in ",
-          /* @__PURE__ */ jsx8(Kbd, { children: "+" })
-        ] }),
-        "aria-keyshortcuts": "+",
-        icon: /* @__PURE__ */ jsx8(IconAdd, {}),
-        onClick: () => onZoom(1.25)
-      }
-    ),
-    /* @__PURE__ */ jsx8(
-      ToolButton,
-      {
-        id: "fit",
-        label: "Fit diagram",
-        tooltip: /* @__PURE__ */ jsxs6(Fragment3, { children: [
-          "Fit diagram ",
-          /* @__PURE__ */ jsx8(Kbd, { children: "0" })
-        ] }),
-        "aria-keyshortcuts": "0",
-        icon: /* @__PURE__ */ jsx8(IconFitScreen, {}),
-        onClick: onFit
-      }
-    )
-  ] });
-}
 
 // src/ui/ExportMenu.jsx
-import { Menu } from "@envsemble/envui";
-import { jsx as jsx9 } from "react/jsx-runtime";
+import { jsx as jsx7 } from "react/jsx-runtime";
 function downloadURL(href, filename) {
   const link = document.createElement("a");
   link.href = href;
@@ -2479,20 +2367,12 @@ function downloadData(data, filename, type = "text/plain;charset=utf-8") {
   setTimeout(() => URL.revokeObjectURL(href), 1e4);
 }
 function ExportMenu({ items }) {
-  return /* @__PURE__ */ jsx9(
+  return /* @__PURE__ */ jsx7(
     Menu.Root,
     {
       "aria-label": "Export",
-      trigger: /* @__PURE__ */ jsx9(
-        ToolButton,
-        {
-          id: "export",
-          label: "Export",
-          tooltip: "Export the diagram or model",
-          icon: /* @__PURE__ */ jsx9(IconDownload, {})
-        }
-      ),
-      children: items.map((item) => /* @__PURE__ */ jsx9(
+      trigger: /* @__PURE__ */ jsx7(Toolbar.Button, { id: "export", label: "Export", icon: /* @__PURE__ */ jsx7(IconDownload, {}) }),
+      children: items.map((item) => /* @__PURE__ */ jsx7(
         Menu.Item,
         {
           className: item.key,
@@ -2507,30 +2387,73 @@ function ExportMenu({ items }) {
   );
 }
 
-// src/ui/Island.jsx
-import { Surface, Toolbar } from "@envsemble/envui";
-import { jsx as jsx10 } from "react/jsx-runtime";
-function Island({ label, className = "", children, ...props }) {
-  return /* @__PURE__ */ jsx10(
-    Surface,
+// src/ui/Bar.jsx
+import { Toolbar as Toolbar2 } from "@envsemble/envui";
+import { jsx as jsx8 } from "react/jsx-runtime";
+function Bar({ label, className = "", children, ...props }) {
+  return /* @__PURE__ */ jsx8(
+    Toolbar2.Root,
     {
-      background: "raised",
-      radius: "full",
-      padding: 1,
-      render: /* @__PURE__ */ jsx10(Toolbar.Root, { "aria-label": label, size: "sm" }),
-      className: `coord-island${className ? ` ${className}` : ""}`,
+      "aria-label": label,
+      size: "sm",
+      tooltipDelay: 0,
+      className: `coord-bar${className ? ` ${className}` : ""}`,
       ...props,
       children
     }
   );
 }
-function IslandDivider() {
-  return /* @__PURE__ */ jsx10(Toolbar.Separator, {});
+function BarSurface({ className = "", children, ...props }) {
+  return /* @__PURE__ */ jsx8("div", { className: `coord-bar${className ? ` ${className}` : ""}`, ...props, children });
+}
+
+// src/ui/ViewMenu.jsx
+import { Button, Menu as Menu2, Toolbar as Toolbar3 } from "@envsemble/envui";
+import { jsx as jsx9, jsxs as jsxs6 } from "react/jsx-runtime";
+function ViewMenu({ items }) {
+  const shown2 = items.filter(Boolean);
+  if (!shown2.length) return null;
+  if (shown2.length === 1 && !shown2[0].onChange) {
+    const [item] = shown2;
+    return /* @__PURE__ */ jsx9(
+      Toolbar3.Item,
+      {
+        render: /* @__PURE__ */ jsx9(Button, { variant: "ghost", onClick: item.onSelect, children: item.label })
+      }
+    );
+  }
+  const checks = shown2.filter((item) => item.onChange);
+  const actions = shown2.filter((item) => !item.onChange);
+  return /* @__PURE__ */ jsxs6(
+    Menu2.Root,
+    {
+      "aria-label": "View",
+      trigger: /* @__PURE__ */ jsx9(
+        Toolbar3.Item,
+        {
+          render: /* @__PURE__ */ jsx9(Button, { variant: "ghost", end: /* @__PURE__ */ jsx9(IconExpandMore, {}), className: "view-menu", children: "View" })
+        }
+      ),
+      children: [
+        checks.map((item) => /* @__PURE__ */ jsx9(
+          Menu2.CheckboxItem,
+          {
+            checked: item.checked,
+            onCheckedChange: item.onChange,
+            children: item.label
+          },
+          item.key
+        )),
+        checks.length > 0 && actions.length > 0 && /* @__PURE__ */ jsx9(Menu2.Separator, {}),
+        actions.map((item) => /* @__PURE__ */ jsx9(Menu2.Item, { onClick: item.onSelect, children: item.label }, item.key))
+      ]
+    }
+  );
 }
 
 // src/ui/ViewSwitcher.jsx
 import { SegmentedControl, Select } from "@envsemble/envui";
-import { jsx as jsx11 } from "react/jsx-runtime";
+import { jsx as jsx10 } from "react/jsx-runtime";
 function ViewSwitcher({
   items,
   value,
@@ -2540,7 +2463,7 @@ function ViewSwitcher({
 }) {
   const choices = items.map((item) => ({ value: item.key, label: item.label }));
   if (compact)
-    return /* @__PURE__ */ jsx11(
+    return /* @__PURE__ */ jsx10(
       Select,
       {
         className: "view-select",
@@ -2550,7 +2473,7 @@ function ViewSwitcher({
         onValueChange: (next) => next && onChange(next)
       }
     );
-  return /* @__PURE__ */ jsx11(
+  return /* @__PURE__ */ jsx10(
     SegmentedControl,
     {
       className: "view-switcher",
@@ -2563,7 +2486,7 @@ function ViewSwitcher({
 }
 
 // src/ui/CoordMark.jsx
-import { jsx as jsx12, jsxs as jsxs7 } from "react/jsx-runtime";
+import { jsx as jsx11, jsxs as jsxs7 } from "react/jsx-runtime";
 function CoordMark({ size = 28, label = "Coord" }) {
   return /* @__PURE__ */ jsxs7(
     "svg",
@@ -2575,21 +2498,21 @@ function CoordMark({ size = 28, label = "Coord" }) {
       "aria-label": label || void 0,
       "aria-hidden": label ? void 0 : true,
       children: [
-        /* @__PURE__ */ jsx12(
+        /* @__PURE__ */ jsx11(
           "path",
           {
             d: "M56.196 135.947 L56.4 78.936 C56.4 77.05 55.462 75.289 53.899 74.236 L0 37.023 L0 95.807 C0 98.364 1.312 100.743 3.475 102.107 Z",
             fill: "#02a878"
           }
         ),
-        /* @__PURE__ */ jsx12(
+        /* @__PURE__ */ jsx11(
           "path",
           {
             d: "M56.196 135.947 L112.865 103.102 C115.765 101.475 117.55 98.4 117.527 95.076 L117.375 36.802 L89.978 51.879 L90.408 85.909 C90.397 87.625 89.498 89.213 88.032 90.106 L56.291 109.424 Z",
             fill: "#026248"
           }
         ),
-        /* @__PURE__ */ jsx12(
+        /* @__PURE__ */ jsx11(
           "path",
           {
             d: "M89.978 51.879 L60.941 33.732 C59.552 32.89 57.805 32.911 56.437 33.788 L24.741 54.105 L0 37.023 L55.636 0.902 C57.483 -0.297 59.862 -0.301 61.713 0.893 L117.375 36.802 Z",
@@ -2602,7 +2525,7 @@ function CoordMark({ size = 28, label = "Coord" }) {
 }
 
 // src/viewer/ProvenanceBadge.jsx
-import { Badge, Surface as Surface2, Text as Text2 } from "@envsemble/envui";
+import { Badge, Surface, Text as Text2 } from "@envsemble/envui";
 
 // src/viewer/provenance.js
 var MONTHS = [
@@ -2689,22 +2612,22 @@ function describeProvenance(document2) {
 }
 
 // src/viewer/ProvenanceBadge.jsx
-import { jsx as jsx13, jsxs as jsxs8 } from "react/jsx-runtime";
+import { jsx as jsx12, jsxs as jsxs8 } from "react/jsx-runtime";
 function ProvenanceIcon({ provenance, profile }) {
-  if (provenance.kind === "proposal") return /* @__PURE__ */ jsx13(IconDifference, {});
-  if (provenance.kind === "authored") return /* @__PURE__ */ jsx13(IconEditNote, {});
-  if (profile === "database") return /* @__PURE__ */ jsx13(IconDatabase, {});
-  if (profile === "code") return /* @__PURE__ */ jsx13(IconCode, {});
-  return /* @__PURE__ */ jsx13(IconDescription, {});
+  if (provenance.kind === "proposal") return /* @__PURE__ */ jsx12(IconDifference, {});
+  if (provenance.kind === "authored") return /* @__PURE__ */ jsx12(IconEditNote, {});
+  if (profile === "database") return /* @__PURE__ */ jsx12(IconDatabase, {});
+  if (profile === "code") return /* @__PURE__ */ jsx12(IconCode, {});
+  return /* @__PURE__ */ jsx12(IconDescription, {});
 }
 function ProvenanceLabel({ document: document2 }) {
   const provenance = describeProvenance(document2);
   if (provenance.kind === "unknown") return null;
-  return /* @__PURE__ */ jsx13(
+  return /* @__PURE__ */ jsx12(
     Badge,
     {
       tone: provenance.tone,
-      start: /* @__PURE__ */ jsx13(ProvenanceIcon, { provenance, profile: document2?.profile }),
+      start: /* @__PURE__ */ jsx12(ProvenanceIcon, { provenance, profile: document2?.profile }),
       children: provenance.label
     }
   );
@@ -2713,7 +2636,7 @@ function ProvenanceBadge({ document: document2, className = "" }) {
   const provenance = describeProvenance(document2);
   if (provenance.kind === "unknown") return null;
   return /* @__PURE__ */ jsxs8(
-    Surface2,
+    Surface,
     {
       background: "default",
       radius: "full",
@@ -2721,15 +2644,15 @@ function ProvenanceBadge({ document: document2, className = "" }) {
       className: `coord-provenance${className ? ` ${className}` : ""}`,
       title: provenance.detail ? `${provenance.label} \xB7 ${provenance.detail}` : provenance.label,
       children: [
-        /* @__PURE__ */ jsx13(ProvenanceLabel, { document: document2 }),
-        provenance.detail && /* @__PURE__ */ jsx13(Text2, { render: /* @__PURE__ */ jsx13("span", {}), variant: "body-sm", className: "provenance-detail", children: provenance.detail })
+        /* @__PURE__ */ jsx12(ProvenanceLabel, { document: document2 }),
+        provenance.detail && /* @__PURE__ */ jsx12(Text2, { render: /* @__PURE__ */ jsx12("span", {}), variant: "body-sm", className: "provenance-detail", children: provenance.detail })
       ]
     }
   );
 }
 
 // src/viewer/ViewerToolbar.jsx
-import { Fragment as Fragment4, jsx as jsx14, jsxs as jsxs9 } from "react/jsx-runtime";
+import { jsx as jsx13, jsxs as jsxs9 } from "react/jsx-runtime";
 function exportChoices({ exports, viewKey, theme, diagramURL }) {
   const sourceFile = `${exports.slug}.puml`;
   return [
@@ -2737,21 +2660,21 @@ function exportChoices({ exports, viewKey, theme, diagramURL }) {
       key: "svg-download",
       label: "SVG image",
       description: `This view, ${theme} theme`,
-      icon: /* @__PURE__ */ jsx14(IconImage, {}),
+      icon: /* @__PURE__ */ jsx13(IconImage, {}),
       onSelect: () => diagramURL && downloadURL(diagramURL, `${exports.slug}-${viewKey}-${theme}.svg`)
     },
     {
       key: "source-download",
       label: "PlantUML",
       description: "The diagram's source",
-      icon: /* @__PURE__ */ jsx14(IconCode, {}),
+      icon: /* @__PURE__ */ jsx13(IconCode, {}),
       onSelect: () => downloadData(exports.readText(sourceFile), sourceFile)
     },
     {
       key: "bundle-download",
       label: "Models ZIP",
       description: "Every export, with evidence and validation",
-      icon: /* @__PURE__ */ jsx14(IconFolderZip, {}),
+      icon: /* @__PURE__ */ jsx13(IconFolderZip, {}),
       onSelect: () => downloadData(
         exports.bundle,
         `${exports.slug}-models.zip`,
@@ -2766,119 +2689,91 @@ var ViewerToolbar = forwardRef2(function ViewerToolbar2({
   exports,
   viewKey,
   theme,
-  zoomStore,
   diagramURL,
   scenariosOpen,
   aboutOpen,
   reviewControls,
   provenance,
   hasScenarios = false,
+  viewOptions = [],
   density = 0,
   themeToggle = false,
   onView,
   onAbout,
-  onScenarios,
-  onZoom,
-  onReset,
-  onFit
+  onScenarios
 }, ref) {
   const origin = describeProvenance(provenance);
-  return /* @__PURE__ */ jsxs9(
-    "header",
-    {
-      className: `coord-overlay-top viewer-toolbar${density > 1 ? " tight" : ""}${density > 2 ? " tighter" : ""}`,
-      ref,
-      children: [
-        /* @__PURE__ */ jsxs9(Island, { label: "Diagram navigation", className: "island-start", children: [
-          /* @__PURE__ */ jsx14("span", { className: "brand-mark", children: /* @__PURE__ */ jsx14(CoordMark, { label: "" }) }),
-          /* @__PURE__ */ jsx14(
-            Text3,
-            {
-              render: /* @__PURE__ */ jsx14("span", {}),
-              variant: "title",
-              className: "coord-section-heading island-title",
-              title: model.title,
-              children: model.title
-            }
-          ),
-          origin.kind !== "unknown" && /* @__PURE__ */ jsx14(
-            "span",
-            {
-              className: "island-provenance",
-              title: origin.detail || void 0,
-              children: /* @__PURE__ */ jsx14(ProvenanceLabel, { document: provenance })
-            }
-          ),
-          (views.length > 1 || reviewControls) && /* @__PURE__ */ jsx14(IslandDivider, {}),
-          views.length > 1 && /* @__PURE__ */ jsx14(
-            ViewSwitcher,
-            {
-              items: views,
-              value: viewKey,
-              onChange: onView,
-              compact: density > 0
-            }
-          ),
-          views.length > 1 && reviewControls && /* @__PURE__ */ jsx14(IslandDivider, {}),
-          reviewControls
-        ] }),
-        /* @__PURE__ */ jsxs9(Island, { label: "Diagram tools", className: "island-end", children: [
-          /* @__PURE__ */ jsx14(
-            CameraControls,
-            {
-              ...{ zoomStore, onZoom, onReset, onFit },
-              compact: density > 2
-            }
-          ),
-          /* @__PURE__ */ jsx14(IslandDivider, {}),
-          hasScenarios && /* @__PURE__ */ jsxs9(Fragment4, { children: [
-            /* @__PURE__ */ jsx14(
-              ToolButton,
+  const hasTools = views.length > 1 || !!reviewControls || hasScenarios || viewOptions.some(Boolean);
+  return /* @__PURE__ */ jsxs9("header", { className: "coord-overlay-top viewer-toolbar", ref, children: [
+    /* @__PURE__ */ jsx13("div", { className: "coord-overlay-start", children: /* @__PURE__ */ jsxs9(BarSurface, { className: "coord-bar-identity", children: [
+      /* @__PURE__ */ jsx13("span", { className: "brand-mark", children: /* @__PURE__ */ jsx13(CoordMark, { label: "" }) }),
+      /* @__PURE__ */ jsx13(Text3, { render: /* @__PURE__ */ jsx13("span", {}), className: "bar-title", title: model.title, children: model.title }),
+      origin.kind !== "unknown" && /* @__PURE__ */ jsx13("span", { className: "bar-provenance", title: origin.detail || void 0, children: /* @__PURE__ */ jsx13(ProvenanceLabel, { document: provenance }) })
+    ] }) }),
+    /* @__PURE__ */ jsxs9("div", { className: "coord-overlay-end", children: [
+      hasTools && /* @__PURE__ */ jsxs9(Bar, { label: "Diagram tools", className: "coord-bar-tools", children: [
+        views.length > 1 && /* @__PURE__ */ jsx13(
+          ViewSwitcher,
+          {
+            items: views,
+            value: viewKey,
+            onChange: onView,
+            compact: density > 0
+          }
+        ),
+        reviewControls,
+        hasScenarios && /* @__PURE__ */ jsx13(
+          Toolbar4.Item,
+          {
+            render: /* @__PURE__ */ jsx13(
+              Button2,
               {
+                variant: "ghost",
                 id: "scenarios-toggle",
-                label: "Understand the model",
-                pressed: scenariosOpen,
+                "aria-pressed": scenariosOpen,
                 "aria-controls": "side-panel",
-                icon: /* @__PURE__ */ jsx14(IconSchool, {}),
-                onClick: onScenarios
+                onClick: onScenarios,
+                children: "Model guide"
               }
-            ),
-            /* @__PURE__ */ jsx14(IslandDivider, {})
-          ] }),
-          themeToggle && /* @__PURE__ */ jsx14(ThemeToggle, { id: "theme-toggle" }),
-          /* @__PURE__ */ jsx14(
-            ExportMenu,
-            {
-              items: exportChoices({
-                exports,
-                viewKey,
-                theme,
-                diagramURL
-              })
-            }
-          ),
-          /* @__PURE__ */ jsx14(
-            ToolButton,
-            {
-              id: "info",
-              label: "About and controls",
-              "aria-haspopup": "dialog",
-              "aria-expanded": aboutOpen,
-              icon: /* @__PURE__ */ jsx14(IconInfo, {}),
-              onClick: onAbout
-            }
-          )
-        ] })
-      ]
-    }
-  );
+            )
+          }
+        ),
+        /* @__PURE__ */ jsx13(ViewMenu, { items: viewOptions })
+      ] }),
+      /* @__PURE__ */ jsxs9(Bar, { label: "File", className: "coord-bar-file", children: [
+        themeToggle && /* @__PURE__ */ jsx13(Toolbar4.Item, { render: /* @__PURE__ */ jsx13(ThemeToggle, { id: "theme-toggle" }) }),
+        /* @__PURE__ */ jsx13(
+          ExportMenu,
+          {
+            items: exportChoices({
+              exports,
+              viewKey,
+              theme,
+              diagramURL
+            })
+          }
+        ),
+        /* @__PURE__ */ jsx13(
+          Toolbar4.Button,
+          {
+            id: "info",
+            label: "About and controls",
+            "aria-haspopup": "dialog",
+            "aria-expanded": aboutOpen,
+            icon: /* @__PURE__ */ jsx13(IconInfo, {}),
+            onClick: onAbout
+          }
+        )
+      ] })
+    ] })
+  ] });
 });
 
 // src/viewer/About.jsx
-import { Kbd as Kbd2, Column as Column2, Text as Text4 } from "@envsemble/envui";
+import { Kbd, Column as Column2, Text as Text4 } from "@envsemble/envui";
 
 // src/ui/DownloadLink.jsx
-import { Button as Button2 } from "@envsemble/envui";
+import { Button as Button3 } from "@envsemble/envui";
 
 // src/ui/useBlobURL.js
 import { useEffect as useEffect3, useState as useState4 } from "react";
@@ -2893,15 +2788,15 @@ function useBlobURL(data, type = "text/plain;charset=utf-8") {
 }
 
 // src/ui/DownloadLink.jsx
-import { jsx as jsx15 } from "react/jsx-runtime";
+import { jsx as jsx14 } from "react/jsx-runtime";
 function DownloadLink({ data, filename, type, children, ...props }) {
   const href = useBlobURL(data, type);
-  return /* @__PURE__ */ jsx15(
-    Button2,
+  return /* @__PURE__ */ jsx14(
+    Button3,
     {
       ...props,
       variant: "text",
-      start: /* @__PURE__ */ jsx15(IconDownload, {}),
+      start: /* @__PURE__ */ jsx14(IconDownload, {}),
       ...href ? { href, download: filename } : { disabled: true },
       children
     }
@@ -2909,30 +2804,30 @@ function DownloadLink({ data, filename, type, children, ...props }) {
 }
 
 // src/viewer/About.jsx
-import { Fragment as Fragment5, jsx as jsx16, jsxs as jsxs10 } from "react/jsx-runtime";
+import { Fragment as Fragment3, jsx as jsx15, jsxs as jsxs10 } from "react/jsx-runtime";
 function About({ model, exports, provenance }) {
   return /* @__PURE__ */ jsxs10(Column2, { gap: 4, className: "coord-portal about-content", children: [
-    /* @__PURE__ */ jsx16(ProvenanceBadge, { document: provenance, className: "inline" }),
-    /* @__PURE__ */ jsx16(Text4, { emphasis: "muted", children: model.status }),
-    /* @__PURE__ */ jsx16("dl", { className: "shortcut-list", children: [
+    /* @__PURE__ */ jsx15(ProvenanceBadge, { document: provenance, className: "inline" }),
+    /* @__PURE__ */ jsx15(Text4, { emphasis: "muted", children: model.status }),
+    /* @__PURE__ */ jsx15("dl", { className: "shortcut-list", children: [
       ["Scroll or pinch", "Zoom"],
       ["Drag", "Pan"],
       [
-        /* @__PURE__ */ jsxs10(Fragment5, { children: [
-          /* @__PURE__ */ jsx16(Kbd2, { children: "+" }),
+        /* @__PURE__ */ jsxs10(Fragment3, { children: [
+          /* @__PURE__ */ jsx15(Kbd, { children: "+" }),
           " ",
-          /* @__PURE__ */ jsx16(Kbd2, { children: "\u2212" })
+          /* @__PURE__ */ jsx15(Kbd, { children: "\u2212" })
         ] }),
         "Zoom in or out"
       ],
-      [/* @__PURE__ */ jsx16(Kbd2, { children: "0" }), "Fit the diagram"],
-      [/* @__PURE__ */ jsx16(Kbd2, { children: "Esc" }), "Clear the selection"]
+      [/* @__PURE__ */ jsx15(Kbd, { children: "0" }), "Fit the diagram"],
+      [/* @__PURE__ */ jsx15(Kbd, { children: "Esc" }), "Clear the selection"]
     ].map(([keys, action], i) => /* @__PURE__ */ jsxs10("div", { className: "shortcut", children: [
-      /* @__PURE__ */ jsx16("dt", { children: keys }),
-      /* @__PURE__ */ jsx16("dd", { children: action })
+      /* @__PURE__ */ jsx15("dt", { children: keys }),
+      /* @__PURE__ */ jsx15("dd", { children: action })
     ] }, i)) }),
     /* @__PURE__ */ jsxs10(Column2, { gap: 1, align: "start", children: [
-      /* @__PURE__ */ jsx16(
+      /* @__PURE__ */ jsx15(
         DownloadLink,
         {
           data: exports.readText(`${exports.slug}-model-notes.txt`),
@@ -2940,7 +2835,7 @@ function About({ model, exports, provenance }) {
           children: "Source notes"
         }
       ),
-      /* @__PURE__ */ jsx16(
+      /* @__PURE__ */ jsx15(
         DownloadLink,
         {
           data: exports.readText(`${exports.slug}-validation.json`),
@@ -3022,21 +2917,8 @@ function reviewedPayload(payload) {
 }
 
 // src/viewer/useOverlayInsets.js
-import { useCallback as useCallback2, useLayoutEffect as useLayoutEffect4 } from "react";
-var GAP = 8;
-function useOverlayInsets(viewerRef, topRef) {
-  useLayoutEffect4(() => {
-    const viewer = viewerRef.current, top = topRef.current;
-    if (!viewer || !top || typeof ResizeObserver !== "function") return;
-    const update = () => viewer.style.setProperty(
-      "--coord-top-inset",
-      `${Math.round(top.offsetTop + top.offsetHeight + GAP)}px`
-    );
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(top);
-    return () => observer.disconnect();
-  }, [viewerRef, topRef]);
+import { useCallback as useCallback2 } from "react";
+function useOverlayInsets(viewerRef) {
   return useCallback2(
     (canvas) => {
       const viewer = viewerRef.current || canvas?.parentElement;
@@ -3067,41 +2949,35 @@ function useOverlayInsets(viewerRef, topRef) {
 }
 
 // src/viewer/useToolbarDensity.js
-import { useLayoutEffect as useLayoutEffect5, useRef as useRef4, useState as useState5 } from "react";
-var MAX_LEVEL = 3;
+import { useLayoutEffect as useLayoutEffect4, useRef as useRef4, useState as useState5 } from "react";
+var MAX_LEVEL = 1;
 var HYSTERESIS = 24;
+var truncated = (bar) => [...bar.querySelectorAll("*")].some(
+  (node) => node.clientWidth > 0 && node.scrollWidth > node.clientWidth + 1
+);
 function useToolbarDensity(topRef, resetKey, contentKey) {
   const [level, setLevel] = useState5(0);
   const limits = useRef4([]);
-  useLayoutEffect5(() => {
+  useLayoutEffect4(() => {
     limits.current = [];
     setLevel(0);
   }, [resetKey]);
-  useLayoutEffect5(() => {
+  useLayoutEffect4(() => {
     const top = topRef.current;
     if (!top || typeof ResizeObserver !== "function") return;
     const check = () => {
       const width = top.clientWidth;
-      const islands = [...top.children].filter(
-        (child) => child.classList.contains("coord-island")
+      const bars = [...top.querySelectorAll(".coord-bar")];
+      if (!width || !bars.length) return;
+      const row = Math.min(...bars.map((bar) => bar.offsetTop));
+      const crowded = bars.some(
+        (bar) => bar.offsetTop > row + 4 || bar.scrollWidth > bar.clientWidth + 1
       );
-      if (!width || !islands.length) return;
-      const stacked = top.classList.contains("stacked");
-      const row = Math.min(...islands.map((island) => island.offsetTop));
-      const wrapped = (island) => {
-        const controls = Math.max(
-          0,
-          ...[...island.children].map((child) => child.offsetHeight)
-        );
-        return island.offsetHeight > controls * 1.5 + 12;
-      };
-      const crowded = islands.some(
-        (island) => !stacked && island.offsetTop > row + 4 || wrapped(island)
-      );
+      const cut = bars.some(truncated);
       setLevel((current) => {
         if (current > 0 && width > limits.current[current - 1] + HYSTERESIS)
           return current - 1;
-        if (crowded && current < MAX_LEVEL) {
+        if ((crowded || cut) && current < MAX_LEVEL) {
           limits.current[current] = width;
           return current + 1;
         }
@@ -3111,7 +2987,7 @@ function useToolbarDensity(topRef, resetKey, contentKey) {
     check();
     const observer = new ResizeObserver(check);
     observer.observe(top);
-    for (const child of top.children) observer.observe(child);
+    for (const bar of top.querySelectorAll(".coord-bar")) observer.observe(bar);
     return () => observer.disconnect();
   }, [topRef, level, resetKey, contentKey]);
   return level;
@@ -3121,7 +2997,7 @@ function useToolbarDensity(topRef, resetKey, contentKey) {
 import {
   useCallback as useCallback5,
   useEffect as useEffect4,
-  useLayoutEffect as useLayoutEffect6,
+  useLayoutEffect as useLayoutEffect5,
   useMemo as useMemo5,
   useRef as useRef5,
   useState as useState9
@@ -3221,11 +3097,41 @@ function useHover() {
 
 // src/review/useChangeReview.jsx
 import { useCallback as useCallback4, useMemo as useMemo4, useState as useState8 } from "react";
-import { Badge as Badge3, Button as Button3, Tooltip as Tooltip4 } from "@envsemble/envui";
+import { Button as Button5, Popover, Text as Text6, Toolbar as Toolbar5 } from "@envsemble/envui";
 
 // src/review/ChangesOverview.jsx
-import { memo as memo3, useState as useState7 } from "react";
-import { Badge as Badge2, Column as Column3, Disclosure, Text as Text5 } from "@envsemble/envui";
+import { memo as memo3, useId as useId2, useState as useState7 } from "react";
+import {
+  Badge as Badge2,
+  Button as Button4,
+  Column as Column3,
+  Disclosure,
+  List,
+  Row,
+  Text as Text5
+} from "@envsemble/envui";
+
+// src/ui/ToolButton.jsx
+import { IconButton, Tooltip as Tooltip2 } from "@envsemble/envui";
+import { jsx as jsx16 } from "react/jsx-runtime";
+function ToolButton({
+  label,
+  tooltip = label,
+  icon,
+  side = "bottom",
+  ...props
+}) {
+  return /* @__PURE__ */ jsx16(Tooltip2, { content: tooltip, side, children: /* @__PURE__ */ jsx16(
+    IconButton,
+    {
+      ...props,
+      "aria-label": label,
+      icon,
+      variant: "ghost",
+      size: "sm"
+    }
+  ) });
+}
 
 // src/review/ChangeMark.jsx
 import { jsx as jsx17 } from "react/jsx-runtime";
@@ -3235,12 +3141,12 @@ function ChangeMark({ status }) {
 }
 
 // src/review/ChangesOverview.jsx
-import { Fragment as Fragment6, jsx as jsx18, jsxs as jsxs11 } from "react/jsx-runtime";
+import { Fragment as Fragment4, jsx as jsx18, jsxs as jsxs11 } from "react/jsx-runtime";
 function Summary({ row }) {
   const { summary } = row;
   const note = summary.note && /* @__PURE__ */ jsx18("span", { className: "change-row-note", children: summary.note });
   if (summary.tokens.length)
-    return /* @__PURE__ */ jsxs11(Fragment6, { children: [
+    return /* @__PURE__ */ jsxs11(Fragment4, { children: [
       /* @__PURE__ */ jsxs11("span", { className: "change-row-summary", children: [
         summary.tokens.map((token, i) => /* @__PURE__ */ jsxs11("span", { className: "change-token", "data-change": token.status, children: [
           /* @__PURE__ */ jsx18("span", { className: "change-token-glyph", "aria-hidden": "true", children: changeGlyph(token.status) }),
@@ -3259,7 +3165,7 @@ function Summary({ row }) {
       note
     ] });
   if (!summary.text && !summary.more) return note || null;
-  return /* @__PURE__ */ jsxs11(Fragment6, { children: [
+  return /* @__PURE__ */ jsxs11(Fragment4, { children: [
     /* @__PURE__ */ jsxs11("span", { className: "change-row-summary", children: [
       summary.text,
       summary.more > 0 && /* @__PURE__ */ jsxs11("span", { className: "change-token more", children: [
@@ -3273,37 +3179,38 @@ function Summary({ row }) {
   ] });
 }
 function ChangeRow({ row, active, onSelect, onHover }) {
-  const content = /* @__PURE__ */ jsxs11(Fragment6, { children: [
-    /* @__PURE__ */ jsx18(ChangeMark, { status: row.status }),
-    /* @__PURE__ */ jsxs11("span", { className: "change-row-text", children: [
-      /* @__PURE__ */ jsxs11("span", { className: "change-row-title", children: [
-        /* @__PURE__ */ jsx18("span", { className: "change-row-name", children: row.name }),
-        row.tag && /* @__PURE__ */ jsx18("span", { className: "change-row-tag", children: row.tag })
-      ] }),
-      /* @__PURE__ */ jsx18(Summary, { row })
-    ] })
-  ] });
-  if (!row.target)
-    return /* @__PURE__ */ jsx18("li", { className: "change-row static", "data-change": row.status, children: content });
-  return /* @__PURE__ */ jsx18("li", { children: /* @__PURE__ */ jsx18(
-    "button",
+  const summary = useId2();
+  const name = /* @__PURE__ */ jsx18("span", { className: "change-row-name", children: row.name });
+  return /* @__PURE__ */ jsx18(
+    List.Item,
     {
-      type: "button",
-      className: "change-row",
+      className: "change-row-item",
       "data-change": row.status,
-      "data-key": row.key,
-      "aria-current": active ? "true" : void 0,
-      onClick: () => onSelect(row),
-      onPointerEnter: () => onHover?.(row.target),
-      onPointerLeave: () => onHover?.(null),
-      onFocus: () => onHover?.(row.target),
-      onBlur: () => onHover?.(null),
-      children: content
+      interactive: !!row.target,
+      current: !!row.target && active,
+      label: /* @__PURE__ */ jsx18("span", { className: "change-row-title", children: row.target ? /* @__PURE__ */ jsx18(
+        Button4,
+        {
+          variant: "text",
+          "data-row-target": true,
+          className: "change-row",
+          "data-key": row.key,
+          "aria-describedby": summary,
+          onClick: () => onSelect(row),
+          onPointerEnter: () => onHover?.(row.target),
+          onPointerLeave: () => onHover?.(null),
+          onFocus: () => onHover?.(row.target),
+          onBlur: () => onHover?.(null),
+          children: name
+        }
+      ) : name }),
+      end: row.tag && /* @__PURE__ */ jsx18(Text5, { render: /* @__PURE__ */ jsx18("span", {}), variant: "body-sm", className: "change-row-tag", children: row.tag }),
+      children: /* @__PURE__ */ jsx18("span", { id: summary, className: "change-row-text", children: /* @__PURE__ */ jsx18(Summary, { row }) })
     }
-  ) });
+  );
 }
 function RowList({ rows, label, active, onSelect, onHover }) {
-  return /* @__PURE__ */ jsx18("ul", { className: "change-rows", "aria-label": label, children: rows.map((row) => /* @__PURE__ */ jsx18(
+  return /* @__PURE__ */ jsx18(List.Root, { density: "xs", className: "change-rows", "aria-label": label, children: rows.map((row) => /* @__PURE__ */ jsx18(
     ChangeRow,
     {
       row,
@@ -3328,7 +3235,7 @@ function RelationRows({ group, active, onSelect, onHover }) {
     }
   );
   if (rows.length <= 3)
-    return /* @__PURE__ */ jsxs11(Fragment6, { children: [
+    return /* @__PURE__ */ jsxs11(Fragment4, { children: [
       /* @__PURE__ */ jsx18(Text5, { render: /* @__PURE__ */ jsx18("h4", {}), variant: "body-sm", className: "change-subheading", children: "Relations" }),
       list
     ] });
@@ -3351,7 +3258,7 @@ function shown(item) {
 function moveFocus(event) {
   if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
   const buttons = [
-    ...event.currentTarget.querySelectorAll("button.change-row, summary")
+    ...event.currentTarget.querySelectorAll(".change-row, summary")
   ].filter(shown);
   const at = buttons.indexOf(document.activeElement);
   if (at < 0 && !["Home", "End"].includes(event.key)) return;
@@ -3374,18 +3281,10 @@ var ChangesOverview = memo3(function ChangesOverview2({
   return /* @__PURE__ */ jsxs11(Column3, { gap: 4, className: "changes-overview", children: [
     /* @__PURE__ */ jsx18(Text5, { variant: "body-sm", children: rollup.total ? `Compared with ${source}${baselineDate ? ` captured ${baselineDate}` : ""}.` : `No changes to ${source}${baselineDate ? ` captured ${baselineDate}` : ""}.` }),
     rollup.conflicts.length > 0 && /* @__PURE__ */ jsxs11("section", { className: "change-group", "data-change": "conflict", children: [
-      /* @__PURE__ */ jsxs11(
-        Text5,
-        {
-          render: /* @__PURE__ */ jsx18("h3", {}),
-          variant: "title",
-          className: "coord-section-heading change-group-heading",
-          children: [
-            "Conflicts",
-            /* @__PURE__ */ jsx18(Badge2, { count: rollup.conflicts.length })
-          ]
-        }
-      ),
+      /* @__PURE__ */ jsxs11(Row, { gap: 2, align: "center", className: "change-group-heading", children: [
+        /* @__PURE__ */ jsx18(Text5, { render: /* @__PURE__ */ jsx18("h3", {}), children: "Conflicts" }),
+        /* @__PURE__ */ jsx18(Badge2, { count: rollup.conflicts.length })
+      ] }),
       rollup.conflicts.map((conflict) => /* @__PURE__ */ jsx18(
         Disclosure,
         {
@@ -3402,19 +3301,11 @@ var ChangesOverview = memo3(function ChangesOverview2({
         "data-change": group.status,
         "aria-label": `${group.label}, ${group.elements.length + group.relations.length}`,
         children: [
-          /* @__PURE__ */ jsxs11(
-            Text5,
-            {
-              render: /* @__PURE__ */ jsx18("h3", {}),
-              variant: "title",
-              className: "coord-section-heading change-group-heading",
-              children: [
-                /* @__PURE__ */ jsx18(ChangeMark, { status: group.status }),
-                group.label,
-                /* @__PURE__ */ jsx18(Badge2, { count: group.elements.length + group.relations.length })
-              ]
-            }
-          ),
+          /* @__PURE__ */ jsxs11(Row, { gap: 2, align: "center", className: "change-group-heading", children: [
+            /* @__PURE__ */ jsx18(ChangeMark, { status: group.status }),
+            /* @__PURE__ */ jsx18(Text5, { render: /* @__PURE__ */ jsx18("h3", {}), children: group.label }),
+            /* @__PURE__ */ jsx18(Badge2, { count: group.elements.length + group.relations.length })
+          ] }),
           group.elements.length > 0 && /* @__PURE__ */ jsx18(
             RowList,
             {
@@ -3443,6 +3334,13 @@ var ChangesOverview = memo3(function ChangesOverview2({
 function ChangeNavigation({ position, total, name, onStep }) {
   if (!total) return null;
   return /* @__PURE__ */ jsxs11("span", { className: "change-stepper", role: "group", "aria-label": "Changes", children: [
+    /* @__PURE__ */ jsxs11("span", { className: "change-position", "aria-live": "polite", "aria-atomic": "true", children: [
+      position >= 0 && `${position + 1} of ${total}`,
+      position >= 0 && name && /* @__PURE__ */ jsxs11("span", { className: "visually-hidden", children: [
+        ": ",
+        name
+      ] })
+    ] }),
     /* @__PURE__ */ jsx18(
       ToolButton,
       {
@@ -3452,13 +3350,6 @@ function ChangeNavigation({ position, total, name, onStep }) {
         onClick: () => onStep(-1)
       }
     ),
-    /* @__PURE__ */ jsxs11("span", { className: "change-position", "aria-live": "polite", "aria-atomic": "true", children: [
-      position >= 0 ? `${position + 1} of ${total}` : `${total} ${total === 1 ? "change" : "changes"}`,
-      position >= 0 && name && /* @__PURE__ */ jsxs11("span", { className: "visually-hidden", children: [
-        ": ",
-        name
-      ] })
-    ] }),
     /* @__PURE__ */ jsx18(
       ToolButton,
       {
@@ -3472,9 +3363,29 @@ function ChangeNavigation({ position, total, name, onStep }) {
 }
 
 // src/review/useChangeReview.jsx
-import { Fragment as Fragment7, jsx as jsx19, jsxs as jsxs12 } from "react/jsx-runtime";
-var ROOMY_WIDTH = 1280;
-var overviewByDefault = () => typeof window !== "undefined" && window.innerWidth >= ROOMY_WIDTH;
+import { jsx as jsx19, jsxs as jsxs12 } from "react/jsx-runtime";
+function summarize2(rollup) {
+  const kinds = rollup.groups.map((group) => ({
+    status: group.status,
+    label: group.label,
+    count: group.elements.length + group.relations.length
+  })).filter((kind) => kind.count > 0 && CHANGE_LABELS[kind.status]);
+  return {
+    marks: kinds.map((kind) => /* @__PURE__ */ jsxs12(
+      "span",
+      {
+        className: "change-count",
+        "data-change": kind.status,
+        children: [
+          changeGlyph(kind.status),
+          kind.count
+        ]
+      },
+      kind.status
+    )),
+    words: kinds.map((kind) => `${kind.count} ${kind.label.toLowerCase()}`).join(", ")
+  };
+}
 function useChangeReview({
   review,
   model,
@@ -3524,55 +3435,69 @@ function useChangeReview({
     [rollup, baselineDate, profile, activeKey, open, hover]
   );
   if (!rollup) return null;
+  const navigation = /* @__PURE__ */ jsx19(
+    ChangeNavigation,
+    {
+      position,
+      total,
+      name: current?.label && current.label !== current.name ? `${current.name}, ${current.label}` : current?.name,
+      onStep: step
+    }
+  );
   return {
     rollup,
     fade,
     position,
     total,
-    /** Toolbar controls: the Changes panel's toggle and fading. */
-    controls: (showing, onToggle) => /* @__PURE__ */ jsxs12(Fragment7, { children: [
-      /* @__PURE__ */ jsx19(
-        Tooltip4,
+    /** Whether what stays the same fades, and setting it (the View menu's). */
+    setFade,
+    /**
+     * The changes on the band, in brief (+11 ~4 −2); pressed, the list of
+     * them in a popover, with stepping through them. The diagram carries the
+     * changes in its colours; the list is there when wanted.
+     */
+    controls: () => {
+      if (!rollup.count) return null;
+      const summary = summarize2(rollup);
+      return /* @__PURE__ */ jsx19(
+        Popover,
         {
-          content: showing ? "Hide the changes" : "Show every change",
+          "aria-label": "Changes in this proposal",
           side: "bottom",
-          children: /* @__PURE__ */ jsx19(
-            Button3,
+          align: "end",
+          width: "lg",
+          trigger: /* @__PURE__ */ jsx19(
+            Toolbar5.Item,
             {
-              variant: showing ? "secondary" : "ghost",
-              className: "changes-toggle",
-              "aria-pressed": showing,
-              "aria-label": `Changes, ${rollup.count}`,
-              start: /* @__PURE__ */ jsx19(IconDifference, {}),
-              end: /* @__PURE__ */ jsx19(Badge3, { count: rollup.count }),
-              onClick: onToggle,
-              children: /* @__PURE__ */ jsx19("span", { className: "collapsible-label", children: "Changes" })
+              render: /* @__PURE__ */ jsx19(
+                Button5,
+                {
+                  variant: "ghost",
+                  className: "changes-summary",
+                  "aria-label": `Changes: ${summary.words}`,
+                  children: summary.marks
+                }
+              )
             }
-          )
+          ),
+          children: /* @__PURE__ */ jsxs12("div", { className: "coord-portal changes-popover", children: [
+            /* @__PURE__ */ jsxs12("div", { className: "changes-popover-head", children: [
+              /* @__PURE__ */ jsx19(
+                Text6,
+                {
+                  render: /* @__PURE__ */ jsx19("h2", {}),
+                  variant: "title",
+                  className: "changes-popover-title",
+                  children: `${rollup.count} ${rollup.count === 1 ? "change" : "changes"}`
+                }
+              ),
+              navigation
+            ] }),
+            content
+          ] })
         }
-      ),
-      /* @__PURE__ */ jsx19(
-        ToolButton,
-        {
-          label: "Fade unchanged elements",
-          pressed: fade,
-          icon: /* @__PURE__ */ jsx19(IconContrast, {}),
-          onClick: () => setFade((value) => !value)
-        }
-      )
-    ] }),
-    /** In the Changes panel's header: the previous and next change. */
-    navigation: /* @__PURE__ */ jsx19(
-      ChangeNavigation,
-      {
-        position,
-        total,
-        name: current?.label && current.label !== current.name ? `${current.name}, ${current.label}` : current?.name,
-        onStep: step
-      }
-    ),
-    /** The overview list for the Changes panel. */
-    content
+      );
+    }
   };
 }
 
@@ -3589,9 +3514,7 @@ function useViewerState({
   const [viewKey, setViewKey] = useState9(views[0].key);
   const [selected, setSelected] = useState9(null);
   const [focusRequest, setFocusRequest] = useState9(null);
-  const [side, setSide] = useState9(
-    () => overviewByDefault() ? "changes" : null
-  );
+  const [side, setSide] = useState9(null);
   const { hovered, hover, clearHover } = useHover();
   const view = views.find((v) => v.key === viewKey) || views[0];
   const diagram = view.diagram;
@@ -3625,7 +3548,7 @@ function useViewerState({
     choose,
     hover
   });
-  const panel = side === "changes" && changes ? "changes" : side === "scenarios" && scenarios ? "scenarios" : null;
+  const panel = side === "scenarios" && scenarios ? "scenarios" : null;
   const togglePanel = useCallback5(
     (kind) => setSide(panel === kind ? null : kind),
     [panel]
@@ -3668,7 +3591,7 @@ function useViewerState({
     document.addEventListener("keydown", escape);
     return () => document.removeEventListener("keydown", escape);
   }, [select]);
-  useLayoutEffect6(() => {
+  useLayoutEffect5(() => {
     if (panel && selected?.kind === "node")
       cameraRef.current?.revealNode(selected.id);
   }, [panel]);
@@ -3707,13 +3630,13 @@ function useViewerState({
 import { useMemo as useMemo6 } from "react";
 import {
   Alert,
-  Badge as Badge4,
-  Button as Button4,
+  Badge as Badge3,
+  Button as Button6,
   Column as Column4,
   Disclosure as Disclosure2,
-  Text as Text6
+  Text as Text7
 } from "@envsemble/envui";
-import { Fragment as Fragment8, jsx as jsx20, jsxs as jsxs13 } from "react/jsx-runtime";
+import { Fragment as Fragment5, jsx as jsx20, jsxs as jsxs13 } from "react/jsx-runtime";
 function verdict(scenario) {
   const met = scenario.result.expectationMet;
   const expected = scenario.expected === "invalid" ? "Invalid" : "Valid";
@@ -3731,7 +3654,7 @@ function Examples({ examples, model, names, onInspect }) {
     return /* @__PURE__ */ jsxs13(Column4, { gap: 2, className: "example", children: [
       /* @__PURE__ */ jsxs13("div", { className: "example-head", children: [
         /* @__PURE__ */ jsx20(
-          Text6,
+          Text7,
           {
             render: /* @__PURE__ */ jsx20("h3", {}),
             variant: "title",
@@ -3739,15 +3662,15 @@ function Examples({ examples, model, names, onInspect }) {
             children: scenario.title
           }
         ),
-        /* @__PURE__ */ jsx20(Badge4, { tone, children: text })
+        /* @__PURE__ */ jsx20(Badge3, { tone, children: text })
       ] }),
-      scenario.description && /* @__PURE__ */ jsx20(Text6, { children: scenario.description }),
+      scenario.description && /* @__PURE__ */ jsx20(Text7, { children: scenario.description }),
       scenario.result.issues.map((issue, i) => /* @__PURE__ */ jsxs13(Alert, { tone: "warning", children: [
         issue.message,
-        issue.elementId && names.has(issue.elementId) && /* @__PURE__ */ jsxs13(Fragment8, { children: [
+        issue.elementId && names.has(issue.elementId) && /* @__PURE__ */ jsxs13(Fragment5, { children: [
           " ",
           /* @__PURE__ */ jsx20(
-            Button4,
+            Button6,
             {
               variant: "text",
               className: "inline-action",
@@ -3776,7 +3699,7 @@ function Examples({ examples, model, names, onInspect }) {
               " ",
               labels.get(link.targetId) || link.targetId
             ] }, i)) }),
-            scenario.result.unassessed.map((u, i) => /* @__PURE__ */ jsx20(Text6, { emphasis: "muted", children: u.message }, i))
+            scenario.result.unassessed.map((u, i) => /* @__PURE__ */ jsx20(Text7, { emphasis: "muted", children: u.message }, i))
           ]
         }
       )
@@ -3796,7 +3719,7 @@ function ScenarioPanel({ model, scenarios = null, onInspect }) {
   if (!examples.length) return null;
   return /* @__PURE__ */ jsx20(Column4, { gap: 6, className: "scenario-panel", children: /* @__PURE__ */ jsxs13(Column4, { render: /* @__PURE__ */ jsx20("section", {}), gap: 3, "aria-label": "Examples", children: [
     /* @__PURE__ */ jsx20(
-      Text6,
+      Text7,
       {
         render: /* @__PURE__ */ jsx20("h3", {}),
         variant: "body-sm",
@@ -3817,7 +3740,7 @@ function ScenarioPanel({ model, scenarios = null, onInspect }) {
 }
 
 // src/ui/Panel.jsx
-import { Surface as Surface3, Text as Text7 } from "@envsemble/envui";
+import { Surface as Surface2, Text as Text8 } from "@envsemble/envui";
 import { jsx as jsx21, jsxs as jsxs14 } from "react/jsx-runtime";
 function Panel({
   open,
@@ -3832,10 +3755,9 @@ function Panel({
   ...props
 }) {
   return /* @__PURE__ */ jsx21(
-    Surface3,
+    Surface2,
     {
       render: /* @__PURE__ */ jsx21("aside", {}),
-      background: "default",
       padding: 0,
       id,
       className: `panel${open ? " open" : ""}${className ? ` ${className}` : ""}`,
@@ -3843,15 +3765,7 @@ function Panel({
       ...props,
       children: /* @__PURE__ */ jsxs14("div", { className: "panel-scroll", children: [
         /* @__PURE__ */ jsxs14("div", { className: "panel-header", children: [
-          /* @__PURE__ */ jsx21(
-            Text7,
-            {
-              render: /* @__PURE__ */ jsx21("h2", {}),
-              variant: "title",
-              className: "coord-section-heading panel-title",
-              children: title
-            }
-          ),
+          /* @__PURE__ */ jsx21(Text8, { render: /* @__PURE__ */ jsx21("h2", {}), variant: "title", className: "panel-title", children: title }),
           toolbar,
           onClose && /* @__PURE__ */ jsx21(
             ToolButton,
@@ -3870,55 +3784,106 @@ function Panel({
 }
 
 // src/viewer/SidePanel.jsx
-import { jsx as jsx22, jsxs as jsxs15 } from "react/jsx-runtime";
+import { jsx as jsx22 } from "react/jsx-runtime";
 function SidePanel({ state, model, scenarios }) {
-  const { panel, changes, closePanel, hover, inspectScenario } = state;
-  if (!panel) return null;
-  const showsChanges = panel === "changes";
-  return /* @__PURE__ */ jsxs15(
+  const { panel, closePanel, hover, inspectScenario } = state;
+  if (panel !== "scenarios") return null;
+  return /* @__PURE__ */ jsx22(
     Panel,
     {
       id: "side-panel",
       className: "side-panel",
       open: true,
-      title: showsChanges ? "Changes" : "Understand the model",
-      label: showsChanges ? "Changes in this proposal" : "Model guide",
-      toolbar: showsChanges ? changes.navigation : null,
-      closeLabel: showsChanges ? "Hide the changes" : "Close the guide",
+      title: "Understand the model",
+      label: "Model guide",
+      closeLabel: "Close the guide",
       onClose: closePanel,
       onPointerLeave: () => hover(null),
-      children: [
-        showsChanges && changes.content,
-        panel === "scenarios" && /* @__PURE__ */ jsx22(
-          ScenarioPanel,
-          {
-            model,
-            scenarios,
-            onInspect: inspectScenario
-          }
-        )
-      ]
+      children: /* @__PURE__ */ jsx22(
+        ScenarioPanel,
+        {
+          model,
+          scenarios,
+          onInspect: inspectScenario
+        }
+      )
     }
   );
 }
 
-// src/review/ChangesSwitch.jsx
-import { jsx as jsx23 } from "react/jsx-runtime";
-function ChangesSwitch({ shown: shown2, onChange }) {
-  return /* @__PURE__ */ jsx23(
-    ToolButton,
+// src/viewer/CameraControls.jsx
+import { useSyncExternalStore } from "react";
+import { Button as Button7, Menu as Menu3, Surface as Surface3 } from "@envsemble/envui";
+import { jsx as jsx23, jsxs as jsxs15 } from "react/jsx-runtime";
+function ZoomMenu({ zoom, onZoom, onReset, onFit }) {
+  return /* @__PURE__ */ jsxs15(
+    Menu3.Root,
     {
-      label: "Show changes",
-      tooltip: shown2 ? "Show the diagram plainly" : "Colour what the proposal changes",
-      pressed: shown2,
-      icon: /* @__PURE__ */ jsx23(IconPalette, {}),
-      onClick: () => onChange(!shown2)
+      "aria-label": "Zoom",
+      side: "top",
+      align: "end",
+      trigger: /* @__PURE__ */ jsxs15(
+        Button7,
+        {
+          variant: "ghost",
+          size: "sm",
+          id: "zoom-value",
+          className: "zoom-readout",
+          end: /* @__PURE__ */ jsx23(IconExpandLess, {}),
+          "aria-label": `Zoom, ${zoom}%`,
+          children: [
+            zoom,
+            "%"
+          ]
+        }
+      ),
+      children: [
+        /* @__PURE__ */ jsx23(Menu3.Item, { shortcut: "+", closeOnClick: false, onClick: () => onZoom(1.25), children: "Zoom in" }),
+        /* @__PURE__ */ jsx23(
+          Menu3.Item,
+          {
+            shortcut: "\u2212",
+            closeOnClick: false,
+            onClick: () => onZoom(1 / 1.25),
+            children: "Zoom out"
+          }
+        ),
+        /* @__PURE__ */ jsx23(Menu3.Item, { onClick: onReset, children: "Zoom to 100%" }),
+        onFit && /* @__PURE__ */ jsx23(Menu3.Item, { shortcut: "0", onClick: onFit, children: "Zoom to fit" })
+      ]
+    }
+  );
+}
+function ObservedZoomMenu({ store, ...props }) {
+  const zoom = useSyncExternalStore(
+    store.subscribe,
+    store.getSnapshot,
+    store.getSnapshot
+  );
+  return /* @__PURE__ */ jsx23(ZoomMenu, { zoom, ...props });
+}
+function CameraControls({
+  zoom,
+  zoomStore,
+  onZoom,
+  onReset,
+  onFit,
+  className = ""
+}) {
+  const props = { onZoom, onReset, onFit };
+  return /* @__PURE__ */ jsx23(
+    Surface3,
+    {
+      radius: "sm",
+      padding: 1,
+      className: `coord-zoom camera-controls${className ? ` ${className}` : ""}`,
+      children: zoomStore ? /* @__PURE__ */ jsx23(ObservedZoomMenu, { store: zoomStore, ...props }) : /* @__PURE__ */ jsx23(ZoomMenu, { zoom, ...props })
     }
   );
 }
 
 // src/viewer/DiagramViewer.jsx
-import { Fragment as Fragment9, jsx as jsx24, jsxs as jsxs16 } from "react/jsx-runtime";
+import { jsx as jsx24, jsxs as jsxs16 } from "react/jsx-runtime";
 function DiagramViewer(props) {
   const { payload, review, plain, provenanceDocument } = reviewedPayload(props);
   if (!payload.views.length)
@@ -3975,7 +3940,7 @@ function ViewerContent({ plain = null, ...changeView }) {
   const zoomStore = useMemo7(createZoomStore, []);
   const cameraRef = useRef6(null);
   const viewerRef = useRef6(null), toolbarRef = useRef6(null);
-  const fitInsets = useOverlayInsets(viewerRef, toolbarRef);
+  const fitInsets = useOverlayInsets(viewerRef);
   const density = useToolbarDensity(
     toolbarRef,
     `${model.id}:${views.map((v) => v.key).join()}:${!!plain}:${changesShown}`
@@ -4007,13 +3972,21 @@ function ViewerContent({ plain = null, ...changeView }) {
           {
             ref: toolbarRef,
             density,
-            reviewControls: plain && /* @__PURE__ */ jsxs16(Fragment9, { children: [
-              /* @__PURE__ */ jsx24(ChangesSwitch, { shown: changesShown, onChange: setChangesShown }),
-              changes?.controls(
-                panel === "changes",
-                () => state.togglePanel("changes")
-              )
-            ] }),
+            reviewControls: changes?.controls(),
+            viewOptions: [
+              plain && {
+                key: "changes",
+                label: "Show changes",
+                checked: changesShown,
+                onChange: setChangesShown
+              },
+              changes && {
+                key: "fade",
+                label: "Fade what stays the same",
+                checked: changes.fade,
+                onChange: changes.setFade
+              }
+            ],
             provenance: provenanceDocument,
             hasScenarios: !!scenarios,
             scenariosOpen: panel === "scenarios",
@@ -4022,7 +3995,6 @@ function ViewerContent({ plain = null, ...changeView }) {
               views,
               exports,
               theme,
-              zoomStore,
               diagramURL
             },
             viewKey: view.key,
@@ -4030,7 +4002,14 @@ function ViewerContent({ plain = null, ...changeView }) {
             onView: state.changeView,
             themeToggle: !!preference,
             onScenarios: () => state.togglePanel("scenarios"),
-            onAbout: () => setAboutOpen(true),
+            onAbout: () => setAboutOpen(true)
+          }
+        ),
+        /* @__PURE__ */ jsx24(
+          CameraControls,
+          {
+            className: "coord-overlay-zoom",
+            zoomStore,
             onZoom: (factor) => cameraRef.current.zoomBy(factor),
             onReset: () => cameraRef.current.reset(),
             onFit: () => cameraRef.current.fit()
@@ -4077,7 +4056,7 @@ function ViewerContent({ plain = null, ...changeView }) {
 
 // src/viewer/DiagramPanel.jsx
 import { memo as memo4, useMemo as useMemo9, useRef as useRef8, useState as useState12 } from "react";
-import { Theme } from "@envsemble/envui";
+import { Button as Button8, Theme, Toolbar as Toolbar6 } from "@envsemble/envui";
 
 // src/viewer/useArrangement.js
 import { useCallback as useCallback6, useEffect as useEffect5, useMemo as useMemo8, useRef as useRef7, useState as useState11 } from "react";
@@ -5407,9 +5386,10 @@ function useArrangement(base, arrangement, onArrange) {
 }
 
 // src/viewer/DiagramPanel.jsx
-import { Fragment as Fragment10, jsx as jsx25, jsxs as jsxs17 } from "react/jsx-runtime";
-function overlayClass(sections, density = 0) {
-  return `coord-overlay-top${sections ? " stacked" : ""}${density > 1 ? " tight" : ""}${density > 2 ? " tighter" : ""}`;
+import { jsx as jsx25, jsxs as jsxs17 } from "react/jsx-runtime";
+var overlayClass = "coord-overlay-top";
+function Sections({ children }) {
+  return /* @__PURE__ */ jsx25(BarSurface, { className: "coord-bar-sections coord-overlay-sections", children });
 }
 var DiagramPanel = memo4(function DiagramPanel2(props) {
   const { payload, review, plain } = reviewedPayload(props.payload);
@@ -5422,9 +5402,9 @@ var DiagramPanel = memo4(function DiagramPanel2(props) {
         className: "coord-panel coord-empty",
         "data-theme": theme,
         children: /* @__PURE__ */ jsxs17("div", { className: "viewer", children: [
-          (props.leading || props.sections) && /* @__PURE__ */ jsxs17("div", { className: overlayClass(props.sections), children: [
-            props.sections && /* @__PURE__ */ jsx25("div", { className: "coord-overlay-sections", children: props.sections }),
-            props.leading && /* @__PURE__ */ jsx25(Island, { label: "Diagram navigation", className: "island-start", children: /* @__PURE__ */ jsx25("div", { className: "island-leading", children: props.leading }) })
+          (props.leading || props.sections) && /* @__PURE__ */ jsxs17("div", { className: overlayClass, children: [
+            /* @__PURE__ */ jsx25("div", { className: "coord-overlay-start", children: props.sections && /* @__PURE__ */ jsx25(Sections, { children: props.sections }) }),
+            props.leading && /* @__PURE__ */ jsx25("div", { className: "coord-overlay-end", children: /* @__PURE__ */ jsx25(Bar, { label: "Diagram tools", className: "coord-bar-tools", children: /* @__PURE__ */ jsx25("div", { className: "bar-leading", children: props.leading }) }) })
           ] }),
           /* @__PURE__ */ jsx25(
             EmptyState,
@@ -5468,7 +5448,7 @@ function DiagramPanelContent({
   const { model, views, scenarios = null } = payload;
   const camera = useRef8(null), zoomStore = useMemo9(createZoomStore, []);
   const viewerRef = useRef8(null), topRef = useRef8(null);
-  const fitInsets = useOverlayInsets(viewerRef, topRef);
+  const fitInsets = useOverlayInsets(viewerRef);
   const state = useViewerState({
     model,
     views,
@@ -5486,18 +5466,18 @@ function DiagramPanelContent({
     `${views.map((v) => v.key).join()}:${!!plain}:${changesShown}`
   );
   const showViews = views.length > 1;
-  const hasStart = !!leading || showViews || !!plain;
+  const resettable = !!onArrange && arranged.arranged;
+  const hasTools = !!leading || showViews || !!plain || resettable || !!scenarios;
   return /* @__PURE__ */ jsx25(Theme, { theme, className: "coord-panel", "data-theme": theme, children: /* @__PURE__ */ jsxs17(
     "div",
     {
       ref: viewerRef,
       className: `viewer${panel ? " with-panel" : ""}${changes?.fade ? " fade-unchanged" : ""}`,
       children: [
-        /* @__PURE__ */ jsxs17("div", { className: overlayClass(sections, density), ref: topRef, children: [
-          sections && /* @__PURE__ */ jsx25("div", { className: "coord-overlay-sections", children: sections }),
-          hasStart && /* @__PURE__ */ jsxs17(Island, { label: "Diagram navigation", className: "island-start", children: [
-            leading && /* @__PURE__ */ jsx25("div", { className: "island-leading", children: leading }),
-            leading && (showViews || plain) && /* @__PURE__ */ jsx25(IslandDivider, {}),
+        /* @__PURE__ */ jsxs17("div", { className: overlayClass, ref: topRef, children: [
+          /* @__PURE__ */ jsx25("div", { className: "coord-overlay-start", children: sections && /* @__PURE__ */ jsx25(Sections, { children: sections }) }),
+          hasTools && /* @__PURE__ */ jsx25("div", { className: "coord-overlay-end", children: /* @__PURE__ */ jsxs17(Bar, { label: "Diagram tools", className: "coord-bar-tools", children: [
+            leading && /* @__PURE__ */ jsx25("div", { className: "bar-leading", children: leading }),
             showViews && /* @__PURE__ */ jsx25(
               ViewSwitcher,
               {
@@ -5507,54 +5487,58 @@ function DiagramPanelContent({
                 onChange: state.changeView
               }
             ),
-            showViews && plain && /* @__PURE__ */ jsx25(IslandDivider, {}),
-            plain && /* @__PURE__ */ jsx25(
-              ChangesSwitch,
+            changes?.controls(),
+            scenarios && /* @__PURE__ */ jsx25(
+              Toolbar6.Item,
               {
-                shown: changesShown,
-                onChange: setChangesShown
+                render: /* @__PURE__ */ jsx25(
+                  Button8,
+                  {
+                    variant: "ghost",
+                    "aria-pressed": panel === "scenarios",
+                    "aria-controls": "side-panel",
+                    onClick: () => state.togglePanel("scenarios"),
+                    children: "Model guide"
+                  }
+                )
               }
             ),
-            changes?.controls(
-              panel === "changes",
-              () => state.togglePanel("changes")
-            )
-          ] }),
-          /* @__PURE__ */ jsxs17(Island, { label: "Diagram tools", className: "island-end", children: [
             /* @__PURE__ */ jsx25(
-              CameraControls,
+              ViewMenu,
               {
-                zoomStore,
-                compact: density > 2,
-                onZoom: (factor) => camera.current?.zoomBy(factor),
-                onReset: () => camera.current?.reset(),
-                onFit: () => camera.current?.fit()
+                items: [
+                  plain && {
+                    key: "changes",
+                    label: "Show changes",
+                    checked: changesShown,
+                    onChange: setChangesShown
+                  },
+                  changes && {
+                    key: "fade",
+                    label: "Fade what stays the same",
+                    checked: changes.fade,
+                    onChange: changes.setFade
+                  },
+                  resettable && {
+                    key: "reset",
+                    label: "Reset layout",
+                    onSelect: arranged.reset
+                  }
+                ]
               }
-            ),
-            onArrange && arranged.arranged && /* @__PURE__ */ jsx25(
-              ToolButton,
-              {
-                label: "Reset layout",
-                tooltip: "Lay the diagram out again, as Coord arranges it",
-                icon: /* @__PURE__ */ jsx25(IconRestartAlt, {}),
-                onClick: arranged.reset
-              }
-            ),
-            scenarios && /* @__PURE__ */ jsxs17(Fragment10, { children: [
-              /* @__PURE__ */ jsx25(IslandDivider, {}),
-              /* @__PURE__ */ jsx25(
-                ToolButton,
-                {
-                  label: "Understand the model",
-                  pressed: panel === "scenarios",
-                  "aria-controls": "side-panel",
-                  icon: /* @__PURE__ */ jsx25(IconSchool, {}),
-                  onClick: () => state.togglePanel("scenarios")
-                }
-              )
-            ] })
-          ] })
+            )
+          ] }) })
         ] }),
+        /* @__PURE__ */ jsx25(
+          CameraControls,
+          {
+            className: "coord-overlay-zoom",
+            zoomStore,
+            onZoom: (factor) => camera.current?.zoomBy(factor),
+            onReset: () => camera.current?.reset(),
+            onFit: () => camera.current?.fit()
+          }
+        ),
         /* @__PURE__ */ jsx25(
           DiagramCanvas,
           {
@@ -5579,7 +5563,7 @@ function DiagramPanelContent({
 
 // src/viewer/ViewerErrorBoundary.jsx
 import { Component } from "react";
-import { Alert as Alert2, Button as Button5 } from "@envsemble/envui";
+import { Alert as Alert2, Button as Button9 } from "@envsemble/envui";
 import { jsx as jsx26 } from "react/jsx-runtime";
 var ViewerErrorBoundary = class extends Component {
   constructor() {
@@ -5601,7 +5585,7 @@ var ViewerErrorBoundary = class extends Component {
           tone: "danger",
           announce: true,
           title: "The model could not be displayed",
-          actions: /* @__PURE__ */ jsx26(Button5, { variant: "secondary", onClick: () => location.reload(), children: "Reload" }),
+          actions: /* @__PURE__ */ jsx26(Button9, { variant: "secondary", onClick: () => location.reload(), children: "Reload" }),
           children: "Rebuild the viewer from the model and check its validation report."
         }
       ) });
@@ -5620,6 +5604,7 @@ export {
   UMLNode,
   UMLRelation,
   ViewerErrorBoundary,
+  CameraControls as ZoomControl,
   changeCount,
   describeProvenance,
   formatCaptureDate

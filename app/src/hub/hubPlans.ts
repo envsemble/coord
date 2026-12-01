@@ -5,6 +5,7 @@
 // each row says of its plan.
 import { parseWorkId } from '@envsemble/coord/planning/ids';
 import type { Project, ProjectWork, ReferenceInput } from '../types';
+import type { WorkSlate } from '@envsemble/coord/planning/types';
 import { findReferences } from '../reader/references';
 import { statuses, type StatusLook, type StatusKey } from '../plan/status';
 import { aiModel, type Provider } from '../ui/aiModels';
@@ -107,6 +108,10 @@ export interface HubRowFacts {
   changed: string | null;
   /** Since when its state stands, on work that is the user's turn, waits or is blocked: how long it has waited. */
   since: string | null;
+  /** Its slates, by name (none on a group's row: its parts show theirs). */
+  slates: WorkSlate[];
+  /** The slate the user's turn is on, on a large row whose note says what for: one of its slates, named by its state. */
+  asked: WorkSlate | null;
 }
 
 /** The size of a plan's row: by its status. */
@@ -119,12 +124,22 @@ export function lastChange(work: ProjectWork): string | null {
   return !work.updated || report.slice(0, 10) >= work.updated ? report : work.updated;
 }
 
+/**
+ * The step at hand as the hub shows it: on work nobody has started (`started`, the host's answer by
+ * the rule the plan page and the roadmap use), the step written as under way from its making is next,
+ * not now. A host from before `started` says nothing: its steps show as written.
+ */
+export function stepAtHand(work: ProjectWork): ProjectWork['step'] {
+  return work.step?.status === 'doing' && work.started === false ? { ...work.step, status: 'todo' } : work.step;
+}
+
 export function hubRowFacts(work: ProjectWork, status = hubStatus(work)): HubRowFacts {
   const size = rowSize(status);
   const statistics = work.statistics;
   const steps = work.steps && work.steps.total > 0 ? work.steps : null;
   let progress: HubRowFacts['progress'] = null;
-  const doing = work.step?.status === 'doing' ? work.step.phase : null;
+  const atHand = stepAtHand(work);
+  const doing = atHand?.status === 'doing' ? atHand.phase : null;
   const all = steps && { done: steps.done, doing: doing ? 1 : 0, total: steps.total, planning: { done: steps.planning.done, doing: doing === 'planning' ? 1 : 0 }, text: steps.done + ' of ' + steps.total };
   if (all && size === 'large') progress = all;
   else if (steps && size === 'standard') {
@@ -136,7 +151,7 @@ export function hubRowFacts(work: ProjectWork, status = hubStatus(work)): HubRow
   }
   const blocked = status.key === 'blocked' ? work.turn?.note?.trim() || work.blocked?.trim() || 'No reason given' : null;
   const note = size === 'large' && !blocked && work.turn?.note?.trim() || null;
-  const step = size === 'large' && !blocked && !note && work.step ? { label: work.step.status === 'doing' ? 'Now' as const : 'Next' as const, title: work.step.title, phase: work.step.phase } : null;
+  const step = size === 'large' && !blocked && !note && atHand ? { label: atHand.status === 'doing' ? 'Now' as const : 'Next' as const, title: atHand.title, phase: atHand.phase } : null;
   const primary = statistics?.primaryModel ? aiModel(statistics.primaryModel) : null;
   const split = (agentMs: number) => size === 'large' && agentMs > 0 ? duration(agentMs) : null;
   const time = statistics && statistics.agentMs > 0 ? { total: duration(statistics.agentMs), planning: split(statistics.planning.agentMs), implementation: split(statistics.implementation.agentMs) } : null;
@@ -149,6 +164,8 @@ export function hubRowFacts(work: ProjectWork, status = hubStatus(work)): HubRow
     ended: size === 'closed' ? { label: status.label, date: work.completed } : null,
     changed: lastChange(work),
     since: waits(status.key) ? work.turn?.since ?? null : null,
+    slates: work.slates ?? [],
+    asked: note && work.turn?.kind === 'your_turn' && work.turn.slate ? work.slates?.find(slate => slate.name === work.turn!.slate) ?? null : null,
   };
 }
 
@@ -243,9 +260,11 @@ export function wholeOf(parts: HubItem[]): HubItem {
     ...first.work, state: closed ? 'closed' : lead.work.state, blocked: null, steps, step: null, statistics,
     updated: dates(item => item.updated), completed: closed ? dates(item => item.completed) : null,
     outcome: closed ? parts.every(part => part.work.outcome === 'complete') ? 'complete' : first.work.outcome : null,
-    parts: [], partOf: null, projects,
+    parts: [], partOf: null, projects, started: parts.some(part => part.work.started !== false),
   };
   delete work.turn;
+  // Its parts show their slates on their own rows.
+  delete work.slates;
   if (!closed && turn) work.turn = { kind: turn.kind, note: null, since: turn.since };
   return { project: first.project, work, status: closed ? hubStatus(work) : lead.status };
 }

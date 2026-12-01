@@ -10,7 +10,7 @@ import { inspectionTarget } from "../model/inspectionTarget";
 import { indexViewerModel } from "../model/viewerModelIndex";
 import { sameTarget } from "../canvas/interaction";
 import { useHover } from "./useHover";
-import { overviewByDefault, useChangeReview } from "../review/useChangeReview";
+import { useChangeReview } from "../review/useChangeReview";
 
 /**
  * What both viewers keep about the reader's look at a diagram: the view, the
@@ -34,9 +34,7 @@ export function useViewerState({
   const [viewKey, setViewKey] = useState(views[0].key);
   const [selected, setSelected] = useState(null);
   const [focusRequest, setFocusRequest] = useState(null);
-  const [side, setSide] = useState(() =>
-    overviewByDefault() ? "changes" : null,
-  );
+  const [side, setSide] = useState(null);
   const { hovered, hover, clearHover } = useHover();
   const view = views.find((v) => v.key === viewKey) || views[0];
   const diagram = view.diagram;
@@ -72,13 +70,9 @@ export function useViewerState({
     choose,
     hover,
   });
-  // The panel asked for shows while the layer shown has it.
-  const panel =
-    side === "changes" && changes
-      ? "changes"
-      : side === "scenarios" && scenarios
-        ? "scenarios"
-        : null;
+  // The panel (the scenarios) shows while the layer shown has them; a
+  // proposal's changes are the band's, in a popover.
+  const panel = side === "scenarios" && scenarios ? "scenarios" : null;
   const togglePanel = useCallback(
     (kind) => setSide(panel === kind ? null : kind),
     [panel],

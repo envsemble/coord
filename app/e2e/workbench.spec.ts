@@ -27,7 +27,7 @@ test('a window opens on the hub: every plan of every active project, grouped by 
   await expect.poll(() => titles(launched!)).toEqual(['Coord']);
   // By whose turn their agents say they are: the user's (with what for), then waiting or blocked, then later (the drafts); each row says its project.
   await expect(window.locator('.hub-group-heading')).toHaveText([/^Your turn\s*2$/, /^Waiting\s*2$/, /^Later\s*2$/]);
-  await expect(groupRows(window, 'Your turn').first().locator('.hub-row-note')).toHaveText('Choose how a customer picks a saved card, on the card picker page');
+  await expect(groupRows(window, 'Your turn').first().locator('.hub-row-note')).toHaveText('Choose how a customer picks a saved card, on the card picker');
   await expect(groupRows(window, 'Waiting').locator('.status-icon').first()).toHaveAttribute('aria-label', 'Blocked');
   await expect(groupRows(window, 'Later')).toHaveText([/Order fulfilment model\s*#0002-1\s*(Project)?[NH]?(Northwind|Harbor)/, /Order fulfilment model\s*#0002-1\s*(Project)?[NH]?(Northwind|Harbor)/]);
   await expect(hubRows(window, 'Saved payment methods').locator('.hub-row-project-name')).toHaveText(['Northwind', 'Harbor']);
@@ -157,12 +157,16 @@ test("a plan opens from the hub with its summary and its side column, and with i
   // One list of steps: the planning steps in a colour of their own, and named so.
   const steps = window.locator('.plan-aside .ledger-step');
   await expect(steps.nth(0).locator('.step-icon')).toHaveAttribute('aria-label', 'Planning step, done');
-  await expect(steps.nth(0)).toHaveAttribute('title', /^Planning step: .+, done$/);
+  // Its hint (envUI's tooltip, not a native title) names it too.
+  await steps.nth(0).hover();
+  await expect(window.locator('.env-tooltip')).toHaveText(/^Planning step: .+, done$/);
+  await window.mouse.move(0, 0);
+  await expect(window.locator('.env-tooltip')).toHaveCount(0);
   await expect(steps.nth(2).locator('.step-icon')).toHaveAttribute('aria-label', 'In progress');
   const colour = (index: number) => steps.nth(index).locator('.step-icon').evaluate(element => getComputedStyle(element).color);
   expect(await colour(0)).not.toBe(await colour(2));
   await expect(window.locator('.plan-aside .step-bar-planning-done')).toHaveCount(1);
-  // The side column keeps progress, dates and statistics.
+  // The side column keeps progress and dates; the statistics are at the page's end.
   await expect(window.locator('.plan-aside .ledger-progress-summary')).toHaveText('2 of 7 steps done · 5 left');
   await expect(window.locator('.plan-aside .ledger-step')).toHaveCount(7);
   await expect(window.locator('.window-page .breadcrumb')).toHaveText(/^Plans.*Northwind.*#0001-1$/);
@@ -243,6 +247,8 @@ test("the plan's files are beside its pages with the plan's own folder, open a f
   // Not on the hub.
   await expect(sidebar).toHaveCount(0);
   await openPlan(window, 'Saved payment methods');
+  // Closed until asked for: the title bar's toggle opens them, and the window remembers it.
+  await expect(sidebar).toHaveCount(0);
   const files = await showFiles(window);
   await expect(sidebar.getByRole('heading', { name: 'Files' })).toBeVisible();
   // Only the plan's folder: its plan (marked, it is shown), ledger, context, diagrams and evidence, never its .coord folder or another plan.
@@ -288,9 +294,7 @@ test("the plan's files are beside its pages with the plan's own folder, open a f
   await files.locator(row('f:active/0001-saved-payment-methods/plan.md')).click();
   await expect(window.locator('.work-page h1')).toHaveText('Saved payment methods');
   await expect(window.locator('.file-page')).toHaveCount(0);
-  // The plan's statistics page has it too; the hub has none.
-  await window.locator('.plan-aside').getByRole('link', { name: 'All statistics and the timeline' }).click();
-  await expect(sidebar).toBeVisible();
+  // The hub has none.
   await goHome(window);
   await expect(sidebar).toHaveCount(0);
 });
@@ -396,7 +400,7 @@ test("the hub's project menu makes a project from a name and a folder, gives a p
   await expectHub(launched.window);
 });
 
-test('one row at the top: the logo, back and forward, Plans and Settings, the computer, search and record health', async () => {
+test('one row at the top: the logo, back and forward, Plans and Settings, the computer, search in the middle, record health and the Files toggle', async () => {
   const home = projectHome();
   homes.push(home.dataDirectory);
   addProject(home.dataDirectory, 'harbor', 'Harbor');
@@ -408,14 +412,15 @@ test('one row at the top: the logo, back and forward, Plans and Settings, the co
   await expect(bar.getByRole('button', { name: 'Theme' })).toHaveCount(0);
   await openPlan(window, 'Customer order notifications');
   const left = async (name: string) => (await bar.getByRole('button', { name, exact: true }).boundingBox())!.x;
-  const order = [await left('Back'), await left('Forward'), await left('Plans'), await left('Settings'), (await bar.getByRole('button', { name: /^Computer:/ }).boundingBox())!.x, await left('Search')];
+  const order = [await left('Back'), await left('Forward'), await left('Plans'), await left('Settings'), (await bar.getByRole('button', { name: /^Computer:/ }).boundingBox())!.x, await left('Search'), await left('Files')];
   expect(order).toEqual([...order].sort((a, b) => a - b));
   const regions = await window.evaluate(() => {
     const region = (element: Element | null) => element ? getComputedStyle(element).getPropertyValue('-webkit-app-region') : null;
     return { bar: region(document.querySelector('.window-title-bar')), search: region(document.querySelector('.search-button')) };
   });
   expect(regions).toEqual({ bar: 'drag', search: 'no-drag' });
-  // The plan's Files sidebar is below the title bar, never over a part of the window that drags it, at any width.
+  // The plan's Files sidebar, opened from its toggle, is below the title bar, never over a part of the window that drags it, at any width.
+  await showFiles(window);
   for (const width of [1440, 900]) {
     await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setContentSize(size, 800), width);
     const sidebar = (await filesSidebar(window).boundingBox())!, top = (await bar.boundingBox())!;
@@ -595,35 +600,39 @@ test("the search shows the host's results grouped by kind with their project, wo
   await input.press('Escape');
 });
 
-test('the side column of a plan stays still while the page scrolls, and scrolls on its own when it is taller than the window', async () => {
+test('the side column of a plan stays in view as the page scrolls: taller than the window, it scrolls with the page until its end shows, with no scrollbar of its own', async () => {
   launched = await launchProject();
   const { window, app } = launched;
   await app.evaluate(({ BrowserWindow }) => { const win = BrowserWindow.getAllWindows()[0]; win.unmaximize(); win.setContentSize(1400, 460); });
   await openPlan(window, 'Saved payment methods');
-  const aside = window.locator('.plan-aside');
-  await expect.poll(() => aside.evaluate(element => element.scrollHeight > element.clientHeight + 50)).toBe(true);
-  const top = async () => (await aside.boundingBox())!.y;
-  await window.mouse.move(5, 300);
-  // A wheel over the plan scrolls the page; past the page's header the column stays where it is.
+  const aside = window.locator('.plan-side');
+  // A long ledger beside a longer plan: the column taller than the window, as one of many parts' steps
+  // is, and the plan longer still, so the page goes on past the column's end (the statistics come after both).
+  await aside.evaluate(element => {
+    const add = (into: Element, rem: number) => { const block = document.createElement('div'); block.style.blockSize = rem + 'rem'; into.append(block); };
+    add(element.querySelector('.plan-aside')!, 40);
+    add(document.querySelector('.work-main')!, 160);
+  });
+  const height = () => window.evaluate(() => innerHeight);
+  await expect.poll(async () => (await aside.boundingBox())!.height > await height()).toBe(true);
+  // It never scrolls inside itself.
+  expect(await aside.evaluate(element => element.scrollHeight <= element.clientHeight + 1)).toBe(true);
+  // Down the page it comes along until its end shows, then stays at the window's foot.
   await window.locator('.work-main').hover();
-  await window.mouse.wheel(0, 300);
-  await expect.poll(() => pageScroll(window)).toBeGreaterThan(200);
+  for (let index = 0; index < 6; index++) await window.mouse.wheel(0, 400);
   await settledScroll(window);
-  const resting = await top();
+  const end = async () => { const box = (await aside.boundingBox())!; return box.y + box.height; };
+  const foot = await end();
+  expect(foot).toBeLessThanOrEqual(await height() + 1);
+  expect(foot).toBeGreaterThan(await height() - 80);
   await window.mouse.wheel(0, 300);
-  await expect.poll(() => pageScroll(window)).toBeGreaterThan(400);
-  const page = await settledScroll(window);
-  expect(Math.abs(await top() - resting)).toBeLessThan(1);
-  await expect(aside).toBeInViewport();
-  // A wheel over the column scrolls only the column, and past its end the page stays where it is.
-  await aside.hover();
-  await window.mouse.wheel(0, 200);
-  await expect.poll(() => aside.evaluate(element => element.scrollTop)).toBeGreaterThan(100);
-  for (let index = 0; index < 8; index++) await window.mouse.wheel(0, 600);
-  await expect.poll(() => aside.evaluate(element => Math.abs(element.scrollTop + element.clientHeight - element.scrollHeight) < 2)).toBe(true);
-  await window.waitForTimeout(400);
-  expect(await pageScroll(window)).toBe(page);
-  expect(Math.abs(await top() - resting)).toBeLessThan(1);
+  await settledScroll(window);
+  expect(Math.abs(await end() - foot)).toBeLessThan(2);
+  // Back up, it comes along again, its start coming back into view.
+  const before = (await aside.boundingBox())!.y;
+  await window.mouse.wheel(0, -150);
+  await settledScroll(window);
+  expect((await aside.boundingBox())!.y).toBeGreaterThan(before + 100);
 });
 
 test('a work item of several parts is one entry on the hub, a row for the whole and its parts under it, in every project one of them is in', async () => {
@@ -657,7 +666,19 @@ test('a work item of several parts is one entry on the hub, a row for the whole 
   // Its number opens its first part; back on the hub it is folded still, and a click on its row, anywhere, unfolds it.
   await group.getByRole('link', { name: '#0001', exact: true }).click();
   await expect(window.locator('.work-page h1')).toHaveText('Saved payment methods');
-  await expect(trailEnd(window)).toHaveText('#0001-1');
+  // Opened as a whole, the breadcrumb ends at the work item's number.
+  await expect(trailEnd(window)).toHaveText('#0001');
+  await expect(window.locator('.window-page .breadcrumb')).toHaveText(/^Plans.*Northwind.*#0001$/);
+  // One page for the work item: its side column has one Progress, a bar cut into its parts, then
+  // every part's ledger, folding; the plan shows the parts whose ledgers are unfolded.
+  await expect(window.locator('.parts-bar-part')).toHaveCount(3);
+  await expect(window.locator('.part-ledger-name')).toHaveText(['1. Saved payment methods', '2. Order fulfilment model', '3. Customer order notifications']);
+  const ledger = window.locator('details.part-ledger').nth(2);
+  const third = window.locator('.work-part[data-part="3"]');
+  const unfolded = await ledger.evaluate(element => (element as HTMLDetailsElement).open);
+  await ledger.locator('summary').click();
+  if (unfolded) await expect(third).toBeHidden();
+  else await expect(third.locator('.work-part-heading')).toHaveText('Part 3 · Customer order notifications');
   await goHome(window);
   await expect(group.locator('.hub-row-part')).toHaveCount(0);
   await group.locator('.hub-row').first().click({ position: { x: 700, y: 20 } });
@@ -667,5 +688,8 @@ test('a work item of several parts is one entry on the hub, a row for the whole 
   await expect(group.locator('.hub-row-link')).toHaveText(['Saved payment methods', 'Saved payment methods', 'Order fulfilment model', 'Customer order notifications']);
   await group.getByRole('link', { name: 'Order fulfilment model', exact: true }).click();
   await expect(window.locator('.work-status')).toContainText('in Harbor');
-  await expect(trailEnd(window)).toHaveText('#0001-2');
+  await expect(trailEnd(window)).toHaveText('Part 2');
+  // A part opens the work item's page at that part, unfolded.
+  await expect(window.locator('.work-page h1')).toHaveText('Saved payment methods');
+  await expect(window.locator('.work-part[data-part="2"] .work-part-body')).toBeVisible();
 });

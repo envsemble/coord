@@ -164,7 +164,7 @@ test("changes roll up per element: types with their members, then relations, wit
   assert.equal(rowFor(rollup, { kind: "node", id: CHECKOUT }), checkout);
 });
 
-test("panels show the Changes overview and step through changes; the report is gone", async () => {
+test("the band sums up the changes, which list in a popover and step through; the report is gone", async () => {
   const payload = await preparedProposal();
   const { payload: standalone } = await prepared(true);
   const { DiagramPanel, DiagramViewer } = loadComponents();
@@ -172,9 +172,13 @@ test("panels show the Changes overview and step through changes; the report is g
     renderToStaticMarkup(createElement(DiagramPanel, { payload })),
     renderToStaticMarkup(createElement(DiagramViewer, standalone)),
   ]) {
-    assert(html.includes('aria-label="Changes, 5"'));
-    assert(html.includes('aria-label="Fade unchanged elements"'));
-    assert(html.includes('aria-label="Show changes"'));
+    // In brief on the band, each kind's glyph and count; the words for assistive technology.
+    assert(/aria-label="Changes: \d+ [a-z]/.test(html));
+    assert(html.includes('class="change-count"'));
+    // No docked panel: the list opens from the summary.
+    assert(!html.includes('id="side-panel"'));
+    // Showing the changes and fading the rest are the View menu's.
+    assert(html.includes(">View<"));
     assert(html.includes("fade-unchanged"));
     for (const removed of [
       ">Baseline<",
@@ -204,7 +208,7 @@ test("panels show the Changes overview and step through changes; the report is g
   assert(overview.includes("Compared with the code captured Oct 8, 2026."));
   assert(overview.includes(">New<") && overview.includes(">Removed<"));
   assert.equal(
-    (overview.match(/<button[^>]*class="change-row"/g) || []).length,
+    (overview.match(/<button[^>]*class="[^"]*\bchange-row\b/g) || []).length,
     5,
   );
   assert(overview.includes('aria-current="true"'));
@@ -470,4 +474,48 @@ test("a class moved to another package says so", async () => {
     rollup.groups.map((g) => [g.label, g.elements.map(tokensOf)]),
     [["Changed", [["modified namespace: none → people"]]]],
   );
+});
+
+test("the zoom control alone shows the zoom level, as a menu's trigger, with styles of its own", () => {
+  const { ZoomControl } = loadComponents();
+  const html = renderToStaticMarkup(
+    createElement(ZoomControl, {
+      zoom: 85,
+      onZoom() {},
+      onReset() {},
+      onFit() {},
+    }),
+  );
+  assert(html.includes("coord-zoom"));
+  assert(html.includes(">85%<"));
+  assert(html.includes('aria-label="Zoom, 85%"'));
+  assert(html.includes('aria-haspopup="menu"'));
+});
+
+test("the View menu keeps its place for its options; an action alone is a button", () => {
+  const { ViewMenu } = loadComponents("tests/fixtures/viewMenuEntry.js");
+  const render = (items) =>
+    renderToStaticMarkup(createElement(ViewMenu, { items }));
+  const check = {
+    key: "fade",
+    label: "Fade what stays the same",
+    checked: true,
+    onChange() {},
+  };
+  const reset = { key: "reset", label: "Reset layout", onSelect() {} };
+  assert(render([check]).includes(">View<"));
+  assert(render([check, reset]).includes(">View<"));
+  const alone = render([null, reset]);
+  assert(alone.includes(">Reset layout<") && !alone.includes(">View<"));
+  assert(!render([null, false]).includes("<button"));
+});
+
+test("the Changes stepper says where you are only once a change is chosen", () => {
+  const { ChangeNavigation } = loadComponents("src/review/ChangesOverview.jsx");
+  const render = (position) =>
+    renderToStaticMarkup(
+      createElement(ChangeNavigation, { position, total: 15, onStep() {} }),
+    );
+  assert(!render(-1).includes(" of 15"));
+  assert(render(0).includes(" of 15"));
 });
