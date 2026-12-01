@@ -43,9 +43,10 @@ export const seenLimits = { work: 5000, files: 500, sections: 1000, done: 1000, 
 
 /** A record with the change made. */
 export function mergeSeen(record: SeenRecord | null, patch: SeenPatch): SeenRecord {
-  const base: SeenRecord = record ?? (patch.start
+  // A record that never began (a change that came without its start) is no record: a start begins it.
+  const base: SeenRecord = (record?.since ? record : null) ?? (patch.start
     ? { since: patch.start.at, work: Object.fromEntries(patch.start.open.map(id => [id, { opened: patch.start!.at }])), roadmap: { at: patch.start.at, ids: [...patch.start.all] } }
-    : { since: '', work: {}, roadmap: null });
+    : record ?? { since: '', work: {}, roadmap: null });
   const work = { ...base.work };
   for (const [id, change] of Object.entries(patch.work ?? {})) {
     if (change === null) { delete work[id]; continue; }

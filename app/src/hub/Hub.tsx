@@ -8,7 +8,7 @@
 // so back and forward and a plan's breadcrumb set it), where projects are also made and managed, and a state filter narrow it, on its heading's
 // line with that project's statistics and roadmap; the search stays in the title bar. One click opens a plan. A connected agent that does not run Coord (Codex not trusting its hooks, say)
 // has a notice above the plans, linking to Settings › Agents, until it does.
-import { Fragment, memo, useCallback, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Alert, Button, IconButton, Link, Menu, Row, SegmentedControl, Table, Text, Tooltip } from '@envsemble/envui';
 import { IconChevronRight } from '@envsemble/envui/icons/ChevronRight';
 import { IconFilterList } from '@envsemble/envui/icons/FilterList';
@@ -27,7 +27,7 @@ import { ProjectAvatar, ProjectMenu } from '../projects/ProjectMenu';
 import type { ProjectActions } from '../projects/ProjectDialogs';
 import { AgentWarnings, useAgentChecks } from '../settings/AgentList';
 import { SeenMark, StatusIcon } from '../ui/badges';
-import { listedSubject, prunePatch, workMark } from '../seen/marks';
+import { listedSubject, openedPatch, prunePatch, workMark } from '../seen/marks';
 import { rememberSeen, startSeen, useSeen } from '../seen/seenStore';
 import { StepBar } from '../plan/LedgerProgress';
 import { ModelName } from '../ui/ModelName';
@@ -455,12 +455,16 @@ function RoadmapButton({ projects, chosen, go }: { projects: Project[]; chosen: 
 function useHubMarks(projects: Project[] | null, entries: HubEntry[]) {
   const ids = useMemo(() => (projects ?? []).map(project => project.id), [projects]);
   const seen = useSeen(ids);
+  // Each listing of a project prunes its record once (not each time a record changes, which another window may be doing).
+  const pruned = useRef(new WeakSet<object>());
   useEffect(() => {
     for (const project of projects ?? []) {
       const summary = project.summary, record = seen.get(project.id);
       if (!summary || record === undefined) continue;
-      if (record === null) { startSeen(project.id, [...summary.active, ...summary.closed].map(listedSubject)); continue; }
-      const gone = prunePatch(record, new Set(summary.active.map(work => work.id)));
+      if (!record?.since) { startSeen(project.id, [...summary.active, ...summary.closed].map(listedSubject)); continue; }
+      if (pruned.current.has(summary)) continue;
+      pruned.current.add(summary);
+      const gone = prunePatch(record, { open: new Set(summary.active.map(work => work.id)), closed: new Set(summary.closed.map(work => work.id)) }, Date.now());
       if (gone) rememberSeen(project.id, { work: gone }, []);
     }
   }, [projects, seen]);
@@ -470,7 +474,7 @@ function useHubMarks(projects: Project[] | null, entries: HubEntry[]) {
     const at = new Date().toISOString();
     const byProject = new Map<string, string[]>();
     for (const item of marked) byProject.set(item.project.id, [...byProject.get(item.project.id) ?? [], item.work.id]);
-    for (const [projectId, workIds] of byProject) rememberSeen(projectId, { work: Object.fromEntries(workIds.map(id => [id, { opened: at }])) }, []);
+    for (const [projectId, workIds] of byProject) rememberSeen(projectId, { work: Object.fromEntries(workIds.map(id => [id, openedPatch(seen.get(projectId), id, at)])) }, []);
   } : null;
   return { marks, markSeen };
 }

@@ -20,9 +20,12 @@ test('what was there when the app began remembering counts as seen; work that ap
   assert.equal(workMark(opened, open('work-0004')), null, 'opening its plan clears it');
   assert.equal(workMark(opened, open('work-0001', { kind: 'your_turn', since: '2026-11-25T09:00:00.000Z' })), null);
   assert.equal(mergeSeen(opened, { start: startPatch('2026-12-01T00:00:00.000Z', []) }).since, start, 'a start never replaces a record');
+  assert.equal(mergeSeen({ since: '', work: {}, roadmap: null }, { start: startPatch(start, []) }).since, start, 'but begins one a change without its start left unbegun');
   // Forgetting work closed or gone from the project.
-  assert.deepEqual(prunePatch(opened, new Set(['work-0001', 'work-0004'])), { 'work-0002': null });
-  assert.deepEqual(Object.keys(mergeSeen(opened, { work: prunePatch(opened, new Set(['work-0001']))! }).work), ['work-0001']);
+  const now = Date.parse('2026-11-26T10:00:00.000Z');
+  assert.deepEqual(prunePatch(opened, { open: new Set(['work-0001', 'work-0004']), closed: new Set(['work-0002']) }, now), { 'work-0002': null }, 'closed work is forgotten');
+  assert.equal(prunePatch(opened, { open: new Set(['work-0001', 'work-0002']), closed: new Set() }, now), null, 'work opened lately and not listed yet is kept');
+  assert.deepEqual(prunePatch(opened, { open: new Set(['work-0001', 'work-0004']), closed: new Set() }, Date.parse('2026-12-20T10:00:00.000Z')), { 'work-0002': null }, 'work long gone is forgotten');
 });
 
 test('slates and diagrams are new until opened, a diagram updated when its revision changed; what old work had counts as seen when its plan first shows', () => {

@@ -15,7 +15,8 @@ import { shelfFiles } from '../plan/shelf';
 export function useOpenedFile(work: Work, path: string | null, revision: string, diagrams: readonly DiagramEntry[] | null) {
   const { projectId, snapshot } = useWindow();
   const record = useSeenRecord(projectId);
-  const known = record !== undefined && path !== null && diagrams !== null;
+  // Closed work is never marked, and the hub forgets it: nothing to remember.
+  const known = record !== undefined && path !== null && diagrams !== null && work.location !== 'archived';
   const opened = known ? openedFiles(record, work.id)?.[path] : undefined;
   useEffect(() => {
     if (!known || opened === revision) return;

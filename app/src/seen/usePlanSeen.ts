@@ -32,7 +32,8 @@ export function usePlanSeen(work: Work, snapshot: Snapshot): PlanChanges | null 
   const [before, setBefore] = useState<{ workId: string; entry: SeenWork | null } | null>(null);
   const kept = before?.workId === work.id ? before : null;
   const [digests, setDigests] = useState<{ workId: string; value: Record<string, string> } | null>(null);
-  const loaded = record !== undefined;
+  // Closed work is never marked, and the hub forgets it: its plan is read without being remembered.
+  const loaded = record !== undefined && work.location !== 'archived';
   useEffect(() => {
     if (!loaded || kept) return;
     setBefore({ workId: work.id, entry: record?.work[work.id] ?? null });
@@ -41,7 +42,10 @@ export function usePlanSeen(work: Work, snapshot: Snapshot): PlanChanges | null 
   // Leaving the plan, it was seen until then: a turn it took meanwhile was seen with it.
   useEffect(() => {
     if (!kept) return;
-    return () => remember({ opened: new Date().toISOString() });
+    // Left: for another page, or as the window closes or reloads (which leave no page to unmount).
+    const leave = () => remember({ opened: new Date().toISOString() });
+    window.addEventListener('pagehide', leave);
+    return () => { window.removeEventListener('pagehide', leave); leave(); };
   }, [Boolean(kept), work.id]);
   // What shows is read: the sections as the reader drew them, and the steps done.
   const entry = record?.work[work.id];

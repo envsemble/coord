@@ -33,6 +33,8 @@ export function workMark(record: SeenRecord | null | undefined, work: SeenSubjec
   if (!remembers(record) || work.closed) return null;
   const opened = record.work[work.id]?.opened;
   if (!opened) return 'new';
+  // The state's time is its host's clock, `opened` this computer's: between computers a skew of a few
+  // minutes can move a turn taken just as the plan was opened to either side of it.
   const since = work.turn?.kind === 'your_turn' && work.turn.since ? Date.parse(work.turn.since) : NaN;
   return since > Date.parse(opened) ? 'turn' : null;
 }
@@ -100,10 +102,16 @@ export function roadmapNew(before: SeenRecord['roadmap'] | undefined, ids: reado
   return new Set(ids.filter(id => !known.has(id)));
 }
 
-/** The work a record can forget: closed or gone from the project (`open`: the IDs of its open work). */
-export function prunePatch(record: SeenRecord | null | undefined, open: ReadonlySet<string>): Record<string, null> | null {
+/** How long work the project list does not name is kept: a listing a moment behind another window's opening must not forget it. */
+const goneAfter = 7 * 24 * 60 * 60 * 1000;
+/**
+ * The work a record can forget, as the project list names its work (`listed`): closed work, and work
+ * it no longer has that was last opened over a week before `now` (removed, or moved to another number).
+ */
+export function prunePatch(record: SeenRecord | null | undefined, listed: { open: ReadonlySet<string>; closed: ReadonlySet<string> }, now: number): Record<string, null> | null {
   if (!record) return null;
-  const gone = Object.keys(record.work).filter(id => !open.has(id));
+  const gone = Object.entries(record.work).filter(([id, entry]) => listed.closed.has(id)
+    || (!listed.open.has(id) && !(now - Date.parse(entry.opened ?? record.since) < goneAfter))).map(([id]) => id);
   return gone.length ? Object.fromEntries(gone.map(id => [id, null])) : null;
 }
 

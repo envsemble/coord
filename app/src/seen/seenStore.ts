@@ -54,7 +54,7 @@ export const useSeenRecord = (projectId: string): SeenRecord | null | undefined 
  */
 export function rememberSeen(projectId: string, change: Omit<SeenPatch, 'start'>, work: readonly SeenSubject[]) {
   const record = records.get(projectId) ?? null;
-  const patch: SeenPatch = record ? change : { ...change, start: startPatch(new Date().toISOString(), work) };
+  const patch: SeenPatch = record?.since ? change : { ...change, start: startPatch(new Date().toISOString(), work) };
   set(projectId, mergeSeen(record, patch));
   const call = ++sends;
   sent.set(projectId, call);
@@ -62,13 +62,20 @@ export function rememberSeen(projectId: string, change: Omit<SeenPatch, 'start'>
     if (sent.get(projectId) !== call) return;
     sent.delete(projectId);
     set(projectId, answer);
-  }, () => { if (sent.get(projectId) === call) sent.delete(projectId); });
+  }, () => {
+    if (sent.get(projectId) !== call) return;
+    // Refused (or main was not reached): the record shown is read again, so it is main's.
+    sent.delete(projectId);
+    records = new Map([...records].filter(([id]) => id !== projectId));
+    read([projectId]);
+  });
 }
 /** Remember one work item's fields. */
 export const rememberWork = (projectId: string, workId: string, fields: SeenWork, work: readonly SeenSubject[]) => rememberSeen(projectId, { work: { [workId]: fields } }, work);
 /** Begin a project's record when the app keeps none yet, with its work as it is now counting as seen. */
 export function startSeen(projectId: string, work: readonly SeenSubject[]) {
-  if (records.get(projectId) === null && !sent.has(projectId)) rememberSeen(projectId, {}, work);
+  const record = records.get(projectId);
+  if (record !== undefined && !record?.since && !sent.has(projectId)) rememberSeen(projectId, {}, work);
 }
 /** A project's record, or the one a change would begin with the window's work (`work`) when none is kept yet. */
 export const recordOrStart = (record: SeenRecord | null, work: readonly SeenSubject[]): SeenRecord => record ?? mergeSeen(null, { start: startPatch(new Date().toISOString(), work) });

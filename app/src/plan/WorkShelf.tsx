@@ -50,7 +50,7 @@ export function WorkShelf({ work, asks }: { work: Work; asks: SlateAsk[] }) {
   const record = useSeenRecord(projectId);
   const all = useMemo(() => listed && shelfFiles(work, listed), [listed, work.path, work.slates]);
   useEffect(() => {
-    if (record === undefined || !all) return;
+    if (record === undefined || !all || work.location === 'archived') return;
     const subjects = snapshot.work.map(workSubject);
     const patch = filesPatch(recordOrStart(record, subjects), work.id, all, null);
     if (patch) rememberWork(projectId, work.id, patch, subjects);

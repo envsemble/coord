@@ -195,10 +195,13 @@ function useRoadmapVisit(projectId: string, work: Snapshot['work']): ReadonlySet
   useEffect(() => {
     if (!loaded) return;
     setBefore({ projectId, roadmap: record?.roadmap ?? null });
-    return () => {
+    // Left: for another page, or as the window closes or reloads (which leave no page to unmount).
+    const leave = () => {
       const left = shown.current.get(projectId) ?? [];
       rememberSeen(projectId, { roadmap: { at: new Date().toISOString(), ids: left.map(item => item.id) } }, left.map(workSubject));
     };
+    window.addEventListener('pagehide', leave);
+    return () => { window.removeEventListener('pagehide', leave); leave(); };
   }, [loaded, projectId]);
   const kept = before?.projectId === projectId ? before.roadmap : null;
   return useMemo(() => roadmapNew(kept ?? undefined, work.map(item => item.id)), [kept, work]);
