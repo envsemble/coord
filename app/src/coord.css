@@ -719,12 +719,11 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
    own colour, all but invisible: over a diagram or a page scrolling under them they keep what is under
    them from showing through, without a band across the window. */
 .breadcrumb { padding: var(--env-space-1) var(--env-space-3); border-radius: var(--env-radius-full); background-color: var(--env-color-bg-page); }
-/* Over a diagram the breadcrumb stands on the viewer's own bar, as its first; while the diagram loads, it
-   stands where that bar will be, looking the same: a small control's height and a step around it, envUI's
-   popup fill and shadow, no edge. */
+/* Over a diagram the breadcrumb stands at the start of the viewer's band, plain on its fade; while the
+   diagram loads, it stands where it will be, looking the same. */
 .diagrams .coord-bar-sections .breadcrumb { padding: 0; background: none; }
-.diagrams-trail { position: absolute; inset-block-start: var(--env-space-2); inset-inline-start: var(--env-space-2); z-index: calc(var(--env-z-raised) + 1); }
-.diagrams-trail .breadcrumb { box-sizing: border-box; display: flex; align-items: center; block-size: calc(var(--env-control-height-sm) + 2 * var(--env-space-1)); padding: var(--env-space-1) var(--env-space-3) var(--env-space-1) var(--env-space-2); background-color: var(--env-color-bg-popup); box-shadow: var(--env-popup-shadow); }
+.diagrams-trail { position: absolute; inset-block-start: var(--env-space-2); inset-inline-start: var(--env-space-4); z-index: calc(var(--env-z-raised) + 1); }
+.diagrams-trail .breadcrumb { box-sizing: border-box; display: flex; align-items: center; block-size: calc(var(--env-control-height-sm) + 2 * var(--env-space-1)); padding: 0; background: none; }
 .diagrams-state { position: absolute; inset: 0; display: grid; place-content: center; padding: var(--env-space-6); background: var(--env-color-bg-page); }
 .diagrams-state > * { max-inline-size: 30rem; }
 .diagram-problems { margin: var(--env-space-3) 0 0; padding-inline-start: 1.25rem; text-align: start; }
@@ -1092,16 +1091,9 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .roadmap-date:is([data-kind='today'], [data-kind='later']) { color: var(--env-color-fg-default); font-weight: var(--env-font-weight-medium); }
 .roadmap-date[data-crowded] { visibility: hidden; }
 .roadmap-today { position: absolute; top: 0; left: 0; border-block-start: 1px solid var(--env-color-border-default); }
-/* The zoom controls, as the diagram viewer's zoom bar (viewer.css's .coord-bar): small controls on a
-   fully rounded bar in envUI's popup fill and shadow, frosted, with no outline, at the canvas' top right;
-   the zoom level is quiet text that resets to 100%. */
-.roadmap-zoom {
-  position: absolute; z-index: var(--env-z-sticky); inset-block-start: var(--env-space-2); inset-inline-end: var(--env-space-2); display: flex; align-items: center; block-size: calc(var(--env-control-height-sm) + 2 * var(--env-space-1)); cursor: default;
-  --env-control-height: var(--env-control-height-sm);
-  --env-surface-container: color-mix(in srgb, var(--env-color-bg-popup) var(--env-popup-opacity), transparent);
-  box-shadow: var(--env-popup-shadow); backdrop-filter: blur(var(--env-popup-blur)) saturate(1.4);
-}
-.roadmap-zoom-readout { min-inline-size: 3.25rem; padding-inline: var(--env-space-1); font-variant-numeric: tabular-nums; }
+/* The zoom control, the diagram viewer's, in the canvas' bottom corner as there. Its root is the viewer's
+   (.coord-panel, for its styles), sized to the control here; it clips, so it keeps room for the shadow. */
+.coord-panel.roadmap-zoom { position: absolute; z-index: var(--env-z-sticky); inset-block-end: 0; inset-inline-end: 0; inline-size: auto; block-size: auto; min-block-size: 0; padding: var(--env-space-2); }
 @media (forced-colors: active) { .roadmap-grid { display: none; } }
 .roadmap-edges { position: absolute; inset-block-start: 0; inset-inline-start: 0; overflow: visible; pointer-events: none; }
 /* Handoffs are dashed hairlines in the outline colour, so a long one running along a channel reads as

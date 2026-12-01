@@ -1,41 +1,57 @@
 import { useSyncExternalStore } from "react";
-import { Button, Toolbar, Tooltip } from "@envsemble/envui";
-import { Bar } from "../ui/Bar";
-import { FitIcon, ZoomInIcon, ZoomOutIcon } from "../ui/icons";
+import { Button, Menu } from "@envsemble/envui";
+import { FloatingSurface } from "../ui/Bar";
 
-// The zoom level as compact text: a quiet button that resets to 100%.
-function ZoomReadout({ zoom, onReset }) {
+function ZoomMenu({ zoom, onZoom, onReset, onFit, fitLabel }) {
   return (
-    <Tooltip content="Reset to 100%" side="bottom" delay={0}>
-      <Toolbar.Item
-        render={
-          <Button
-            id="zoom-value"
-            className="zoom-readout"
-            aria-label={`Zoom ${zoom}%; reset to 100%`}
-            onClick={onReset}
-          >
-            {zoom}%
-          </Button>
-        }
-      />
-    </Tooltip>
+    <Menu.Root
+      aria-label="Zoom"
+      side="top"
+      align="end"
+      trigger={
+        <Button
+          variant="ghost"
+          size="sm"
+          id="zoom-value"
+          className="zoom-readout"
+          aria-label={`Zoom, ${zoom}%`}
+        >
+          {zoom}%
+        </Button>
+      }
+    >
+      <Menu.Item shortcut="+" closeOnClick={false} onClick={() => onZoom(1.25)}>
+        Zoom in
+      </Menu.Item>
+      <Menu.Item
+        shortcut="−"
+        closeOnClick={false}
+        onClick={() => onZoom(1 / 1.25)}
+      >
+        Zoom out
+      </Menu.Item>
+      <Menu.Item onClick={onReset}>Zoom to 100%</Menu.Item>
+      <Menu.Item shortcut="0" onClick={onFit}>
+        {fitLabel}
+      </Menu.Item>
+    </Menu.Root>
   );
 }
 
-function ObservedZoomReadout({ store, onReset }) {
+function ObservedZoomMenu({ store, ...props }) {
   const zoom = useSyncExternalStore(
     store.subscribe,
     store.getSnapshot,
     store.getSnapshot,
   );
-  return <ZoomReadout zoom={zoom} onReset={onReset} />;
+  return <ZoomMenu zoom={zoom} {...props} />;
 }
 
 /**
- * The zoom bar: zoom out, the zoom level (which resets to 100%), zoom in and
- * fit, as a bar of its own over the canvas. `compact` drops the step
- * buttons; wheel, pinch, the keyboard and the level still zoom.
+ * The zoom control in the canvas's bottom corner: the zoom level alone, which
+ * opens a menu to zoom in, out, to 100% and to fit, with their keys. The
+ * wheel, a pinch and the keys zoom without it. `zoomStore` (subscribe,
+ * getSnapshot) or `zoom` gives the level; `fitLabel` names fitting the whole.
  */
 export function CameraControls({
   zoom,
@@ -43,40 +59,19 @@ export function CameraControls({
   onZoom,
   onReset,
   onFit,
-  compact = false,
+  fitLabel = "Zoom to fit",
+  className = "",
 }) {
+  const props = { onZoom, onReset, onFit, fitLabel };
   return (
-    <Bar label="Zoom" className="coord-bar-zoom camera-controls">
-      {!compact && (
-        <Toolbar.Button
-          id="zoom-out"
-          label="Zoom out"
-          shortcut="-"
-          icon={<ZoomOutIcon />}
-          onClick={() => onZoom(1 / 1.25)}
-        />
-      )}
+    <FloatingSurface
+      className={`camera-controls${className ? ` ${className}` : ""}`}
+    >
       {zoomStore ? (
-        <ObservedZoomReadout store={zoomStore} onReset={onReset} />
+        <ObservedZoomMenu store={zoomStore} {...props} />
       ) : (
-        <ZoomReadout zoom={zoom} onReset={onReset} />
+        <ZoomMenu zoom={zoom} {...props} />
       )}
-      {!compact && (
-        <Toolbar.Button
-          id="zoom-in"
-          label="Zoom in"
-          shortcut="+"
-          icon={<ZoomInIcon />}
-          onClick={() => onZoom(1.25)}
-        />
-      )}
-      <Toolbar.Button
-        id="fit"
-        label="Fit diagram"
-        shortcut="0"
-        icon={<FitIcon />}
-        onClick={onFit}
-      />
-    </Bar>
+    </FloatingSurface>
   );
 }

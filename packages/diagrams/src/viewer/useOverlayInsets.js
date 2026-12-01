@@ -10,11 +10,19 @@ export function useOverlayInsets(viewerRef, topRef) {
     const viewer = viewerRef.current,
       top = topRef.current;
     if (!viewer || !top || typeof ResizeObserver !== "function") return;
-    const update = () =>
+    // Under the band's controls, not its fade.
+    const update = () => {
+      const bottom = Math.max(
+        0,
+        ...[...top.children].map(
+          (child) => child.offsetTop + child.offsetHeight,
+        ),
+      );
       viewer.style.setProperty(
         "--coord-top-inset",
-        `${Math.round(top.offsetTop + top.offsetHeight + GAP)}px`,
+        `${Math.round(top.offsetTop + bottom + GAP)}px`,
       );
+    };
     update();
     const observer = new ResizeObserver(update);
     observer.observe(top);

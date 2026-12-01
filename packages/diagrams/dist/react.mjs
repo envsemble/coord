@@ -2329,138 +2329,28 @@ function EmptyState({
 
 // src/viewer/ViewerToolbar.jsx
 import { forwardRef as forwardRef2 } from "react";
-import { Text as Text3, ThemeToggle, Toolbar as Toolbar4 } from "@envsemble/envui";
+import { Button as Button2, Text as Text3, ThemeToggle, Toolbar as Toolbar4 } from "@envsemble/envui";
 
-// src/viewer/CameraControls.jsx
-import { useSyncExternalStore } from "react";
-import { Button, Toolbar as Toolbar2, Tooltip as Tooltip2 } from "@envsemble/envui";
-
-// src/ui/Bar.jsx
-import { Surface, Toolbar } from "@envsemble/envui";
-import { jsx as jsx7 } from "react/jsx-runtime";
-function Bar({ label, className = "", children, ...props }) {
-  return /* @__PURE__ */ jsx7(
-    Surface,
-    {
-      radius: "full",
-      padding: 1,
-      render: /* @__PURE__ */ jsx7(Toolbar.Root, { "aria-label": label, size: "sm", tooltipDelay: 0 }),
-      className: `coord-bar${className ? ` ${className}` : ""}`,
-      ...props,
-      children
-    }
-  );
-}
-function BarSurface({ className = "", children, ...props }) {
-  return /* @__PURE__ */ jsx7(
-    Surface,
-    {
-      radius: "full",
-      padding: 1,
-      className: `coord-bar${className ? ` ${className}` : ""}`,
-      ...props,
-      children
-    }
-  );
-}
+// src/ui/ExportMenu.jsx
+import { Menu, Toolbar } from "@envsemble/envui";
 
 // src/ui/icons.jsx
-import { IconAdd } from "@envsemble/envui/icons/Add";
 import { IconChevronLeft } from "@envsemble/envui/icons/ChevronLeft";
 import { IconChevronRight } from "@envsemble/envui/icons/ChevronRight";
 import { IconClose } from "@envsemble/envui/icons/Close";
 import { IconCode } from "@envsemble/envui/icons/Code";
-import { IconContrast } from "@envsemble/envui/icons/Contrast";
 import { IconDatabase } from "@envsemble/envui/icons/Database";
 import { IconDescription } from "@envsemble/envui/icons/Description";
 import { IconDifference } from "@envsemble/envui/icons/Difference";
 import { IconDownload } from "@envsemble/envui/icons/Download";
 import { IconEditNote } from "@envsemble/envui/icons/EditNote";
-import { IconFitScreen } from "@envsemble/envui/icons/FitScreen";
+import { IconExpandMore } from "@envsemble/envui/icons/ExpandMore";
 import { IconFolderZip } from "@envsemble/envui/icons/FolderZip";
 import { IconImage } from "@envsemble/envui/icons/Image";
 import { IconInfo } from "@envsemble/envui/icons/Info";
-import { IconPalette } from "@envsemble/envui/icons/Palette";
-import { IconRemove } from "@envsemble/envui/icons/Remove";
-import { IconRestartAlt } from "@envsemble/envui/icons/RestartAlt";
-import { IconSchool } from "@envsemble/envui/icons/School";
-
-// src/viewer/CameraControls.jsx
-import { jsx as jsx8, jsxs as jsxs6 } from "react/jsx-runtime";
-function ZoomReadout({ zoom, onReset }) {
-  return /* @__PURE__ */ jsx8(Tooltip2, { content: "Reset to 100%", side: "bottom", delay: 0, children: /* @__PURE__ */ jsx8(
-    Toolbar2.Item,
-    {
-      render: /* @__PURE__ */ jsxs6(
-        Button,
-        {
-          id: "zoom-value",
-          className: "zoom-readout",
-          "aria-label": `Zoom ${zoom}%; reset to 100%`,
-          onClick: onReset,
-          children: [
-            zoom,
-            "%"
-          ]
-        }
-      )
-    }
-  ) });
-}
-function ObservedZoomReadout({ store, onReset }) {
-  const zoom = useSyncExternalStore(
-    store.subscribe,
-    store.getSnapshot,
-    store.getSnapshot
-  );
-  return /* @__PURE__ */ jsx8(ZoomReadout, { zoom, onReset });
-}
-function CameraControls({
-  zoom,
-  zoomStore,
-  onZoom,
-  onReset,
-  onFit,
-  compact = false
-}) {
-  return /* @__PURE__ */ jsxs6(Bar, { label: "Zoom", className: "coord-bar-zoom camera-controls", children: [
-    !compact && /* @__PURE__ */ jsx8(
-      Toolbar2.Button,
-      {
-        id: "zoom-out",
-        label: "Zoom out",
-        shortcut: "-",
-        icon: /* @__PURE__ */ jsx8(IconRemove, {}),
-        onClick: () => onZoom(1 / 1.25)
-      }
-    ),
-    zoomStore ? /* @__PURE__ */ jsx8(ObservedZoomReadout, { store: zoomStore, onReset }) : /* @__PURE__ */ jsx8(ZoomReadout, { zoom, onReset }),
-    !compact && /* @__PURE__ */ jsx8(
-      Toolbar2.Button,
-      {
-        id: "zoom-in",
-        label: "Zoom in",
-        shortcut: "+",
-        icon: /* @__PURE__ */ jsx8(IconAdd, {}),
-        onClick: () => onZoom(1.25)
-      }
-    ),
-    /* @__PURE__ */ jsx8(
-      Toolbar2.Button,
-      {
-        id: "fit",
-        label: "Fit diagram",
-        shortcut: "0",
-        icon: /* @__PURE__ */ jsx8(IconFitScreen, {}),
-        onClick: onFit
-      }
-    )
-  ] });
-}
 
 // src/ui/ExportMenu.jsx
-import { Menu, Toolbar as Toolbar3 } from "@envsemble/envui";
-import { jsx as jsx9 } from "react/jsx-runtime";
+import { jsx as jsx7 } from "react/jsx-runtime";
 function downloadURL(href, filename) {
   const link = document.createElement("a");
   link.href = href;
@@ -2476,12 +2366,12 @@ function downloadData(data, filename, type = "text/plain;charset=utf-8") {
   setTimeout(() => URL.revokeObjectURL(href), 1e4);
 }
 function ExportMenu({ items }) {
-  return /* @__PURE__ */ jsx9(
+  return /* @__PURE__ */ jsx7(
     Menu.Root,
     {
       "aria-label": "Export",
-      trigger: /* @__PURE__ */ jsx9(Toolbar3.Button, { id: "export", label: "Export", icon: /* @__PURE__ */ jsx9(IconDownload, {}) }),
-      children: items.map((item) => /* @__PURE__ */ jsx9(
+      trigger: /* @__PURE__ */ jsx7(Toolbar.Button, { id: "export", label: "Export", icon: /* @__PURE__ */ jsx7(IconDownload, {}) }),
+      children: items.map((item) => /* @__PURE__ */ jsx7(
         Menu.Item,
         {
           className: item.key,
@@ -2492,6 +2382,73 @@ function ExportMenu({ items }) {
         },
         item.key
       ))
+    }
+  );
+}
+
+// src/ui/Bar.jsx
+import { Surface, Toolbar as Toolbar2 } from "@envsemble/envui";
+import { jsx as jsx8 } from "react/jsx-runtime";
+function Bar({ label, className = "", children, ...props }) {
+  return /* @__PURE__ */ jsx8(
+    Toolbar2.Root,
+    {
+      "aria-label": label,
+      size: "sm",
+      tooltipDelay: 0,
+      className: `coord-bar${className ? ` ${className}` : ""}`,
+      ...props,
+      children
+    }
+  );
+}
+function BarSurface({ className = "", children, ...props }) {
+  return /* @__PURE__ */ jsx8("div", { className: `coord-bar${className ? ` ${className}` : ""}`, ...props, children });
+}
+function FloatingSurface({ className = "", children, ...props }) {
+  return /* @__PURE__ */ jsx8(
+    Surface,
+    {
+      radius: "full",
+      padding: 1,
+      className: `coord-float${className ? ` ${className}` : ""}`,
+      ...props,
+      children
+    }
+  );
+}
+
+// src/ui/ViewMenu.jsx
+import { Button, Menu as Menu2, Toolbar as Toolbar3 } from "@envsemble/envui";
+import { jsx as jsx9, jsxs as jsxs6 } from "react/jsx-runtime";
+function ViewMenu({ items }) {
+  const shown2 = items.filter(Boolean);
+  if (!shown2.length) return null;
+  const checks = shown2.filter((item) => item.onChange);
+  const actions = shown2.filter((item) => !item.onChange);
+  return /* @__PURE__ */ jsx9(
+    Toolbar3.Item,
+    {
+      render: /* @__PURE__ */ jsxs6(
+        Menu2.Root,
+        {
+          "aria-label": "View",
+          trigger: /* @__PURE__ */ jsx9(Button, { variant: "ghost", end: /* @__PURE__ */ jsx9(IconExpandMore, {}), className: "view-menu", children: "View" }),
+          children: [
+            checks.map((item) => /* @__PURE__ */ jsx9(
+              Menu2.CheckboxItem,
+              {
+                checked: item.checked,
+                onCheckedChange: item.onChange,
+                children: item.label
+              },
+              item.key
+            )),
+            checks.length > 0 && actions.length > 0 && /* @__PURE__ */ jsx9(Menu2.Separator, {}),
+            actions.map((item) => /* @__PURE__ */ jsx9(Menu2.Item, { onClick: item.onSelect, children: item.label }, item.key))
+          ]
+        }
+      )
     }
   );
 }
@@ -2734,36 +2691,33 @@ var ViewerToolbar = forwardRef2(function ViewerToolbar2({
   exports,
   viewKey,
   theme,
-  zoomStore,
   diagramURL,
   scenariosOpen,
   aboutOpen,
   reviewControls,
   provenance,
   hasScenarios = false,
+  viewOptions = [],
   density = 0,
   themeToggle = false,
   onView,
   onAbout,
-  onScenarios,
-  onZoom,
-  onReset,
-  onFit
+  onScenarios
 }, ref) {
   const origin = describeProvenance(provenance);
-  const hasTools = views.length > 1 || !!reviewControls || hasScenarios;
+  const hasTools = views.length > 1 || !!reviewControls || hasScenarios || viewOptions.some(Boolean);
   return /* @__PURE__ */ jsxs9(
     "header",
     {
       className: `coord-overlay-top viewer-toolbar${density > 1 ? " tight" : ""}${density > 2 ? " tighter" : ""}`,
       ref,
       children: [
-        /* @__PURE__ */ jsxs9("div", { className: "coord-overlay-start", children: [
-          /* @__PURE__ */ jsxs9(BarSurface, { className: "coord-bar-identity", children: [
-            /* @__PURE__ */ jsx13("span", { className: "brand-mark", children: /* @__PURE__ */ jsx13(CoordMark, { label: "" }) }),
-            /* @__PURE__ */ jsx13(Text3, { render: /* @__PURE__ */ jsx13("span", {}), className: "bar-title", title: model.title, children: model.title }),
-            origin.kind !== "unknown" && /* @__PURE__ */ jsx13("span", { className: "bar-provenance", title: origin.detail || void 0, children: /* @__PURE__ */ jsx13(ProvenanceLabel, { document: provenance }) })
-          ] }),
+        /* @__PURE__ */ jsx13("div", { className: "coord-overlay-start", children: /* @__PURE__ */ jsxs9(BarSurface, { className: "coord-bar-identity", children: [
+          /* @__PURE__ */ jsx13("span", { className: "brand-mark", children: /* @__PURE__ */ jsx13(CoordMark, { label: "" }) }),
+          /* @__PURE__ */ jsx13(Text3, { render: /* @__PURE__ */ jsx13("span", {}), className: "bar-title", title: model.title, children: model.title }),
+          origin.kind !== "unknown" && /* @__PURE__ */ jsx13("span", { className: "bar-provenance", title: origin.detail || void 0, children: /* @__PURE__ */ jsx13(ProvenanceLabel, { document: provenance }) })
+        ] }) }),
+        /* @__PURE__ */ jsxs9("div", { className: "coord-overlay-end", children: [
           hasTools && /* @__PURE__ */ jsxs9(Bar, { label: "Diagram tools", className: "coord-bar-tools", children: [
             views.length > 1 && /* @__PURE__ */ jsx13(
               ViewSwitcher,
@@ -2774,28 +2728,25 @@ var ViewerToolbar = forwardRef2(function ViewerToolbar2({
                 compact: density > 0
               }
             ),
-            reviewControls && /* @__PURE__ */ jsx13(Toolbar4.Group, { "aria-label": "Changes", className: "coord-bar-group", children: reviewControls }),
-            hasScenarios && /* @__PURE__ */ jsx13(Toolbar4.Group, { "aria-label": "Model", className: "coord-bar-group", children: /* @__PURE__ */ jsx13(
-              Toolbar4.Button,
+            reviewControls,
+            hasScenarios && /* @__PURE__ */ jsx13(
+              Toolbar4.Item,
               {
-                id: "scenarios-toggle",
-                label: "Understand the model",
-                pressed: scenariosOpen,
-                "aria-controls": "side-panel",
-                icon: /* @__PURE__ */ jsx13(IconSchool, {}),
-                onClick: onScenarios
+                render: /* @__PURE__ */ jsx13(
+                  Button2,
+                  {
+                    variant: "ghost",
+                    id: "scenarios-toggle",
+                    "aria-pressed": scenariosOpen,
+                    "aria-controls": "side-panel",
+                    onClick: onScenarios,
+                    children: "Model guide"
+                  }
+                )
               }
-            ) })
-          ] })
-        ] }),
-        /* @__PURE__ */ jsxs9("div", { className: "coord-overlay-end", children: [
-          /* @__PURE__ */ jsx13(
-            CameraControls,
-            {
-              ...{ zoomStore, onZoom, onReset, onFit },
-              compact: density > 2
-            }
-          ),
+            ),
+            /* @__PURE__ */ jsx13(ViewMenu, { items: viewOptions })
+          ] }),
           /* @__PURE__ */ jsxs9(Bar, { label: "File", className: "coord-bar-file", children: [
             themeToggle && /* @__PURE__ */ jsx13(Toolbar4.Item, { render: /* @__PURE__ */ jsx13(ThemeToggle, { id: "theme-toggle" }) }),
             /* @__PURE__ */ jsx13(
@@ -2831,7 +2782,7 @@ var ViewerToolbar = forwardRef2(function ViewerToolbar2({
 import { Kbd, Column as Column2, Text as Text4 } from "@envsemble/envui";
 
 // src/ui/DownloadLink.jsx
-import { Button as Button2 } from "@envsemble/envui";
+import { Button as Button3 } from "@envsemble/envui";
 
 // src/ui/useBlobURL.js
 import { useEffect as useEffect3, useState as useState4 } from "react";
@@ -2850,7 +2801,7 @@ import { jsx as jsx14 } from "react/jsx-runtime";
 function DownloadLink({ data, filename, type, children, ...props }) {
   const href = useBlobURL(data, type);
   return /* @__PURE__ */ jsx14(
-    Button2,
+    Button3,
     {
       ...props,
       variant: "text",
@@ -2981,10 +2932,18 @@ function useOverlayInsets(viewerRef, topRef) {
   useLayoutEffect4(() => {
     const viewer = viewerRef.current, top = topRef.current;
     if (!viewer || !top || typeof ResizeObserver !== "function") return;
-    const update = () => viewer.style.setProperty(
-      "--coord-top-inset",
-      `${Math.round(top.offsetTop + top.offsetHeight + GAP)}px`
-    );
+    const update = () => {
+      const bottom = Math.max(
+        0,
+        ...[...top.children].map(
+          (child) => child.offsetTop + child.offsetHeight
+        )
+      );
+      viewer.style.setProperty(
+        "--coord-top-inset",
+        `${Math.round(top.offsetTop + bottom + GAP)}px`
+      );
+    };
     update();
     const observer = new ResizeObserver(update);
     observer.observe(top);
@@ -3168,13 +3127,13 @@ function useHover() {
 
 // src/review/useChangeReview.jsx
 import { useCallback as useCallback4, useMemo as useMemo4, useState as useState8 } from "react";
-import { Badge as Badge4, Button as Button4, Toolbar as Toolbar5, Tooltip as Tooltip4 } from "@envsemble/envui";
+import { Badge as Badge3, Button as Button5, Toolbar as Toolbar5 } from "@envsemble/envui";
 
 // src/review/ChangesOverview.jsx
 import { memo as memo3, useId as useId2, useState as useState7 } from "react";
 import {
-  Badge as Badge3,
-  Button as Button3,
+  Badge as Badge2,
+  Button as Button4,
   Column as Column3,
   Disclosure,
   List,
@@ -3183,7 +3142,7 @@ import {
 } from "@envsemble/envui";
 
 // src/ui/ToolButton.jsx
-import { IconButton, Tooltip as Tooltip3 } from "@envsemble/envui";
+import { IconButton, Tooltip as Tooltip2 } from "@envsemble/envui";
 import { jsx as jsx16 } from "react/jsx-runtime";
 function ToolButton({
   label,
@@ -3192,7 +3151,7 @@ function ToolButton({
   side = "bottom",
   ...props
 }) {
-  return /* @__PURE__ */ jsx16(Tooltip3, { content: tooltip, side, children: /* @__PURE__ */ jsx16(
+  return /* @__PURE__ */ jsx16(Tooltip2, { content: tooltip, side, children: /* @__PURE__ */ jsx16(
     IconButton,
     {
       ...props,
@@ -3205,19 +3164,10 @@ function ToolButton({
 }
 
 // src/review/ChangeMark.jsx
-import { Badge as Badge2 } from "@envsemble/envui";
 import { jsx as jsx17 } from "react/jsx-runtime";
 function ChangeMark({ status }) {
   if (!CHANGE_LABELS[status]) return null;
-  return /* @__PURE__ */ jsx17(
-    Badge2,
-    {
-      count: changeGlyph(status),
-      className: "change-mark",
-      "data-change": status,
-      "aria-hidden": "true"
-    }
-  );
+  return /* @__PURE__ */ jsx17("span", { className: "change-mark", "data-change": status, "aria-hidden": "true", children: changeGlyph(status) });
 }
 
 // src/review/ChangesOverview.jsx
@@ -3271,7 +3221,7 @@ function ChangeRow({ row, active, onSelect, onHover }) {
       start: /* @__PURE__ */ jsx18(ChangeMark, { status: row.status }),
       label: /* @__PURE__ */ jsxs11("span", { className: "change-row-title", children: [
         row.target ? /* @__PURE__ */ jsx18(
-          Button3,
+          Button4,
           {
             variant: "text",
             "data-row-target": true,
@@ -3374,7 +3324,7 @@ var ChangesOverview = memo3(function ChangesOverview2({
     rollup.conflicts.length > 0 && /* @__PURE__ */ jsxs11("section", { className: "change-group", "data-change": "conflict", children: [
       /* @__PURE__ */ jsxs11(Row, { gap: 2, align: "center", className: "change-group-heading", children: [
         /* @__PURE__ */ jsx18(Text5, { render: /* @__PURE__ */ jsx18("h3", {}), children: "Conflicts" }),
-        /* @__PURE__ */ jsx18(Badge3, { count: rollup.conflicts.length })
+        /* @__PURE__ */ jsx18(Badge2, { count: rollup.conflicts.length })
       ] }),
       rollup.conflicts.map((conflict) => /* @__PURE__ */ jsx18(
         Disclosure,
@@ -3395,7 +3345,7 @@ var ChangesOverview = memo3(function ChangesOverview2({
           /* @__PURE__ */ jsxs11(Row, { gap: 2, align: "center", className: "change-group-heading", children: [
             /* @__PURE__ */ jsx18(ChangeMark, { status: group.status }),
             /* @__PURE__ */ jsx18(Text5, { render: /* @__PURE__ */ jsx18("h3", {}), children: group.label }),
-            /* @__PURE__ */ jsx18(Badge3, { count: group.elements.length + group.relations.length })
+            /* @__PURE__ */ jsx18(Badge2, { count: group.elements.length + group.relations.length })
           ] }),
           group.elements.length > 0 && /* @__PURE__ */ jsx18(
             RowList,
@@ -3454,7 +3404,7 @@ function ChangeNavigation({ position, total, name, onStep }) {
 }
 
 // src/review/useChangeReview.jsx
-import { Fragment as Fragment5, jsx as jsx19, jsxs as jsxs12 } from "react/jsx-runtime";
+import { jsx as jsx19 } from "react/jsx-runtime";
 var ROOMY_WIDTH = 1280;
 var overviewByDefault = () => typeof window !== "undefined" && window.innerWidth >= ROOMY_WIDTH;
 function useChangeReview({
@@ -3511,43 +3461,26 @@ function useChangeReview({
     fade,
     position,
     total,
-    /** Toolbar controls: the Changes panel's toggle and fading. */
-    controls: (showing, onToggle) => /* @__PURE__ */ jsxs12(Fragment5, { children: [
-      /* @__PURE__ */ jsx19(
-        Tooltip4,
-        {
-          content: showing ? "Hide the changes" : "Show every change",
-          side: "bottom",
-          delay: 0,
-          children: /* @__PURE__ */ jsx19(
-            Toolbar5.Item,
-            {
-              render: /* @__PURE__ */ jsx19(
-                Button4,
-                {
-                  className: "changes-toggle",
-                  "aria-pressed": showing,
-                  "aria-label": `Changes, ${rollup.count}`,
-                  start: /* @__PURE__ */ jsx19(IconDifference, {}),
-                  end: /* @__PURE__ */ jsx19(Badge4, { count: rollup.count }),
-                  onClick: onToggle,
-                  children: /* @__PURE__ */ jsx19("span", { className: "collapsible-label", children: "Changes" })
-                }
-              )
-            }
-          )
-        }
-      ),
-      /* @__PURE__ */ jsx19(
-        Toolbar5.Button,
-        {
-          label: "Fade unchanged elements",
-          pressed: fade,
-          icon: /* @__PURE__ */ jsx19(IconContrast, {}),
-          onClick: () => setFade((value) => !value)
-        }
-      )
-    ] }),
+    /** Whether what stays the same fades, and setting it (the View menu's). */
+    setFade,
+    /** The Changes panel's toggle on the band: "Changes" and how many, pressed while the panel shows. */
+    controls: (showing, onToggle) => /* @__PURE__ */ jsx19(
+      Toolbar5.Item,
+      {
+        render: /* @__PURE__ */ jsx19(
+          Button5,
+          {
+            variant: "ghost",
+            className: "changes-toggle",
+            "aria-pressed": showing,
+            "aria-label": `Changes, ${rollup.count}`,
+            end: /* @__PURE__ */ jsx19(Badge3, { count: rollup.count }),
+            onClick: onToggle,
+            children: "Changes"
+          }
+        )
+      }
+    ),
     /** In the Changes panel's header: the previous and next change. */
     navigation: /* @__PURE__ */ jsx19(
       ChangeNavigation,
@@ -3694,13 +3627,13 @@ function useViewerState({
 import { useMemo as useMemo6 } from "react";
 import {
   Alert,
-  Badge as Badge5,
-  Button as Button5,
+  Badge as Badge4,
+  Button as Button6,
   Column as Column4,
   Disclosure as Disclosure2,
   Text as Text6
 } from "@envsemble/envui";
-import { Fragment as Fragment6, jsx as jsx20, jsxs as jsxs13 } from "react/jsx-runtime";
+import { Fragment as Fragment5, jsx as jsx20, jsxs as jsxs12 } from "react/jsx-runtime";
 function verdict(scenario) {
   const met = scenario.result.expectationMet;
   const expected = scenario.expected === "invalid" ? "Invalid" : "Valid";
@@ -3715,8 +3648,8 @@ function Examples({ examples, model, names, onInspect }) {
     const labels = new Map(
       scenario.instances.map((i) => [i.id, i.label || i.id])
     );
-    return /* @__PURE__ */ jsxs13(Column4, { gap: 2, className: "example", children: [
-      /* @__PURE__ */ jsxs13("div", { className: "example-head", children: [
+    return /* @__PURE__ */ jsxs12(Column4, { gap: 2, className: "example", children: [
+      /* @__PURE__ */ jsxs12("div", { className: "example-head", children: [
         /* @__PURE__ */ jsx20(
           Text6,
           {
@@ -3726,15 +3659,15 @@ function Examples({ examples, model, names, onInspect }) {
             children: scenario.title
           }
         ),
-        /* @__PURE__ */ jsx20(Badge5, { tone, children: text })
+        /* @__PURE__ */ jsx20(Badge4, { tone, children: text })
       ] }),
       scenario.description && /* @__PURE__ */ jsx20(Text6, { children: scenario.description }),
-      scenario.result.issues.map((issue, i) => /* @__PURE__ */ jsxs13(Alert, { tone: "warning", children: [
+      scenario.result.issues.map((issue, i) => /* @__PURE__ */ jsxs12(Alert, { tone: "warning", children: [
         issue.message,
-        issue.elementId && names.has(issue.elementId) && /* @__PURE__ */ jsxs13(Fragment6, { children: [
+        issue.elementId && names.has(issue.elementId) && /* @__PURE__ */ jsxs12(Fragment5, { children: [
           " ",
           /* @__PURE__ */ jsx20(
-            Button5,
+            Button6,
             {
               variant: "text",
               className: "inline-action",
@@ -3744,17 +3677,17 @@ function Examples({ examples, model, names, onInspect }) {
           )
         ] })
       ] }, i)),
-      /* @__PURE__ */ jsxs13(
+      /* @__PURE__ */ jsxs12(
         Disclosure2,
         {
           title: `${scenario.instances.length} instances \xB7 ${scenario.links.length} links`,
           children: [
-            /* @__PURE__ */ jsx20("ul", { className: "example-list", children: scenario.instances.map((instance) => /* @__PURE__ */ jsxs13("li", { children: [
+            /* @__PURE__ */ jsx20("ul", { className: "example-list", children: scenario.instances.map((instance) => /* @__PURE__ */ jsxs12("li", { children: [
               /* @__PURE__ */ jsx20("strong", { children: instance.label || instance.id }),
               ": ",
               instance.classIds.map((id) => classNames.get(id) || id).join(", ")
             ] }, instance.id)) }),
-            scenario.links.length > 0 && /* @__PURE__ */ jsx20("ul", { className: "example-list", children: scenario.links.map((link, i) => /* @__PURE__ */ jsxs13("li", { children: [
+            scenario.links.length > 0 && /* @__PURE__ */ jsx20("ul", { className: "example-list", children: scenario.links.map((link, i) => /* @__PURE__ */ jsxs12("li", { children: [
               labels.get(link.sourceId) || link.sourceId,
               " \u2192",
               " ",
@@ -3781,7 +3714,7 @@ function ScenarioPanel({ model, scenarios = null, onInspect }) {
   );
   const examples = scenarios?.scenarios || [];
   if (!examples.length) return null;
-  return /* @__PURE__ */ jsx20(Column4, { gap: 6, className: "scenario-panel", children: /* @__PURE__ */ jsxs13(Column4, { render: /* @__PURE__ */ jsx20("section", {}), gap: 3, "aria-label": "Examples", children: [
+  return /* @__PURE__ */ jsx20(Column4, { gap: 6, className: "scenario-panel", children: /* @__PURE__ */ jsxs12(Column4, { render: /* @__PURE__ */ jsx20("section", {}), gap: 3, "aria-label": "Examples", children: [
     /* @__PURE__ */ jsx20(
       Text6,
       {
@@ -3805,7 +3738,7 @@ function ScenarioPanel({ model, scenarios = null, onInspect }) {
 
 // src/ui/Panel.jsx
 import { Surface as Surface3, Text as Text7 } from "@envsemble/envui";
-import { jsx as jsx21, jsxs as jsxs14 } from "react/jsx-runtime";
+import { jsx as jsx21, jsxs as jsxs13 } from "react/jsx-runtime";
 function Panel({
   open,
   onClose,
@@ -3827,8 +3760,8 @@ function Panel({
       className: `panel${open ? " open" : ""}${className ? ` ${className}` : ""}`,
       "aria-label": label,
       ...props,
-      children: /* @__PURE__ */ jsxs14("div", { className: "panel-scroll", children: [
-        /* @__PURE__ */ jsxs14("div", { className: "panel-header", children: [
+      children: /* @__PURE__ */ jsxs13("div", { className: "panel-scroll", children: [
+        /* @__PURE__ */ jsxs13("div", { className: "panel-header", children: [
           /* @__PURE__ */ jsx21(Text7, { render: /* @__PURE__ */ jsx21("h2", {}), variant: "title", className: "panel-title", children: title }),
           toolbar,
           onClose && /* @__PURE__ */ jsx21(
@@ -3848,12 +3781,12 @@ function Panel({
 }
 
 // src/viewer/SidePanel.jsx
-import { jsx as jsx22, jsxs as jsxs15 } from "react/jsx-runtime";
+import { jsx as jsx22, jsxs as jsxs14 } from "react/jsx-runtime";
 function SidePanel({ state, model, scenarios }) {
   const { panel, changes, closePanel, hover, inspectScenario } = state;
   if (!panel) return null;
   const showsChanges = panel === "changes";
-  return /* @__PURE__ */ jsxs15(
+  return /* @__PURE__ */ jsxs14(
     Panel,
     {
       id: "side-panel",
@@ -3880,23 +3813,77 @@ function SidePanel({ state, model, scenarios }) {
   );
 }
 
-// src/review/ChangesSwitch.jsx
-import { Toolbar as Toolbar6 } from "@envsemble/envui";
-import { jsx as jsx23 } from "react/jsx-runtime";
-function ChangesSwitch({ shown: shown2, onChange }) {
-  return /* @__PURE__ */ jsx23(
-    Toolbar6.Button,
+// src/viewer/CameraControls.jsx
+import { useSyncExternalStore } from "react";
+import { Button as Button7, Menu as Menu3 } from "@envsemble/envui";
+import { jsx as jsx23, jsxs as jsxs15 } from "react/jsx-runtime";
+function ZoomMenu({ zoom, onZoom, onReset, onFit, fitLabel }) {
+  return /* @__PURE__ */ jsxs15(
+    Menu3.Root,
     {
-      label: "Show changes",
-      pressed: shown2,
-      icon: /* @__PURE__ */ jsx23(IconPalette, {}),
-      onClick: () => onChange(!shown2)
+      "aria-label": "Zoom",
+      side: "top",
+      align: "end",
+      trigger: /* @__PURE__ */ jsxs15(
+        Button7,
+        {
+          variant: "ghost",
+          size: "sm",
+          id: "zoom-value",
+          className: "zoom-readout",
+          "aria-label": `Zoom, ${zoom}%`,
+          children: [
+            zoom,
+            "%"
+          ]
+        }
+      ),
+      children: [
+        /* @__PURE__ */ jsx23(Menu3.Item, { shortcut: "+", closeOnClick: false, onClick: () => onZoom(1.25), children: "Zoom in" }),
+        /* @__PURE__ */ jsx23(
+          Menu3.Item,
+          {
+            shortcut: "\u2212",
+            closeOnClick: false,
+            onClick: () => onZoom(1 / 1.25),
+            children: "Zoom out"
+          }
+        ),
+        /* @__PURE__ */ jsx23(Menu3.Item, { onClick: onReset, children: "Zoom to 100%" }),
+        /* @__PURE__ */ jsx23(Menu3.Item, { shortcut: "0", onClick: onFit, children: fitLabel })
+      ]
+    }
+  );
+}
+function ObservedZoomMenu({ store, ...props }) {
+  const zoom = useSyncExternalStore(
+    store.subscribe,
+    store.getSnapshot,
+    store.getSnapshot
+  );
+  return /* @__PURE__ */ jsx23(ZoomMenu, { zoom, ...props });
+}
+function CameraControls({
+  zoom,
+  zoomStore,
+  onZoom,
+  onReset,
+  onFit,
+  fitLabel = "Zoom to fit",
+  className = ""
+}) {
+  const props = { onZoom, onReset, onFit, fitLabel };
+  return /* @__PURE__ */ jsx23(
+    FloatingSurface,
+    {
+      className: `camera-controls${className ? ` ${className}` : ""}`,
+      children: zoomStore ? /* @__PURE__ */ jsx23(ObservedZoomMenu, { store: zoomStore, ...props }) : /* @__PURE__ */ jsx23(ZoomMenu, { zoom, ...props })
     }
   );
 }
 
 // src/viewer/DiagramViewer.jsx
-import { Fragment as Fragment7, jsx as jsx24, jsxs as jsxs16 } from "react/jsx-runtime";
+import { jsx as jsx24, jsxs as jsxs16 } from "react/jsx-runtime";
 function DiagramViewer(props) {
   const { payload, review, plain, provenanceDocument } = reviewedPayload(props);
   if (!payload.views.length)
@@ -3985,13 +3972,24 @@ function ViewerContent({ plain = null, ...changeView }) {
           {
             ref: toolbarRef,
             density,
-            reviewControls: plain && /* @__PURE__ */ jsxs16(Fragment7, { children: [
-              /* @__PURE__ */ jsx24(ChangesSwitch, { shown: changesShown, onChange: setChangesShown }),
-              changes?.controls(
-                panel === "changes",
-                () => state.togglePanel("changes")
-              )
-            ] }),
+            reviewControls: changes?.controls(
+              panel === "changes",
+              () => state.togglePanel("changes")
+            ),
+            viewOptions: [
+              plain && {
+                key: "changes",
+                label: "Show changes",
+                checked: changesShown,
+                onChange: setChangesShown
+              },
+              changes && {
+                key: "fade",
+                label: "Fade what stays the same",
+                checked: changes.fade,
+                onChange: changes.setFade
+              }
+            ],
             provenance: provenanceDocument,
             hasScenarios: !!scenarios,
             scenariosOpen: panel === "scenarios",
@@ -4000,7 +3998,6 @@ function ViewerContent({ plain = null, ...changeView }) {
               views,
               exports,
               theme,
-              zoomStore,
               diagramURL
             },
             viewKey: view.key,
@@ -4008,7 +4005,14 @@ function ViewerContent({ plain = null, ...changeView }) {
             onView: state.changeView,
             themeToggle: !!preference,
             onScenarios: () => state.togglePanel("scenarios"),
-            onAbout: () => setAboutOpen(true),
+            onAbout: () => setAboutOpen(true)
+          }
+        ),
+        /* @__PURE__ */ jsx24(
+          CameraControls,
+          {
+            className: "coord-overlay-zoom",
+            zoomStore,
             onZoom: (factor) => cameraRef.current.zoomBy(factor),
             onReset: () => cameraRef.current.reset(),
             onFit: () => cameraRef.current.fit()
@@ -4055,7 +4059,7 @@ function ViewerContent({ plain = null, ...changeView }) {
 
 // src/viewer/DiagramPanel.jsx
 import { memo as memo4, useMemo as useMemo9, useRef as useRef8, useState as useState12 } from "react";
-import { Theme, Toolbar as Toolbar7 } from "@envsemble/envui";
+import { Button as Button8, Theme, Toolbar as Toolbar6 } from "@envsemble/envui";
 
 // src/viewer/useArrangement.js
 import { useCallback as useCallback6, useEffect as useEffect5, useMemo as useMemo8, useRef as useRef7, useState as useState11 } from "react";
@@ -5403,10 +5407,10 @@ var DiagramPanel = memo4(function DiagramPanel2(props) {
         className: "coord-panel coord-empty",
         "data-theme": theme,
         children: /* @__PURE__ */ jsxs17("div", { className: "viewer", children: [
-          (props.leading || props.sections) && /* @__PURE__ */ jsx25("div", { className: overlayClass(), children: /* @__PURE__ */ jsxs17("div", { className: "coord-overlay-start", children: [
-            props.sections && /* @__PURE__ */ jsx25(Sections, { children: props.sections }),
-            props.leading && /* @__PURE__ */ jsx25(Bar, { label: "Diagram tools", className: "coord-bar-tools", children: /* @__PURE__ */ jsx25("div", { className: "bar-leading", children: props.leading }) })
-          ] }) }),
+          (props.leading || props.sections) && /* @__PURE__ */ jsxs17("div", { className: overlayClass(), children: [
+            /* @__PURE__ */ jsx25("div", { className: "coord-overlay-start", children: props.sections && /* @__PURE__ */ jsx25(Sections, { children: props.sections }) }),
+            props.leading && /* @__PURE__ */ jsx25("div", { className: "coord-overlay-end", children: /* @__PURE__ */ jsx25(Bar, { label: "Diagram tools", className: "coord-bar-tools", children: /* @__PURE__ */ jsx25("div", { className: "bar-leading", children: props.leading }) }) })
+          ] }),
           /* @__PURE__ */ jsx25(
             EmptyState,
             {
@@ -5476,72 +5480,73 @@ function DiagramPanelContent({
       className: `viewer${panel ? " with-panel" : ""}${changes?.fade ? " fade-unchanged" : ""}`,
       children: [
         /* @__PURE__ */ jsxs17("div", { className: overlayClass(density), ref: topRef, children: [
-          /* @__PURE__ */ jsxs17("div", { className: "coord-overlay-start", children: [
-            sections && /* @__PURE__ */ jsx25(Sections, { children: sections }),
-            hasTools && /* @__PURE__ */ jsxs17(Bar, { label: "Diagram tools", className: "coord-bar-tools", children: [
-              leading && /* @__PURE__ */ jsx25("div", { className: "bar-leading", children: leading }),
-              showViews && /* @__PURE__ */ jsx25(
-                ViewSwitcher,
-                {
-                  items: views,
-                  compact: density > 0,
-                  value: view.key,
-                  onChange: state.changeView
-                }
-              ),
-              plain && /* @__PURE__ */ jsxs17(
-                Toolbar7.Group,
-                {
-                  "aria-label": "Changes",
-                  className: "coord-bar-group",
-                  children: [
-                    /* @__PURE__ */ jsx25(
-                      ChangesSwitch,
-                      {
-                        shown: changesShown,
-                        onChange: setChangesShown
-                      }
-                    ),
-                    changes?.controls(
-                      panel === "changes",
-                      () => state.togglePanel("changes")
-                    )
-                  ]
-                }
-              ),
-              (resettable || scenarios) && /* @__PURE__ */ jsxs17(Toolbar7.Group, { "aria-label": "Model", className: "coord-bar-group", children: [
-                resettable && /* @__PURE__ */ jsx25(
-                  Toolbar7.Button,
+          /* @__PURE__ */ jsx25("div", { className: "coord-overlay-start", children: sections && /* @__PURE__ */ jsx25(Sections, { children: sections }) }),
+          hasTools && /* @__PURE__ */ jsx25("div", { className: "coord-overlay-end", children: /* @__PURE__ */ jsxs17(Bar, { label: "Diagram tools", className: "coord-bar-tools", children: [
+            leading && /* @__PURE__ */ jsx25("div", { className: "bar-leading", children: leading }),
+            showViews && /* @__PURE__ */ jsx25(
+              ViewSwitcher,
+              {
+                items: views,
+                compact: density > 0,
+                value: view.key,
+                onChange: state.changeView
+              }
+            ),
+            changes?.controls(
+              panel === "changes",
+              () => state.togglePanel("changes")
+            ),
+            scenarios && /* @__PURE__ */ jsx25(
+              Toolbar6.Item,
+              {
+                render: /* @__PURE__ */ jsx25(
+                  Button8,
                   {
-                    label: "Reset layout",
-                    icon: /* @__PURE__ */ jsx25(IconRestartAlt, {}),
-                    onClick: arranged.reset
-                  }
-                ),
-                scenarios && /* @__PURE__ */ jsx25(
-                  Toolbar7.Button,
-                  {
-                    label: "Understand the model",
-                    pressed: panel === "scenarios",
+                    variant: "ghost",
+                    "aria-pressed": panel === "scenarios",
                     "aria-controls": "side-panel",
-                    icon: /* @__PURE__ */ jsx25(IconSchool, {}),
-                    onClick: () => state.togglePanel("scenarios")
+                    onClick: () => state.togglePanel("scenarios"),
+                    children: "Model guide"
                   }
                 )
-              ] })
-            ] })
-          ] }),
-          /* @__PURE__ */ jsx25("div", { className: "coord-overlay-end", children: /* @__PURE__ */ jsx25(
-            CameraControls,
-            {
-              zoomStore,
-              compact: density > 2,
-              onZoom: (factor) => camera.current?.zoomBy(factor),
-              onReset: () => camera.current?.reset(),
-              onFit: () => camera.current?.fit()
-            }
-          ) })
+              }
+            ),
+            /* @__PURE__ */ jsx25(
+              ViewMenu,
+              {
+                items: [
+                  plain && {
+                    key: "changes",
+                    label: "Show changes",
+                    checked: changesShown,
+                    onChange: setChangesShown
+                  },
+                  changes && {
+                    key: "fade",
+                    label: "Fade what stays the same",
+                    checked: changes.fade,
+                    onChange: changes.setFade
+                  },
+                  resettable && {
+                    key: "reset",
+                    label: "Reset layout",
+                    onSelect: arranged.reset
+                  }
+                ]
+              }
+            )
+          ] }) })
         ] }),
+        /* @__PURE__ */ jsx25(
+          CameraControls,
+          {
+            className: "coord-overlay-zoom",
+            zoomStore,
+            onZoom: (factor) => camera.current?.zoomBy(factor),
+            onReset: () => camera.current?.reset(),
+            onFit: () => camera.current?.fit()
+          }
+        ),
         /* @__PURE__ */ jsx25(
           DiagramCanvas,
           {
@@ -5566,7 +5571,7 @@ function DiagramPanelContent({
 
 // src/viewer/ViewerErrorBoundary.jsx
 import { Component } from "react";
-import { Alert as Alert2, Button as Button6 } from "@envsemble/envui";
+import { Alert as Alert2, Button as Button9 } from "@envsemble/envui";
 import { jsx as jsx26 } from "react/jsx-runtime";
 var ViewerErrorBoundary = class extends Component {
   constructor() {
@@ -5588,7 +5593,7 @@ var ViewerErrorBoundary = class extends Component {
           tone: "danger",
           announce: true,
           title: "The model could not be displayed",
-          actions: /* @__PURE__ */ jsx26(Button6, { variant: "secondary", onClick: () => location.reload(), children: "Reload" }),
+          actions: /* @__PURE__ */ jsx26(Button9, { variant: "secondary", onClick: () => location.reload(), children: "Reload" }),
           children: "Rebuild the viewer from the model and check its validation report."
         }
       ) });
@@ -5607,6 +5612,7 @@ export {
   UMLNode,
   UMLRelation,
   ViewerErrorBoundary,
+  CameraControls as ZoomControl,
   changeCount,
   describeProvenance,
   formatCaptureDate

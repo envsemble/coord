@@ -2,27 +2,28 @@ import { reviewedPayload } from "./reviewedPayload";
 import { useOverlayInsets } from "./useOverlayInsets";
 import { useToolbarDensity } from "./useToolbarDensity";
 import { memo, useMemo, useRef, useState } from "react";
-import { Theme, Toolbar } from "@envsemble/envui";
+import { Button, Theme, Toolbar } from "@envsemble/envui";
 import { EmptyState } from "../ui/EmptyState";
 import { DiagramCanvas } from "../canvas/DiagramCanvas";
 import { ViewSwitcher } from "../ui/ViewSwitcher";
 import { CameraControls } from "./CameraControls";
 import { Bar, BarSurface } from "../ui/Bar";
-import { ResetLayoutIcon, ScenariosIcon } from "../ui/icons";
+import { ViewMenu } from "../ui/ViewMenu";
 import { useArrangement } from "./useArrangement";
 import { createZoomStore } from "./zoomStore";
 import { useViewerState } from "./useViewerState";
 import { SidePanel } from "./SidePanel";
-import { ChangesSwitch } from "../review/ChangesSwitch";
 
-// The bars over the canvas stand on one band at its top: the host's own
-// navigation (`sections`) and the diagram's tools at its start, the zoom bar
-// at its end. useToolbarDensity compacts them as the band narrows.
+// One band along the canvas's top, as a page's header: the host's own
+// navigation (`sections`) at its start, the diagram's tools, in words, at its
+// end, on a soft fade of the page colour rather than on surfaces of their own.
+// The zoom stands alone in the bottom corner. useToolbarDensity compacts the
+// band as it narrows.
 function overlayClass(density = 0) {
   return `coord-overlay-top${density > 1 ? " tight" : ""}${density > 2 ? " tighter" : ""}`;
 }
 
-/** The host's navigation, such as its breadcrumbs, on a bar of its own. */
+/** The host's navigation, such as its breadcrumbs, at the band's start. */
 function Sections({ children }) {
   return (
     <BarSurface className="coord-bar-sections coord-overlay-sections">
@@ -54,12 +55,14 @@ export const DiagramPanel = memo(function DiagramPanel(props) {
             <div className={overlayClass()}>
               <div className="coord-overlay-start">
                 {props.sections && <Sections>{props.sections}</Sections>}
-                {props.leading && (
+              </div>
+              {props.leading && (
+                <div className="coord-overlay-end">
                   <Bar label="Diagram tools" className="coord-bar-tools">
                     <div className="bar-leading">{props.leading}</div>
                   </Bar>
-                )}
-              </div>
+                </div>
+              )}
             </div>
           )}
           <EmptyState
@@ -134,7 +137,9 @@ function DiagramPanelContent({
         <div className={overlayClass(density)} ref={topRef}>
           <div className="coord-overlay-start">
             {sections && <Sections>{sections}</Sections>}
-            {hasTools && (
+          </div>
+          {hasTools && (
+            <div className="coord-overlay-end">
               <Bar label="Diagram tools" className="coord-bar-tools">
                 {leading && <div className="bar-leading">{leading}</div>}
                 {showViews && (
@@ -145,53 +150,55 @@ function DiagramPanelContent({
                     onChange={state.changeView}
                   />
                 )}
-                {plain && (
-                  <Toolbar.Group
-                    aria-label="Changes"
-                    className="coord-bar-group"
-                  >
-                    <ChangesSwitch
-                      shown={changesShown}
-                      onChange={setChangesShown}
-                    />
-                    {changes?.controls(panel === "changes", () =>
-                      state.togglePanel("changes"),
-                    )}
-                  </Toolbar.Group>
+                {changes?.controls(panel === "changes", () =>
+                  state.togglePanel("changes"),
                 )}
-                {(resettable || scenarios) && (
-                  <Toolbar.Group aria-label="Model" className="coord-bar-group">
-                    {resettable && (
-                      <Toolbar.Button
-                        label="Reset layout"
-                        icon={<ResetLayoutIcon />}
-                        onClick={arranged.reset}
-                      />
-                    )}
-                    {scenarios && (
-                      <Toolbar.Button
-                        label="Understand the model"
-                        pressed={panel === "scenarios"}
+                {scenarios && (
+                  <Toolbar.Item
+                    render={
+                      <Button
+                        variant="ghost"
+                        aria-pressed={panel === "scenarios"}
                         aria-controls="side-panel"
-                        icon={<ScenariosIcon />}
                         onClick={() => state.togglePanel("scenarios")}
-                      />
-                    )}
-                  </Toolbar.Group>
+                      >
+                        Model guide
+                      </Button>
+                    }
+                  />
                 )}
+                <ViewMenu
+                  items={[
+                    plain && {
+                      key: "changes",
+                      label: "Show changes",
+                      checked: changesShown,
+                      onChange: setChangesShown,
+                    },
+                    changes && {
+                      key: "fade",
+                      label: "Fade what stays the same",
+                      checked: changes.fade,
+                      onChange: changes.setFade,
+                    },
+                    resettable && {
+                      key: "reset",
+                      label: "Reset layout",
+                      onSelect: arranged.reset,
+                    },
+                  ]}
+                />
               </Bar>
-            )}
-          </div>
-          <div className="coord-overlay-end">
-            <CameraControls
-              zoomStore={zoomStore}
-              compact={density > 2}
-              onZoom={(factor) => camera.current?.zoomBy(factor)}
-              onReset={() => camera.current?.reset()}
-              onFit={() => camera.current?.fit()}
-            />
-          </div>
+            </div>
+          )}
         </div>
+        <CameraControls
+          className="coord-overlay-zoom"
+          zoomStore={zoomStore}
+          onZoom={(factor) => camera.current?.zoomBy(factor)}
+          onReset={() => camera.current?.reset()}
+          onFit={() => camera.current?.fit()}
+        />
         <DiagramCanvas
           ref={camera}
           diagram={arranged.diagram}

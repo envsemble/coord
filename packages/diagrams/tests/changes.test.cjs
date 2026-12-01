@@ -173,8 +173,8 @@ test("panels show the Changes overview and step through changes; the report is g
     renderToStaticMarkup(createElement(DiagramViewer, standalone)),
   ]) {
     assert(html.includes('aria-label="Changes, 5"'));
-    assert(html.includes('aria-label="Fade unchanged elements"'));
-    assert(html.includes('aria-label="Show changes"'));
+    // Showing the changes and fading the rest are the View menu's.
+    assert(html.includes(">View<"));
     assert(html.includes("fade-unchanged"));
     for (const removed of [
       ">Baseline<",

@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { Badge, Button, Toolbar, Tooltip } from "@envsemble/envui";
-import { FadeIcon, ProposalIcon } from "../ui/icons";
+import { Badge, Button, Toolbar } from "@envsemble/envui";
 import { ChangeNavigation, ChangesOverview } from "./ChangesOverview";
 import { cachedRollup, rowFor } from "./changes";
 
@@ -78,36 +77,24 @@ export function useChangeReview({
     fade,
     position,
     total,
-    /** Toolbar controls: the Changes panel's toggle and fading. */
+    /** Whether what stays the same fades, and setting it (the View menu's). */
+    setFade,
+    /** The Changes panel's toggle on the band: "Changes" and how many, pressed while the panel shows. */
     controls: (showing, onToggle) => (
-      <>
-        <Tooltip
-          content={showing ? "Hide the changes" : "Show every change"}
-          side="bottom"
-          delay={0}
-        >
-          <Toolbar.Item
-            render={
-              <Button
-                className="changes-toggle"
-                aria-pressed={showing}
-                aria-label={`Changes, ${rollup.count}`}
-                start={<ProposalIcon />}
-                end={<Badge count={rollup.count} />}
-                onClick={onToggle}
-              >
-                <span className="collapsible-label">Changes</span>
-              </Button>
-            }
-          />
-        </Tooltip>
-        <Toolbar.Button
-          label="Fade unchanged elements"
-          pressed={fade}
-          icon={<FadeIcon />}
-          onClick={() => setFade((value) => !value)}
-        />
-      </>
+      <Toolbar.Item
+        render={
+          <Button
+            variant="ghost"
+            className="changes-toggle"
+            aria-pressed={showing}
+            aria-label={`Changes, ${rollup.count}`}
+            end={<Badge count={rollup.count} />}
+            onClick={onToggle}
+          >
+            Changes
+          </Button>
+        }
+      />
     ),
     /** In the Changes panel's header: the previous and next change. */
     navigation: (

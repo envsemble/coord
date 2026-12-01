@@ -1,19 +1,13 @@
 import { forwardRef } from "react";
-import { Text, ThemeToggle, Toolbar } from "@envsemble/envui";
-import { CameraControls } from "./CameraControls";
+import { Button, Text, ThemeToggle, Toolbar } from "@envsemble/envui";
 import { ExportMenu, downloadData, downloadURL } from "../ui/ExportMenu";
 import { Bar, BarSurface } from "../ui/Bar";
+import { ViewMenu } from "../ui/ViewMenu";
 import { ViewSwitcher } from "../ui/ViewSwitcher";
 import { CoordMark } from "../ui/CoordMark";
 import { ProvenanceLabel } from "./ProvenanceBadge";
 import { describeProvenance } from "./provenance";
-import {
-  AboutIcon,
-  ArchiveIcon,
-  CodeIcon,
-  ImageIcon,
-  ScenariosIcon,
-} from "../ui/icons";
+import { AboutIcon, ArchiveIcon, CodeIcon, ImageIcon } from "../ui/icons";
 
 /** The standalone viewer's downloads, for its export menu. */
 export function exportChoices({ exports, viewKey, theme, diagramURL }) {
@@ -50,10 +44,11 @@ export function exportChoices({ exports, viewKey, theme, diagramURL }) {
   ];
 }
 
-// The standalone viewer stands the same bars on the band as the embedded
-// panel. With no host navigation, its first bar names the model and where it
-// came from (the detail, such as the capture date, as the badge's tooltip);
-// its offline-only controls (theme, exports, about) take a bar at the end.
+// The standalone viewer's band, as the embedded panel's: with no host
+// navigation, its start names the model and where it came from (the detail,
+// such as the capture date, as the badge's tooltip); its end holds the
+// diagram's tools, in words, then the offline file's own (theme, exports,
+// about). The zoom stands alone in the canvas's bottom corner.
 export const ViewerToolbar = forwardRef(function ViewerToolbar(
   {
     model,
@@ -61,26 +56,27 @@ export const ViewerToolbar = forwardRef(function ViewerToolbar(
     exports,
     viewKey,
     theme,
-    zoomStore,
     diagramURL,
     scenariosOpen,
     aboutOpen,
     reviewControls,
     provenance,
     hasScenarios = false,
+    viewOptions = [],
     density = 0,
     themeToggle = false,
     onView,
     onAbout,
     onScenarios,
-    onZoom,
-    onReset,
-    onFit,
   },
   ref,
 ) {
   const origin = describeProvenance(provenance);
-  const hasTools = views.length > 1 || !!reviewControls || hasScenarios;
+  const hasTools =
+    views.length > 1 ||
+    !!reviewControls ||
+    hasScenarios ||
+    viewOptions.some(Boolean);
   return (
     <header
       className={`coord-overlay-top viewer-toolbar${density > 1 ? " tight" : ""}${density > 2 ? " tighter" : ""}`}
@@ -100,6 +96,8 @@ export const ViewerToolbar = forwardRef(function ViewerToolbar(
             </span>
           )}
         </BarSurface>
+      </div>
+      <div className="coord-overlay-end">
         {hasTools && (
           <Bar label="Diagram tools" className="coord-bar-tools">
             {views.length > 1 && (
@@ -110,31 +108,25 @@ export const ViewerToolbar = forwardRef(function ViewerToolbar(
                 compact={density > 0}
               />
             )}
-            {reviewControls && (
-              <Toolbar.Group aria-label="Changes" className="coord-bar-group">
-                {reviewControls}
-              </Toolbar.Group>
-            )}
+            {reviewControls}
             {hasScenarios && (
-              <Toolbar.Group aria-label="Model" className="coord-bar-group">
-                <Toolbar.Button
-                  id="scenarios-toggle"
-                  label="Understand the model"
-                  pressed={scenariosOpen}
-                  aria-controls="side-panel"
-                  icon={<ScenariosIcon />}
-                  onClick={onScenarios}
-                />
-              </Toolbar.Group>
+              <Toolbar.Item
+                render={
+                  <Button
+                    variant="ghost"
+                    id="scenarios-toggle"
+                    aria-pressed={scenariosOpen}
+                    aria-controls="side-panel"
+                    onClick={onScenarios}
+                  >
+                    Model guide
+                  </Button>
+                }
+              />
             )}
+            <ViewMenu items={viewOptions} />
           </Bar>
         )}
-      </div>
-      <div className="coord-overlay-end">
-        <CameraControls
-          {...{ zoomStore, onZoom, onReset, onFit }}
-          compact={density > 2}
-        />
         <Bar label="File" className="coord-bar-file">
           {themeToggle && (
             <Toolbar.Item render={<ThemeToggle id="theme-toggle" />} />

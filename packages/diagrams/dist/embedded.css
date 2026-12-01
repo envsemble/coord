@@ -28,21 +28,29 @@
   overflow: hidden;
   container: coord-viewer / size;
 }
-/* One band of bars along the top: the host's navigation and the diagram's
-   tools at its start, the zoom (and the offline file's own) bars at its
-   end. The start takes the room the end leaves, a long breadcrumb ending in
-   an ellipsis; only where even that leaves too little does the end take a
-   row of its own. */
+/* One band along the top, as a page's header: the host's navigation (or the
+   offline file's model name) at its start, the diagram's tools, in words, at
+   its end. Nothing in it stands on a surface of its own: the band lies on a
+   soft fade of the canvas colour, so its text stays legible over the diagram.
+   The start takes the room the end leaves, a long breadcrumb ending in an
+   ellipsis; only where even that leaves too little does the end take a row
+   of its own. */
 .coord-panel .coord-overlay-top {
   position: absolute;
   z-index: var(--env-z-sticky);
-  top: var(--coord-gutter);
-  left: var(--coord-gutter);
-  right: var(--coord-gutter);
+  top: 0;
+  left: 0;
+  right: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--env-space-2);
+  gap: var(--env-space-2) var(--env-space-4);
+  padding: var(--coord-gutter) var(--coord-gutter) var(--env-space-5)
+    calc(var(--coord-gutter) + var(--env-space-2));
+  background: linear-gradient(
+    var(--canvas, var(--env-color-bg-page)) calc(100% - var(--env-space-6)),
+    transparent
+  );
   pointer-events: none;
 }
 .coord-panel .coord-overlay-start,.coord-panel
@@ -62,23 +70,6 @@
 .coord-panel .coord-overlay-top .coord-bar {
   pointer-events: auto;
 }
-
-/* The bars and panels float as envUI's popups do: on their fill and soft
-   shadow, with no outline. The bars are frosted as popups are; a panel,
-   which is read at length, is solid. */
-.coord-panel .coord-bar,.coord-panel
-.panel {
-  --env-surface-container: var(--env-color-bg-popup);
-  box-shadow: var(--env-popup-shadow);
-}
-.coord-panel .coord-bar {
-  --env-surface-container: color-mix(
-    in srgb,
-    var(--env-color-bg-popup) var(--env-popup-opacity),
-    transparent
-  );
-  backdrop-filter: blur(var(--env-popup-blur)) saturate(1.4);
-}
 .coord-panel .coord-bar {
   /* envUI's controls take their container's control height. */
   --env-control-height: var(--env-control-height-sm);
@@ -91,25 +82,51 @@
   min-width: 0;
   max-width: 100%;
 }
-/* Groups of a bar's controls part by space, not by rules. */
-.coord-panel .coord-bar > .coord-bar-group + *,.coord-panel
-.coord-bar > * + .coord-bar-group {
-  margin-inline-start: var(--env-space-2);
-}
-/* The host's breadcrumbs, and the offline file's model name: the bar that
-   gives way when the band is short of room. */
+/* The host's breadcrumbs, and the offline file's model name: what gives way
+   when the band is short of room. */
 .coord-panel .coord-bar-sections,.coord-panel
 .coord-bar-identity {
   flex: 0 1 auto;
-  padding-inline: var(--env-space-2) var(--env-space-3);
 }
 .coord-panel .coord-bar-sections > * {
   min-width: 0;
 }
+
+/* What floats over the canvas, the zoom control and the panel, floats as
+   envUI's popups do: on their fill and soft shadow, with no outline; the zoom
+   frosted, the panel, read at length, solid. */
+.coord-panel .coord-float,.coord-panel
+.panel {
+  --env-surface-container: var(--env-color-bg-popup);
+  box-shadow: var(--env-popup-shadow);
+}
+.coord-panel .coord-float {
+  --env-surface-container: color-mix(
+    in srgb,
+    var(--env-color-bg-popup) var(--env-popup-opacity),
+    transparent
+  );
+  --env-control-height: var(--env-control-height-sm);
+  backdrop-filter: blur(var(--env-popup-blur)) saturate(1.4);
+}
+/* The zoom, alone in the canvas's bottom corner; beside the panel while it
+   shows. */
+.coord-panel .coord-overlay-zoom {
+  position: absolute;
+  z-index: var(--env-z-sticky);
+  right: var(--coord-gutter);
+  bottom: var(--coord-gutter);
+  display: flex;
+}
+.coord-panel .viewer.with-panel .coord-overlay-zoom {
+  right: calc(
+    min(22rem, calc(100% - 2 * var(--coord-gutter))) + 2 * var(--coord-gutter)
+  );
+}
 /* Where colours are forced or contrast is raised, the floating layers keep
    an edge, as envUI's popups do. */
 @media (prefers-contrast: more), (forced-colors: active) {
-  .coord-panel .coord-bar,.coord-panel
+  .coord-panel .coord-float,.coord-panel
   .panel {
     outline: var(--env-control-border-width) solid var(--env-elevation-2-border);
   }
@@ -143,8 +160,7 @@
   white-space: nowrap;
 }
 .coord-panel .zoom-readout {
-  min-width: 3.25rem;
-  padding-inline: var(--env-space-1);
+  min-width: 3.5rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -238,20 +254,22 @@
 .coord-panel [data-change="removed"] {
   --change-color: var(--change-removed);
 }
-/* The +, ~ or − of a change: envUI's count badge in the change's colour. */
+/* The +, ~ or − of a change: its glyph in the change's colour, no fill. */
 .coord-panel .change-mark {
-  --env-badge-container: color-mix(
-    in srgb,
-    var(--change-color) 16%,
-    transparent
-  );
-  --env-badge-content: var(--change-color);
   flex: none;
+  width: 1ch;
+  color: var(--change-color);
   font-family: var(--coord-font-code);
+  font-weight: var(--env-font-weight-medium);
+  text-align: center;
 }
 
 /* The changes overview: a heading for each group of changes, and envUI's
-   lists of rows under it, parted by space rather than rules. */
+   lists of rows under it, parted by space rather than rules. The rows lie on
+   the panel itself, filled only while pointed at or chosen. */
+.coord-panel .change-row-item {
+  --env-list-item-container: transparent;
+}
 .coord-panel .change-groups {
   display: grid;
   gap: var(--env-space-4);

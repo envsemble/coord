@@ -16,8 +16,10 @@
 // in time order, each a link that says what it is and what it is joined to, and one stop for Tab:
 // the arrow keys move up and down a lane and between lanes. The layout is roadmap.ts's, the lines
 // routes.ts's, the camera's limits camera.ts's.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
-import { Button, Card, IconButton, Link, Popover, SegmentedControl, Surface, Toolbar, Tooltip } from '@envsemble/envui';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { Button, Card, IconButton, Link, Popover, SegmentedControl } from '@envsemble/envui';
+import { ZoomControl } from '@envsemble/coord-diagrams/react';
+import '@envsemble/coord-diagrams/embedded.css';
 import { neighbour, roadmap, type Roadmap, type RoadmapMove, type RoadmapNode, type RoadmapShow } from './roadmap';
 import { pathOf, routes, type Box } from './routes';
 import { padding, type Camera } from './camera';
@@ -31,7 +33,7 @@ import { roadmapNew, workSubject } from '../seen/marks';
 import { rememberSeen, useSeenRecord } from '../seen/seenStore';
 import type { SeenRecord } from '../../shared/seen';
 import { EmptyState } from '../ui/EmptyState';
-import { FitIcon, InfoIcon, RoadmapIcon, ZoomInIcon, ZoomOutIcon } from '../ui/icons';
+import { InfoIcon, RoadmapIcon } from '../ui/icons';
 import { Page } from '../ui/Page';
 import { ProjectAvatar } from '../projects/ProjectMenu';
 import { shortDate, workNumber } from '../ui/format';
@@ -127,17 +129,11 @@ function Arrowheads() {
   </defs>;
 }
 
-/** The zoom controls, as the diagram viewer has them at the top right of its canvas: out, the zoom (back to 100%), in, and the whole roadmap. */
+/** The zoom control, the diagram viewer's own, in the canvas's bottom corner: the zoom level, which opens a menu to zoom in, out, to 100% and to fit. */
 function ZoomControls({ camera }: { camera: RoadmapCamera }) {
-  const zoom = useSyncExternalStore(camera.zoom.subscribe, camera.zoom.getSnapshot);
-  return <Surface radius="full" padding={1} className="roadmap-zoom" render={<Toolbar.Root aria-label="Zoom" size="sm" tooltipDelay={0} />}>
-    <Toolbar.Button icon={<ZoomOutIcon />} label="Zoom out" shortcut="-" onClick={() => camera.zoomBy(1 / 1.25)} />
-    <Tooltip content="Reset to 100%" side="bottom" delay={0}>
-      <Toolbar.Item render={<Button className="roadmap-zoom-readout" />} aria-label={`Zoom ${zoom}%; reset to 100%`} onClick={camera.reset}>{zoom}%</Toolbar.Item>
-    </Tooltip>
-    <Toolbar.Button icon={<ZoomInIcon />} label="Zoom in" shortcut="+" onClick={() => camera.zoomBy(1.25)} />
-    <Toolbar.Button icon={<FitIcon />} label="Fit roadmap" shortcut="0" onClick={camera.fit} />
-  </Surface>;
+  return <div className="coord-panel roadmap-zoom">
+    <ZoomControl zoomStore={camera.zoom} onZoom={camera.zoomBy} onReset={camera.reset} onFit={camera.fit} fitLabel="Zoom to fit the roadmap" />
+  </div>;
 }
 
 /** A date at the side: a month's name, a week's, today's, or where the work not started begins; the higher its rank, the likelier it shows where they crowd. */
