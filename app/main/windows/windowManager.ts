@@ -5,6 +5,7 @@ import { BrowserWindow, screen } from 'electron';
 import type { HomeDatabase } from '@envsemble/coord/planning';
 import type { AccessState, ClientStatus, OpenProjectState, HostClient, Project } from '@envsemble/coord/host';
 import type { LinkedWork, MenuCommand, UpdateState } from '../../shared/contract.ts';
+import type { SeenRecord } from '../../shared/seen.ts';
 import type { Computers } from '../computers/computers.ts';
 import type { RotatingLog } from '../log.ts';
 import { defaultSize, type AppState, type WindowRow } from '../appState.ts';
@@ -119,6 +120,10 @@ export class WindowManager {
   accessChanged(hostId: string | null, state: AccessState) {
     for (const window of this.all()) window.send('access:changed', { hostId, state });
   }
+  /** What the user has seen of a project of a computer changed: every window of that computer hears of it (the one that changed it too, which takes its own answer first). */
+  seenChanged(computer: string | null, projectId: string, record: SeenRecord) {
+    for (const window of this.all()) if (window.computer === computer) window.send('seen:changed', { projectId, record });
+  }
   /** Coord's update moved on: every window shows it. */
   updatesChanged(state: UpdateState) {
     for (const window of this.all()) window.send('updates:changed', state);
@@ -148,6 +153,7 @@ export class WindowManager {
   forgetComputer(hostId: string) {
     for (const window of this.all()) if (window.computer === hostId) window.showComputer(null);
     this.context.computers.forget(hostId);
+    this.context.state.forgetSeen(hostId);
   }
 
   closed(window: CoordWindow) {

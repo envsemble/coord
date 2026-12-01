@@ -10,7 +10,8 @@ import { HostRequestError, parsePairing, type HostClient } from '@envsemble/coor
 import { resolveDocument } from '@envsemble/coord/planning';
 import { accessSettings, deviceText } from '@envsemble/coord/host/validate';
 import { agentNames, defaultUiState, fullPath, invokeChannels, limits, type AboutInfo, type AgentId, type AccessSettings, type InvokeChannel, type LoadedUi, type PairingGrant, type Project, type PairingLinkView, type ProjectChangeRequest, type SlateExportRequest, type ReferenceInput, type Result, type ThemePreference, type UiState, type UpdateChannel } from '../../shared/contract.ts';
-import { agentId, argumentsOf, array, boolean, command, diagramPath, diagramPositions, fileContent, folderPath, slateExportRequest, slatePath, toolInput, toolName, integer, ipAddress, nullable, object, oneOf, optional, pairingCode, projectId, projectName, referenceInput, referenceInputs, relativePath, string, statisticsUnit, isoTime, themePreference, uiState, updateChannel, url, workId, type Validator } from '../../shared/validate.ts';
+import type { SeenPatch } from '../../shared/seen.ts';
+import { agentId, argumentsOf, array, boolean, command, diagramPath, diagramPositions, fileContent, folderPath, slateExportRequest, slatePath, toolInput, toolName, integer, ipAddress, nullable, object, oneOf, optional, pairingCode, projectId, projectName, referenceInput, referenceInputs, relativePath, seenPatch, string, statisticsUnit, isoTime, themePreference, uiState, updateChannel, url, workId, type Validator } from '../../shared/validate.ts';
 import { CoordError, toErrorValue } from '../errors.ts';
 import { exportSlate, SlateExportError } from '../slates/exportSlate.ts';
 import type { ProjectView } from '../computers/projectView.ts';
@@ -225,6 +226,16 @@ function channels(manager: WindowManager, actions: IpcActions): Record<InvokeCha
     'app:theme': { args: [], handle: () => manager.context.state.theme },
     'search:recent': { args: [string({ min: 1, max: 400 })], handle: (_window, computer: string) => manager.context.state.recentSearches(computer) },
     'search:remember': { args: [string({ min: 1, max: 400 }), string({ min: 2, max: 50_000 })], handle: (_window, computer: string, recent: string) => { manager.context.state.setRecentSearches(computer, recent); } },
+    // What the user has seen of the window's computer's projects, kept here; every window of that computer hears of a change.
+    'seen:load': { args: [array(projectId, 1000)], handle: (window, projectIds: string[]) => manager.context.state.seen(window.computer, projectIds) },
+    'seen:update': {
+      args: [projectId, seenPatch],
+      handle: (window, projectId: string, patch: SeenPatch) => {
+        const record = manager.context.state.updateSeen(window.computer, projectId, patch);
+        manager.seenChanged(window.computer, projectId, record);
+        return record;
+      },
+    },
     // Every window follows the native theme through prefers-color-scheme, so one change reaches them all.
     'app:setTheme': { args: [themePreference], handle: (_window, preference: ThemePreference) => { manager.context.state.setTheme(preference); nativeTheme.themeSource = preference; } },
     // About Coord, which the window shows: versions and the data folder, nothing a page could misuse.

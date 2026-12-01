@@ -52,6 +52,21 @@ test('windows, their places per computer and the shared settings are kept in the
     assert.equal(new AppState(database).theme, 'dark');
     state.setTheme('system');
     assert.equal(database.setting('theme'), null);
+    // What the user has seen, per computer and project: a change merges into what is stored, a start
+    // never replaces a record, and forgetting a paired computer forgets its projects' records only.
+    const project = 'f-' + 'b'.repeat(32);
+    const begin = { at: '2026-11-20T10:00:00.000Z', open: ['work-0001'], all: ['work-0001', 'work-0002'] };
+    state.updateSeen(null, project, { start: begin });
+    state.updateSeen(null, project, { start: { ...begin, open: [] }, work: { 'work-0001': { files: { 'slates/a': '' } } } });
+    state.updateSeen('host-0001', project, { start: begin, work: { 'work-0001': { files: { 'slates/b': '' } } } });
+    state.updateSeen(null, project, { work: { 'work-0001': { files: { 'diagrams/x.puml': 'r1' } } } });
+    assert.deepEqual(new AppState(database).seen(null, [project, 'f-' + 'c'.repeat(32)]), {
+      [project]: { since: begin.at, work: { 'work-0001': { opened: begin.at, files: { 'slates/a': '', 'diagrams/x.puml': 'r1' } } }, roadmap: { at: begin.at, ids: begin.all } },
+      ['f-' + 'c'.repeat(32)]: null,
+    });
+    state.forgetSeen('host-0001');
+    assert.equal(state.seen('host-0001', [project])[project], null);
+    assert.notEqual(state.seen(null, [project])[project], null);
     // A window on this computer with places of a local project, and places of a paired computer's project it showed before.
     const local = database.addProject(path.join(directory, 'planning', 'shop'), 'Shop');
     database.db.prepare('INSERT INTO paired_computer (id, host_id, name, origin, device_id, token, paired_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run('c1', 'host-0001', 'Laptop', 'http://100.64.0.2:7346', 'd-' + 'a'.repeat(32), Buffer.from('plain:x'), '2026-10-15T00:00:00.000Z');

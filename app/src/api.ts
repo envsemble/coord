@@ -62,6 +62,8 @@ export const api: Omit<Unwrapped, 'snapshot'> & { snapshot(projectId: string): P
   setTheme: preference => unwrap(bridge().setTheme(preference)),
   recentSearches: computer => unwrap(bridge().recentSearches(computer)),
   rememberSearches: (computer, recent) => unwrap(bridge().rememberSearches(computer, recent)),
+  seen: projectIds => unwrap(bridge().seen(projectIds)),
+  rememberSeen: (projectId, patch) => unwrap(bridge().rememberSeen(projectId, patch)),
   about: () => unwrap(bridge().about()),
   computers: () => unwrap(bridge().computers()),
   switchComputer: (hostId, newWindow) => unwrap(bridge().switchComputer(hostId, newWindow)),
@@ -94,6 +96,7 @@ export const api: Omit<Unwrapped, 'snapshot'> & { snapshot(projectId: string): P
   onLink: listener => bridge().onLink(listener),
   onAccessChanged: listener => bridge().onAccessChanged(listener),
   onUpdatesChanged: listener => bridge().onUpdatesChanged(listener),
+  onSeenChanged: listener => bridge().onSeenChanged(listener),
 };
 
 /** A file inside a project's planning folder, served by the window's own `coord:` protocol. */

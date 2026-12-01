@@ -10,11 +10,12 @@ import type {
   SnapshotValue, SnapshotWork, WorkActivity, WorkCommit, WorkSession, WorkTimeline, SlateBuild, SlateProblem, ToolOutcome,
 } from '@envsemble/coord/host/contract';
 import type { DocumentContent } from '@envsemble/coord/planning/types';
+import type { SeenPatch, SeenRecord } from './seen.ts';
 
 export type {
   AccessSettings, AccessState, DiagramEntry, DiagramIndexEntry, DiagramReference, DocumentContent, ErrorCode, PairedDevice, PairingGrant, Project,
   ProjectState, ProjectStatistics, ProjectStatus, ProjectSummary, ProjectWork, ProjectWorkState, ReferenceInput, ResolvedReference, SearchKind, SearchResult, SessionActivity, Snapshot,
-  SnapshotValue, SnapshotWork, WorkActivity, WorkCommit, WorkSession, WorkTimeline, SlateBuild, SlateProblem, ToolOutcome,
+  SnapshotValue, SnapshotWork, WorkActivity, WorkCommit, WorkSession, WorkTimeline, SlateBuild, SlateProblem, ToolOutcome, SeenPatch, SeenRecord,
 };
 
 export const invokeChannels = [
@@ -24,7 +25,7 @@ export const invokeChannels = [
   'project:statistics', 'projects:statistics', 'ui:load', 'ui:save',
   'references:resolve', 'work:sessions', 'work:timeline',
   'shell:reveal', 'shell:openExternal', 'shell:openReference', 'shell:copy',
-  'app:command', 'app:theme', 'app:setTheme', 'app:about', 'search:recent', 'search:remember',
+  'app:command', 'app:theme', 'app:setTheme', 'app:about', 'search:recent', 'search:remember', 'seen:load', 'seen:update',
   'computers:list', 'computers:switch', 'computers:pair', 'computers:forget',
   'access:state', 'access:update', 'access:pairingCreate', 'access:pairingRevoke', 'access:devices', 'access:deviceRevoke',
   'agents:list', 'agents:checks', 'agents:connect', 'agents:disconnect', 'agents:chooseProgram', 'agents:clearProgram', 'agents:byHand',
@@ -34,7 +35,7 @@ export const invokeChannels = [
 ] as const;
 export type InvokeChannel = typeof invokeChannels[number];
 
-export const eventChannels = ['project:changed', 'projects:changed', 'menu:command', 'access:changed', 'updates:changed', 'link:open'] as const;
+export const eventChannels = ['project:changed', 'projects:changed', 'menu:command', 'access:changed', 'updates:changed', 'link:open', 'seen:changed'] as const;
 export type EventChannel = typeof eventChannels[number];
 
 /** Light, dark, or the operating system's choice: kept by main for every window and applied as Electron's native theme. */
@@ -101,6 +102,8 @@ export interface ProjectChangeRequest { name?: string; state?: ProjectState; pos
 export interface ProjectChange extends OpenProjectChange { projectId: string }
 /** The projects of a computer changed: `projects` as its host listed them, else the window lists them again. */
 export interface ProjectsChange { hostId: string | null; projects?: Project[] }
+/** What the app remembers the user has seen of a project of the window's computer changed (in any window): the record now. */
+export interface SeenChange { projectId: string; record: SeenRecord | null }
 /** Remote access changed on a computer this app manages access for. */
 export interface AccessChange { hostId: string | null; state: AccessState }
 
@@ -307,6 +310,13 @@ export interface CoordBridge {
   /** The places opened from the search lately on a computer (`local` for this one), as the search keeps them (JSON). */
   recentSearches(computer: string): Promise<Result<string>>;
   rememberSearches(computer: string, recent: string): Promise<Result<void>>;
+  /**
+   * What the app remembers the user has seen of these projects of the window's computer (shared/seen.ts),
+   * by project ID: null for a project it remembers nothing of yet.
+   */
+  seen(projectIds: string[]): Promise<Result<Record<string, SeenRecord | null>>>;
+  /** Change what the app remembers of a project; the record as it is now. Every window of the computer hears of it. */
+  rememberSeen(projectId: string, patch: SeenPatch): Promise<Result<SeenRecord>>;
   /** The versions and the Coord home About Coord shows. */
   about(): Promise<Result<AboutInfo>>;
   /** This computer and the computers this app paired with, each checked for whether it answers. */
@@ -359,4 +369,6 @@ export interface CoordBridge {
   onLink(listener: () => void): () => void;
   onAccessChanged(listener: (change: AccessChange) => void): () => void;
   onUpdatesChanged(listener: (state: UpdateState) => void): () => void;
+  /** What the app remembers the user has seen of a project changed, in this window or another of the computer. */
+  onSeenChanged(listener: (change: SeenChange) => void): () => void;
 }

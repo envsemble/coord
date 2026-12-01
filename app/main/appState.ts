@@ -1,11 +1,13 @@
 // The app's own state in the home database (never in a planning folder): each window with its
 // bounds, the computer it shows and the place it shows there (a row of the place table: something of
 // one project, or the hub or statistics of one project), and the settings every window shares: the
-// theme and the width the reader gave a diagram's details. Windows stay in the database when Coord
-// quits, and open again at the next start; a window closed by hand is removed with its places.
+// theme and the width the reader gave a diagram's details; and what the user has seen of each project's
+// work (shared/seen.ts). Windows stay in the database when Coord quits, and open again at the next
+// start; a window closed by hand is removed with its places.
 import type { HomeDatabase } from '@envsemble/coord/planning';
 import { type Place, type ThemePreference } from '../shared/contract.ts';
 import { target as savedTarget } from '../shared/validate.ts';
+import { mergeSeen, readSeen, type SeenPatch, type SeenRecord } from '../shared/seen.ts';
 
 export interface Bounds { x: number; y: number; width: number; height: number }
 export interface WindowRow { id: number; computerId: string | null; bounds: Bounds; maximized: boolean }
@@ -44,6 +46,9 @@ export function placeRow(place: Place): { projectId: string; kind: PlaceKind; ta
   return { projectId: place.projectId, kind: 'project', target: place.page === 'hub' ? null : JSON.stringify({ page: place.page }) };
 }
 
+/** The setting that holds what the user has seen of a project of a computer (null: this one). */
+const seenKey = (computer: string | null, projectId: string) => 'seen:' + (computer ?? 'local') + ':' + projectId;
+
 export const defaultSize = { width: 1280, height: 820 };
 /** The rows a window keeps per computer: its place, then those of projects it could not list. */
 const rowLimit = 40;
@@ -70,6 +75,29 @@ export class AppState {
       const value = JSON.parse(this.database.setting('searchRecent') ?? '{}') as unknown;
       return value && typeof value === 'object' && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === 'string')) : {};
     } catch { return {}; }
+  }
+
+  /**
+   * What the user has seen of projects of a computer (null: this one), by project ID; null for one the
+   * app remembers nothing of. Each project is a setting of its own (`seen:<computer>:<project>`), so a
+   * change writes one project's record, and the database's schema stays as it is.
+   */
+  seen(computer: string | null, projectIds: readonly string[]): Record<string, SeenRecord | null> {
+    return Object.fromEntries(projectIds.map(projectId => [projectId, readSeen(this.database.setting(seenKey(computer, projectId)))]));
+  }
+  /** Change what the user has seen of a project, as one write against what is stored (another window may have written meanwhile). */
+  updateSeen(computer: string | null, projectId: string, patch: SeenPatch): SeenRecord {
+    return this.database.transaction(() => {
+      const key = seenKey(computer, projectId);
+      const record = mergeSeen(readSeen(this.database.setting(key)), patch);
+      this.database.setSetting(key, JSON.stringify(record));
+      return record;
+    });
+  }
+  /** Forget what the user saw of a computer's projects (a paired computer forgotten). */
+  forgetSeen(computer: string) {
+    const prefix = seenKey(computer, '');
+    this.database.db.prepare('DELETE FROM setting WHERE substr(key, 1, ?) = ?').run(prefix.length, prefix);
   }
 
   /** The windows to open: those open when Coord quit, and any opened since. */

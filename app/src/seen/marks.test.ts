@@ -1,0 +1,71 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mergeSeen, type SeenRecord } from '../../shared/seen.ts';
+import { changedSections, doneDigests, fileMark, filesPatch, finishedSteps, openedPatch, prunePatch, roadmapNew, startPatch, workMark, type SeenSubject } from './marks.ts';
+import { sectionDigests } from './sections.ts';
+import type { HeadingNode } from '../reader/headings.ts';
+
+const open = (id: string, turn: SeenSubject['turn'] = null): SeenSubject => ({ id, closed: false, turn });
+const start = '2026-11-20T10:00:00.000Z';
+
+test('what was there when the app began remembering counts as seen; work that appears later is new until opened, and marked again when it turns your turn', () => {
+  const before = [open('work-0001'), open('work-0002', { kind: 'your_turn', since: '2026-11-19T09:00:00.000Z' }), { id: 'work-0003', closed: true, turn: null }];
+  assert.equal(workMark(null, before[0]), null, 'nothing is new while nothing is remembered');
+  const record = mergeSeen(null, { start: startPatch(start, before) });
+  assert.deepEqual(before.map(work => workMark(record, work)), [null, null, null], 'the first run marks nothing');
+  assert.equal(workMark(record, open('work-0004')), 'new', 'work that appeared since');
+  assert.equal(workMark(record, open('work-0001', { kind: 'your_turn', since: '2026-11-25T09:00:00.000Z' })), 'turn', 'turned your turn after it was last opened');
+  assert.equal(workMark(record, { id: 'work-0004', closed: true, turn: null }), null, 'closed work is never marked');
+  const opened = mergeSeen(record, { work: { 'work-0004': openedPatch(record, 'work-0004', '2026-11-26T09:00:00.000Z'), 'work-0001': { opened: '2026-11-26T09:00:00.000Z' } } });
+  assert.equal(workMark(opened, open('work-0004')), null, 'opening its plan clears it');
+  assert.equal(workMark(opened, open('work-0001', { kind: 'your_turn', since: '2026-11-25T09:00:00.000Z' })), null);
+  assert.equal(mergeSeen(opened, { start: startPatch('2026-12-01T00:00:00.000Z', []) }).since, start, 'a start never replaces a record');
+  // Forgetting work closed or gone from the project.
+  assert.deepEqual(prunePatch(opened, new Set(['work-0001', 'work-0004'])), { 'work-0002': null });
+  assert.deepEqual(Object.keys(mergeSeen(opened, { work: prunePatch(opened, new Set(['work-0001']))! }).work), ['work-0001']);
+});
+
+test('slates and diagrams are new until opened, a diagram updated when its revision changed; what old work had counts as seen when its plan first shows', () => {
+  let record: SeenRecord = mergeSeen(null, { start: startPatch(start, [open('work-0001')]) });
+  const old = open('work-0001');
+  const all = { 'slates/picker': '', 'slates/rates': '', 'diagrams/a.puml': 'r1' };
+  assert.equal(fileMark(record, old, 'slates/picker'), null, 'unknown until the plan shows them');
+  record = mergeSeen(record, { work: { 'work-0001': filesPatch(record, 'work-0001', all, null)! } });
+  assert.equal(filesPatch(record, 'work-0001', all, null), null, 'taken once');
+  assert.deepEqual([fileMark(record, old, 'slates/picker'), fileMark(record, old, 'diagrams/a.puml', 'r1')], [null, null]);
+  assert.equal(fileMark(record, old, 'slates/new'), 'new');
+  assert.equal(fileMark(record, old, 'diagrams/a.puml', 'r2'), 'updated');
+  record = mergeSeen(record, { work: { 'work-0001': filesPatch(record, 'work-0001', all, { path: 'diagrams/a.puml', revision: 'r2' })! } });
+  assert.equal(fileMark(record, old, 'diagrams/a.puml', 'r2'), null, 'opened at its new revision');
+  assert.equal(fileMark(record, old, 'slates/rates'), null, 'opening one keeps the others');
+  // Work that appeared since: everything of it is new, also once its plan was opened.
+  const fresh = open('work-0002');
+  assert.equal(fileMark(record, fresh, 'slates/picker'), 'new');
+  record = mergeSeen(record, { work: { 'work-0002': openedPatch(record, 'work-0002', start) } });
+  assert.equal(fileMark(record, fresh, 'slates/picker'), 'new');
+  assert.equal(filesPatch(record, 'work-0002', all, null), null);
+});
+
+test('a plan read again marks its sections changed or new since, and its steps finished since', () => {
+  const heading = (id: string, words: string): HeadingNode => ({ type: 'element', tagName: 'h2', properties: { id }, children: [{ type: 'text', value: words }] });
+  const paragraph = (words: string): HeadingNode => ({ type: 'element', tagName: 'p', children: [{ type: 'text', value: words }] });
+  const plan = (design: string, extra: HeadingNode[] = []): HeadingNode => ({ type: 'root', children: [paragraph('Intro'), heading('why', 'Why'), paragraph('Because.'),
+    { type: 'element', tagName: 'section', children: [heading('request', 'Request'), paragraph('Asked.')] }, heading('design', 'Design'), paragraph(design), ...extra] });
+  const read = sectionDigests(plan('Two columns.'));
+  assert.deepEqual(Object.keys(read), ['why', 'request', 'design'], 'by heading, a folded request looked into, the text before the first heading in none');
+  const now = sectionDigests(plan('Three columns.', [heading('risks', 'Risks'), paragraph('None.')]));
+  assert.deepEqual([...changedSections(read, now)], ['design', 'risks']);
+  assert.deepEqual([...changedSections(undefined, now)], [], 'a plan never read marks nothing');
+  const steps = [{ title: 'Build', status: 'done' }, { title: 'Test', status: 'doing' }];
+  const done = doneDigests(steps);
+  assert.deepEqual([...finishedSteps(done, [{ title: 'Build', status: 'done' }, { title: 'Test', status: 'done' }])], ['Test']);
+  assert.deepEqual([...finishedSteps(undefined, steps)], []);
+});
+
+test('the roadmap marks the work its last visit did not have, none on a first visit', () => {
+  const record = mergeSeen(null, { start: startPatch(start, [open('work-0001'), { id: 'work-0002', closed: true, turn: null }]) });
+  assert.deepEqual([...roadmapNew(record.roadmap!, ['work-0001', 'work-0002', 'work-0003'])], ['work-0003'], 'closed work counts: it is what happened');
+  assert.deepEqual([...roadmapNew(undefined, ['work-0001'])], []);
+  const visited = mergeSeen(record, { roadmap: { at: '2026-11-30T10:00:00.000Z', ids: ['work-0001', 'work-0002', 'work-0003'] } });
+  assert.deepEqual([...roadmapNew(visited.roadmap!, ['work-0001', 'work-0002', 'work-0003'])], []);
+});
