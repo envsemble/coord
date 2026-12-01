@@ -534,9 +534,9 @@ export function CoordWindow({ info, initialUi }: { info: WindowInfo; initialUi: 
     navigation={files ? { drawer: files } : undefined} navigationForms={files && filesOpen ? { compact: 'none', medium: 'drawer', expanded: 'drawer', large: 'drawer' } : { compact: 'none', medium: 'none', expanded: 'none', large: 'none' }}
     topBar={<TopBar titleBar className="window-title-bar"
       start={<TitleBarStart info={info} menus={menus} onError={warn} />}
-      center={<SearchButton platform={info.platform} onClick={() => runCommand('quickOpen')} />}
       end={<>
         {scope && read && <Health issues={read.snapshot.issues} open={work => go({ projectId: scope.projectId, target: workTarget(work) })} />}
+        <SearchButton platform={info.platform} onClick={() => runCommand('quickOpen')} />
         {files && <Tooltip content={(filesOpen ? 'Hide' : 'Show') + " the plan's files (Ctrl+Shift+E)"} side="bottom">
           <IconButton variant="ghost" size="sm" className="files-toggle" icon={filesOpen ? <FilesCloseIcon /> : <FilesOpenIcon />} aria-label="Files" aria-pressed={filesOpen} aria-keyshortcuts="Control+Shift+E" onClick={() => setFilesOpen(!filesOpen)} />
         </Tooltip>}
