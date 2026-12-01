@@ -21,7 +21,8 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .status-icon[data-tone='neutral'] { color: var(--env-color-fg-muted); }
 .status-icon[data-tone='primary'] { color: var(--env-color-fg-primary); }
 .status-icon[data-tone='accent'] { color: var(--env-color-fg-accent); }
-.status-icon[data-tone='done'] { color: var(--env-color-fg-done); }
+/* Complete work's icon is done's purple, as a done step's is. */
+.status-icon[data-tone='done'] { color: var(--env-color-fg-accent); }
 
 /* A window that is starting, or reading its folder. */
 .page-state { box-sizing: border-box; min-block-size: 100%; display: grid; place-content: center; justify-items: center; gap: var(--env-space-3); color: var(--env-color-fg-muted); }
@@ -406,12 +407,12 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .page-empty { padding-block: var(--env-space-8); padding-inline: 0; }
 
 /* Ledger steps, by one rule for colour across the app: colour says what is happening now or needs
-   the person, never what is finished. Done is the "done" tone, the one complete work's icon takes,
-   for planning and implementation alike (a planning step's place before Accepted says what it is);
+   the person, besides done itself: done is purple, for planning and implementation steps alike and
+   for complete work's icon (a planning step's place before Accepted says what it is);
    the step in progress is green, a planning step in progress blue; what is left is the track. */
 .step-bar { display: flex; inline-size: 100%; block-size: 0.5rem; overflow: hidden; border-radius: var(--env-radius-sm); background: var(--env-color-bg-neutral-muted); }
 /* stylelint-disable color-no-hex -- the step bar's light-theme colours, which envUI's tokens do not give */
-.step-bar { --step-done: color-mix(in srgb, var(--env-color-fg-done) 70%, var(--env-color-bg-neutral-muted)); --step-planning: var(--step-done); --step-planning-doing: light-dark(color-mix(in srgb, #4f8fe6 72%, var(--env-color-bg-raised)), color-mix(in srgb, var(--env-color-fg-primary) 50%, var(--env-color-bg-raised))); --step-doing: light-dark(#1f9d55, var(--env-color-fg-success)); }
+.step-bar { --step-done: light-dark(#7c3aad, var(--env-color-fg-accent)); --step-planning: var(--step-done); --step-planning-doing: light-dark(color-mix(in srgb, #4f8fe6 72%, var(--env-color-bg-raised)), color-mix(in srgb, var(--env-color-fg-primary) 50%, var(--env-color-bg-raised))); --step-doing: light-dark(#1f9d55, var(--env-color-fg-success)); }
 /* stylelint-enable color-no-hex */
 .step-bar-done { background: var(--step-done); }
 .step-bar-doing { background: var(--step-doing); }
@@ -432,7 +433,7 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .handoff-ref:focus-visible { outline: 0.125rem solid var(--env-color-border-focus); outline-offset: 0.125rem; border-radius: 0.25rem; }
 .handoff-ref.muted { color: var(--env-color-fg-muted); }
 .step-icon { flex: none; inline-size: 1.125rem; block-size: 1.125rem; color: var(--env-color-fg-muted); }
-.step-icon[data-status='done'] { color: var(--env-color-fg-done); }
+.step-icon[data-status='done'] { color: var(--env-color-fg-accent); }
 .step-icon[data-status='doing'] { color: var(--env-color-fg-success); }
 .ledger-step-done span { color: var(--env-color-fg-muted); }
 /* A step the search found, marked for a moment. */
