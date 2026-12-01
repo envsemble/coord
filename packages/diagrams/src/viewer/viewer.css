@@ -3,7 +3,8 @@
    Hosts load envUI's stylesheet; the offline file bundles it. */
 :root,
 .coord-page,
-.coord-panel {
+.coord-panel,
+.coord-portal {
   /* The inset of everything floating over the canvas from its edges, and
      the height of every bar: a small control and a step of padding around
      it. */
@@ -216,15 +217,7 @@ body {
   border-radius: 0;
   box-shadow: none;
   --env-surface-container: var(--coord-panel-fill);
-  container: coord-panel / inline-size;
   user-select: text;
-}
-/* A narrow panel leaves out each change's kind, which would push its row onto
-   more lines; the name and what changed stay. */
-@container coord-panel (max-width: 20rem) {
-  .change-row-tag {
-    display: none;
-  }
 }
 .panel.open {
   display: flex;
@@ -263,8 +256,10 @@ body {
   padding: var(--env-space-1) var(--env-space-3) var(--env-space-4)
     var(--env-space-4);
 }
-/* Text read by assistive technology, not shown. */
-.visually-hidden {
+/* Text read by assistive technology, not shown (in the viewer and in what it
+   opens outside it). */
+.visually-hidden,
+.coord-portal .visually-hidden {
   position: absolute;
   width: 0.0625rem;
   height: 0.0625rem;
@@ -275,18 +270,56 @@ body {
   white-space: nowrap;
 }
 
-/* A proposal's changes, in the panel: added, changed and removed. */
-[data-change="added"] {
+/* A proposal's changes: in brief on the band (each kind's glyph and count in
+   its colour), and listed in the popover it opens (outside the viewer, so its
+   rules start at .coord-portal). */
+.changes-summary {
+  gap: var(--env-space-2);
+  font-variant-numeric: tabular-nums;
+}
+.change-count + .change-count {
+  margin-inline-start: var(--env-space-2);
+}
+.change-count {
+  color: var(--change-color);
+  font-weight: var(--env-font-weight-medium);
+}
+.coord-portal.changes-popover {
+  display: grid;
+  gap: var(--env-space-3);
+  max-height: min(32rem, 70vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.coord-portal .changes-popover-head {
+  position: sticky;
+  top: 0;
+  z-index: var(--env-z-raised);
+  display: flex;
+  align-items: center;
+  gap: var(--env-space-2);
+  padding-block-end: var(--env-space-2);
+  background: var(--env-color-bg-popup);
+}
+.coord-portal .changes-popover-title {
+  flex: 1 1 auto;
+  margin: 0;
+}
+
+.coord-portal [data-change="added"],
+.changes-summary [data-change="added"] {
   --change-color: var(--change-added);
 }
-[data-change="modified"] {
+.coord-portal [data-change="modified"],
+.changes-summary [data-change="modified"] {
   --change-color: var(--change-modified);
 }
-[data-change="removed"] {
+.coord-portal [data-change="removed"],
+.changes-summary [data-change="removed"] {
   --change-color: var(--change-removed);
 }
 /* The +, ~ or − of a change: its glyph in the change's colour, no fill. */
-.change-mark {
+.coord-portal .change-mark {
   flex: none;
   width: 1ch;
   color: var(--change-color);
@@ -297,28 +330,28 @@ body {
 
 /* The changes overview: a heading for each group of changes, and envUI's
    lists of rows under it, parted by space rather than rules. The rows lie on
-   the panel itself, filled only while pointed at or chosen. */
-.change-row-item {
+   the popover itself, filled only while pointed at or chosen. */
+.coord-portal .change-row-item {
   --env-list-item-container: transparent;
 }
-.change-groups {
+.coord-portal .change-groups {
   display: grid;
   gap: var(--env-space-4);
 }
-.changes-overview .change-group {
+.coord-portal .changes-overview .change-group {
   display: grid;
   gap: var(--env-space-2);
 }
-.change-group-heading > h3 {
+.coord-portal .change-group-heading > h3 {
   margin: 0;
   font-weight: var(--env-font-weight-medium);
 }
-.change-subheading {
+.coord-portal .change-subheading {
   margin: var(--env-space-1) 0 0;
 }
 /* A row's name is its button; its kind sits at the end, what changed under
    the name. */
-.change-row {
+.coord-portal .change-row {
   /* The line's height, as an inline text button's. */
   --env-control-height: 1lh;
   --env-control-height-touch: 1lh;
@@ -326,25 +359,24 @@ body {
   font-weight: var(--env-font-weight-medium);
   text-align: start;
 }
-.change-row-name {
+.coord-portal .change-row-name {
   min-width: 0;
-  overflow-wrap: anywhere;
   white-space: normal;
 }
-.change-row-title {
+.coord-portal .change-row-title {
   display: flex;
   align-items: baseline;
 }
-.change-row-tag {
+.coord-portal .change-row-tag {
   flex: none;
   white-space: nowrap;
 }
-.change-row-text {
+.coord-portal .change-row-text {
   display: grid;
   gap: calc(var(--env-space-1) / 2);
   min-width: 0;
 }
-.change-row-summary {
+.coord-portal .change-row-summary {
   display: flex;
   flex-wrap: wrap;
   gap: 0 var(--env-space-2);
@@ -352,28 +384,28 @@ body {
   font: var(--env-font-size-caption) / 1.5 var(--coord-font-code);
   overflow-wrap: anywhere;
 }
-.change-token {
+.coord-portal .change-token {
   color: var(--change-color);
 }
-.change-token-glyph {
+.coord-portal .change-token-glyph {
   margin-inline-end: calc(var(--env-space-1) / 2);
   font-weight: 500;
 }
-.change-token.more {
+.coord-portal .change-token.more {
   color: var(--env-color-fg-muted);
 }
 /* Why a listed change does not open: no view draws it. */
-.change-row-note {
+.coord-portal .change-row-note {
   color: var(--env-color-fg-muted);
   font: var(--env-type-body-sm);
   font-style: italic;
 }
-.change-stepper {
+.coord-portal .change-stepper {
   display: inline-flex;
   flex: none;
   align-items: center;
 }
-.change-position {
+.coord-portal .change-position {
   min-width: 4.5rem;
   white-space: nowrap;
   margin-inline-end: var(--env-space-1);

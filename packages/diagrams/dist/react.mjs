@@ -3097,7 +3097,7 @@ function useHover() {
 
 // src/review/useChangeReview.jsx
 import { useCallback as useCallback4, useMemo as useMemo4, useState as useState8 } from "react";
-import { Badge as Badge3, Button as Button5, Toolbar as Toolbar5 } from "@envsemble/envui";
+import { Button as Button5, Popover, Text as Text6, Toolbar as Toolbar5 } from "@envsemble/envui";
 
 // src/review/ChangesOverview.jsx
 import { memo as memo3, useId as useId2, useState as useState7 } from "react";
@@ -3363,9 +3363,29 @@ function ChangeNavigation({ position, total, name, onStep }) {
 }
 
 // src/review/useChangeReview.jsx
-import { jsx as jsx19 } from "react/jsx-runtime";
-var ROOMY_WIDTH = 1280;
-var overviewByDefault = () => typeof window !== "undefined" && window.innerWidth >= ROOMY_WIDTH;
+import { jsx as jsx19, jsxs as jsxs12 } from "react/jsx-runtime";
+function summarize2(rollup) {
+  const kinds = rollup.groups.map((group) => ({
+    status: group.status,
+    label: group.label,
+    count: group.elements.length + group.relations.length
+  })).filter((kind) => kind.count > 0 && CHANGE_LABELS[kind.status]);
+  return {
+    marks: kinds.map((kind) => /* @__PURE__ */ jsxs12(
+      "span",
+      {
+        className: "change-count",
+        "data-change": kind.status,
+        children: [
+          changeGlyph(kind.status),
+          kind.count
+        ]
+      },
+      kind.status
+    )),
+    words: kinds.map((kind) => `${kind.count} ${kind.label.toLowerCase()}`).join(", ")
+  };
+}
 function useChangeReview({
   review,
   model,
@@ -3415,6 +3435,15 @@ function useChangeReview({
     [rollup, baselineDate, profile, activeKey, open, hover]
   );
   if (!rollup) return null;
+  const navigation = /* @__PURE__ */ jsx19(
+    ChangeNavigation,
+    {
+      position,
+      total,
+      name: current?.label && current.label !== current.name ? `${current.name}, ${current.label}` : current?.name,
+      onStep: step
+    }
+  );
   return {
     rollup,
     fade,
@@ -3422,36 +3451,52 @@ function useChangeReview({
     total,
     /** Whether what stays the same fades, and setting it (the View menu's). */
     setFade,
-    /** The way to the Changes panel on the band while it is closed: "Changes" and how many. */
-    controls: (onOpen) => /* @__PURE__ */ jsx19(
-      Toolbar5.Item,
-      {
-        render: /* @__PURE__ */ jsx19(
-          Button5,
-          {
-            variant: "ghost",
-            className: "changes-toggle",
-            "aria-label": `Changes, ${rollup.count}`,
-            "aria-controls": "side-panel",
-            end: /* @__PURE__ */ jsx19(Badge3, { count: rollup.count }),
-            onClick: onOpen,
-            children: "Changes"
-          }
-        )
-      }
-    ),
-    /** In the Changes panel's header: the previous and next change. */
-    navigation: /* @__PURE__ */ jsx19(
-      ChangeNavigation,
-      {
-        position,
-        total,
-        name: current?.label && current.label !== current.name ? `${current.name}, ${current.label}` : current?.name,
-        onStep: step
-      }
-    ),
-    /** The overview list for the Changes panel. */
-    content
+    /**
+     * The changes on the band, in brief (+11 ~4 −2); pressed, the list of
+     * them in a popover, with stepping through them. The diagram carries the
+     * changes in its colours; the list is there when wanted.
+     */
+    controls: () => {
+      const summary = summarize2(rollup);
+      return /* @__PURE__ */ jsx19(
+        Popover,
+        {
+          "aria-label": "Changes in this proposal",
+          side: "bottom",
+          align: "end",
+          width: "lg",
+          trigger: /* @__PURE__ */ jsx19(
+            Toolbar5.Item,
+            {
+              render: /* @__PURE__ */ jsx19(
+                Button5,
+                {
+                  variant: "ghost",
+                  className: "changes-summary",
+                  "aria-label": `Changes: ${summary.words}`,
+                  children: summary.marks
+                }
+              )
+            }
+          ),
+          children: /* @__PURE__ */ jsxs12("div", { className: "coord-portal changes-popover", children: [
+            /* @__PURE__ */ jsxs12("div", { className: "changes-popover-head", children: [
+              /* @__PURE__ */ jsx19(
+                Text6,
+                {
+                  render: /* @__PURE__ */ jsx19("h2", {}),
+                  variant: "title",
+                  className: "changes-popover-title",
+                  children: `${rollup.count} ${rollup.count === 1 ? "change" : "changes"}`
+                }
+              ),
+              navigation
+            ] }),
+            content
+          ] })
+        }
+      );
+    }
   };
 }
 
@@ -3468,9 +3513,7 @@ function useViewerState({
   const [viewKey, setViewKey] = useState9(views[0].key);
   const [selected, setSelected] = useState9(null);
   const [focusRequest, setFocusRequest] = useState9(null);
-  const [side, setSide] = useState9(
-    () => overviewByDefault() ? "changes" : null
-  );
+  const [side, setSide] = useState9(null);
   const { hovered, hover, clearHover } = useHover();
   const view = views.find((v) => v.key === viewKey) || views[0];
   const diagram = view.diagram;
@@ -3504,7 +3547,7 @@ function useViewerState({
     choose,
     hover
   });
-  const panel = side === "changes" && changes ? "changes" : side === "scenarios" && scenarios ? "scenarios" : null;
+  const panel = side === "scenarios" && scenarios ? "scenarios" : null;
   const togglePanel = useCallback5(
     (kind) => setSide(panel === kind ? null : kind),
     [panel]
@@ -3586,13 +3629,13 @@ function useViewerState({
 import { useMemo as useMemo6 } from "react";
 import {
   Alert,
-  Badge as Badge4,
+  Badge as Badge3,
   Button as Button6,
   Column as Column4,
   Disclosure as Disclosure2,
-  Text as Text6
+  Text as Text7
 } from "@envsemble/envui";
-import { Fragment as Fragment5, jsx as jsx20, jsxs as jsxs12 } from "react/jsx-runtime";
+import { Fragment as Fragment5, jsx as jsx20, jsxs as jsxs13 } from "react/jsx-runtime";
 function verdict(scenario) {
   const met = scenario.result.expectationMet;
   const expected = scenario.expected === "invalid" ? "Invalid" : "Valid";
@@ -3607,10 +3650,10 @@ function Examples({ examples, model, names, onInspect }) {
     const labels = new Map(
       scenario.instances.map((i) => [i.id, i.label || i.id])
     );
-    return /* @__PURE__ */ jsxs12(Column4, { gap: 2, className: "example", children: [
-      /* @__PURE__ */ jsxs12("div", { className: "example-head", children: [
+    return /* @__PURE__ */ jsxs13(Column4, { gap: 2, className: "example", children: [
+      /* @__PURE__ */ jsxs13("div", { className: "example-head", children: [
         /* @__PURE__ */ jsx20(
-          Text6,
+          Text7,
           {
             render: /* @__PURE__ */ jsx20("h3", {}),
             variant: "title",
@@ -3618,12 +3661,12 @@ function Examples({ examples, model, names, onInspect }) {
             children: scenario.title
           }
         ),
-        /* @__PURE__ */ jsx20(Badge4, { tone, children: text })
+        /* @__PURE__ */ jsx20(Badge3, { tone, children: text })
       ] }),
-      scenario.description && /* @__PURE__ */ jsx20(Text6, { children: scenario.description }),
-      scenario.result.issues.map((issue, i) => /* @__PURE__ */ jsxs12(Alert, { tone: "warning", children: [
+      scenario.description && /* @__PURE__ */ jsx20(Text7, { children: scenario.description }),
+      scenario.result.issues.map((issue, i) => /* @__PURE__ */ jsxs13(Alert, { tone: "warning", children: [
         issue.message,
-        issue.elementId && names.has(issue.elementId) && /* @__PURE__ */ jsxs12(Fragment5, { children: [
+        issue.elementId && names.has(issue.elementId) && /* @__PURE__ */ jsxs13(Fragment5, { children: [
           " ",
           /* @__PURE__ */ jsx20(
             Button6,
@@ -3636,17 +3679,17 @@ function Examples({ examples, model, names, onInspect }) {
           )
         ] })
       ] }, i)),
-      /* @__PURE__ */ jsxs12(
+      /* @__PURE__ */ jsxs13(
         Disclosure2,
         {
           title: `${scenario.instances.length} instances \xB7 ${scenario.links.length} links`,
           children: [
-            /* @__PURE__ */ jsx20("ul", { className: "example-list", children: scenario.instances.map((instance) => /* @__PURE__ */ jsxs12("li", { children: [
+            /* @__PURE__ */ jsx20("ul", { className: "example-list", children: scenario.instances.map((instance) => /* @__PURE__ */ jsxs13("li", { children: [
               /* @__PURE__ */ jsx20("strong", { children: instance.label || instance.id }),
               ": ",
               instance.classIds.map((id) => classNames.get(id) || id).join(", ")
             ] }, instance.id)) }),
-            scenario.links.length > 0 && /* @__PURE__ */ jsx20("ul", { className: "example-list", children: scenario.links.map((link, i) => /* @__PURE__ */ jsxs12("li", { children: [
+            scenario.links.length > 0 && /* @__PURE__ */ jsx20("ul", { className: "example-list", children: scenario.links.map((link, i) => /* @__PURE__ */ jsxs13("li", { children: [
               labels.get(link.sourceId) || link.sourceId,
               " \u2192",
               " ",
@@ -3655,7 +3698,7 @@ function Examples({ examples, model, names, onInspect }) {
               " ",
               labels.get(link.targetId) || link.targetId
             ] }, i)) }),
-            scenario.result.unassessed.map((u, i) => /* @__PURE__ */ jsx20(Text6, { emphasis: "muted", children: u.message }, i))
+            scenario.result.unassessed.map((u, i) => /* @__PURE__ */ jsx20(Text7, { emphasis: "muted", children: u.message }, i))
           ]
         }
       )
@@ -3673,9 +3716,9 @@ function ScenarioPanel({ model, scenarios = null, onInspect }) {
   );
   const examples = scenarios?.scenarios || [];
   if (!examples.length) return null;
-  return /* @__PURE__ */ jsx20(Column4, { gap: 6, className: "scenario-panel", children: /* @__PURE__ */ jsxs12(Column4, { render: /* @__PURE__ */ jsx20("section", {}), gap: 3, "aria-label": "Examples", children: [
+  return /* @__PURE__ */ jsx20(Column4, { gap: 6, className: "scenario-panel", children: /* @__PURE__ */ jsxs13(Column4, { render: /* @__PURE__ */ jsx20("section", {}), gap: 3, "aria-label": "Examples", children: [
     /* @__PURE__ */ jsx20(
-      Text6,
+      Text7,
       {
         render: /* @__PURE__ */ jsx20("h3", {}),
         variant: "body-sm",
@@ -3696,8 +3739,8 @@ function ScenarioPanel({ model, scenarios = null, onInspect }) {
 }
 
 // src/ui/Panel.jsx
-import { Surface as Surface2, Text as Text7 } from "@envsemble/envui";
-import { jsx as jsx21, jsxs as jsxs13 } from "react/jsx-runtime";
+import { Surface as Surface2, Text as Text8 } from "@envsemble/envui";
+import { jsx as jsx21, jsxs as jsxs14 } from "react/jsx-runtime";
 function Panel({
   open,
   onClose,
@@ -3719,9 +3762,9 @@ function Panel({
       className: `panel${open ? " open" : ""}${className ? ` ${className}` : ""}`,
       "aria-label": label,
       ...props,
-      children: /* @__PURE__ */ jsxs13("div", { className: "panel-scroll", children: [
-        /* @__PURE__ */ jsxs13("div", { className: "panel-header", children: [
-          /* @__PURE__ */ jsx21(Text7, { render: /* @__PURE__ */ jsx21("h2", {}), variant: "title", className: "panel-title", children: title }),
+      children: /* @__PURE__ */ jsxs14("div", { className: "panel-scroll", children: [
+        /* @__PURE__ */ jsxs14("div", { className: "panel-header", children: [
+          /* @__PURE__ */ jsx21(Text8, { render: /* @__PURE__ */ jsx21("h2", {}), variant: "title", className: "panel-title", children: title }),
           toolbar,
           onClose && /* @__PURE__ */ jsx21(
             ToolButton,
@@ -3740,34 +3783,29 @@ function Panel({
 }
 
 // src/viewer/SidePanel.jsx
-import { jsx as jsx22, jsxs as jsxs14 } from "react/jsx-runtime";
+import { jsx as jsx22 } from "react/jsx-runtime";
 function SidePanel({ state, model, scenarios }) {
-  const { panel, changes, closePanel, hover, inspectScenario } = state;
-  if (!panel) return null;
-  const showsChanges = panel === "changes";
-  return /* @__PURE__ */ jsxs14(
+  const { panel, closePanel, hover, inspectScenario } = state;
+  if (panel !== "scenarios") return null;
+  return /* @__PURE__ */ jsx22(
     Panel,
     {
       id: "side-panel",
       className: "side-panel",
       open: true,
-      title: showsChanges ? `${changes.rollup.count} ${changes.rollup.count === 1 ? "change" : "changes"}` : "Understand the model",
-      label: showsChanges ? "Changes in this proposal" : "Model guide",
-      toolbar: showsChanges ? changes.navigation : null,
-      closeLabel: showsChanges ? "Hide the changes" : "Close the guide",
+      title: "Understand the model",
+      label: "Model guide",
+      closeLabel: "Close the guide",
       onClose: closePanel,
       onPointerLeave: () => hover(null),
-      children: [
-        showsChanges && changes.content,
-        panel === "scenarios" && /* @__PURE__ */ jsx22(
-          ScenarioPanel,
-          {
-            model,
-            scenarios,
-            onInspect: inspectScenario
-          }
-        )
-      ]
+      children: /* @__PURE__ */ jsx22(
+        ScenarioPanel,
+        {
+          model,
+          scenarios,
+          onInspect: inspectScenario
+        }
+      )
     }
   );
 }
@@ -3933,7 +3971,7 @@ function ViewerContent({ plain = null, ...changeView }) {
           {
             ref: toolbarRef,
             density,
-            reviewControls: panel !== "changes" && changes?.controls(() => state.togglePanel("changes")),
+            reviewControls: changes?.controls(),
             viewOptions: [
               plain && {
                 key: "changes",
@@ -5448,7 +5486,7 @@ function DiagramPanelContent({
                 onChange: state.changeView
               }
             ),
-            panel !== "changes" && changes?.controls(() => state.togglePanel("changes")),
+            changes?.controls(),
             scenarios && /* @__PURE__ */ jsx25(
               Toolbar6.Item,
               {

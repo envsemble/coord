@@ -164,7 +164,7 @@ test("changes roll up per element: types with their members, then relations, wit
   assert.equal(rowFor(rollup, { kind: "node", id: CHECKOUT }), checkout);
 });
 
-test("panels show the Changes overview and step through changes; the report is gone", async () => {
+test("the band sums up the changes, which list in a popover and step through; the report is gone", async () => {
   const payload = await preparedProposal();
   const { payload: standalone } = await prepared(true);
   const { DiagramPanel, DiagramViewer } = loadComponents();
@@ -172,7 +172,11 @@ test("panels show the Changes overview and step through changes; the report is g
     renderToStaticMarkup(createElement(DiagramPanel, { payload })),
     renderToStaticMarkup(createElement(DiagramViewer, standalone)),
   ]) {
-    assert(html.includes('aria-label="Changes, 5"'));
+    // In brief on the band, each kind's glyph and count; the words for assistive technology.
+    assert(/aria-label="Changes: \d+ [a-z]/.test(html));
+    assert(html.includes('class="change-count"'));
+    // No docked panel: the list opens from the summary.
+    assert(!html.includes('id="side-panel"'));
     // Showing the changes and fading the rest are the View menu's.
     assert(html.includes(">View<"));
     assert(html.includes("fade-unchanged"));

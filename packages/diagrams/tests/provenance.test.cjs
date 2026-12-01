@@ -189,7 +189,7 @@ Course "1" -- "0..*" Term : runs in
   assert(!html.includes(">Baseline<"));
   assert(!html.includes('aria-label="Comparison"'));
   assert(!html.includes("Semantic changes"));
-  assert(html.includes('aria-label="Changes, 3"'));
+  assert(html.includes('aria-label="Changes: '));
   assert(!html.includes("Agent proposal"), "the host names the origin");
   // The change view marks what changed on the canvas.
   assert(html.includes('data-change="added"'));

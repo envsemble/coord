@@ -148,8 +148,7 @@ function DiagramPanelContent({
                     onChange={state.changeView}
                   />
                 )}
-                {panel !== "changes" &&
-                  changes?.controls(() => state.togglePanel("changes"))}
+                {changes?.controls()}
                 {scenarios && (
                   <Toolbar.Item
                     render={

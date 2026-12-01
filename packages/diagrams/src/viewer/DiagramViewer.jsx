@@ -106,10 +106,7 @@ function ViewerContent({ plain = null, ...changeView }) {
       <ViewerToolbar
         ref={toolbarRef}
         density={density}
-        reviewControls={
-          panel !== "changes" &&
-          changes?.controls(() => state.togglePanel("changes"))
-        }
+        reviewControls={changes?.controls()}
         viewOptions={[
           plain && {
             key: "changes",

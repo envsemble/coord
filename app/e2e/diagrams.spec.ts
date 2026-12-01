@@ -75,8 +75,8 @@ test('a capture, its later captures and its proposals are one diagram with layer
     await expect(node(window, 'CheckoutService')).toHaveAttribute('aria-pressed', 'true');
   }
   await expect(layer('checkout-alternative.puml')).toHaveAttribute('aria-selected', 'true');
-  // A proposal lists and fades its changes (in the panel, or behind Changes on the band where the window is narrow); the capture has none.
-  const changesShown = window.getByRole('complementary', { name: 'Changes in this proposal' }).or(window.getByRole('button', { name: /^Changes, \d+$/ }));
+  // A proposal sums up its changes on the band, and fades what stays; the capture has none.
+  const changesShown = window.getByRole('button', { name: /^Changes: / });
   await expect(changesShown).toBeVisible();
   await layer('checkout-capture.puml').click();
   await expect(title).toHaveText('Checkout · captured TypeScript');
@@ -89,18 +89,19 @@ test('a capture, its later captures and its proposals are one diagram with layer
   expect((await placement()).samePanel).toBe(true);
 });
 
-test('a proposal opens on its changes: a change chosen or stepped to is selected on the canvas, and the keyboard steps through them without losing focus or entering a folded list', async () => {
+test('a proposal sums up its changes on the band; listed in a popover, a change chosen or stepped to is selected on the canvas, and the keyboard steps through them without losing focus or entering a folded list', async () => {
   launched = await launchProject({ dataDirectory, folder });
   const { window, app } = launched;
-  // A typical window leaves room for the changes beside the diagram.
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
   await openDiagrams(window, 'Checkout · proposed payment methods');
-  // Changes on the band opens the panel; while it shows, the band leaves it out (the panel's title says how many).
-  const changes = window.getByRole('button', { name: /^Changes, \d+$/ });
-  const overview = window.getByRole('complementary', { name: 'Changes in this proposal' });
+  // The band says the changes in brief (+11 ~4); nothing covers the diagram until they are asked for, in a popover titled with how many.
+  const changes = window.getByRole('button', { name: /^Changes: 11 new, 4 changed/ });
+  const overview = window.getByRole('dialog', { name: 'Changes in this proposal' });
+  await expect(changes).toContainText('+11');
+  await expect(overview).toHaveCount(0);
+  await changes.click();
   await expect(overview).toBeVisible();
-  await expect(changes).toHaveCount(0);
-  await expect(overview.locator('.panel-title')).toHaveText('15 changes');
+  await expect(overview.locator('.changes-popover-title')).toHaveText('15 changes');
   // A change's row, and its name, the row's button.
   const item = (name: string) => overview.locator('li.change-row-item', { has: window.locator('.change-row-name', { hasText: new RegExp(`^${name}$`) }) });
   const row = (name: string) => item(name).locator('button.change-row');
@@ -120,11 +121,12 @@ test('a proposal opens on its changes: a change chosen or stepped to is selected
   await expect(node(window, 'CheckoutService')).toHaveAttribute('aria-pressed', 'false');
   // No element details open.
   await expect(window.getByRole('complementary', { name: 'Model details' })).toHaveCount(0);
-  // The panel's close hides the changes; Changes on the band shows them again.
-  await overview.getByRole('button', { name: 'Hide the changes' }).click();
+  // Escape closes the list; the summary opens it again.
+  await window.keyboard.press('Escape');
   await expect(overview).toHaveCount(0);
   await changes.click();
   await expect(overview).toBeVisible();
+  await window.keyboard.press('Escape');
   // With its changes off (View › Show changes), the proposal shows plainly where it stood: no marks, no removed elements, no Changes.
   const added = node(window, 'SavedPaymentMethod').first();
   const place = await added.getAttribute('transform');
@@ -142,8 +144,9 @@ test('a proposal opens on its changes: a change chosen or stepped to is selected
   await expect(shown).toHaveAttribute('aria-checked', 'false');
   await shown.click();
   await window.keyboard.press('Escape');
-  await expect(overview).toBeVisible();
   await expect(window.locator('.diagrams .node[data-change="added"][data-name="SavedPaymentMethod"]').first()).toBeVisible();
+  await changes.click();
+  await expect(overview).toBeVisible();
 
   // Down from the last new type reaches the folded relations' summary, not a hidden row inside.
   await row('SavedPaymentMethod').focus();
