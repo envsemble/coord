@@ -6,11 +6,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { Badge, Button, Graphic, Icon, IconButton, Link, Row, SegmentedControl, Text } from '@envsemble/envui';
 import { IconAccountTree } from '@envsemble/envui/icons/AccountTree';
-import { IconEditNote } from '@envsemble/envui/icons/EditNote';
 import { IconPause } from '@envsemble/envui/icons/Pause';
 import { IconPersonAlert } from '@envsemble/envui/icons/PersonAlert';
 import { IconPlayArrow } from '@envsemble/envui/icons/PlayArrow';
-import { IconTaskAlt } from '@envsemble/envui/icons/TaskAlt';
 import logo from '../../assets/coord-horizontal-on-dark.svg';
 import envsembleLogo from '../../assets/envsemble-horizontal-on-dark.svg';
 import mark from '../public/favicon.svg';
@@ -183,14 +181,14 @@ const screenshots: { key: string; prompt: string; label: string; text: ReactNode
   { key: 'hub', prompt: "Coord implement saved payment methods. I'll check back later.", label: 'Coord tells you when it is your turn', focus: '0%',
     text: <>Coord tells you when it's <Badge tone="warning" start={<IconPersonAlert />}>Your turn</Badge></>,
     alt: "Every plan in the hub, each with its project's avatar: a work item of three parts at Your turn, saying what to do next, its parts nested under it; then Coord's own finished work, a work item of nine parts." },
-  { key: 'plan', prompt: 'Grill me until we agree on saved payment methods, in three parts', label: 'The plan goes Draft to Accepted', focus: '38%',
-    text: <>The plan goes <span className="nowrap"><Badge start={<IconEditNote />}>Draft</Badge> → <Badge tone="success" start={<IconTaskAlt />}>Accepted</Badge></span></>,
+  { key: 'plan', prompt: 'Grill me until we agree on saved payment methods, in three parts', label: 'One work item, its parts on one page', focus: '80%',
+    text: <>One work item, its parts on one page</>,
     alt: "A work item of three parts on one page, at Your turn on its slate: the first part's plan, Progress with each part's ledger and steps, and its slate and diagrams as cards beside them." },
   { key: 'diagram', prompt: 'Capture our order service and propose payment methods on it', label: 'Changes marked on a class diagram', focus: '55%',
     text: <>Changes marked on a <Badge tone="accent" start={<IconAccountTree />}>class diagram</Badge></>,
     alt: 'A proposal against captured TypeScript code: its new and changed classes marked on the diagram, and its changes counted at the top.' },
-  { key: 'statistics', prompt: 'Have Fable and Opus review it in turns', label: 'Every agent and subagent on one timeline', focus: '30%',
-    text: <>Every agent and subagent on one timeline</>,
+  { key: 'statistics', prompt: 'Coord implement all nine parts overnight', label: 'Every part and agent on one timeline', focus: '0%',
+    text: <>Every part and agent on one timeline</>,
     alt: "Coord's own work item of nine parts, its statistics at the end of its page: a timeline with idle time folded, a lane for each part and for each session with its subagents, beside its agent time, tokens and models." },
   { key: 'research', prompt: 'Research interesting hero sections and make a page out of them', label: 'A page of whatever you ask for', focus: '30%',
     text: <>A page of whatever you ask for</>,
