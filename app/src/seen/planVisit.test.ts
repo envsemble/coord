@@ -6,7 +6,7 @@ import { openVisit, visitMarks, visitStep, type PlanVisit, type PlanVisitEvent }
 
 const at = (hour: number) => `2026-11-30T${String(hour).padStart(2, '0')}:00:00.000Z`;
 
-test('a visit to a plan: opened, its sections read as they come on screen, marked read, left, and marked again next time only for what changed since', () => {
+test('a visit to a plan: opened, its sections read as they come on screen, marked read, left, marked again next time only for what changed since, and read only when something new shows', () => {
   const read = { why: 'a', design: 'b' };
   const steps = [{ title: 'Build', status: 'done' }, { title: 'Test', status: 'done' }];
   let record: SeenRecord = { since: at(0), work: { 'work-0001': { opened: at(1), read: at(1), sections: read, done: doneDigests(steps.slice(0, 1)) } }, roadmap: null };
@@ -22,7 +22,7 @@ test('a visit to a plan: opened, its sections read as they come on screen, marke
   let visit = remember(openVisit(record, 'work-0001', null, steps, at(5)));
   assert.deepEqual(written, [{ opened: at(5) }], 'nothing read before the reader draws it');
   visit = on(visit, { type: 'drawn', sections: now, at: at(5) });
-  assert.deepEqual(written.at(-1), { sections: read, read: at(5) }, 'the visit says once that the plan was read; drawn below the fold is not read');
+  assert.deepEqual(written, [{ opened: at(5) }], 'drawn below the fold is not read');
   assert.deepEqual(visitMarks(visit), { sections: new Map([['design', 'changed'], ['risks', 'added']]), steps: new Set(['Test']), read: at(1) });
 
   // Coming on screen: read, while the marks stay for the visit.
@@ -40,6 +40,10 @@ test('a visit to a plan: opened, its sections read as they come on screen, marke
 
   // Again, after a step finished: only it is marked, against the time the plan was last read.
   const later = [...steps, { title: 'Ship', status: 'done' }];
-  const again = remember(openVisit(record, 'work-0001', now, later, at(9)));
+  let again = remember(openVisit(record, 'work-0001', now, later, at(9)));
   assert.deepEqual(visitMarks(again), { sections: new Map(), steps: new Set(['Ship']), read: at(7) });
+  // Left with only what it had read on screen: the plan was last read when it was, not on this visit.
+  again = on(again, { type: 'shown', sections: ['why', 'design'], steps: ['Build'], at: at(10) });
+  on(again, { type: 'leave', at: at(11) });
+  assert.equal(record.work['work-0001']!.read, at(7));
 });

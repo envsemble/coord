@@ -7,8 +7,10 @@
 // ledger steps come on screen; the ledger's steps change while it is open; the user may mark the plan
 // read; then they leave (the work item was seen until then). Each step returns what to remember, if
 // anything. A section counts as read once its heading has been on screen (so a long section counts
-// from its first lines), a step once its line has, never because it was drawn below the fold; and
-// the visit remembers when the plan was read, so the next visit says when.
+// from its first lines), a step once its line has, never because it was drawn below the fold. The
+// plan counts as read when something new to the user came on screen (or they marked it read), so the
+// next visit's "since you last read it" says when they last did; a visit that showed nothing new leaves
+// that time as it was.
 import type { SeenRecord, SeenWork } from '../../shared/seen';
 import { doneDigests, finishedSteps, openedPatch, readDone, readSections, sectionChanges, type SectionChange } from './marks';
 
@@ -25,8 +27,6 @@ export interface PlanVisit {
   steps: readonly Step[];
   /** What has been on screen this visit: sections by their heading's id, steps by title. */
   shown: { sections: ReadonlySet<string>; steps: ReadonlySet<string> };
-  /** Whether this visit has remembered when the plan was read. */
-  read: boolean;
 }
 
 export type PlanVisitEvent =
@@ -47,18 +47,22 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const merged = (visit: PlanVisit, remember: SeenWork | null): VisitStep => ({ visit: remember ? { ...visit, stored: { ...visit.stored, ...remember } } : visit, remember });
 
 /**
- * What the visit has read so far, to remember: the sections on screen (and, once each visit, that the
- * plan was read), and the steps finished that have been on screen.
+ * What the visit has read so far, to remember: the sections on screen and the steps finished that have
+ * been on screen, and, when that is something the user had not read (a section new or changed, a step
+ * finished, or the plan read for the first time), that the plan was read now.
  */
 function reading(visit: PlanVisit, at: string): VisitStep {
-  let remember: SeenWork | null = null;
+  let remember: SeenWork | null = null, fresh = false;
   if (visit.sections) {
-    const sections = readSections(visit.stored.sections, visit.sections, visit.shown.sections);
-    if (!visit.read || !same(visit.stored.sections, sections)) remember = { sections, read: at };
+    const stored = visit.stored.sections, sections = readSections(stored, visit.sections, visit.shown.sections);
+    if (!same(stored, sections)) remember = { sections };
+    fresh = !stored || Object.entries(sections).some(([id, text]) => stored[id] !== text);
   }
   const done = readDone(visit.stored.done, visit.steps, visit.shown.steps);
   if (!same(visit.stored.done, done)) remember = { ...remember, done };
-  return merged(remember?.read ? { ...visit, read: true } : visit, remember);
+  const known = new Set(visit.stored.done);
+  fresh ||= done.some(step => !known.has(step));
+  return merged(visit, remember && fresh ? { ...remember, read: at } : remember);
 }
 
 /**
@@ -68,7 +72,7 @@ function reading(visit: PlanVisit, at: string): VisitStep {
 export function openVisit(record: SeenRecord | null, workId: string, sections: Record<string, string> | null, steps: readonly Step[], at: string): VisitStep {
   const before = record?.work[workId] ?? null;
   const opened = openedPatch(record, workId, at);
-  const visit: PlanVisit = { workId, before, stored: { ...before, ...opened }, sections, steps, shown: { sections: new Set(), steps: new Set() }, read: false };
+  const visit: PlanVisit = { workId, before, stored: { ...before, ...opened }, sections, steps, shown: { sections: new Set(), steps: new Set() } };
   const next = reading(visit, at);
   return { visit: next.visit, remember: { ...opened, ...next.remember } };
 }
@@ -86,7 +90,7 @@ export function visitStep(visit: PlanVisit, event: PlanVisitEvent): VisitStep {
     // All of it read as it is now: the marks go, compared from here on with the plan as it is.
     case 'markRead': {
       const read = { sections: visit.sections ?? visit.before?.sections, done: doneDigests(visit.steps) };
-      return merged({ ...visit, before: { ...visit.before, ...read }, read: true }, { ...read, read: event.at });
+      return merged({ ...visit, before: { ...visit.before, ...read } }, { ...read, read: event.at });
     }
     // Left: it was seen until now, a turn it took meanwhile with it.
     case 'leave': return merged(visit, { opened: event.at });
