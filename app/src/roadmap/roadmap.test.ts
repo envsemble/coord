@@ -166,13 +166,14 @@ test('no edge runs under a node it does not join', () => {
   }
 });
 
-test("the canvas opens at its end, or just past it, where no node's edge is washed out at its start", () => {
-  // Nodes 200 wide with gaps of 30, a fade of 20.
-  const spans = [0, 230, 460, 690, 920].map(left => ({ left, right: left + 200 }));
-  assert.equal(openingScroll(spans, 600, 20), 600, 'the end, where the start is clear');
-  // At 640 the node from 460 to 660 ends under the fade; at 660 it has left the view.
-  assert.equal(openingScroll(spans, 640, 20), 660);
-  // At 470 the node from 460 is cut by less than a fade; at 480 by a whole one.
-  assert.equal(openingScroll(spans, 470, 20), 480);
-  assert.equal(openingScroll(spans, -40, 20), 0, 'a canvas narrower than its view');
+test("the canvas opens at its end, or as near it as leaves no node's edge washed out at its start", () => {
+  // A view 500 wide with fades of 20, scrolling as far as 660.
+  const end = 660, view = 500, fade = 20;
+  assert.equal(openingScroll([{ left: 700, right: 900 }, { left: 930, right: 1100 }], end, view, fade), end, 'the start is clear');
+  // At 660 the node from 670 is cut by less than a fade; at 650 it starts clear of it, and the node ending at 1100 stays whole at the other side.
+  assert.equal(openingScroll([{ left: 670, right: 870 }, { left: 900, right: 1100 }], end, view, fade), 650);
+  // Ending at 1150, the work would not stay whole going back: on to 690, where the node from 670 is cut by a fade.
+  assert.equal(openingScroll([{ left: 670, right: 870 }, { left: 900, right: 1150 }], end, view, fade), 690);
+  assert.equal(openingScroll([{ left: 670, right: 870 }, { left: 900, right: 1150 }], end, 80, fade), end, 'not on by more than a third of the view');
+  assert.equal(openingScroll([{ left: 0, right: 200 }], -40, view, fade), 0, 'a canvas narrower than its view');
 });

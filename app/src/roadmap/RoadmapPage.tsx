@@ -135,21 +135,22 @@ function RoadmapCanvas({ map, m, projectName, scrollKey, fresh }: { map: Roadmap
   const keyAt = (target: EventTarget) => (target as HTMLElement).closest<HTMLElement>('[data-key]')?.dataset.key ?? null;
   // Open at the newest end: scrolled to the right, and down to the lane of the latest work when it is
   // out of sight. Where that leaves a node's edge washed out by the fade at the start, as if it ran on,
-  // the canvas has a little more room after its last work and opens that much further on.
+  // it opens a little back from the end, or on past it with that much more room after the last work.
   const [room, setRoom] = useState(0);
-  const opened = useRef<string | null>(null);
+  const opened = useRef<{ key: string; at: number } | null>(null);
   useLayoutEffect(() => {
     const element = scroller.current;
     if (!element) return;
-    if (opened.current !== scrollKey) {
-      opened.current = scrollKey;
+    if (opened.current?.key !== scrollKey) {
       const fade = parseFloat(getComputedStyle(element).getPropertyValue('--roadmap-fade')) || 0;
       const end = width - element.clientWidth;
-      const more = openingScroll(map.nodes.map(node => boxOf(node, m)), end, fade) - Math.max(end, 0);
+      const at = openingScroll(map.nodes.map(node => boxOf(node, m)), end, element.clientWidth, fade);
+      opened.current = { key: scrollKey, at };
+      const more = Math.max(0, at - Math.max(end, 0));
       // The room changed: this runs again as it shows, before the window paints.
       if (more !== room) { setRoom(more); return; }
     }
-    element.scrollLeft = element.scrollWidth;
+    element.scrollLeft = opened.current.at;
     const latest = map.nodes.reduce<RoadmapNode | null>((best, node) => !best || node.x >= best.x ? node : best, null);
     if (!latest) return;
     const box = boxOf(latest, m);
