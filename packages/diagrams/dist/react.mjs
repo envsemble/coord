@@ -3874,7 +3874,7 @@ function CameraControls({
   return /* @__PURE__ */ jsx23(
     Surface3,
     {
-      radius: "full",
+      radius: "sm",
       padding: 1,
       className: `coord-zoom camera-controls${className ? ` ${className}` : ""}`,
       children: zoomStore ? /* @__PURE__ */ jsx23(ObservedZoomMenu, { store: zoomStore, ...props }) : /* @__PURE__ */ jsx23(ZoomMenu, { zoom, ...props })

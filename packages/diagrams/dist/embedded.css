@@ -111,9 +111,12 @@
   --env-surface-container: var(--env-color-bg-popup);
   box-shadow: var(--env-popup-shadow);
 }
-/* The zoom control (CameraControls, ZoomControl): a frosted popup pill, its
-   own scope, so a host canvas can use it outside the viewer. */
+/* The zoom control (CameraControls, ZoomControl): frosted, as a popup is, in
+   its own scope, so a host canvas can use it outside the viewer. Its corners
+   follow the button's inside it (the button's radius and the padding between
+   them), never a pill around a rounded-square button. */
 .coord-zoom {
+  border-radius: calc(var(--env-radius-control) + var(--env-space-1));
   /* On a white canvas in light the popup's white would vanish: the panel's
      tone there, frosted. */
   --env-surface-container: color-mix(

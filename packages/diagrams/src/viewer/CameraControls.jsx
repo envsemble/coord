@@ -69,7 +69,7 @@ export function CameraControls({
   const props = { onZoom, onReset, onFit };
   return (
     <Surface
-      radius="full"
+      radius="sm"
       padding={1}
       className={`coord-zoom camera-controls${className ? ` ${className}` : ""}`}
     >
