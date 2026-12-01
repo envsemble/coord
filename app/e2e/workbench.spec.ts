@@ -668,20 +668,15 @@ test('a work item of several parts is one entry on the hub, a row for the whole 
   await expect(trailEnd(window)).toHaveText('Part 1');
   // The breadcrumb names the work item, which opens its first part, then the part.
   await expect(window.locator('.window-page .breadcrumb')).toHaveText(/^Plans.*Northwind.*#0001.*Part 1$/);
-  // Under the title, its parts in a strip, in order, the open one current; a part that is the person's turn breathes.
-  const strip = window.getByRole('navigation', { name: 'Parts of #0001' });
-  await expect(strip.locator('.work-node-title')).toHaveText(['Saved payment methods', 'Order fulfilment model', 'Customer order notifications']);
-  await expect(strip.locator('[aria-current="page"]')).toHaveText('Saved payment methods');
-  await expect(strip.locator('.work-node-halo')).toHaveCount(1);
-  // The end of its plan offers the next part, which opens under the work item's title, selected in the strip.
-  await window.locator('.next-part').getByRole('link').click();
-  await expect(trailEnd(window)).toHaveText('Part 2');
-  await expect(window.locator('.work-page h1')).toHaveText('Saved payment methods');
-  await expect(strip.locator('[aria-current="page"]')).toHaveText('Order fulfilment model');
-  // A node opens its part; the last has no next.
-  await strip.getByRole('link', { name: /^Part 3 of 3: Customer order notifications/ }).click();
-  await expect(trailEnd(window)).toHaveText('Part 3');
-  await expect(window.locator('.next-part')).toHaveCount(0);
+  // One page for the work item: its parts are its plan's sections, in order, each a heading that folds its plan.
+  await expect(window.locator('.work-part-name')).toHaveText(['Part 1 · Saved payment methods', 'Part 2 · Order fulfilment model', 'Part 3 · Customer order notifications']);
+  const third = window.getByRole('region', { name: 'Part 3' });
+  const unfolded = await third.locator('.work-part-body').count();
+  await third.locator('summary').click();
+  await expect(third.locator('.work-part-body')).toHaveCount(1 - unfolded);
+  // Its side column has one Progress: a bar cut into its parts, then each part's ledger, one under another.
+  await expect(window.locator('.parts-bar-part')).toHaveCount(3);
+  await expect(window.locator('.part-ledger-name')).toHaveText(['1. Saved payment methods', '2. Order fulfilment model', '3. Customer order notifications']);
   await goHome(window);
   await expect(group.locator('.hub-row-part')).toHaveCount(0);
   await group.locator('.hub-row').first().click({ position: { x: 700, y: 20 } });
@@ -692,4 +687,7 @@ test('a work item of several parts is one entry on the hub, a row for the whole 
   await group.getByRole('link', { name: 'Order fulfilment model', exact: true }).click();
   await expect(window.locator('.work-status')).toContainText('in Harbor');
   await expect(trailEnd(window)).toHaveText('Part 2');
+  // A part opens the work item's page at that part, unfolded.
+  await expect(window.locator('.work-page h1')).toHaveText('Saved payment methods');
+  await expect(window.getByRole('region', { name: 'Part 2' }).locator('.work-part-body')).toBeVisible();
 });

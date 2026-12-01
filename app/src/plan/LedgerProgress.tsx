@@ -47,7 +47,11 @@ const foundFor = 2500;
  * continues (`before`) and ends with the work that continues it (`after`): list items, not steps.
  * Steps finished since the user last read the plan (`finished`, by title) carry a mark in the margin.
  */
-export function LedgerSteps({ steps, found = null, before = null, after = null, finished }: { steps: LedgerStep[]; found?: string | null; before?: ReactNode; after?: ReactNode; finished?: ReadonlySet<string> }) {
+export function LedgerSteps({ steps, found = null, before = null, after = null, finished, bare = false }: {
+  steps: LedgerStep[]; found?: string | null; before?: ReactNode; after?: ReactNode; finished?: ReadonlySet<string>;
+  /** The steps alone, without the bar and count: a part's ledger, under the work item's own bar. */
+  bare?: boolean;
+}) {
   const list = useRef<HTMLOListElement>(null);
   const [marked, setMarked] = useState<string | null>(null);
   const shown = Boolean(found && steps.some(step => step.title === found));
@@ -62,9 +66,9 @@ export function LedgerSteps({ steps, found = null, before = null, after = null, 
   const counts = stepCounts(steps);
   const planning = stepCounts(steps.filter(step => stepPhase(step) === 'planning'));
   return <div className="ledger-progress">
-    <StepBar counts={counts} planning={planning} />
-    <p className="ledger-progress-summary">{stepSummary(counts)}</p>
-    {(steps.length > 0 || before || after) && <ol ref={list} className="ledger-steps">{before}{steps.map((step, index) => {
+    {!bare && <StepBar counts={counts} planning={planning} />}
+    {!bare && <p className="ledger-progress-summary">{stepSummary(counts)}</p>}
+    {(steps.length > 0 || before || after) && <ol ref={list} className="ledger-steps" data-seen-steps={finished ? '' : undefined}>{before}{steps.map((step, index) => {
       const phase = stepPhase(step);
       const fresh = finished?.has(step.title);
       // A planning or proposed step says so; the work's own steps are steps.

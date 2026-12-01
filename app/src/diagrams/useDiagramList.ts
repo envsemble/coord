@@ -25,3 +25,23 @@ export function useDiagramList(projectId: string, workId: string, files: number)
   }, [key, files]);
   return read?.key === key ? read.list : lastRead.get(key) ?? null;
 }
+
+/**
+ * The diagrams of each of several work items (a work item's parts), in their order, each as
+ * useDiagramList reads it: null until first read.
+ */
+export function useDiagramLists(projectId: string, workIds: readonly string[], files: number): (DiagramEntry[] | null)[] {
+  const ids = workIds.join('\n');
+  const keyOf = (workId: string) => projectId + '\n' + workId;
+  const [read, setRead] = useState<{ ids: string; lists: (DiagramEntry[] | null)[] }>(() => ({ ids, lists: workIds.map(id => lastRead.get(keyOf(id)) ?? null) }));
+  useEffect(() => {
+    let current = true;
+    void Promise.all(workIds.map(id => api.diagrams(projectId, id).catch(() => [] as DiagramEntry[]))).then(lists => {
+      if (!current) return;
+      workIds.forEach((id, index) => lastRead.set(keyOf(id), lists[index]));
+      setRead(previous => previous.ids === ids && JSON.stringify(previous.lists) === JSON.stringify(lists) ? previous : { ids, lists });
+    });
+    return () => { current = false; };
+  }, [projectId, ids, files]);
+  return read.ids === ids ? read.lists : workIds.map(id => lastRead.get(keyOf(id)) ?? null);
+}

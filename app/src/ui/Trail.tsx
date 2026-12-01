@@ -26,12 +26,15 @@ export function workCrumbs(id: string, snapshot: Pick<Snapshot, 'work'>, here = 
 /**
  * The breadcrumbs of a page of a project: Plans (every plan), the project with its avatar (its plans),
  * then, on a page of a work item (`work`), the crumbs that name it (workCrumbs: #0005-1, or #0005 ›
- * Part 2 for a part), then the items given, the last the current page. On the work's own page
- * (`here`), its crumbs end the trail: Plans › Northwind › #0005 › Part 2.
+ * Part 2 for a part; #0005 alone for a page of the `whole` work item of several parts), then the
+ * items given, the last the current page. On the work's own page (`here`), its crumbs end the trail:
+ * Plans › Northwind › #0005 › Part 2.
  */
-export function Trail({ items = [], work, here = false }: { items?: Crumb[]; work?: string; here?: boolean }) {
+export function Trail({ items = [], work, here = false, whole = false }: { items?: Crumb[]; work?: string; here?: boolean; whole?: boolean }) {
   const { open, go, projectId, projectName, snapshot } = useWindow();
-  const crumbs = [...work ? workCrumbs(work, snapshot, here) : [], ...items];
+  // A page of the whole work item, not of one part (its statistics): its number alone.
+  const named = work ? whole ? [{ label: wholeNumber(work), target: workTarget(work) }] : workCrumbs(work, snapshot, here) : [];
+  const crumbs = [...named, ...items];
   return <Breadcrumbs className="breadcrumb" wrap={false} items={[
     { label: 'Plans', onClick: () => go(hubPlace()) },
     { label: <><ProjectAvatar project={{ id: projectId, name: projectName }} />{projectName}</>, onClick: () => go(hubPlace(projectId)) },

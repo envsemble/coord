@@ -106,11 +106,11 @@ test("a project's statistics look back on its work: its figures against the peri
   await facts.nth(0).locator('.detailed').focus();
   await expect(facts.nth(0).locator('.detailed')).toHaveAccessibleDescription(/measured from the agent's session logs/);
 
-  // The plan's statistics page, a place in the history: its headline figures, and time and tokens by model and effort.
+  // The plan's statistics page, a place in the history: its timeline, and beside it its headline figures and time and tokens by model and effort.
   await statistics.getByRole('link', { name: 'All statistics and the timeline' }).click();
   await expect(window.locator('.plan-statistics-page h1')).toHaveText('Statistics');
   await expect(window.locator('.plan-statistics-page .stat', { hasText: 'Agent time' }).locator('.stat-value .detailed')).toHaveText('4 h 8 min');
-  await expect(window.getByRole('table', { name: 'Agent time and tokens by model and effort' })).toContainText('Claude Opus 5.5');
+  await expect(window.getByRole('list', { name: 'Agent time and tokens by model and effort' })).toContainText('Claude Opus 5.5');
   await expect(window.getByRole('table', { name: 'Agent time and tokens by stage' })).toHaveCount(0);
   await window.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(window.locator('.work-page h1')).toHaveText('Saved payment methods');

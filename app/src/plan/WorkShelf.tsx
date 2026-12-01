@@ -3,14 +3,16 @@
 // it. A card is envUI's interactive Card, its name a link stretched over it, so it shows hover and
 // press by its fill alone. The slate the work item asks the person about breathes with envUI's Halo
 // while the ask stands, in the colour of Your turn; it holds still where motion is reduced. One not
-// opened yet is marked New, a diagram changed since it was last opened Updated (seen/marks.ts).
+// opened yet is marked New, a diagram changed since it was last opened Updated (seen/marks.ts). A
+// work item of several parts has one shelf for all of them.
 import { useEffect, useMemo, type MouseEvent, type ReactNode } from 'react';
 import { Card, Halo, Link, Text } from '@envsemble/envui';
 import type { DiagramEntry, Work } from '../types';
 import { DiagramIcon, SlateIcon } from '../ui/icons';
 import { diagramTarget, slateTarget } from '../navigation/targets';
 import { useWindow, useWindowActions } from '../window/windowContext';
-import { useDiagramList } from '../diagrams/useDiagramList';
+import { useDiagramLists } from '../diagrams/useDiagramList';
+import { parseWorkId } from '@envsemble/coord/planning/ids';
 import { diagramRows, shelfFiles, slateKey, type SlateAsk } from './shelf';
 import { SeenMark, type SeenMarkKind } from '../ui/badges';
 import { Hint, lines } from '../ui/Hint';
@@ -54,53 +56,68 @@ function ShelfSection({ title, count, children }: { title: string; count: number
 
 /**
  * What the work item has to open, in its own column beside the plan's side column (above the plan
- * where the page is narrower): its slates, then its diagrams, each marked while new to the user. The
- * first time the plan shows them for work that was there when the app began remembering, they all
- * count as seen.
+ * where the page is narrower): its slates, then its diagrams, each marked while new to the user; for
+ * a work item of several parts, every part's, each saying its part when pointed at. The first time
+ * the plan shows them for work that was there when the app began remembering, they all count as seen.
  */
-export function WorkShelf({ work, asks }: { work: Work; asks: SlateAsk[] }) {
+export function WorkShelf({ works, asks }: { works: Work[]; asks: SlateAsk[] }) {
   const { projectId, files, snapshot } = useWindow();
-  const listed = useDiagramList(projectId, work.id, files);
+  const lists = useDiagramLists(projectId, works.map(work => work.id), files);
   const record = useSeenRecord(projectId);
-  const all = useMemo(() => listed && shelfFiles(work, listed), [listed, work.path, work.slates]);
+  const shown = works.map(work => work.id + ':' + (work.slates ?? []).map(slate => slate.path).join(',')).join(' ');
+  const all = useMemo(() => works.map((work, index) => lists[index] ? shelfFiles(work, lists[index]) : null), [lists, shown]);
   useEffect(() => {
-    if (record === undefined || !all || work.location === 'archived') return;
+    if (record === undefined) return;
     const subjects = snapshot.work.map(workSubject);
-    const patch = filesPatch(recordOrStart(record, subjects), work.id, all, null);
-    if (patch) rememberWork(projectId, work.id, patch, subjects);
+    works.forEach((work, index) => {
+      const files = all[index];
+      if (!files || work.location === 'archived') return;
+      const patch = filesPatch(recordOrStart(record, subjects), work.id, files, null);
+      if (patch) rememberWork(projectId, work.id, patch, subjects);
+    });
   }, [record, all]);
-  const subject = workSubject(work);
-  const mark: MarkOf = (path, revision) => record === undefined ? null : fileMark(record, subject, path, revision);
-  return <div className="plan-shelf"><SlatesSection work={work} asks={asks} mark={mark} /><DiagramsSection work={work} listed={listed} mark={mark} /></div>;
+  const several = works.length > 1;
+  const items = works.map((work, index) => ({
+    work, listed: lists[index],
+    part: several ? 'Part ' + (parseWorkId(work.id)?.part ?? 1) : null,
+    mark: ((path, revision) => record === undefined ? null : fileMark(record, workSubject(work), path, revision)) as MarkOf,
+  }));
+  return <div className="plan-shelf"><SlatesSection items={items} asks={asks} /><DiagramsSection items={items} /></div>;
 }
 
-/** The work item's slates, by name; the one it asks about (`asks`) breathes, and says what it asks when pointed at. */
-function SlatesSection({ work, asks, mark }: { work: Work; asks: SlateAsk[]; mark: MarkOf }) {
+/** A work item (or part) on the shelf: its diagrams as listed (null until read), its part's name when it is one of several, and its marks. */
+interface ShelfWork { work: Work; listed: DiagramEntry[] | null; part: string | null; mark: MarkOf }
+
+/** The slates, by name; the one the work item asks about (`asks`) breathes, and says what it asks when pointed at. */
+function SlatesSection({ items, asks }: { items: ShelfWork[]; asks: SlateAsk[] }) {
   const { open } = useWindowActions();
-  const slates = work.slates ?? [];
+  const slates = items.flatMap(item => (item.work.slates ?? []).map(slate => ({ ...item, slate })));
   if (!slates.length) return null;
   return <ShelfSection title="Slates" count={slates.length}>
-    {slates.map(slate => {
+    {slates.map(({ work, part, mark, slate }) => {
       const ask = asks.find(item => item.folder === slate.path);
-      return <ShelfCard key={slate.path} kind="slate" name={slateTitle(slate)} asked={Boolean(ask)} mark={mark(slateKey(work, slate))} hint={['Open the slate · ' + slateKey(work, slate), ...ask ? ['Needs you: ' + ask.text] : []]} onOpen={() => open(slateTarget(slate.path))} />;
+      return <ShelfCard key={slate.path} kind="slate" name={slateTitle(slate)} asked={Boolean(ask)} mark={mark(slateKey(work, slate))}
+        hint={[(part ? part + ' · ' : '') + 'Open the slate · ' + slateKey(work, slate), ...ask ? ['Needs you: ' + ask.text] : []]} onOpen={() => open(slateTarget(slate.path))} />;
     })}
   </ShelfSection>;
 }
 
 /**
- * The work item's diagrams, a card per file, the layers of one diagram after its first file, named.
- * Until the host lists them, as many empty cards as the work item has diagram files hold their
- * place, unseen, each as tall as a card with its layer (most diagrams are a capture or a proposal),
- * so nothing below moves when they come.
+ * The diagrams, a card per file, the layers of one diagram after its first file, named. Until the
+ * host lists a work item's, as many empty cards as it has diagram files hold their place, unseen,
+ * each as tall as a card with its layer (most diagrams are a capture or a proposal), so nothing
+ * below moves when they come.
  */
-function DiagramsSection({ work, listed, mark }: { work: Work; listed: DiagramEntry[] | null; mark: MarkOf }) {
+function DiagramsSection({ items }: { items: ShelfWork[] }) {
   const { open } = useWindowActions();
-  const count = listed ? listed.length : work.diagrams ?? 0;
+  const count = items.reduce((total, item) => total + (item.listed ? item.listed.length : item.work.diagrams ?? 0), 0);
   if (!count) return null;
-  const rows = listed ? diagramRows(listed) : null;
-  const revisions = new Map(listed?.map(entry => [entry.path, entry.revision]));
   return <ShelfSection title="Diagrams" count={count}>
-    {rows ? rows.map(row => <ShelfCard key={row.path} kind="diagram" name={row.name} layer={row.layer} mark={mark(row.path, revisions.get(row.path))} hint={['Open the diagram ' + row.title + (row.layer ? ' · ' + row.layer : '')]} onOpen={() => open(diagramTarget(work.id, row.path))} />)
-      : Array.from({ length: count }, (_, index) => <li key={index} className="shelf-item" data-placeholder="" aria-hidden="true"><div className="shelf-card"><span className="shelf-card-head"><span className="shelf-card-icon"><DiagramIcon /></span></span><span className="shelf-card-name">{' '}</span><span className="shelf-card-layer">{' '}</span></div></li>)}
+    {items.flatMap(({ work, listed, part, mark }) => {
+      if (!listed) return Array.from({ length: work.diagrams ?? 0 }, (_, index) => <li key={work.id + index} className="shelf-item" data-placeholder="" aria-hidden="true"><div className="shelf-card"><span className="shelf-card-head"><span className="shelf-card-icon"><DiagramIcon /></span></span><span className="shelf-card-name">{' '}</span><span className="shelf-card-layer">{' '}</span></div></li>);
+      const revisions = new Map(listed.map(entry => [entry.path, entry.revision]));
+      return diagramRows(listed).map(row => <ShelfCard key={work.id + row.path} kind="diagram" name={row.name} layer={row.layer} mark={mark(row.path, revisions.get(row.path))}
+        hint={[(part ? part + ' · ' : '') + 'Open the diagram ' + row.title + (row.layer ? ' · ' + row.layer : '')]} onOpen={() => open(diagramTarget(work.id, row.path))} />);
+    })}
   </ShelfSection>;
 }

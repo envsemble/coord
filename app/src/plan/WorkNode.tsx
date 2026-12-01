@@ -1,5 +1,4 @@
-// A work item drawn as a node, and the edge from one node to the next: the parts strip under a plan's
-// title joins its parts with them, and a roadmap of a project's work is drawn from the same pieces.
+// A work item drawn as a node, as a roadmap of a project's work draws it.
 // A node is envUI's interactive Card on its muted fill, with no outline: its title a link stretched over it, so it shows hover and
 // press by its fill alone, and the open one takes the selected fill. One that waits on the person
 // breathes with envUI's Halo, in the colour of Your turn; it holds still where motion is reduced.
@@ -77,9 +76,4 @@ export function MissingNode({ number = null, workId, label, tabIndex }: { number
     </span>
     <span className="work-node-facts" aria-hidden={label ? true : undefined}>Not in this project</span>
   </div>;
-}
-
-/** The edge from one node to the next: a line with an arrowhead, drawn for the eye alone. */
-export function WorkEdge() {
-  return <span className="work-edge" aria-hidden="true" />;
 }

@@ -37,7 +37,7 @@ function useOnScreen(workId: string | null, ids: readonly string[], stepsKey: st
       const element = reading?.querySelector('#' + CSS.escape(id));
       if (element) keys.set(element, { kind: 'sections', key: id });
     }
-    for (const element of document.querySelectorAll<HTMLElement>('.ledger-step[data-step]')) keys.set(element, { kind: 'steps', key: element.dataset.step! });
+    for (const element of document.querySelectorAll<HTMLElement>('[data-seen-steps] .ledger-step[data-step]')) keys.set(element, { kind: 'steps', key: element.dataset.step! });
     const observer = new IntersectionObserver(entries => {
       const shown = entries.filter(entry => entry.isIntersecting).map(entry => keys.get(entry.target)!);
       if (shown.length) onShown(shown.filter(item => item.kind === 'sections').map(item => item.key), shown.filter(item => item.kind === 'steps').map(item => item.key));
