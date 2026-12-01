@@ -47,7 +47,7 @@ export function useChangeReview({
   choose,
   hover,
 }) {
-  // The rollup is shared with the Changes button's count, computed once per
+  // The rollup is shared with the band's summary, computed once per
   // comparison.
   const rollup = useMemo(
     () => (review ? cachedRollup(review.comparison, model, views) : null),
@@ -121,6 +121,8 @@ export function useChangeReview({
      * changes in its colours; the list is there when wanted.
      */
     controls: () => {
+      // A proposal with no changes has nothing to sum up: no summary.
+      if (!rollup.count) return null;
       const summary = summarize(rollup);
       return (
         <Popover

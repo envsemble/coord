@@ -202,7 +202,7 @@
   white-space: nowrap;
 }
 
-/* The pane beside the canvas, a proposal’s changes or the scenarios, docked
+/* The pane beside the canvas, the Model guide's scenarios, docked
    along its right edge from top to bottom, as a side panel is: on the popup
    fill, flush, its header on the band's row. The band and the zoom keep to
    the canvas left of it, and fitting leaves the diagram beside it. */

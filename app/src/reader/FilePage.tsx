@@ -2,8 +2,6 @@ import { Button } from '@envsemble/envui';
 import { FolderOpenIcon } from '../ui/icons';
 import { api } from '../api';
 import type { Document, Snapshot } from '../types';
-import { workTarget } from '../navigation/targets';
-import { workNumber } from '../ui/format';
 import { Trail } from '../ui/Trail';
 import { Page } from '../ui/Page';
 import { Reader, useReferences } from './Reader';

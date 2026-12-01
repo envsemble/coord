@@ -266,7 +266,7 @@ export const ChangesOverview = memo(function ChangesOverview({
 });
 
 /**
- * In the Changes panel's header: the previous and next change in the list's
+ * In the changes popover's header: the previous and next change in the list's
  * order, and which one is selected. At either end a step button stays
  * focusable, marked unavailable, so keyboard focus is not lost.
  */

@@ -773,7 +773,7 @@ function rollupChanges(comparison, model, views) {
     navigable: ordered.filter((r) => r.target),
     conflicts,
     total: ordered.length,
-    // What the Changes button counts: every listed change, and conflicts.
+    // What the band's summary counts: every listed change, and conflicts.
     count: ordered.length + conflicts.length,
     names
   };
@@ -3457,6 +3457,7 @@ function useChangeReview({
      * changes in its colours; the list is there when wanted.
      */
     controls: () => {
+      if (!rollup.count) return null;
       const summary = summarize2(rollup);
       return /* @__PURE__ */ jsx19(
         Popover,

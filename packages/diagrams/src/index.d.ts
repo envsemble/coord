@@ -51,7 +51,7 @@ export const DiagramPanel: ComponentType<{
    */
   onArrange?(positions: Record<string, [number, number]> | null): void;
 }>;
-/** How many changes a proposal's payload lists, as its Changes button counts them; null for other payloads. */
+/** How many changes a proposal's payload lists, as the band's summary of them counts them; null for other payloads. */
 export function changeCount(
   payload: ViewerPayload | null | undefined,
 ): number | null;

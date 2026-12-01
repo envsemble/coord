@@ -5,7 +5,7 @@ import { noDesign, stepCounts } from '@envsemble/coord/planning/ledger';
 import type { Document, LedgerStep, ProjectWork, Snapshot, Target, Work, WorkSession } from '../types';
 import { defaultDocument, planDocument, shownSteps, stepPhase } from './work';
 import { slateTarget, workStatisticsTarget, workTarget } from '../navigation/targets';
-import { absoluteDate, plural, relativeDate, shortDate, wholeNumber, workNumber } from '../ui/format';
+import { absoluteDate, plural, relativeDate, shortDate, wholeNumber } from '../ui/format';
 import { statusOf, type StatusLook } from './status';
 import { StatusBadge } from '../ui/badges';
 import { DiagramLink, Reader, revealHeading, useReferences } from '../reader/Reader';
