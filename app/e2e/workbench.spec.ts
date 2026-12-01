@@ -604,7 +604,8 @@ test('the side column of a plan stays still while the page scrolls, and scrolls 
   const { window, app } = launched;
   await app.evaluate(({ BrowserWindow }) => { const win = BrowserWindow.getAllWindows()[0]; win.unmaximize(); win.setContentSize(1400, 460); });
   await openPlan(window, 'Saved payment methods');
-  const aside = window.locator('.plan-aside');
+  // The column (slates and diagrams at its top, then the rest) is what stays and scrolls.
+  const aside = window.locator('.plan-side');
   await expect.poll(() => aside.evaluate(element => element.scrollHeight > element.clientHeight + 50)).toBe(true);
   const top = async () => (await aside.boundingBox())!.y;
   await window.mouse.move(5, 300);
