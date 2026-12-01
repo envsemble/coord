@@ -576,10 +576,10 @@ function ScrollMemory({ scroller: element, shown, scrollKey: key, anchored, entr
     // reads this entry's content.
     let left = element.scrollTop;
     // The browser's scroll anchoring would move the page as it grows; the restore places it instead.
-    // While it comes back where it was left (the top too), the scroller says so (`data-restoring`),
-    // so a page does not place itself as well.
+    // While it comes back where it was left (a step back to the top too), the scroller says so
+    // (`data-restoring`), so a page does not place itself as well.
     if (restoring) element.style.overflowAnchor = 'none';
-    if (target !== null && (entryPositions.current.has(entry) || positions.current.has(key))) element.dataset.restoring = '';
+    if (restoring || entryPositions.current.has(entry)) element.dataset.restoring = '';
     const content = contentRef.current;
     const observer = restoring && content ? new ResizeObserver(() => { if (restoring) { element.scrollTop = target!; placed = left = element.scrollTop; } }) : null;
     const stop = () => { if (restoring) element.style.overflowAnchor = ''; delete element.dataset.restoring; restoring = false; observer?.disconnect(); };

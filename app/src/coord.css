@@ -590,9 +590,9 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
    the column, in the page's own colour and the title's size; it shows hover by its fill alone. */
 .work-parts { display: grid; gap: var(--env-space-2); }
 /* The part opened comes into view clear of the trail that floats over the page, as a heading does. */
+.work-part { scroll-margin-block-start: calc(var(--coord-sticky-top, var(--app-sticky-top, 0px)) + var(--env-space-4)); }
 /* While a page opened at a part holds it at the top, the browser's scroll anchoring stays off: the page places it. */
 [data-placing] { overflow-anchor: none; }
-.work-part { scroll-margin-block-start: calc(var(--coord-sticky-top, var(--app-sticky-top, 0px)) + var(--env-space-4)); }
 .work-part-fold, .part-ledger { color: var(--env-color-fg-default); font: inherit; }
 .work-part-fold > summary, .part-ledger > summary { width: 100%; }
 .work-part-fold > summary > .env-disclosure-indicator { block-size: 1.75rem; }
