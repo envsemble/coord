@@ -633,7 +633,7 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .work-node { display: grid; grid-template-rows: auto auto; align-content: space-between; gap: 0.125rem; padding: var(--env-space-2) var(--env-space-3); border-radius: var(--env-radius-control); }
 .work-node[data-current] { --env-card-container: var(--env-color-bg-selected); --env-card-content: var(--env-color-fg-on-selected); }
 /* Pointing at a node (or the keyboard on it) lifts its fill a clear step in both themes: its one hover style. */
-.work-node.env-card:not([data-current]):is(:hover, :has(:focus-visible)) { --env-card-container: color-mix(in srgb, var(--env-color-fg-default) 12%, var(--env-color-bg-muted)); }
+.work-node.env-card:not([data-current]):is(:hover, :has(:focus-visible)) { --env-card-container: light-dark(color-mix(in srgb, var(--env-color-fg-default) 7%, var(--env-color-bg-muted)), color-mix(in srgb, var(--env-color-fg-default) 12%, var(--env-color-bg-muted))); }
 .work-node-head { display: flex; align-items: flex-start; gap: var(--env-space-2); min-inline-size: 0; font-size: var(--env-font-size-body-sm); line-height: 1.25rem; }
 .work-node-number { flex: none; min-inline-size: 0.75rem; color: var(--env-color-fg-muted); font-variant-numeric: tabular-nums; }
 .work-node .status-icon { flex: none; inline-size: 1rem; block-size: 1rem; margin-block: 0.125rem; }
@@ -647,7 +647,8 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .work-node-reference { color: var(--env-color-fg-default); }
 .work-node[data-quiet] .work-node-reference { color: inherit; }
 .work-node-status[data-tone='attention'] { color: var(--env-color-fg-warning); }
-.work-node-missing { border-radius: var(--env-radius-control); color: var(--env-color-fg-muted); }
+/* A part not in this project, and work elsewhere Coord cannot open: a node's fill, quiet text. */
+.work-node-missing, div.work-node-elsewhere { border-radius: var(--env-radius-control); background: var(--env-color-bg-muted); color: var(--env-color-fg-muted); }
 /* Closed work on the roadmap: its text quiet, its status icon as it is. */
 .work-node[data-quiet] { --env-card-content: var(--env-color-fg-muted); }
 /* The next part, at the end of a part's plan, at the end of the line, set apart from the plan by space. */
@@ -1108,7 +1109,7 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
    toned by state in both themes: closed work quiet whatever its outcome, open work that is your turn
    in its amber, blocked in red. */
 .roadmap[data-far] .roadmap-node .work-node > * { opacity: 0; }
-.roadmap[data-far] .roadmap-node :is(div.work-node-elsewhere, .work-node-missing) { background: color-mix(in srgb, var(--env-color-fg-default) 9%, var(--env-color-bg-page)); }
+.roadmap[data-far] .roadmap-node :is(div.work-node-elsewhere, .work-node-missing) { background: color-mix(in srgb, var(--env-color-fg-default) 22%, var(--env-color-bg-page)); }
 .roadmap[data-far] .roadmap-edges path { marker-end: none; }
 .roadmap[data-far] .roadmap-node .work-node { --env-card-container: color-mix(in srgb, var(--env-color-fg-default) 22%, var(--env-color-bg-page)); }
 .roadmap[data-far] .roadmap-node .work-node[data-quiet] { --env-card-container: color-mix(in srgb, var(--env-color-fg-default) 9%, var(--env-color-bg-page)); }

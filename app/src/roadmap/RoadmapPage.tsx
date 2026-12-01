@@ -3,8 +3,8 @@
 // goes down in lanes side by side. Each work item is a node drawn as the parts strip draws a part
 // (plan/WorkNode), joined by quiet lines that run between the lanes, never under a node: a work
 // item's parts in their order (the heavier line), and each handoff to the work that continues it
-// (dashed). The other end of a handoff in another project is a node with no fill, its project's
-// avatar and its work's name. Closed work is quieter than open; nothing pulses here (the hub and the plan page point at
+// (dashed). The other end of a handoff in another project is a node with its project's avatar in place
+// of the status icon and its work's name, quiet. Closed work is quieter than open; nothing pulses here (the hub and the plan page point at
 // what waits on the person); work new since the user's last visit of the roadmap is marked New, until
 // they leave it.
 //
@@ -104,11 +104,11 @@ function labelOf(node: RoadmapNode, map: Roadmap, byKey: Map<string, RoadmapNode
   return [workNumber(work.id) + ' ' + work.title + ': ' + facts.status.label + steps, when(node), ...joined, fresh && 'new since your last visit'].filter(Boolean).join('; ');
 }
 
-/** The other end of a handoff in another project: no fill of its own, its project's avatar and name; it opens there when Coord has that work. */
-function ElsewhereNode({ node, label, tabIndex, onOpen }: { node: RoadmapNode; label: string; tabIndex: number; onOpen: (() => void) | null }) {
+/** The other end of a handoff in another project: its project's avatar and its work's name, quiet; it opens there when Coord has that work. Zoomed out (`far`), pointing at it names it. */
+function ElsewhereNode({ node, label, tabIndex, far, onOpen }: { node: RoadmapNode; label: string; tabIndex: number; far: boolean; onOpen: (() => void) | null }) {
   const link = node.link!;
   const ended = link.state === 'closed' && link.outcome ? statuses[link.outcome].label : null;
-  const title = <Hint content={link.title} rest cut><span className="work-node-title-text">{link.title ?? workNumber(link.workId)}</span></Hint>;
+  const title = <Hint content={far ? label : link.title} rest cut={!far}><span className="work-node-title-text">{link.title ?? workNumber(link.workId)}</span></Hint>;
   const head = <span className="work-node-head">
     {link.projectId ? <ProjectAvatar project={{ id: link.projectId, name: link.projectName }} /> : <StatusIcon status={statuses.unknown} decorative />}
     {onOpen ? <Link href="#" underline={false} data-row-target draggable={false} className="work-node-title" aria-label={label} tabIndex={tabIndex}
@@ -157,9 +157,9 @@ function marksOf(map: Roadmap, m: Metrics): Mark[] {
     return { key: 'month:' + month.at, kind: 'month', y: m.inset + month.y, label: (named ? monthYear : monthName).format(date), rank: 2 };
   });
   marks.push({ key: 'today', kind: 'today', y: m.inset + map.today, label: 'Today', rank: 3 });
-  if (map.later !== null) marks.push({ key: 'later', kind: 'later', y: m.inset + map.later, label: 'Not started', rank: 3 });
-  // A week's date beside its start, except the week today begins (Today stands there).
-  for (const week of map.weeks) if (Math.abs(week.y - map.today) > 0.5) marks.push({ key: 'week:' + week.at, kind: 'week', y: m.inset + week.y, label: shortDate(iso(week.at)), rank: 1 });
+  if (map.later !== null) marks.push({ key: 'later', kind: 'later', y: m.inset + map.later, label: 'Not started', rank: 4 });
+  // A week's date beside its start, except near today's line (within a date's line of it: Today says it).
+  for (const week of map.weeks) if (Math.abs(week.y - map.today) >= m.date) marks.push({ key: 'week:' + week.at, kind: 'week', y: m.inset + week.y, label: shortDate(iso(week.at)), rank: 1 });
   return marks.sort((a, b) => b.rank - a.rank || a.y - b.y);
 }
 
@@ -270,7 +270,7 @@ function RoadmapCanvas({ map, m, projectName, openKey, fresh }: { map: Roadmap; 
               mark={isNew && <SeenMark mark="new" />} label={label} hint={far ? workNumber(work.id) + ' ' + work.title + ' · ' + facts.status.label : undefined} tabIndex={tabIndex} onOpen={() => open(workTarget(work.id))} />;
           } else if (node.kind === 'elsewhere') {
             const link = node.link!;
-            content = <ElsewhereNode node={node} label={label} tabIndex={tabIndex} onOpen={link.projectId && link.title !== null ? () => open(workTarget(link.workId), { projectId: link.projectId! }) : null} />;
+            content = <ElsewhereNode node={node} label={label} tabIndex={tabIndex} far={far} onOpen={link.projectId && link.title !== null ? () => open(workTarget(link.workId), { projectId: link.projectId! }) : null} />;
           } else {
             content = <MissingNode workId={node.workId} label={label} tabIndex={tabIndex} />;
           }
@@ -337,8 +337,8 @@ export function RoadmapPage({ trail }: { trail: ReactNode }) {
       items={(['open', 'closed', 'all'] as const).map(value => ({ value, label: showLabels[value], count: map.counts[value] }))} />}
     <Popover aria-label="How to read the roadmap" title="How to read the roadmap" width="lg" trigger={<Button variant="ghost" size="sm">Guide</Button>}>
       <div className="info-body">
-        <p>Every work item, the oldest at the top, at the week it started; under Today, the work not started yet, in the order it is to be done. Work that continues other work goes on down its lane.</p>
-        <p>Solid lines join a work item’s parts; dashed ones, a handoff. Work in another project has no fill and names its project. Closed work is quieter; New marks what came since your last visit.</p>
+        <p>Every work item, the oldest at the top, at the week it started; work that continues other work goes on down its lane. Under Today’s line, work begun today, then, under Not started, the work nobody has started yet.</p>
+        <p>Solid lines join a work item’s parts; dashed ones, a handoff. Work in another project shows that project’s avatar and name. Closed work is quieter; New marks what came since your last visit.</p>
         <p>Scroll or drag to move, Ctrl and the wheel or a pinch to zoom (+, −, and 0 to fit it all). Zoomed out, work is drawn as blocks: amber is your turn, red blocked, faint closed; point at one to name it. The arrow keys move along a lane and between lanes.</p>
       </div>
     </Popover>

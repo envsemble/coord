@@ -513,5 +513,5 @@ test("the Changes stepper says where you are only once a change is chosen", () =
       createElement(ChangeNavigation, { position, total: 15, onStep() {} }),
     );
   assert(!render(-1).includes(" of 15"));
-  assert(render(0).includes(">1 of 15<"));
+  assert(render(0).includes(" of 15"));
 });

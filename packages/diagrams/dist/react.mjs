@@ -1536,6 +1536,8 @@ var ZOOM_EASING_MS = 90;
 var clampScale = (scale) => Math.max(0.08, Math.min(3.5, scale));
 var MAX_FIT_SCALE = 1.5;
 var FIT_PADDING = 24;
+var WHOLE_READABLE = 0.6;
+var FOCUS_READABLE = 0.5;
 var NO_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
 var GRID_OVERHANG = 64;
 var GRID_LEVELS = 8;
@@ -1676,7 +1678,7 @@ function createCamera({
   }
   function initialCamera() {
     fit(false);
-    if (camera.scale >= 0.6 || !initialFocus.length) return;
+    if (camera.scale >= WHOLE_READABLE || !initialFocus.length) return;
     const anchors = initialFocus.map((id) => {
       const node = worldRef.current.querySelector(
         `.node[data-node-id="${id}"]`
@@ -1700,7 +1702,7 @@ function createCamera({
       (area.width - 2 * FIT_PADDING) / Math.max(1, width),
       (area.height - 2 * FIT_PADDING) / Math.max(1, height)
     );
-    if (focusScale < 0.5) return;
+    if (focusScale < FOCUS_READABLE) return;
     const scale = Math.max(camera.scale, focusScale);
     const b = worldRef.current.querySelector("svg").viewBox.baseVal;
     const within = (offset, start, size, extent) => {
