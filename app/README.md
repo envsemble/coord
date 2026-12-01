@@ -1,6 +1,6 @@
 # Coord desktop app
 
-![The Coord hub, dark, on the computer Workstation, showing All: each plan with its project's avatar, starting with Your turn (the sample project Northwind's plan, saying what to do next), then Waiting, Later and Closed (Coord's own work, a work item with its parts nested under it); each row with its project, its steps or how it ended, and its agents; the title bar holds the Coord mark, Plans, Settings, the computer menu, and the search, and the heading line the project menu, Statistics, Roadmap and the Open, Closed and All filter](../assets/hub.png)
+![The Coord hub, dark, on the computer Workstation, showing All: each plan with its project's avatar, starting with Your turn (the sample project Northwind's work item of three parts, saying what to do next, its parts nested under it), then Closed (Coord's own work, a work item of nine parts); each row with its project, its steps or how it ended, and its agents; the title bar holds the Coord mark, Plans, Settings, the computer menu, and the search, and the heading line the project menu, Statistics, Roadmap and the Open, Closed and All filter](../assets/hub.png)
 
 Coord is a desktop app for your Coord projects and their plans. Every window opens on the hub, one list of every plan of the computer's projects, and shows one place at a time: the hub, a plan, its statistics, a diagram, a file, statistics, a project's roadmap or Settings. Discuss changes with your agent in chat; the agent edits the records, and Coord shows them as they change.
 
@@ -89,7 +89,7 @@ Every plan is a row; a click anywhere on it but on a link opens the plan. A row 
 
 ## A plan
 
-![A plan in Coord, dark: Run a development Coord beside the installed one, #0043-1 of Coord, under the breadcrumb Plans › Coord › #0043-1, with its summary, marked Complete and archived; its tags, its folded request and the decisions it settled. At the left the plan's files; at the right Progress (all 10 steps done) with its steps, and its sessions](../assets/plan.png)
+![A work item of three parts in Coord, dark: Saved payment methods, #0001 of the sample project Northwind, 3 parts, at Your turn on its slate Choosing a saved card. Below it the first part's plan; at the right Progress (6 of 17 steps done) with each part's ledger, the third blocked, and beside it the work item's slate and its five diagrams as cards](../assets/plan.png)
 
 A plan's page shows:
 
