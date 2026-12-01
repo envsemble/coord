@@ -44,6 +44,8 @@ export function useSeen(projectIds: readonly string[]): ReadonlyMap<string, Seen
   useEffect(() => { read(projectIds); }, [key]);
   return shown;
 }
+/** A project's record as the window has it now, for a handler that runs after the render it came from (undefined until read). */
+export const seenRecord = (projectId: string): SeenRecord | null | undefined => records.get(projectId);
 /** One project's record: undefined until it is read, null when none is kept yet. */
 export const useSeenRecord = (projectId: string): SeenRecord | null | undefined => useSeen([projectId]).get(projectId);
 

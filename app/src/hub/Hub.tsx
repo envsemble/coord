@@ -28,7 +28,7 @@ import type { ProjectActions } from '../projects/ProjectDialogs';
 import { AgentWarnings, useAgentChecks } from '../settings/AgentList';
 import { SeenMark, StatusIcon } from '../ui/badges';
 import { listedSubject, openedPatch, prunePatch, restorePatches, workMark } from '../seen/marks';
-import { rememberSeen, startSeen, useSeen } from '../seen/seenStore';
+import { rememberSeen, seenRecord, startSeen, useSeen } from '../seen/seenStore';
 import { StepBar } from '../plan/LedgerProgress';
 import { ModelName } from '../ui/ModelName';
 import { continuation } from '../plan/handoffs';
@@ -479,11 +479,10 @@ function useHubMarks(projects: Project[] | null, entries: HubEntry[]) {
     const at = new Date().toISOString();
     const byProject = new Map<string, string[]>();
     for (const item of marked) byProject.set(item.project.id, [...byProject.get(item.project.id) ?? [], item.work.id]);
-    // What they were, for Undo: they are marked again as they were.
-    const undo = [...byProject].map(([projectId, workIds]) => [projectId, restorePatches(seen.get(projectId), workIds)] as const);
     for (const [projectId, workIds] of byProject) rememberSeen(projectId, { work: Object.fromEntries(workIds.map(id => [id, openedPatch(seen.get(projectId), id, at)])) }, []);
+    // Undo marks them again as they were, all but those opened since.
     toast.show({ message: 'Marked ' + marked.length + ' as seen', tone: 'neutral', duration: 8000, actions: [{ label: 'Undo', onClick: () => {
-      for (const [projectId, patches] of undo) for (const patch of patches) rememberSeen(projectId, patch, []);
+      for (const [projectId, workIds] of byProject) for (const patch of restorePatches(seen.get(projectId), seenRecord(projectId), workIds, at)) rememberSeen(projectId, patch, []);
     } }] });
   } } : null;
   return { marks, markSeen };

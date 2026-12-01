@@ -20,7 +20,11 @@ test('what was there when the app began remembering counts as seen; work that ap
   const opened = mergeSeen(record, { work: { 'work-0004': openedPatch(record, 'work-0004', '2026-11-26T09:00:00.000Z'), 'work-0001': { opened: '2026-11-26T09:00:00.000Z' } } });
   assert.equal(workMark(opened, open('work-0004')), null, 'opening its plan clears it');
   assert.equal(workMark(opened, open('work-0001', { kind: 'your_turn', since: '2026-11-25T09:00:00.000Z' })), null);
-  assert.deepEqual(restorePatches(record, ['work-0004', 'work-0001']).reduce(mergeSeen, opened), record, 'taking work as seen is undone: new and updated again');
+  const marked = '2026-11-26T09:00:00.000Z';
+  assert.deepEqual(restorePatches(record, opened, ['work-0004', 'work-0001'], marked).reduce(mergeSeen, opened), record, 'taking work as seen is undone: new and updated again');
+  const since = mergeSeen(opened, { work: { 'work-0001': { opened: '2026-11-26T09:00:05.000Z' } } });
+  const undone = restorePatches(record, since, ['work-0004', 'work-0001'], marked).reduce(mergeSeen, since);
+  assert.deepEqual([workMark(undone, open('work-0004')), undone.work['work-0001']], ['new', since.work['work-0001']], 'all but a plan opened in the meantime, which stays seen');
   assert.equal(mergeSeen(opened, { start: startPatch('2026-12-01T00:00:00.000Z', []) }).since, start, 'a start never replaces a record');
   assert.equal(mergeSeen({ since: '', work: {}, roadmap: null }, { start: startPatch(start, []) }).since, start, 'but begins one a change without its start left unbegun');
   // Forgetting work closed or gone from the project.

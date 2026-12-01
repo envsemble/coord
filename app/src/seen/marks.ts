@@ -54,12 +54,15 @@ export function openedPatch(record: SeenRecord | null | undefined, workId: strin
 }
 
 /**
- * The changes that put a record's entries of `ids` back as they are now, to undo taking them as
- * seen: forget them, then restore those it had, whole.
+ * The changes that undo taking work as seen at `at`: each entry of `ids` that is still as that left it
+ * (`now`: the record as it is, its entry opened at `at`) is put back as it was before (`before`):
+ * forgotten, then restored whole. One opened since (its plan, say, in the meantime) stays seen.
  */
-export function restorePatches(record: SeenRecord | null | undefined, ids: readonly string[]): Pick<SeenPatch, 'work'>[] {
-  const had = ids.filter(id => record?.work[id]);
-  return [{ work: Object.fromEntries(ids.map(id => [id, null])) }, ...had.length ? [{ work: Object.fromEntries(had.map(id => [id, record!.work[id]])) }] : []];
+export function restorePatches(before: SeenRecord | null | undefined, now: SeenRecord | null | undefined, ids: readonly string[], at: string): Pick<SeenPatch, 'work'>[] {
+  const left = ids.filter(id => now?.work[id]?.opened === at);
+  const had = left.filter(id => before?.work[id]);
+  if (!left.length) return [];
+  return [{ work: Object.fromEntries(left.map(id => [id, null])) }, ...had.length ? [{ work: Object.fromEntries(had.map(id => [id, before!.work[id]])) }] : []];
 }
 
 /**
