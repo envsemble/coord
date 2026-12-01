@@ -29,3 +29,12 @@ export function hasStarted(work: Pick<Work, 'location' | 'statistics' | 'state' 
   return stepCounts(work.progress?.steps ?? []).done > 0;
 }
 
+/**
+ * A work item's steps as the app shows them: on work nobody has started, a step written as under way
+ * (a new draft's first, from the moment it is made) is still to do, so its bar, its steps and the
+ * roadmap agree that nothing has begun.
+ */
+export function shownSteps(work: Pick<Work, 'location' | 'statistics' | 'state' | 'implementation' | 'progress'>): LedgerStep[] {
+  const steps = work.progress?.steps ?? [];
+  return hasStarted(work) || !steps.some(step => step.status === 'doing') ? steps : steps.map(step => step.status === 'doing' ? { ...step, status: 'todo' } : step);
+}

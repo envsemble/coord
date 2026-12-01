@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nextPart, workParts } from './parts.ts';
+import { nextPart, nodeFacts, workParts } from './parts.ts';
 import type { Work } from '../types.ts';
 
 const work = (id: string, more: Partial<Work> = {}) => ({ id, path: 'active/' + id, title: id, parts: [], partOf: null, ...more }) as unknown as Work;
@@ -18,4 +18,12 @@ test('a part\'s page has its work item\'s parts in order, the open one marked, a
   assert.equal(workParts(first, snapshot)?.open, 0);
   // Work of one part has no strip.
   assert.equal(workParts(work('work-0007'), { work: [work('work-0007')] }), null);
+});
+
+test('a node shows a draft nobody has started with nothing under way, and work started with its step in progress', () => {
+  const steps = [{ title: 'Understand the request', status: 'doing', phase: 'planning' }, { title: 'Settle the design', status: 'todo', phase: 'planning' }];
+  const draft = work('work-0006-8', { location: 'active', design: 'draft', implementation: 'not_started', state: null, statistics: null, progress: { steps } } as unknown as Partial<Work>);
+  assert.deepEqual([nodeFacts(draft).counts?.doing, nodeFacts(draft).planning.doing], [0, 0]);
+  const planning = { ...draft, state: { kind: 'planning', note: null, since: null } } as Work;
+  assert.deepEqual([nodeFacts(planning).counts?.doing, nodeFacts(planning).planning.doing], [1, 1]);
 });

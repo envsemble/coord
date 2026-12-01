@@ -124,12 +124,22 @@ export function lastChange(work: ProjectWork): string | null {
   return !work.updated || report.slice(0, 10) >= work.updated ? report : work.updated;
 }
 
+/**
+ * The step at hand as the hub shows it: on a draft nobody has started (no state, no agent report, no
+ * step done: plan/work.ts `hasStarted`), the step written as under way from its making is next, not now.
+ */
+export function stepAtHand(work: ProjectWork): ProjectWork['step'] {
+  const started = work.state !== 'draft' || Boolean(work.turn) || Boolean(work.statistics) || Boolean(work.steps?.done);
+  return work.step?.status === 'doing' && !started ? { ...work.step, status: 'todo' } : work.step;
+}
+
 export function hubRowFacts(work: ProjectWork, status = hubStatus(work)): HubRowFacts {
   const size = rowSize(status);
   const statistics = work.statistics;
   const steps = work.steps && work.steps.total > 0 ? work.steps : null;
   let progress: HubRowFacts['progress'] = null;
-  const doing = work.step?.status === 'doing' ? work.step.phase : null;
+  const atHand = stepAtHand(work);
+  const doing = atHand?.status === 'doing' ? atHand.phase : null;
   const all = steps && { done: steps.done, doing: doing ? 1 : 0, total: steps.total, planning: { done: steps.planning.done, doing: doing === 'planning' ? 1 : 0 }, text: steps.done + ' of ' + steps.total };
   if (all && size === 'large') progress = all;
   else if (steps && size === 'standard') {
@@ -141,7 +151,7 @@ export function hubRowFacts(work: ProjectWork, status = hubStatus(work)): HubRow
   }
   const blocked = status.key === 'blocked' ? work.turn?.note?.trim() || work.blocked?.trim() || 'No reason given' : null;
   const note = size === 'large' && !blocked && work.turn?.note?.trim() || null;
-  const step = size === 'large' && !blocked && !note && work.step ? { label: work.step.status === 'doing' ? 'Now' as const : 'Next' as const, title: work.step.title, phase: work.step.phase } : null;
+  const step = size === 'large' && !blocked && !note && atHand ? { label: atHand.status === 'doing' ? 'Now' as const : 'Next' as const, title: atHand.title, phase: atHand.phase } : null;
   const primary = statistics?.primaryModel ? aiModel(statistics.primaryModel) : null;
   const split = (agentMs: number) => size === 'large' && agentMs > 0 ? duration(agentMs) : null;
   const time = statistics && statistics.agentMs > 0 ? { total: duration(statistics.agentMs), planning: split(statistics.planning.agentMs), implementation: split(statistics.implementation.agentMs) } : null;

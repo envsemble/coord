@@ -148,6 +148,9 @@ test('drafts show their planning progress, other open work all its steps, and mo
   assert.deepEqual([draft.step, draft.subagents, draft.tokens], [null, null, null]);
   assert.deepEqual(draft.time, { total: '3 h 20 min', planning: null, implementation: null });
   assert.equal(draft.model!.others, 0);
+  // A draft nobody has started (no state, report or step done): the step written as under way from its making is still to do.
+  const untouched = hubRowFacts(work('work-0027', 'draft', { steps: { done: 0, total: 4, planning: { done: 0, total: 4 } }, step: { title: 'Understand the request', status: 'doing', phase: 'planning' } }));
+  assert.deepEqual(untouched.progress, { done: 0, doing: 0, total: 4, planning: { done: 0, doing: 0 }, text: '0 of 4 planning' });
   // Work under way that says nobody's turn shows all its steps, not its planning ones.
   assert.equal(hubRowFacts(work('work-0026', 'implementing', { steps: { done: 9, total: 10, planning: { done: 4, total: 4 } } })).progress!.text, '9 of 10');
   // A draft without planning steps shows all its steps.

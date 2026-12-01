@@ -38,6 +38,8 @@ In the app:
 - the **hub** shows, for each plan, a small progress bar with done and total steps, the planning steps in their own colour;
 - a plan's page lists its steps beside the plan, each with its status, and any blocker.
 
+Until anyone starts a draft (no state declared, no agent report, no step done), the app shows its first step as still to do, though the ledger has it `doing` from the start: its bar, its steps and the roadmap's **Not started** agree that nothing has begun.
+
 **The work left is the steps not yet done.** It is an estimate by count, not by time: steps differ in size, and Coord does not predict dates. `coord check` validates the header. The exact format is in the planning contract, [`PLANS.md`](../packages/coord/templates/planning/PLANS.md#ledger-status-version-2).
 
 ## The roadmap

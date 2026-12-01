@@ -242,7 +242,7 @@ export function Reader({ file, snapshot, anchor, references = noReferences, hide
       : !content ? <div className="reader-loading"><Spinner label="Loading the document" /></div>
       : content.format === 'markdown' ? <div className="prose">
         <ReferencesContext.Provider value={referenceScope}><FoldsContext.Provider value={folds}><ChangedContext.Provider value={sections?.changed ?? noChanges}>
-          {empty && !untitled(content.body) ? <Text render={<p />} emphasis="muted" className="reader-empty">{empty}</Text>
+          {empty && !untitled(content.body) ? <Text render={<p />} variant="body-sm" emphasis="muted" className="reader-empty">{empty}</Text>
             : <ReaderMarkdown body={content.body} plugins={plugins} components={components} />}
         </ChangedContext.Provider></FoldsContext.Provider></ReferencesContext.Provider>
       </div>

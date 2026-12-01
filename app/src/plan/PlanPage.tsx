@@ -3,7 +3,7 @@ import { Alert, Button, Link, Text } from '@envsemble/envui';
 import { EmptyState } from '../ui/EmptyState';
 import { noDesign, stepCounts } from '@envsemble/coord/planning/ledger';
 import type { Document, LedgerStep, ProjectWork, Snapshot, Target, Work, WorkSession } from '../types';
-import { defaultDocument, planDocument, stepPhase } from './work';
+import { defaultDocument, planDocument, shownSteps, stepPhase } from './work';
 import { slateTarget, workStatisticsTarget, workTarget } from '../navigation/targets';
 import { absoluteDate, plural, relativeDate, shortDate, wholeNumber, workNumber } from '../ui/format';
 import { statusOf, type StatusLook } from './status';
@@ -88,7 +88,7 @@ function PlanAside({ work, snapshot, found, listed, sessions, asks, finished }: 
     {issues.length > 0 && <Alert tone={issues.some(issue => issue.level === 'error') ? 'danger' : 'warning'}>{issues.map((issue, index) => <p key={index}>{issue.message}</p>)}</Alert>}
     {progress && <AsideSection title="Progress" note={progress.updated && <Hint content={absoluteDate(progress.updated)}><span>{relativeDate(progress.updated)}</span></Hint>}>
       {progress.blocked && <Alert tone="danger" className="plan-aside-blocked" title="Blocked">{progress.blocked}</Alert>}
-      <LedgerSteps steps={progress.steps} found={found} before={before} after={after} finished={finished} />
+      <LedgerSteps steps={shownSteps(work)} found={found} before={before} after={after} finished={finished} />
     </AsideSection>}
     {!progress && handoffList && <AsideSection title="Handoffs">{handoffList}</AsideSection>}
     {sessions.length > 0 && <AsideSection title="Sessions"><SessionsList sessions={sessions} /></AsideSection>}
@@ -110,9 +110,9 @@ function PlanAside({ work, snapshot, found, listed, sessions, asks, finished }: 
  * link only when the state has no note of its own (a `page.json` asking on work that declares no state).
  */
 function StatusLine({ work, status, projects, asks }: { work: Work; status: StatusLook; projects?: ProjectWork['projects']; asks: SlateAsk[] }) {
-  const steps = work.progress?.steps ?? null;
-  const counts = steps?.length ? stepCounts(steps) : null;
-  const planning = (state: LedgerStep['status']) => steps?.find(step => stepPhase(step) === 'planning' && step.status === state);
+  const steps = shownSteps(work);
+  const counts = steps.length ? stepCounts(steps) : null;
+  const planning = (state: LedgerStep['status']) => steps.find(step => stepPhase(step) === 'planning' && step.status === state);
   const ended = work.completed ?? work.updated;
   const { projectId, go } = useWindow();
   const { open } = useWindowActions();

@@ -265,7 +265,7 @@ const HubRow = memo(function HubRow({ item, go, projects, waiting, waited, resol
           {/* The slate the ask is on, after what it asks: a link that opens it, as on the plan's status line. */}
           <small className="cell-note hub-row-slate"><DiagramLink slate hint={['Open the slate · ' + facts.asked.name]} onOpen={() => go({ projectId: project.id, target: slateTarget(facts.asked!.path) })}>{slateTitle(facts.asked)}</DiagramLink></small>
         </span> : note
-        : facts.step && <Hint rest side="bottom" align="start" content={lines((facts.step.phase === 'planning' ? 'Planning step' : work.steps?.planning.total ? 'Implementation step' : 'Step') + (facts.step.label === 'Now' ? ', in progress' : ', next to do'), facts.step.title)}>
+        : facts.step && <Hint rest side="bottom" align="start" content={lines((facts.step.phase === 'planning' ? 'Planning step' : 'Step') + (facts.step.label === 'Now' ? ', in progress' : ', next to do'), facts.step.title)}>
           <small className="cell-note hub-row-step" data-phase={facts.step.phase} data-status={facts.step.label === 'Now' ? 'doing' : 'todo'}>{facts.step.label + ': ' + facts.step.title}</small>
         </Hint>)}
     </Table.Cell>

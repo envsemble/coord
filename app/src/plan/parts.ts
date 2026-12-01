@@ -5,7 +5,7 @@ import { parseWorkId } from '@envsemble/coord/planning/ids';
 import type { StepCounts } from '@envsemble/coord/planning/types';
 import type { Snapshot, Work } from '../types';
 import { statusOf, type StatusLook } from './status';
-import { stepPhase } from './work';
+import { shownSteps, stepPhase } from './work';
 
 /** The first part of the work item a part belongs to, when the work item has several: it knows the others. */
 export function partsGroup(work: Work | null, snapshot: Pick<Snapshot, 'work'>): Work | null {
@@ -38,7 +38,7 @@ export function nextPart({ parts, open }: Parts): Part | null {
 /** What a work item's node says of it: its status, and its steps (done, in progress and in all, the planning steps among them), when it has any. */
 export interface NodeFacts { status: StatusLook; counts: StepCounts | null; planning: { done: number; doing: number } }
 export function nodeFacts(work: Work): NodeFacts {
-  const steps = work.progress?.steps ?? [];
+  const steps = shownSteps(work);
   const counts = stepCounts(steps);
   const planning = stepCounts(steps.filter(step => stepPhase(step) === 'planning'));
   return { status: statusOf(work), counts: counts.total ? counts : null, planning: { done: planning.done, doing: planning.doing } };
