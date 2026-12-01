@@ -45,7 +45,7 @@ function ByModel({ statistics }: { statistics: WorkStatistics | null }) {
   </ul>;
 }
 
-type Zoom = 'folded' | 'all' | 'week' | 'day';
+type Zoom = 'folded' | 'all';
 type Lane = PartsLane;
 /** A part of the work item, as the timeline names it: its ID, number and title. */
 export interface TimelinePart { id: string; number: number; title: string }
@@ -116,8 +116,8 @@ const dayName = (at: number) => new Date(at).toLocaleDateString(undefined, { mon
  * under a row that folds them into it and opens them), each working stretch and wait for the person
  * on one scale of time up to now; where lanes overlap, agents worked in parallel. At first its idle
  * time is folded: each stretch of time when anything worked as wide as its time, each idle gap a
- * narrow break, the work after a long one marked with how long it was. All, Last week and Last day
- * show time as it passed, where Shift and the mouse wheel zoom around the pointer and dragging moves
+ * narrow break, the work after a long one marked with how long it was. As it passed shows time as it
+ * passed, where Shift and the mouse wheel zoom around the pointer and dragging moves
  * along time, as the arrow keys do on the focused chart. Each stretch says on hover what it was,
  * when, how long, which model and, for a work item of several parts, which part.
  *
@@ -230,7 +230,7 @@ function Timeline({ timeline, sessions, live, parts, lit, chosen, onPoint, onCho
     return lane.model ? <ModelName model={lane.model} effort={lane.effort} detail={rowDetail(row, sessions)} /> : laneName(lane, sessions);
   };
   return <Section title="Timeline" note={<SegmentedControl aria-label="Timeline span" size="sm" value={preset ?? ''} onValueChange={value => setPreset(value as Zoom)}
-    items={[{ value: 'folded', label: 'Idle time folded' }, { value: 'all', label: 'All' }, { value: 'week', label: 'Last week' }, { value: 'day', label: 'Last day' }]} />}>
+    items={[{ value: 'folded', label: 'Idle time folded' }, { value: 'all', label: 'As it passed' }]} />}>
     {timeline.lanes.length ? <>
       <div ref={chart} className="timeline" role="group" aria-roledescription="timeline" aria-label={summary} aria-describedby="timeline-help" tabIndex={0} data-folded={folded ? '' : undefined}
         onKeyDown={keys} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; }} onPointerLeave={() => { if (!drag.current) { setTip(null); onPoint(null); } }}>
@@ -266,7 +266,7 @@ function Timeline({ timeline, sessions, live, parts, lit, chosen, onPoint, onCho
         </div>}
       </div>
       <p id="timeline-help" className="timeline-legend muted"><span className="timeline-key" data-kind="working" /> working <span className="timeline-key" data-kind="waiting" /> waiting for you <span className="timeline-key" data-kind="now" /> now · {folded
-        ? <>idle time folded <span className="timeline-key" data-kind="break" /> (All, Last week and Last day show it as it passed)</>
+        ? <>idle time folded <span className="timeline-key" data-kind="break" /> (As it passed shows it as it was)</>
         : 'Shift and the wheel zoom, dragging moves; on the focused chart the arrow keys move and zoom, Home folds the idle time again'}{parts.length > 0 && ' · point at a part to see its time, click to choose it'}</p>
     </> : <p className="muted">No session has worked on this plan since Coord began recording when agents work.</p>}
   </Section>;
