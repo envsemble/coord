@@ -19,7 +19,7 @@
 // is unit-tested; RoadmapPage draws it, and routes.ts draws its edges.
 import type { HandoffLink } from '@envsemble/coord/planning/types';
 import type { Work } from '../types';
-import { hasStarted } from '../plan/work';
+import { workStarted } from '@envsemble/coord/planning/started';
 
 /** Which work the roadmap shows: all of it (the default, so the history shows), the open or the closed. */
 export type RoadmapShow = 'all' | 'open' | 'closed';
@@ -186,7 +186,7 @@ function graph(work: readonly Work[], projectId: string, show: RoadmapShow, now:
  * it has not started either: a plan nobody picked up that work already went on from stays at its time.
  */
 function order({ drafts }: Graph): Draft[] {
-  const later = new Set([...drafts.values()].filter(draft => draft.work && !hasStarted(draft.work)).map(draft => draft.key));
+  const later = new Set([...drafts.values()].filter(draft => draft.work && !workStarted(draft.work)).map(draft => draft.key));
   for (const draft of drafts.values()) if (draft.anchor && later.has(draft.anchor.key)) later.add(draft.key);
   const beside = (key: string) => [...drafts.values()].filter(draft => draft.anchor?.key === key).map(draft => draft.key);
   for (let changed = true; changed;) {

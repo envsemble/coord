@@ -125,12 +125,12 @@ export function lastChange(work: ProjectWork): string | null {
 }
 
 /**
- * The step at hand as the hub shows it: on a draft nobody has started (no state, no agent report, no
- * step done: plan/work.ts `hasStarted`), the step written as under way from its making is next, not now.
+ * The step at hand as the hub shows it: on work nobody has started (`started`, the host's answer by
+ * the rule the plan page and the roadmap use), the step written as under way from its making is next,
+ * not now. A host from before `started` says nothing: its steps show as written.
  */
 export function stepAtHand(work: ProjectWork): ProjectWork['step'] {
-  const started = work.state !== 'draft' || Boolean(work.turn) || Boolean(work.statistics) || Boolean(work.steps?.done);
-  return work.step?.status === 'doing' && !started ? { ...work.step, status: 'todo' } : work.step;
+  return work.step?.status === 'doing' && work.started === false ? { ...work.step, status: 'todo' } : work.step;
 }
 
 export function hubRowFacts(work: ProjectWork, status = hubStatus(work)): HubRowFacts {
@@ -260,7 +260,7 @@ export function wholeOf(parts: HubItem[]): HubItem {
     ...first.work, state: closed ? 'closed' : lead.work.state, blocked: null, steps, step: null, statistics,
     updated: dates(item => item.updated), completed: closed ? dates(item => item.completed) : null,
     outcome: closed ? parts.every(part => part.work.outcome === 'complete') ? 'complete' : first.work.outcome : null,
-    parts: [], partOf: null, projects,
+    parts: [], partOf: null, projects, started: parts.some(part => part.work.started !== false),
   };
   delete work.turn;
   // Its parts show their slates on their own rows.

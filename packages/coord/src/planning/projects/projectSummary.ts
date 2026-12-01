@@ -17,6 +17,7 @@ import { compareWorkIds, firstPartId, formerIds, partsByWorkItem } from '../work
 import { moveForward } from '../registry/moveForward.ts';
 import { runProgram } from '../../platform/run.ts';
 import { listSlates, slateTitle } from '../slates/slates.ts';
+import { hasStarted } from '../work/started.ts';
 import { storedReports, summarizeReports, type WorkReport } from '../reports/reports.ts';
 
 /**
@@ -64,6 +65,11 @@ export interface ProjectWork {
   turn?: WorkState;
   /** Its slates (its `slates/` folders, and its `pages/` from before slates), by name; absent when it has none, and on closed work. */
   slates?: WorkSlate[];
+  /**
+   * Whether anyone has started it, by the rule the plan page and the roadmap use (work/started.ts).
+   * A host from before it sends none: the app then takes the work as started, as it did before.
+   */
+  started?: boolean;
 }
 /**
  * A work item's statistics in brief, counted as the plan page counts them (see summarizeReports):
@@ -147,11 +153,12 @@ async function workOf(root: string, entry: { id: string; path: string; current_p
   // Whose turn it is, as the plan declares; left out when it declares none, and on closed work.
   const turn = closed || !planHeader ? null : stateOf(planHeader);
   const projects = projectsOf(planHeader?.projects);
+  const counts = steps && { ...counted(steps), planning: counted(steps.filter(step => step?.phase === 'planning')) };
   return {
     ...turn && { turn },
     ...slates.length && { slates: slates.map((slate): WorkSlate => ({ name: slate.name, path: entry.path + '/' + slate.folder, ...slate.title && { title: slate.title } })) },
     id: entry.id, title: text(planHeader?.title) ?? entry.path.split('/').at(-1)!, state, blocked,
-    summary: text(planHeader?.summary), tags: tagsOf(planHeader?.tags), steps: steps && { ...counted(steps), planning: counted(steps.filter(step => step?.phase === 'planning')) },
+    summary: text(planHeader?.summary), tags: tagsOf(planHeader?.tags), steps: counts,
     updated: text(planHeader?.updated) ?? text(planHeader?.completed_at), outcome,
     step: steps && currentStep(steps), completed: text(planHeader?.completed_at), statistics: workStatisticsBrief(reports),
     // As the plan names them; linkHandoffs finds them in the home's projects, and the work continuing this.
@@ -161,6 +168,7 @@ async function workOf(root: string, entry: { id: string; path: string; current_p
     parts: [], partOf: null,
     // The projects its plan lists, by name; linkProjects finds them among the home's projects.
     ...projects.length && { projects: projects.map((project): ProjectLink => ({ projectId: null, project, projectName: project })) },
+    started: hasStarted({ closed, reported: reports.length > 0, declared: Boolean(turn), implementation: typeof implementation === 'string' ? implementation : 'unknown', stepsDone: counts?.done ?? 0 }),
   };
 }
 
