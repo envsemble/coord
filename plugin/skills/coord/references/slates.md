@@ -70,7 +70,7 @@ A slate has no ask of its own: when it waits on the user (a choice to make, some
 { "work": "work-0012", "kind": "your_turn", "note": "Pick how a customer chooses a saved card", "slate": "card-picker" }
 ```
 
-Coord shows the ask on the hub like any other, offers the slate beside the note on the plan page, and marks the slate in Files and on its links. Your next state clears it, so set the next one as soon as the user answered, usually once you closed its choices. A slate only to look at needs no ask.
+Coord shows the ask on the hub like any other, offers the slate by its title beside the note (so the note need not name it), and marks the slate in Files and on its links. Your next state clears it, so set the next one as soon as the user answered, usually once you closed its choices. A slate only to look at needs no ask.
 
 Old work may have a `page.json` with `attention` in a page's folder, from before slates. Coord still shows it while the state names no slate; don't write one, and when you next ask on that work, use `state` with `slate` (you may delete the old `page.json` then).
 
