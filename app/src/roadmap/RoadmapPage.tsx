@@ -3,17 +3,21 @@
 // parts strip draws a part (plan/WorkNode), joined by quiet arrows: a work item's parts in their
 // order, and each handoff to the work that continues it. The other end of a handoff in another
 // project is a dashed node naming that project's work. Closed work is quieter than open; nothing
-// pulses here (the hub and the plan page point at what waits on the person). The canvas fills the
+// pulses here (the hub and the plan page point at what waits on the person); work new since the
+// user's last visit of the roadmap is marked New, until they leave it. The canvas fills the
 // window below the header and scrolls both ways, opening at its newest end. Its nodes are a list in
 // time order, each a link that says what it is and what it is joined to; the arrow keys move along
 // a lane and between lanes. The layout is roadmap.ts's.
-import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { Button, Card, IconButton, Link, Popover, SegmentedControl } from '@envsemble/envui';
 import { neighbour, roadmap, type Roadmap, type RoadmapEdge, type RoadmapMove, type RoadmapNode, type RoadmapShow } from './roadmap';
 import { nodeFacts } from '../plan/parts';
 import { WorkNode } from '../plan/WorkNode';
 import { statuses } from '../plan/status';
-import { StatusIcon } from '../ui/badges';
+import { SeenMark, StatusIcon } from '../ui/badges';
+import { roadmapNew, workSubject } from '../seen/marks';
+import { rememberSeen, useSeenRecord } from '../seen/seenStore';
+import type { SeenRecord } from '../../shared/seen';
 import { EmptyState } from '../ui/EmptyState';
 import { InfoIcon, RoadmapIcon } from '../ui/icons';
 import { Page } from '../ui/Page';
@@ -21,6 +25,7 @@ import { ProjectAvatar } from '../projects/ProjectMenu';
 import { shortDate, workNumber } from '../ui/format';
 import { workTarget } from '../navigation/targets';
 import { useWindow } from '../window/windowContext';
+import type { Snapshot } from '../types';
 
 /**
  * The canvas' measures in rem: a day of the axis where time runs evenly, a node's width and height,
@@ -76,8 +81,8 @@ function when(node: RoadmapNode): string {
 /** How a node is named in another's label: its number, and its project when it is another's. */
 const nameOf = (node: RoadmapNode) => (node.link && node.kind === 'elsewhere' ? node.link.projectName + ' ' : '') + workNumber(node.workId);
 
-/** What a node's link says: its number, title, status and steps, when it was worked on, and what it is joined to. */
-function labelOf(node: RoadmapNode, map: Roadmap, byKey: Map<string, RoadmapNode>): string {
+/** What a node's link says: its number, title, status and steps, when it was worked on, what it is joined to, and whether it is new since the last visit. */
+function labelOf(node: RoadmapNode, map: Roadmap, byKey: Map<string, RoadmapNode>, fresh: boolean): string {
   const joined = [
     ...map.edges.filter(edge => edge.to === node.key).map(edge => (edge.kind === 'part' ? 'after part ' : 'continues ') + nameOf(byKey.get(edge.from)!)),
     ...map.edges.filter(edge => edge.from === node.key).map(edge => (edge.kind === 'part' ? 'before part ' : 'continued in ') + nameOf(byKey.get(edge.to)!)),
@@ -86,7 +91,7 @@ function labelOf(node: RoadmapNode, map: Roadmap, byKey: Map<string, RoadmapNode
   if (node.kind === 'missing') return [workNumber(node.workId) + ', a part not in this project', ...joined].join('; ');
   const work = node.work!, facts = nodeFacts(work);
   const steps = facts.counts ? ', ' + facts.counts.done + ' of ' + facts.counts.total + ' steps done' : '';
-  return [workNumber(work.id) + ' ' + work.title + ': ' + facts.status.label + steps, when(node), ...joined].filter(Boolean).join('; ');
+  return [workNumber(work.id) + ' ' + work.title + ': ' + facts.status.label + steps, when(node), ...joined, fresh && 'new since your last visit'].filter(Boolean).join('; ');
 }
 
 /** The other end of a handoff in another project: dashed, its project's avatar and name; it opens there when Coord has that work. */
@@ -105,7 +110,7 @@ function ElsewhereNode({ node, label, onOpen }: { node: RoadmapNode; label: stri
 }
 
 /** The canvas: the axis, the edges under the nodes, and the nodes as a list in time order. */
-function RoadmapCanvas({ map, m, projectName, scrollKey }: { map: Roadmap; m: Metrics; projectName: string; scrollKey: string }) {
+function RoadmapCanvas({ map, m, projectName, scrollKey, fresh }: { map: Roadmap; m: Metrics; projectName: string; scrollKey: string; fresh: ReadonlySet<string> }) {
   const { open } = useWindow();
   const scroller = useRef<HTMLDivElement>(null);
   const byKey = useMemo(() => new Map(map.nodes.map(node => [node.key, node])), [map]);
@@ -152,12 +157,13 @@ function RoadmapCanvas({ map, m, projectName, scrollKey }: { map: Roadmap; m: Me
       <ol className="roadmap-nodes" aria-label={'Work of ' + projectName + ', in the order it started'} onKeyDown={move}
         onFocus={event => event.target.closest('.roadmap-node')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })}>
         {map.nodes.map(node => {
-          const box = boxOf(node, m), label = labelOf(node, map, byKey);
+          const isNew = node.kind === 'work' && fresh.has(node.workId);
+          const box = boxOf(node, m), label = labelOf(node, map, byKey, isNew);
           let content: ReactNode;
           if (node.kind === 'work') {
             const work = node.work!, facts = nodeFacts(work);
             content = <WorkNode number={workNumber(work.id)} title={work.title} status={facts.status} counts={facts.counts} planning={facts.planning} quiet={node.closed}
-              label={label} onOpen={() => open(workTarget(work.id))} />;
+              mark={isNew && <SeenMark mark="new" />} label={label} onOpen={() => open(workTarget(work.id))} />;
           } else if (node.kind === 'elsewhere') {
             const link = node.link!;
             content = <ElsewhereNode node={node} label={label} onOpen={link.projectId && link.title !== null ? () => open(workTarget(link.workId), { projectId: link.projectId! }) : null} />;
@@ -175,12 +181,37 @@ function RoadmapCanvas({ map, m, projectName, scrollKey }: { map: Roadmap; m: Me
 }
 
 /**
+ * The work of a project new since the user last left its roadmap: what the roadmap had then is taken
+ * as it opens and kept while it shows, so the marks stay while they are read; leaving, the roadmap is
+ * remembered as it is.
+ */
+function useRoadmapVisit(projectId: string, work: Snapshot['work']): ReadonlySet<string> {
+  const record = useSeenRecord(projectId);
+  const [before, setBefore] = useState<{ projectId: string; roadmap: SeenRecord['roadmap'] } | null>(null);
+  // The work as last shown, by project: leaving one roadmap for another's, the one left is remembered with its own.
+  const shown = useRef(new Map<string, Snapshot['work']>());
+  shown.current.set(projectId, work);
+  const loaded = record !== undefined;
+  useEffect(() => {
+    if (!loaded) return;
+    setBefore({ projectId, roadmap: record?.roadmap ?? null });
+    return () => {
+      const left = shown.current.get(projectId) ?? [];
+      rememberSeen(projectId, { roadmap: { at: new Date().toISOString(), ids: left.map(item => item.id) } }, left.map(workSubject));
+    };
+  }, [loaded, projectId]);
+  const kept = before?.projectId === projectId ? before.roadmap : null;
+  return useMemo(() => roadmapNew(kept ?? undefined, work.map(item => item.id)), [kept, work]);
+}
+
+/**
  * A project's roadmap, from the hub filtered to the project, under its breadcrumb (`trail`: Plans,
  * the project). It shows all the project's work by default, so its history shows; Open and Closed narrow it.
  */
 export function RoadmapPage({ trail }: { trail: ReactNode }) {
   const { projectId, projectName, snapshot } = useWindow();
   const [show, setShow] = useState<RoadmapShow>('all');
+  const fresh = useRoadmapVisit(projectId, snapshot.work);
   const m = useMemo(metrics, []);
   const map = useMemo(() => roadmap(snapshot.work, projectId, { show, dayWidth: m.day, nodeWidth: m.node, gap: m.gap, lanes: laneLimit }), [snapshot.work, projectId, show, m]);
   return <Page title="Roadmap" className="roadmap-page" breadcrumbs={trail} controlSize="sm"
@@ -190,10 +221,11 @@ export function RoadmapPage({ trail }: { trail: ReactNode }) {
       <div className="info-body">
         <p>Every work item of the project, at the day its work started: its first agent report, or when it was made. Work joined to work before it goes on in the same lane, a little later where the lane is taken, so the order is the order the work happened.</p>
         <p>Arrows join a work item’s parts in their order, and a handoff to the work that continues it. Work in another project is dashed; it opens there. Closed work is quieter. The arrow keys move along a lane and between lanes.</p>
+        <p>Work that is new since you last left the roadmap is marked New, until you leave it again.</p>
       </div>
     </Popover>}>
     {!snapshot.work.length ? <EmptyState className="page-empty" icon={<RoadmapIcon />} title="No work yet" description={'Work items of ' + projectName + ' show here, in the order they happened.'} />
       : !map.nodes.length ? <EmptyState className="page-empty" icon={<RoadmapIcon />} title={show === 'open' ? 'No open work' : 'No closed work'} action={<Button variant="secondary" onClick={() => setShow('all')}>Show all work</Button>} />
-      : <RoadmapCanvas map={map} m={m} projectName={projectName} scrollKey={projectId + ':' + show} />}
+      : <RoadmapCanvas map={map} m={m} projectName={projectName} scrollKey={projectId + ':' + show} fresh={fresh} />}
   </Page>;
 }
