@@ -48,28 +48,13 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 /* The logo is only a picture: Plans goes to every plan. */
 .title-bar-logo { display: inline-flex; align-items: center; justify-content: center; inline-size: var(--env-control-height-sm); block-size: var(--env-control-height-sm); flex: none; }
 .title-bar-logo svg { inline-size: 1.25rem; block-size: 1.25rem; }
-/* The edition beside the logo: Coord's name and Stable, Nightly or Dev, over a glow of that edition's
-   sky that fades out across the title bar. The skies' colours are Coord's own, not envUI's tokens
-   (the user's choice): gold for a stable release, Coord's green into indigo for a nightly, rose into
-   violet for Coord Dev; light-dark() gives each a light and a dark sky. */
-/* The sky comes first in the title bar and the rest is placed after it, so it paints beneath them. */
-.window-title-bar :is(.title-bar-start > :not(.edition-sky), .env-top-bar-end) { position: relative; }
-/* It starts after the window's own controls where they are at the start (macOS's traffic lights). */
-.edition-sky { position: absolute; inset-block: 0; inset-inline-start: env(titlebar-area-x, 0px); inline-size: min(34rem, 75%); pointer-events: none;
-  background: radial-gradient(ellipse 9rem 4rem at 13rem 0, var(--sky-haze), transparent), radial-gradient(ellipse 22rem 7rem at var(--sky-from), var(--sky-1), var(--sky-2) 40%, var(--sky-3) 75%, transparent);
-  mask-image: linear-gradient(to right, var(--env-color-fg-default) 35%, transparent); }
-.edition-sky:dir(rtl) { transform: scaleX(-1); }
+/* The edition beside the logo: Coord's name, and Nightly or Dev after it in the muted text colour; a
+   stable release is just Coord. The title bar and the logo stay as they are in every edition. */
 .edition-name { display: inline-flex; align-items: baseline; gap: 0.3em; white-space: nowrap; }
 .edition-word { font-weight: var(--env-font-weight-semibold); color: var(--env-color-fg-default); }
-.edition-label { font-weight: var(--env-font-weight-medium); color: var(--edition-color); }
+.edition-label { font-weight: var(--env-font-weight-medium); color: var(--env-color-fg-muted); }
 .edition { display: inline-flex; align-items: center; padding-inline: var(--env-space-1); }
 .edition-button { padding-inline: var(--env-space-1); }
-/* stylelint-disable color-no-hex, declaration-property-value-disallowed-list -- the skies' own colours */
-[data-edition='stable'] { --edition-color: light-dark(#a36f00, #ffcf5a); --sky-from: 2.5rem 130%; --sky-1: light-dark(#ffa63d, #b5701a); --sky-2: light-dark(#ffd28a, rgb(107 58 18 / 0.9)); --sky-3: light-dark(rgb(255 232 196 / 0.8), rgb(42 26 16 / 0.6)); --sky-haze: light-dark(rgb(255 192 154 / 0.8), rgb(122 58 26 / 0.65)); }
-[data-edition='nightly'] { --edition-color: light-dark(#3f4ba3, #b8c4ff); --sky-from: 2.5rem -20%; --sky-1: light-dark(#86d6bd, #0d5a57); --sky-2: light-dark(rgb(180 192 255 / 0.95), rgb(22 36 87 / 0.9)); --sky-3: light-dark(rgb(180 192 255 / 0.4), rgb(22 36 87 / 0.4)); --sky-haze: light-dark(rgb(196 176 255 / 0.8), rgb(59 42 122 / 0.65)); }
-[data-edition='dev'] { --edition-color: light-dark(#b0287a, #ff8fd0); --sky-from: 2.5rem -20%; --sky-1: light-dark(#ff9fd6, #6e1a63); --sky-2: light-dark(rgb(203 184 255 / 0.95), rgb(51 24 106 / 0.9)); --sky-3: light-dark(rgb(203 184 255 / 0.4), rgb(51 24 106 / 0.4)); --sky-haze: light-dark(rgb(255 176 224 / 0.8), rgb(138 31 90 / 0.65)); }
-/* stylelint-enable color-no-hex, declaration-property-value-disallowed-list */
-@media (forced-colors: active) { .edition-sky { display: none; } }
 /* Back and forward, close together after the logo. */
 .history-buttons { display: flex; align-items: center; }
 .computer-trigger { max-inline-size: 16rem; }
