@@ -498,8 +498,8 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 /* Room at its start for a row's fill and a halo, which a column that scrolls would clip. */
 .plan-side { margin-inline-start: calc(-1 * var(--env-space-3)); padding-inline-start: var(--env-space-3); }
 /* Its content ends at the page's edge, as the title and the parts strip do: the scrollbar's rail
-   (0.75 rem, the window's scrollbars) and the room before it lie beyond, in the page's margin. */
-.plan-side { margin-inline-end: calc(-1 * (0.75rem + var(--env-space-2))); }
+   (--coord-scrollbar, the window's scrollbars) and the room before it lie beyond, in the page's margin. */
+.plan-side { margin-inline-end: calc(-1 * (var(--coord-scrollbar) + var(--env-space-2))); }
 .plan-side::-webkit-scrollbar-thumb { background-color: transparent; }
 .plan-side:is(:hover, :focus-within)::-webkit-scrollbar-thumb { background-color: var(--env-color-border-default); }
 .plan-side:is(:hover, :focus-within)::-webkit-scrollbar-thumb:is(:hover, :active) { background-color: var(--env-color-border-default-pressed); }
@@ -528,8 +528,7 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .plan-aside-count { color: var(--env-color-fg-muted); font-weight: 400; }
 .shelf-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.125rem; margin: 0 0 0 calc(-1 * var(--env-space-2)); padding: 0; list-style: none; }
 .shelf-item[data-placeholder] { visibility: hidden; }
-/* A row's icon lines up with the column, its fill reaching past it; a name on two lines keeps its
-   icon, layer and mark on its first. */
+/* A row's icon lines up with the column, its fill reaching past it. */
 .shelf-row { position: relative; display: flex; align-items: flex-start; gap: var(--env-space-2); min-block-size: 1.75rem; padding: 0.25rem var(--env-space-2); line-height: 1.25rem; border-radius: var(--env-radius-sm); font-size: var(--env-font-size-body-sm); transition: background-color var(--env-motion-duration-fast) var(--env-motion-ease-enter); }
 .shelf-row:hover { background: var(--env-color-bg-row-hover); }
 .shelf-row:active { background: var(--env-color-bg-row-pressed); }
@@ -537,9 +536,11 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .shelf-row-icon { flex: none; inline-size: 1.125rem; block-size: 1.125rem; margin-block: 0.0625rem; }
 .shelf-row[data-kind='slate'] .shelf-row-icon { color: var(--env-color-fg-avatar-seafoam); }
 .shelf-row[data-kind='diagram'] .shelf-row-icon { color: var(--env-color-fg-accent); }
-/* A name too long for one line takes two, then is cut: the words that tell two layers of a diagram apart come last. */
-.shelf-row-name { position: static; display: -webkit-box; flex: 0 1 auto; min-inline-size: 0; overflow: hidden; color: var(--env-color-fg-default); overflow-wrap: break-word; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
-.shelf-row-after { flex: none; margin-inline-start: auto; color: var(--env-color-fg-muted); }
+/* A name is one line, cut where it is too long (its hint says it whole); a diagram's layer is a
+   muted line under it, so the diagrams' rows are of one height, as the slates' are. */
+.shelf-row-text { display: flex; flex: 1 1 auto; flex-direction: column; min-inline-size: 0; }
+.shelf-row-name { position: static; display: block; overflow: hidden; color: var(--env-color-fg-default); text-overflow: ellipsis; white-space: nowrap; }
+.shelf-row-layer { color: var(--env-color-fg-muted); font-size: var(--env-font-size-caption); line-height: 1rem; }
 .shelf-row[data-asked] .shelf-row-name { font-weight: var(--env-font-weight-medium); }
 /* A diagram's later layers, under its first, as Files nests a folder's files. */
 .shelf-row[data-nested] { padding-inline-start: calc(var(--env-space-2) + 1.125rem + var(--env-space-2)); }
@@ -549,8 +550,7 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
    strong border colour: quieter than a tag, and in no colour of links or of Your turn. */
 .seen-mark { flex: none; margin-block: -0.1875rem; }
 .hub-row-mark { display: inline-flex; flex: none; }
-.shelf-row-mark { margin-block: -0.0625rem; margin-inline-start: auto; }
-.shelf-row-after + .shelf-row-mark { margin-inline-start: 0; }
+.shelf-row-mark { margin-block: -0.0625rem; }
 .work-node-head > .seen-mark { margin-block: 0; margin-inline-start: auto; }
 .prose :is(h1, h2, h3, h4, h5, h6)[data-changed], .ledger-step[data-finished] { position: relative; }
 .section-change-mark::before, .ledger-step[data-finished]::before, .plan-changes-mark {
@@ -565,17 +565,11 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .plan-changes-mark { flex: none; }
 .plan-changes-text { flex: 1 1 auto; min-inline-size: 0; }
 .plan-changes-clear { flex: none; align-self: flex-start; margin-block: calc((1.4em - var(--env-control-height-sm)) / 2); }
+/* The asked slate, and a part that is your turn, breathe in the amber of Your turn, through envUI's
+   --env-halo-indicator. In light the warning emphasis is a dark brown that envUI's 40% mix turns to
+   khaki on white: the halo takes it lifted to a bright amber, the same hue. */
 .shelf-halo, .work-node-halo { --env-halo-indicator: var(--env-color-bg-warning-emphasis); }
-/* Temporary, until envUI gives its ring a stronger light colour (the follow-up in work-0046-6's plan),
-   then removed: envUI mixes the ring's colour at 40% in light, which makes amber a cream line on
-   white, the faintest thing on the page. In light the ring takes 55%, the least that reads on white
-   at the trough of its breath; dark keeps envUI's own 75%, and forced colours envUI's Highlight, which
-   this rule would otherwise outrank. */
-@media not (forced-colors: active) {
-  :is(.shelf-halo, .work-node-halo) .env-halo-ring {
-    background: light-dark(color-mix(in srgb, var(--env-color-bg-warning-emphasis) 55%, transparent), color-mix(in srgb, var(--env-color-bg-warning-emphasis) 75%, transparent));
-  }
-}
+.env-theme:not([data-env-theme='dark']) :is(.shelf-halo, .work-node-halo) { --env-halo-indicator: oklch(from var(--env-color-bg-warning-emphasis) 0.74 calc(c * 1.4) h); }
 .shelf-halo { --env-halo-radius: var(--env-radius-sm); }
 .work-node-halo { --env-halo-radius: var(--env-radius-control); }
 @media (max-width: 62rem) {
@@ -1020,7 +1014,8 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
    wide at rest and 8 px when hovered or dragged. Chromium draws these only where no standard
    scrollbar-width or scrollbar-color is set, so the parts envUI marks thin go back to auto; the
    ones it hides (scrollbar-width: none) stay hidden. */
-::-webkit-scrollbar { inline-size: 0.75rem; block-size: 0.75rem; }
+:root { --coord-scrollbar: 0.75rem; }
+::-webkit-scrollbar { inline-size: var(--coord-scrollbar); block-size: var(--coord-scrollbar); }
 ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
 ::-webkit-scrollbar-button { display: none; }
 ::-webkit-scrollbar-thumb { min-block-size: 2rem; border: 4px solid transparent; border-radius: var(--env-radius-full); background-color: var(--env-color-border-default); background-clip: padding-box; }

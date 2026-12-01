@@ -22,18 +22,20 @@ type MarkOf = (path: string, revision?: string) => SeenMarkKind | null;
 const markWords = { new: 'not opened yet', updated: 'changed since you last opened it' } as const;
 
 /**
- * A row: the icon of what it opens, its name and a word after it (a diagram's layer); a later layer of
- * a diagram is nested under its first. Pointed at, it says what it opens (`hint`, a line each).
+ * A row: the icon of what it opens, its name on one line and, under it, a diagram's layer; a later
+ * layer of a diagram is nested under its first. Pointed at, it says what it opens (`hint`, a line each).
  */
-function ShelfRow({ kind, name, after, hint, asked, mark, nested, onOpen }: { kind: 'slate' | 'diagram'; name: string; after?: string | null; hint: string[]; asked?: boolean; mark?: SeenMarkKind | null; nested?: boolean; onOpen(): void }) {
+function ShelfRow({ kind, name, layer, hint, asked, mark, nested, onOpen }: { kind: 'slate' | 'diagram'; name: string; layer?: string | null; hint: string[]; asked?: boolean; mark?: SeenMarkKind | null; nested?: boolean; onOpen(): void }) {
   const Icon = kind === 'slate' ? SlateIcon : DiagramIcon;
   const open = (event: MouseEvent) => { event.preventDefault(); onOpen(); };
   const row = <div className="shelf-row" data-kind={kind} data-asked={asked ? '' : undefined} data-nested={nested ? '' : undefined}>
     <Icon className="shelf-row-icon" />
-    <Hint rest content={lines(...hint, mark && (mark === 'new' ? 'New' : 'Updated') + ': ' + markWords[mark])}>
-      <Link href="#" underline={false} data-row-target draggable={false} className="shelf-row-name" onClick={open}>{name}</Link>
-    </Hint>
-    {after && <span className="shelf-row-after">{after}</span>}
+    <span className="shelf-row-text">
+      <Hint rest content={lines(...hint, mark && (mark === 'new' ? 'New' : 'Updated') + ': ' + markWords[mark])}>
+        <Link href="#" underline={false} data-row-target draggable={false} className="shelf-row-name" onClick={open}>{name}</Link>
+      </Hint>
+      {layer && <span className="shelf-row-layer">{layer}</span>}
+    </span>
     {mark && <SeenMark mark={mark} className="shelf-row-mark" />}
   </div>;
   return <li className="shelf-item">{asked ? <Halo render={<div />} className="shelf-halo">{row}</Halo> : row}</li>;
@@ -83,7 +85,8 @@ function SlatesSection({ work, asks, mark }: { work: Work; asks: SlateAsk[]; mar
 /**
  * The work item's diagrams, a row per file, the layers of one diagram after its first file, named.
  * Until the host lists them, as many empty rows as the work item has diagram files hold their
- * place, unseen, so nothing below moves when they come.
+ * place, unseen, each as tall as a row with its layer (most diagrams are a capture or a proposal),
+ * so nothing below moves when they come.
  */
 function DiagramsSection({ work, listed, mark }: { work: Work; listed: DiagramEntry[] | null; mark: MarkOf }) {
   const { open } = useWindowActions();
@@ -92,7 +95,7 @@ function DiagramsSection({ work, listed, mark }: { work: Work; listed: DiagramEn
   const rows = listed ? diagramRows(listed) : null;
   const revisions = new Map(listed?.map(entry => [entry.path, entry.revision]));
   return <ShelfSection title="Diagrams" count={count}>
-    {rows ? rows.map(row => <ShelfRow key={row.path} kind="diagram" name={row.name} after={row.layer} nested={row.nested} mark={mark(row.path, revisions.get(row.path))} hint={['Open the diagram ' + row.title + (row.layer ? ' · ' + row.layer : '')]} onOpen={() => open(diagramTarget(work.id, row.path))} />)
-      : Array.from({ length: count }, (_, index) => <li key={index} className="shelf-item" data-placeholder="" aria-hidden="true"><div className="shelf-row"><DiagramIcon className="shelf-row-icon" /><span className="shelf-row-name">{' '}</span></div></li>)}
+    {rows ? rows.map(row => <ShelfRow key={row.path} kind="diagram" name={row.name} layer={row.layer} nested={row.nested} mark={mark(row.path, revisions.get(row.path))} hint={['Open the diagram ' + row.title + (row.layer ? ' · ' + row.layer : '')]} onOpen={() => open(diagramTarget(work.id, row.path))} />)
+      : Array.from({ length: count }, (_, index) => <li key={index} className="shelf-item" data-placeholder="" aria-hidden="true"><div className="shelf-row"><DiagramIcon className="shelf-row-icon" /><span className="shelf-row-text"><span className="shelf-row-name">{' '}</span><span className="shelf-row-layer">{' '}</span></span></div></li>)}
   </ShelfSection>;
 }
