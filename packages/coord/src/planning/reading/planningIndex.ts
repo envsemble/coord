@@ -9,7 +9,8 @@ import { ledgerStatus } from '../work/ledger.ts';
 import { firstPartId, formerIds, partsByWorkItem, writtenWorkId } from '../work/ids.ts';
 import { moveForward, registryVersion } from '../registry/moveForward.ts';
 import { stateOf } from '../work/state.ts';
-import { slatesAmong, slateTitle } from '../slates/slates.ts';
+import { slateTitle } from '../slates/slates.ts';
+import { slatesInFiles } from '../slates/listing.ts';
 import { workStatistics } from '../reports/reports.ts';
 import { planningName, type HomeDatabase } from '../../home/database.ts';
 import type { Document, DocumentContent, HistoryEntry, Issue, PlanningIndex, Work, WorkSlate } from '../types.ts';
@@ -468,12 +469,7 @@ export async function loadPlanning(inputRoot: string, options: { home?: string; 
 
 /** A work item's slates, from its files: the folders of its slates/ (and pages/, from before slates) that hold any, with the titles they give themselves. */
 async function slatesOf(root: string, work: Work): Promise<WorkSlate[]> {
-  const folders = new Set<string>();
-  for (const document of work.documents) {
-    const match = /^(slates|pages)\/([^/]+)\//.exec(document.path.slice(work.path.length + 1));
-    if (match && document.path.startsWith(work.path + '/')) folders.add(work.path + '/' + match[1] + '/' + match[2]);
-  }
-  return Promise.all((slatesAmong([...folders], [work.path]).get(work.path) ?? []).map(async (slate): Promise<WorkSlate> => {
+  return Promise.all(slatesInFiles(work.path, work.documents.map(document => document.path)).map(async (slate): Promise<WorkSlate> => {
     const at = work.path + '/' + slate.folder, title = await slateTitle(path.join(root, ...at.split('/')));
     return { name: slate.name, path: at, ...title && { title } };
   }));

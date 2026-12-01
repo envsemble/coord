@@ -1,10 +1,11 @@
 // The Coord host protocol: what crosses the connection between the host (which owns the planning
 // folders) and its clients (the desktop app's windows, another computer's Coord, later a phone).
-// Only types and constants live here, so every client can import it. Every method declares the
+// Only types, constants and pure functions live here, so every client can import it. Every method declares the
 // scope it requires; the host checks it before any handler runs.
 import type { DocumentContent, HandoffLink, PlanningIndex, ProjectState, ProjectSummary as PlanningProjectSummary, ProjectWork, ProjectWorkState, ProjectWorkStatistics, Work } from '../planning/index.ts';
 import type { DiagramEntry, DiagramIndexEntry, DiagramReference } from '../planning/reading/diagrams.ts';
 import type { SlateBuild, SlateProblem } from '../planning/slates/slates.ts';
+import { slatesInFiles } from '../planning/slates/listing.ts';
 
 export type { DiagramEntry, DiagramIndexEntry, DiagramReference, HandoffLink, SlateBuild, SlateProblem, ProjectState, ProjectWork, ProjectWorkState, ProjectWorkStatistics };
 /** A Coord tool's result for a slate: its value, or the refusal an agent would read. */
@@ -215,12 +216,18 @@ export function snapshotValue(snapshot: Snapshot): SnapshotValue {
 }
 /**
  * A snapshot as sent, with each work item's documents again: those of the snapshot it owns (`workId`),
- * its plan first, then by path, as the reader orders them.
+ * its plan first, then by path, as the reader orders them. A host from before slates were listed
+ * sends no `slates`: they are found in its documents, by the rule the host reads them with (without
+ * the titles they give themselves).
  */
 export function withWorkDocuments(value: SnapshotValue): Snapshot {
   const owned = new Map<string, Snapshot['documents']>();
   for (const document of value.documents) if (document.workId !== null) owned.set(document.workId, [...owned.get(document.workId) ?? [], document]);
-  return { ...value, work: value.work.map(item => ({ ...item, documents: (owned.get(item.id) ?? []).sort((a, b) => Number(b.category === 'plan') - Number(a.category === 'plan') || a.path.localeCompare(b.path)) })) };
+  return { ...value, work: value.work.map(item => {
+    const documents = (owned.get(item.id) ?? []).sort((a, b) => Number(b.category === 'plan') - Number(a.category === 'plan') || a.path.localeCompare(b.path));
+    const slates = item.slates ?? slatesInFiles(item.path, documents.map(document => document.path)).map(slate => ({ name: slate.name, path: item.path + '/' + slate.folder }));
+    return { ...item, documents, slates };
+  }) };
 }
 
 /** How the host can be reached from other devices. Off unless the owner turns it on. */

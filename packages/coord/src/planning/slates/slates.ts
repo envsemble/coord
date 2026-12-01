@@ -9,6 +9,9 @@
 // work item has both `slates/<name>` and `pages/<name>`, the one in `slates/` wins.
 import { open, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
+import { slatesAmong, type SlateListing } from './listing.ts';
+
+export { slatesAmong, type SlateListing } from './listing.ts';
 
 /** The folders of a work item that hold its slates, the current one first: `pages/` is the name from before slates. */
 export const slateFolders = ['slates', 'pages'] as const;
@@ -86,32 +89,10 @@ export async function slateTitle(folder: string): Promise<string | null> {
   } catch { return null; } finally { await file?.close(); }
 }
 
-/** A slate of a work item: its name (its folder's), and its folder relative to the work folder (`slates/<name>`, or `pages/<name>` from before). */
-export interface SlateListing { name: string; folder: string }
-
-/**
- * The slates among the folders given (relative paths below one root, such as a planning folder's
- * folders): each `<owner>/slates/<name>` and `<owner>/pages/<name>` whose owner is one of `owners`,
- * by owner, sorted by name, the one in `slates/` where both have a name.
- */
-export function slatesAmong(folders: readonly string[], owners: readonly string[]): Map<string, SlateListing[]> {
-  const known = new Set(owners);
-  const found = new Map<string, Map<string, SlateListing>>();
-  for (const folder of folders) {
-    const match = /^(.+)\/(slates|pages)\/([^/]+)$/.exec(folder);
-    if (!match || !known.has(match[1]) || match[3].startsWith('.')) continue;
-    const [, owner, kind, name] = match;
-    const named = found.get(owner) ?? new Map<string, SlateListing>();
-    found.set(owner, named);
-    if (kind === 'slates' || !named.has(name)) named.set(name, { name, folder: kind + '/' + name });
-  }
-  return new Map([...found].map(([owner, named]) => [owner, [...named.values()].sort((a, b) => a.name.localeCompare(b.name))]));
-}
-
 /**
  * Whether a folder (absolute) holds a file, at any depth, outside hidden and build folders and not
  * through a link: a folder of `slates/` (or `pages/`) is a slate when it does, as the planning
- * folder's reading lists its files (planningIndex.ts's slatesOf).
+ * folder's reading lists its files (listing.ts's slatesInFiles).
  */
 async function holdsFile(folder: string): Promise<boolean> {
   let entries;

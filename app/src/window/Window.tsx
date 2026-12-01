@@ -63,14 +63,17 @@ interface Folder { change: OpenProjectChange | null; snapshot: Snapshot | null; 
 const listingText = (projects: Project[]) => JSON.stringify(projects, (key, value) => key === 'now' ? undefined : value);
 /**
  * The snapshot with its work items as read again (their statistics or handoffs changed): each keeps
- * its documents, and one that reads the same stays as it was, as does the snapshot when all do.
+ * its documents, and one that reads the same stays as it was, as does the snapshot when all do. A
+ * host from before slates were listed sends none: each keeps those found in its documents, which
+ * have not changed (else the whole snapshot is read again).
  */
 function withWork(snapshot: Snapshot, work: SnapshotWork[]): Snapshot {
   const before = new Map(snapshot.work.map(item => [item.id, item]));
   let changed = work.length !== snapshot.work.length;
-  const next = work.map((item, index) => {
-    const known = before.get(item.id);
-    if (!known) { changed = true; return { ...item, documents: [] }; }
+  const next = work.map((read, index) => {
+    const known = before.get(read.id);
+    if (!known) { changed = true; return { ...read, documents: [] }; }
+    const item = read.slates ? read : { ...read, slates: known.slates };
     const { documents, ...rest } = known;
     if (snapshot.work[index] === known && JSON.stringify(rest) === JSON.stringify(item)) return known;
     changed = true;
