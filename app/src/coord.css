@@ -506,7 +506,7 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .plan-side[data-scrolls] { overscroll-behavior: contain; }
 .plan-aside, .plan-shelf { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--env-space-6); }
 .plan-shelf:empty { display: none; }
-.plan-aside-section { display: grid; gap: var(--env-space-2); }
+.plan-aside-section { display: grid; align-content: start; gap: var(--env-space-2); }
 .plan-aside-heading { display: block; }
 .plan-aside-note { color: var(--env-color-fg-muted); font-weight: 400; }
 .plan-aside-path { margin: 0; color: var(--env-color-fg-muted); font-size: var(--env-font-size-body-sm); overflow-wrap: anywhere; }
@@ -567,9 +567,10 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .plan-changes-clear { flex: none; align-self: flex-start; margin-block: calc((1.4em - var(--env-control-height-sm)) / 2); }
 /* The asked slate, and a part that is your turn, breathe in the amber of Your turn, through envUI's
    --env-halo-indicator. In light the warning emphasis is a dark brown that envUI's 40% mix turns to
-   khaki on white: the halo takes it lifted to a bright amber, the same hue. */
+   khaki on white: the halo takes it lifted to a bright amber, the same hue (not in high contrast,
+   whose darker token is meant). */
 .shelf-halo, .work-node-halo { --env-halo-indicator: var(--env-color-bg-warning-emphasis); }
-.env-theme:not([data-env-theme='dark']) :is(.shelf-halo, .work-node-halo) { --env-halo-indicator: oklch(from var(--env-color-bg-warning-emphasis) 0.74 calc(c * 1.4) h); }
+.env-theme:not([data-env-theme='dark'], [data-env-contrast='high']) :is(.shelf-halo, .work-node-halo) { --env-halo-indicator: oklch(from var(--env-color-bg-warning-emphasis) 0.74 calc(c * 1.4) h); }
 .shelf-halo { --env-halo-radius: var(--env-radius-sm); }
 .work-node-halo { --env-halo-radius: var(--env-radius-control); }
 @media (max-width: 62rem) {
@@ -578,7 +579,8 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
   /* One column: the tags, what there is to open, the plan, then the rest. */
   .plan-side { display: contents; }
   .work-layout > .work-header { order: -2; padding-block-end: 0; }
-  .plan-shelf { order: -1; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--env-space-4) var(--env-space-6); }
+  /* Slates and Diagrams side by side, each as tall as its own rows, so their lists start on one line. */
+  .plan-shelf { order: -1; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); align-items: start; gap: var(--env-space-4) var(--env-space-6); }
 }
 
 /* A work item's parts under its title: nodes in a line, joined by edges, scrolling sideways when they
