@@ -10,7 +10,7 @@
 
 Coord is a desktop app and a plugin for Claude Code and Codex that keeps your agents' plans. The plan, its steps, the decisions behind it and its diagrams are Markdown in a Git repository on your computer, so every session, agent and model starts from what was agreed. The app shows all of it, across every project, sorted by whose turn it is.
 
-![The Coord hub, dark, showing every plan: Your turn first, saying what to do next, then Waiting and Later, then Coord's own finished work, each with its project, its steps and its agents](assets/hub.png)
+![The Coord hub, dark, showing every plan: Your turn first, saying what to do next, then Waiting and Later, then Coord's own finished work, each with its project, its steps or how it ended, and its agents](assets/hub.png)
 
 ## How it works
 

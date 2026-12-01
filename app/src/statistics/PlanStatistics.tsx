@@ -4,7 +4,7 @@
 // headline figures and its agent time and tokens by model and reasoning effort. A work item of
 // several parts has one: every part's agents in one timeline and its figures for all of them, or for
 // one part picked.
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { Button, SegmentedControl, Text } from '@envsemble/envui';
 import { IconChevronRight } from '@envsemble/envui/icons/ChevronRight';
 import { IconExpandMore } from '@envsemble/envui/icons/ExpandMore';
@@ -235,8 +235,8 @@ function Timeline({ timeline, sessions, live, parts, lit, chosen, onPoint, onCho
       <div ref={chart} className="timeline" role="group" aria-roledescription="timeline" aria-label={summary} aria-describedby="timeline-help" tabIndex={0} data-folded={folded ? '' : undefined}
         onKeyDown={keys} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; }} onPointerLeave={() => { if (!drag.current) { setTip(null); onPoint(null); } }}>
         <div className="timeline-axis" aria-hidden="true">
-          {/* A tick near the chart's end labels to the left of its line, so its date stays inside the chart. */}
-          {scale.ticks.map(tick => <span key={tick.at} className="timeline-tick" data-end={scale.x(tick.at) > 0.8 ? '' : undefined} style={{ left: scale.x(tick.at) * 100 + '%' }}>{tick.label}</span>)}
+          {/* Each tick's date slides along by where it is: right of its line at the start, left of it at the end, over it between, so it stays inside the chart. */}
+          {scale.ticks.map(tick => <span key={tick.at} className="timeline-tick" style={{ left: scale.x(tick.at) * 100 + '%', '--tick-x': scale.x(tick.at) } as CSSProperties}><span className="timeline-tick-label">{tick.label}</span></span>)}
           {scale.breaks.map(at => <span key={at} className="timeline-break" style={{ left: at * 100 + '%' }} />)}
         </div>
         {parts.length > 0 && <div className="timeline-parts" role="group" aria-label="Parts">

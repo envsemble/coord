@@ -1,6 +1,6 @@
 # Coord desktop app
 
-![The Coord hub, dark, on the computer Workstation, showing All: each plan with its project's avatar, starting with Your turn (the sample project Northwind's plan, saying what to do next), then Waiting, Later and Closed (Coord's own work, a work item with its parts nested under it); each row with its project, its steps and its agents; the title bar holds the Coord mark, Plans, Settings, the computer menu, the search and the Files toggle, and the heading line the project menu, Statistics, Roadmap and the Open, Closed and All filter](../assets/hub.png)
+![The Coord hub, dark, on the computer Workstation, showing All: each plan with its project's avatar, starting with Your turn (the sample project Northwind's plan, saying what to do next), then Waiting, Later and Closed (Coord's own work, a work item with its parts nested under it); each row with its project, its steps or how it ended, and its agents; the title bar holds the Coord mark, Plans, Settings, the computer menu, and the search, and the heading line the project menu, Statistics, Roadmap and the Open, Closed and All filter](../assets/hub.png)
 
 Coord is a desktop app for your Coord projects and their plans. Every window opens on the hub, one list of every plan of the computer's projects, and shows one place at a time: the hub, a plan, its statistics, a diagram, a file, statistics, a project's roadmap or Settings. Discuss changes with your agent in chat; the agent edits the records, and Coord shows them as they change.
 
