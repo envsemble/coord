@@ -1069,11 +1069,17 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .roadmap-column[data-shaded] { background: color-mix(in srgb, var(--env-color-bg-neutral-muted) 60%, transparent); }
 .roadmap-later { inset-inline-end: 0; border-inline-start-style: dashed; }
 .roadmap-axis { position: sticky; inset-block-start: 0; z-index: calc(var(--env-z-raised) + 2); block-size: var(--roadmap-axis); border-block-end: 1px solid var(--env-color-border-muted); background: linear-gradient(var(--env-color-bg-neutral-muted), var(--env-color-bg-neutral-muted)), var(--env-color-bg-page); color: var(--env-color-fg-muted); font-size: var(--env-font-size-caption); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* A month's name, and each column's date under it, stay at the frame's edge while their month or column shows. */
 .roadmap-month { position: absolute; inset-block-start: 0; block-size: 50%; border-inline-start: 1px solid var(--env-color-border-default); }
 .roadmap-month-label { position: sticky; inset-inline-start: 0; display: inline-block; padding: var(--env-space-1) var(--env-space-2) 0; color: var(--env-color-fg-default); font-size: var(--env-font-size-body-sm); font-weight: var(--env-font-weight-medium); }
-.roadmap-week, .roadmap-later-label { position: absolute; inset-block-end: var(--env-space-1); padding-inline-start: var(--env-space-2); border-inline-start: 1px solid var(--env-color-border-muted); line-height: 1.25rem; }
-.roadmap-today-label { color: var(--env-color-fg-default); font-weight: var(--env-font-weight-medium); }
-.roadmap-later-label { inset-block: 0; display: flex; align-items: center; color: var(--env-color-fg-default); font-size: var(--env-font-size-body-sm); font-weight: var(--env-font-weight-medium); border-inline-start-style: dashed; line-height: normal; }
+.roadmap-week { position: absolute; inset-block-end: var(--env-space-1); block-size: 1.25rem; border-inline-start: 1px solid var(--env-color-border-muted); }
+.roadmap-week-label { position: sticky; inset-inline-start: 0; display: inline-block; padding-inline-start: var(--env-space-2); line-height: 1.25rem; }
+.roadmap-week[data-today] .roadmap-week-label { color: var(--env-color-fg-default); font-weight: var(--env-font-weight-medium); }
+.roadmap-later-label { position: absolute; inset-block: 0; display: flex; align-items: center; padding-inline-start: var(--env-space-2); border-inline-start: 1px dashed var(--env-color-border-muted); color: var(--env-color-fg-default); font-size: var(--env-font-size-body-sm); font-weight: var(--env-font-weight-medium); }
+/* The work and its lines fade where they run on past the frame's edge (--roadmap-from and --roadmap-to:
+   the frame's place in the canvas), so a node cut there reads as going on, as the parts strip's do. */
+.roadmap { --roadmap-fade: var(--env-space-6); }
+.roadmap-edges, .roadmap-nodes { mask-image: linear-gradient(to right, transparent var(--roadmap-from, 0px), CanvasText calc(var(--roadmap-from, 0px) + var(--roadmap-fade)), CanvasText calc(var(--roadmap-to, 100%) - var(--roadmap-fade)), transparent var(--roadmap-to, 100%)); }
 .roadmap-edges { position: absolute; inset-block-start: 0; inset-inline-start: 0; overflow: visible; pointer-events: none; }
 /* Handoffs are hairlines in the outline colour; a work item's parts, a heavier line in the muted text
    colour. Pointing at a node (or moving to it with the keys) brings its lines forward in the text
@@ -1085,7 +1091,7 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .roadmap-edges marker path { fill: var(--env-color-border-default); stroke: none; }
 .roadmap-edges marker[data-look='part'] path { fill: var(--env-color-fg-muted); }
 .roadmap-edges marker[data-look='lit'] path { fill: var(--env-color-fg-default); }
-.roadmap-nodes { margin: 0; padding: 0; list-style: none; }
+.roadmap-nodes { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
 .roadmap-node { position: absolute; display: flex; }
 .roadmap-node > * { flex: 1; min-inline-size: 0; }
 .roadmap-node :is(.work-node-missing, .work-node-elsewhere):focus-visible { outline: 2px solid var(--env-color-border-focus); outline-offset: 2px; }

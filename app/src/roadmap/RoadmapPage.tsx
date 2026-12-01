@@ -56,6 +56,9 @@ function useRem(): number {
 
 const showLabels: Record<RoadmapShow, string> = { open: 'Open', closed: 'Closed', all: 'All' };
 const monthName = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' });
+const monthShort = new Intl.DateTimeFormat(undefined, { month: 'short' });
+/** A month's name for the room its days have on the axis (in rems): long, short, or none (then no mark either: the weeks' dates say it). */
+const monthLabel = (at: number, room: number) => room >= 9 ? monthName.format(at) : room >= 3 ? monthShort.format(at) : null;
 const iso = (time: number) => new Date(time).toISOString();
 
 /** A node's box on the canvas, in pixels. */
@@ -129,6 +132,21 @@ function RoadmapCanvas({ map, m, projectName, scrollKey, fresh }: { map: Roadmap
     const box = boxOf(latest, m);
     if (box.bottom > element.clientHeight) element.scrollTop = box.middle - (element.clientHeight + m.axis) / 2;
   }, [scrollKey]);
+  // The work fades out at the frame's edges, as the parts strip does, where it runs on out of sight:
+  // the fade follows the frame's place in the canvas as it scrolls or resizes.
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    if (!element) return;
+    const follow = () => {
+      element.style.setProperty('--roadmap-from', element.scrollLeft + 'px');
+      element.style.setProperty('--roadmap-to', element.scrollLeft + element.clientWidth + 'px');
+    };
+    follow();
+    const observer = new ResizeObserver(follow);
+    observer.observe(element);
+    element.addEventListener('scroll', follow, { passive: true });
+    return () => { observer.disconnect(); element.removeEventListener('scroll', follow); };
+  }, []);
   const move = (event: KeyboardEvent<HTMLOListElement>) => {
     const moves: Record<string, RoadmapMove> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Home: 'first', End: 'last' };
     const way = moves[event.key];
@@ -142,19 +160,23 @@ function RoadmapCanvas({ map, m, projectName, scrollKey, fresh }: { map: Roadmap
   const weeks = map.weeks;
   const datedEnd = map.later ?? map.width;
   const columns = [...weeks.map(week => week.x), map.today, datedEnd];
+  const rem = m.day / measures.day;
   return <div ref={scroller} className="roadmap" style={{ '--roadmap-axis': m.axis + 'px' } as CSSProperties}>
     <div className="roadmap-canvas" style={{ inlineSize: width, minBlockSize: `max(100%, ${height}px)` }}>
       {columns.slice(0, -1).map((x, index) => <div key={x} className="roadmap-column" data-shaded={(columns.length - 2 - index) % 2 ? '' : undefined} aria-hidden="true"
         style={{ insetInlineStart: m.inset + x, inlineSize: columns[index + 1] - x }} />)}
       {map.later !== null && <div className="roadmap-later" aria-hidden="true" style={{ insetInlineStart: m.inset + datedEnd }} />}
+      {/* The month's name and each column's date stay in sight at the frame's edge while their column shows. */}
       <div className="roadmap-axis" aria-hidden="true">
         {map.months.map((month, index) => {
           const end = Math.min(map.months[index + 1]?.x ?? datedEnd, datedEnd);
-          // A month's name where its days have room for it; the weeks' dates say the rest.
-          return <div key={month.at} className="roadmap-month" style={{ insetInlineStart: m.inset + month.x, inlineSize: end - month.x }}>{end - month.x >= 8 * m.day && <span className="roadmap-month-label">{monthName.format(month.at)}</span>}</div>;
+          const label = monthLabel(month.at, (end - month.x) / rem);
+          return label && <div key={month.at} className="roadmap-month" style={{ insetInlineStart: m.inset + month.x, inlineSize: end - month.x }}><span className="roadmap-month-label">{label}</span></div>;
         })}
-        {weeks.map(week => <span key={week.at} className="roadmap-week" style={{ insetInlineStart: m.inset + week.x }}>{shortDate(iso(week.at))}</span>)}
-        <span className="roadmap-week roadmap-today-label" style={{ insetInlineStart: m.inset + map.today }}>Today</span>
+        {[...weeks.map(week => shortDate(iso(week.at))), 'Today'].map((label, index) => {
+          const x = columns[index], end = columns[index + 1];
+          return end > x && <div key={x} className="roadmap-week" data-today={index === weeks.length ? '' : undefined} style={{ insetInlineStart: m.inset + x, inlineSize: end - x }}><span className="roadmap-week-label">{label}</span></div>;
+        })}
         {map.later !== null && <span className="roadmap-later-label" style={{ insetInlineStart: m.inset + datedEnd }}>Not started</span>}
       </div>
       <svg className="roadmap-edges" width={width} height={height} aria-hidden="true" data-lit={lit ? '' : undefined}>
