@@ -3,7 +3,8 @@
 // scrolls with the page until its end comes into view, then stays there; scrolling back up brings
 // it along until its top is back in view, then it stays there instead. Its CSS gives it its resting
 // offset (`position: sticky; inset-block-start`); this sets the offset on the column itself as the
-// page scrolls, only when it changes, and measures again as the column or the window changes size.
+// page scrolls, only when it changes, and measures again as the column or the window changes size;
+// it holds still while the page brings something into view itself (the scroller's `data-revealing`).
 import { useEffect, useRef } from 'react';
 
 /** The element that scrolls the page `element` is on. */
@@ -33,7 +34,8 @@ export function useStickyColumn<T extends HTMLElement>() {
       offset = next;
       element.style.insetBlockStart = next === rest ? '' : next + 'px';
     };
-    const scroll = () => { const now = scroller.scrollTop; place(now - last); last = now; };
+    // While the page brings something into view itself (`data-revealing`), the column holds still.
+    const scroll = () => { const now = scroller.scrollTop; if (!('revealing' in scroller.dataset)) place(now - last); last = now; };
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     observer.observe(scroller);

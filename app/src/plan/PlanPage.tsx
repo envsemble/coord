@@ -213,7 +213,7 @@ export function PlanPage({ work, snapshot, target }: { work: Work; snapshot: Sna
   const setOpen = (change: (was: ReadonlySet<string>) => ReadonlySet<string>) => setFolding(was => ({ work: work.id, open: change(was?.work === work.id ? was.open : unfolded) }));
   // Stops holding the part opened at the top of the plan (PartSections), as the person folds or unfolds a part.
   const release = useRef<(() => void) | null>(null);
-  // A part unfolded in its ledger comes into view in the plan (PartSections), once it is drawn.
+  // A part unfolded in its ledger comes into view in the plan (PartSections).
   const reveal = useRef<string | null>(null);
   const toggle = (id: string, now: boolean) => {
     release.current?.();
@@ -237,7 +237,7 @@ export function PlanPage({ work, snapshot, target }: { work: Work; snapshot: Sna
     <div className="work-layout">
       {tags?.length ? <div className="work-header"><TagList tags={tags} className="work-tags" /></div> : null}
       <div className="work-main">
-        {parts ? <PartSections key={work.id} parts={parts} unfolded={unfolded} open={open} setOpen={setOpen} release={release} reveal={reveal} snapshot={snapshot} target={target} changes={changes} readsPlan={readsPlan} />
+        {parts ? <PartSections key={work.id} parts={parts} open={open} setOpen={setOpen} release={release} reveal={reveal} snapshot={snapshot} target={target} changes={changes} readsPlan={readsPlan} />
           : <>{changes && <ChangesNote changes={changes} sections={readsPlan} />}<WorkReading work={work} snapshot={snapshot} anchor={target.anchor ?? null} changes={changes} readsPlan={readsPlan} /></>}
       </div>
       <WorkShelf works={works} asks={asks} />
@@ -273,29 +273,41 @@ function WorkReading({ work, snapshot, anchor, changes, readsPlan }: { work: Wor
  * view and marks what changed since its plan was last read, unfolding when steps of it finished. A
  * part the project does not have is named by its number.
  */
-function PartSections({ parts, unfolded, open, setOpen, release, reveal, snapshot, target, changes, readsPlan }: {
-  parts: Parts; unfolded: ReadonlySet<string>; snapshot: Snapshot; target: WorkTarget; changes: PlanChanges | null; readsPlan: boolean;
+function PartSections({ parts, open, setOpen, release, reveal, snapshot, target, changes, readsPlan }: {
+  parts: Parts; snapshot: Snapshot; target: WorkTarget; changes: PlanChanges | null; readsPlan: boolean;
   /** The parts unfolded now, in the side column's ledgers, kept by the page. */
   open: ReadonlySet<string>; setOpen(change: (was: ReadonlySet<string>) => ReadonlySet<string>): void;
   /** Where the hold of the part opened at the top puts its stop, for a fold or unfold to end it. */
   release: { current: (() => void) | null };
-  /** A part just unfolded in its ledger, to bring into view once drawn. */
+  /** A part just unfolded in its ledger, to bring into view. */
   reveal: { current: string | null };
 }) {
   const { listed, projectId } = useWindow();
   const record = useSeenRecord(projectId);
-  // A part's plan, once unfolded, stays drawn while it is folded again, so what it marked as read holds.
-  const [drawn, setDrawn] = useState<ReadonlySet<string>>(unfolded);
+  // Every part's plan is drawn as the page opens, those folded hidden: a part unfolded shows its plan
+  // at once, with no wait and nothing growing under the reader, and one folded again keeps what it
+  // marked as read.
   const opened = parts.parts[parts.open];
   const section = useRef<HTMLDivElement>(null);
-  // A part unfolded is drawn from then on, and stays drawn (hidden) while folded.
-  useEffect(() => { setDrawn(was => [...open].every(id => was.has(id)) ? was : new Set([...was, ...open])); }, [open]);
+  // A part unfolded in its ledger glides into view, unless its start is in view already; meanwhile the
+  // side columns hold still (`data-revealing` on the scroller, which useStickyColumn reads), so the
+  // ledger just clicked stays under the pointer.
   useEffect(() => {
     const id = reveal.current;
-    if (!id || !open.has(id) || !drawn.has(id)) return;
+    if (!id || !open.has(id)) return;
     reveal.current = null;
-    parted.current?.querySelector(`.work-part[data-part="${parts.parts.find(part => part.id === id)?.number}"]`)?.scrollIntoView({ block: 'start' });
-  }, [open, drawn]);
+    const element = parted.current?.querySelector<HTMLElement>(`.work-part[data-part="${parts.parts.find(part => part.id === id)?.number}"]`), scroller = element && scrollParent(element);
+    if (!element || !scroller) return;
+    const top = element.getBoundingClientRect().top, view = scroller.getBoundingClientRect();
+    if (top >= view.top && top <= view.top + view.height * 0.6) return;
+    const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    scroller.dataset.revealing = '';
+    const done = () => { delete scroller.dataset.revealing; scroller.removeEventListener('scrollend', done); window.clearTimeout(timer); };
+    const timer = window.setTimeout(done, 1200);
+    scroller.addEventListener('scrollend', done);
+    element.scrollIntoView({ block: 'start', behavior: smooth ? 'smooth' : 'auto' });
+    if (!smooth) done();
+  }, [open]);
   // Opened at a part other than the first, the page starts at it, unless it comes back where it was
   // left (the window restoring a step back, or where the plan was last read, says so on its scroller);
   // a heading asked for scrolls on from there. The plans unfolded above it come in after, so it is put
@@ -343,7 +355,7 @@ function PartSections({ parts, unfolded, open, setOpen, release, reveal, snapsho
   return <div ref={parted} className="work-parts">
     {!open.size && <p className="work-parts-empty">Unfold a part in Progress to read its plan here.</p>}
     {parts.parts.map(part => {
-      if (!part.work || !drawn.has(part.id)) return null;
+      if (!part.work) return null;
       const work = part.work, isOpened = part === opened;
       const summary = work === parts.whole ? null : listed(work.id)?.summary;
       return <div key={part.id} ref={isOpened ? section : undefined} className="work-part" data-part={part.number} hidden={!open.has(part.id)}>
