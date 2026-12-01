@@ -34,7 +34,9 @@ export type FromFrame =
   | { type: 'request'; id: number; method: 'diagram'; params: { path: string } }
   | { type: 'request'; id: number; method: 'open'; params: { path: string } }
   /** The slate failed while running; the frame shows it, and the window notes it. */
-  | { type: 'failed'; message: string };
+  | { type: 'failed'; message: string }
+  /** The mouse's back or forward button (3 or 4) went down or came up in the slate: the window's, to step through its history. */
+  | { type: 'mouse'; event: 'mousedown' | 'mouseup'; button: 3 | 4 };
 
 export type Request = Extract<FromFrame, { type: 'request' }>;
 

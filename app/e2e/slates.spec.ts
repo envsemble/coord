@@ -35,6 +35,14 @@ test('a slate opens in place from its plan link, Files and search, saves a choic
   await expect(frame.getByRole('heading', { name: 'Choosing a saved card' })).toBeVisible();
   await expect(frame.getByText('the plan has 7 steps')).toBeVisible();
   await expect(frame.locator('.coord-slate-diagram .node').first()).toBeVisible();
+  // The mouse's back button pressed on the slate steps back through the window's history, as anywhere
+  // in Coord (the frame hands it on); forward, on the window, comes back to the slate.
+  const press = (button: 3 | 4) => frame.locator('body').evaluate((body, which) => { for (const type of ['mousedown', 'mouseup']) body.dispatchEvent(new MouseEvent(type, { button: which, bubbles: true, cancelable: true })); }, button);
+  await press(3);
+  await expect(window.locator('.slate-view')).toHaveCount(0);
+  await expect(window.locator('.work-page h1')).toHaveText('Saved payment methods');
+  await window.evaluate(() => { for (const type of ['mousedown', 'mouseup']) globalThis.dispatchEvent(new MouseEvent(type, { button: 4, cancelable: true })); });
+  await expect(frame.getByRole('heading', { name: 'Choosing a saved card' })).toBeVisible();
   // A choice is saved beside the slate, where the agent reads it.
   await frame.getByRole('button', { name: 'Choose Tiles' }).click();
   await expect(frame.getByText('Chosen')).toBeVisible();

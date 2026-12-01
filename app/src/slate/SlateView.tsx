@@ -99,6 +99,8 @@ export function SlateView({ work, folder, name, title }: { work: Work; folder: s
     port.current = channel.port1;
     channel.port1.onmessage = (event: MessageEvent<FromFrame>) => {
       const message = event.data;
+      // The mouse's back or forward button pressed in the slate is the window's, as if pressed on it.
+      if (message.type === 'mouse') { window.dispatchEvent(new MouseEvent(message.event, { button: message.button, cancelable: true })); return; }
       // A slate that fails shows why in its frame.
       if (message.type !== 'request') return;
       answering.current(message).then(value => send({ type: 'answer', id: message.id, ok: true, value }),

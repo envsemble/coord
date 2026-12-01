@@ -95,6 +95,15 @@ function receive(event: MessageEvent<ToFrame>) {
   }
 }
 
+// The mouse's back and forward buttons step through the window's history, as everywhere in Coord:
+// the frame keeps them from its own history and hands them to the window, which takes them as if
+// they were pressed on it.
+for (const type of ['mousedown', 'mouseup', 'auxclick'] as const) window.addEventListener(type, event => {
+  if (event.button !== 3 && event.button !== 4) return;
+  event.preventDefault();
+  if (type !== 'auxclick') post({ type: 'mouse', event: type, button: event.button });
+}, true);
+
 // Failures outside React (a promise nobody awaited, an event handler) show in place of the slate. A
 // ResizeObserver loop is the browser's notice that some resizes wait for the next frame (an envUI menu
 // opening causes one), not a failure: it carries no error and nothing broke.
