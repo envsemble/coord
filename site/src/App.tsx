@@ -187,7 +187,7 @@ const screenshots: { key: string; prompt: string; label: string; text: ReactNode
   { key: 'diagram', prompt: 'Capture our order service and propose payment methods on it', label: 'Changes marked on a class diagram', focus: '55%',
     text: <>Changes marked on a <Badge tone="accent" start={<IconAccountTree />}>class diagram</Badge></>,
     alt: 'A proposal against captured TypeScript code: its new and changed classes marked on the diagram, and its changes counted at the top.' },
-  { key: 'statistics', prompt: 'Coord implement all nine parts overnight', label: 'Every part and agent on one timeline', focus: '0%',
+  { key: 'statistics', prompt: 'Coord implement all nine parts', label: 'Every part and agent on one timeline', focus: '0%',
     text: <>Every part and agent on one timeline</>,
     alt: "Coord's own work item of nine parts, its statistics at the end of its page: a timeline with idle time folded, a lane for each part and for each session with its subagents, beside its agent time, tokens and models." },
   { key: 'research', prompt: 'Research interesting hero sections and make a page out of them', label: 'A page of whatever you ask for', focus: '30%',
