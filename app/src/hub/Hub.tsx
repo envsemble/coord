@@ -26,7 +26,9 @@ import { roadmapPlace, settingsPlace, slateTarget, statisticsPlace, workTarget, 
 import { ProjectAvatar, ProjectMenu } from '../projects/ProjectMenu';
 import type { ProjectActions } from '../projects/ProjectDialogs';
 import { AgentWarnings, useAgentChecks } from '../settings/AgentList';
-import { StatusIcon } from '../ui/badges';
+import { SeenMark, StatusIcon } from '../ui/badges';
+import { listedSubject, prunePatch, workMark } from '../seen/marks';
+import { rememberSeen, startSeen, useSeen } from '../seen/seenStore';
 import { StepBar } from '../plan/LedgerProgress';
 import { ModelName } from '../ui/ModelName';
 import { continuation } from '../plan/handoffs';
@@ -157,8 +159,12 @@ function Note({ note, resolved, notify }: { note: string; resolved: Resolutions 
 const columnWidths = [44, 13, 15, 18, 10];
 const oneProjectWidths = [55, 17, 18, 10];
 
-/** A group's parts as its row says them: whether they show, the element that holds them, how many they are and how many are the user's turn, and each in a line (`list`) for the folded group's hint. */
-interface Fold { open: boolean; controls: string; count: number; turn: number; list: string[] }
+/** A group's parts as its row says them: whether they show, the element that holds them, how many they are, how many are the user's turn and how many are new to the user, and each in a line (`list`) for the folded group's hint. */
+interface Fold { open: boolean; controls: string; count: number; turn: number; fresh: number; list: string[] }
+
+/** What a row's mark says (seen/marks.ts): new since the user last looked, or turned their turn since they last opened it. */
+type RowMark = 'new' | 'turn' | null;
+const markHints = { new: 'New: you have not opened it yet', turn: 'New: it turned your turn after you last opened it' } as const;
 
 /** The projects a plan is in: one with its name (whole when pointed at, where it is cut short), several as their avatars (their names when pointed at). */
 function InProjects({ projects }: { projects: Project[] }) {
@@ -197,8 +203,10 @@ function HubSkeleton() {
  * hub with such work leave that button's room (`gutter`), so every title starts on one edge and the
  * buttons stand alone. A part among its group's (`index`, its place) starts with its number.
  */
-const HubRow = memo(function HubRow({ item, go, projects, waiting, waited, resolved, notify, index, gutter, fold, toggle }: {
+const HubRow = memo(function HubRow({ item, go, projects, waiting, waited, resolved, notify, index, gutter, fold, toggle, mark = null }: {
   item: HubItem; go(place: Place): void; notify: Notify;
+  /** New to the user: a static tag at the end of its title's line. */
+  mark?: RowMark;
   /** The host's answers about what its project's rows reference. */
   resolved: Resolutions | undefined;
   /** How long it has waited, on work that waits and says since when. */
@@ -245,7 +253,8 @@ const HubRow = memo(function HubRow({ item, go, projects, waiting, waited, resol
           <span className="hub-row-slates" role="img" aria-label={plural(facts.slates.length, 'slate')}><SlateIcon />{facts.slates.length}</span>
         </Hint>}
         {/* Folded away, its parts are said in a word: how many, and how many wait on the user. Unfolded, the word is there with no room, so it takes and gives its room gradually. */}
-        {fold && <Hint content={fold.open ? null : lines(...fold.list)}><span className="hub-row-parts" data-kind="group" aria-hidden={fold.open || undefined}>{plural(fold.count, 'part')}{fold.turn > 0 && <span className="hub-row-parts-turn"> · {fold.turn} your turn</span>}</span></Hint>}
+        {fold && <Hint content={fold.open ? null : lines(...fold.list)}><span className="hub-row-parts" data-kind="group" aria-hidden={fold.open || undefined}>{plural(fold.count, 'part')}{fold.turn > 0 && <span className="hub-row-parts-turn"> · {fold.turn} your turn</span>}{fold.fresh > 0 && ' · ' + fold.fresh + ' new'}</span></Hint>}
+        {mark && <Hint content={markHints[mark]}><span className="hub-row-mark"><SeenMark mark="new" /></span></Hint>}
       </span>
       {/* A line cut short says itself whole once the pointer rests on it, under the row so its title stays in sight; a step says its phase. */}
       {large && (facts.blocked ? <Hint rest cut side="bottom" align="start" content={'Blocked: ' + facts.blocked}><small className="cell-note hub-row-blocked">Blocked: <Note note={facts.blocked} resolved={resolved} notify={notify} /></small></Hint>
@@ -267,7 +276,7 @@ const HubRow = memo(function HubRow({ item, go, projects, waiting, waited, resol
       : <Table.Cell label="Changed" numeric nowrap>{facts.changed ? <Changed value={facts.changed} /> : <span className="muted">—</span>}</Table.Cell>}
   </Table.Row>;
 }, (before, after) => before.go === after.go && before.waiting === after.waiting && before.waited === after.waited && before.resolved === after.resolved && before.notify === after.notify && before.index === after.index && before.gutter === after.gutter && before.toggle === after.toggle
-  && JSON.stringify(before.fold) === JSON.stringify(after.fold)
+  && before.mark === after.mark && JSON.stringify(before.fold) === JSON.stringify(after.fold)
   && projectsKey(before.projects) === projectsKey(after.projects) && rowKey(before.item) === rowKey(after.item));
 
 /** The projects a row names, as text: the row is drawn again only when they change, or when the column shows or goes (none to name is not no column). */
@@ -285,10 +294,14 @@ function rowKey(item: HubItem) {
  * An entry of the hub: a plan's row, and for a work item made of parts, under it while it is
  * unfolded, its parts in their order: rows of the same table, so their columns are the table's, each
  * a tile of its own, set in and numbered. A part names its projects only where they are not its
- * group's.
+ * group's. A plan new to the user is marked (`marks`, one per plan of the entry): a work item whose
+ * parts are all new is marked once, on its row; otherwise each part on its own, and the folded row
+ * says how many are.
  */
-const HubEntryRows = memo(function HubEntryRows({ entry, open, toggleFold, gutter, showProject, waiting, now, byId, go, resolved, notify }: {
+const HubEntryRows = memo(function HubEntryRows({ entry, marks, open, toggleFold, gutter, showProject, waiting, now, byId, go, resolved, notify }: {
   entry: HubEntry; showProject: boolean; waiting: boolean;
+  /** Each of its plans' marks, in the order of `members(entry)`. */
+  marks: readonly RowMark[];
   /** Its parts show; `toggleFold` folds or unfolds an entry by its key; `gutter`: the hub has work made of parts. */
   open: boolean; toggleFold(key: string): void; gutter: boolean;
   /** The time, for how long its plans have waited. */
@@ -303,13 +316,16 @@ const HubEntryRows = memo(function HubEntryRows({ entry, open, toggleFold, gutte
   const inProjects = (plan: HubItem) => projectsOf(plan).flatMap(id => byId.get(id) ?? []);
   const own = projectsOf(item).join('\n');
   const waited = (plan: HubItem) => waits(plan.status.key) ? elapsed(plan.work.turn?.since, now) || null : null;
+  const whole = parts.length > 0 && marks.every(mark => mark === 'new');
+  const partMark = (at: number) => whole ? null : marks[at] ?? null;
   return <Table.Body id={facts ? controls : undefined} className={facts ? 'hub-entry hub-entry-group' : 'hub-entry'} data-open={facts && open ? '' : undefined}>
     <HubRow item={item} go={go} projects={showProject ? inProjects(item) : null} waiting={waiting} waited={waited(item)} resolved={resolved} notify={notify}
-      gutter={gutter} fold={facts ? { open, controls, ...facts, list: partLines(parts) } : undefined} toggle={facts ? toggle : undefined} />
+      gutter={gutter} fold={facts ? { open, controls, ...facts, fresh: whole ? 0 : marks.filter(Boolean).length, list: partLines(parts) } : undefined} toggle={facts ? toggle : undefined}
+      mark={parts.length ? whole ? 'new' : null : marks[0] ?? null} />
     {open && parts.map((part, at) => <HubRow key={part.work.id} item={part} index={parseWorkId(part.work.id)?.part ?? at + 1} go={go} projects={showProject ? projectsOf(part).join('\n') === own ? [] : inProjects(part) : null}
-      waiting={waiting} waited={waited(part)} resolved={resolved} notify={notify} />)}
+      waiting={waiting} waited={waited(part)} resolved={resolved} notify={notify} mark={partMark(at)} />)}
   </Table.Body>;
-}, (before, after) => before.open === after.open && before.toggleFold === after.toggleFold && before.gutter === after.gutter && before.showProject === after.showProject && before.waiting === after.waiting && before.now === after.now
+}, (before, after) => before.open === after.open && before.marks.join() === after.marks.join() && before.toggleFold === after.toggleFold && before.gutter === after.gutter && before.showProject === after.showProject && before.waiting === after.waiting && before.now === after.now
   && before.go === after.go && before.resolved === after.resolved && before.notify === after.notify && inProjectsKey(before.entry, before.byId) === inProjectsKey(after.entry, after.byId)
   && members(before.entry).length === members(after.entry).length && members(before.entry).every((member, at) => rowKey(member) === rowKey(members(after.entry)[at])));
 
@@ -364,6 +380,7 @@ export function Hub({ projects, error, filter: asked, filters, setFilters, go, n
   // Work made of parts has a fold button before its icon: every row then leaves its room.
   const gutter = useMemo(() => entries.some(entry => entry.parts.length > 0), [entries]);
   const [folded, toggleFold] = useFolded();
+  const { marks, markSeen } = useHubMarks(projects, entries);
   // The projects to filter by: the active ones.
   const choices = (projects ?? []).filter(project => project.state === 'active');
   const unread = choices.filter(project => project.summary === null);
@@ -392,7 +409,7 @@ export function Hub({ projects, error, filter: asked, filters, setFilters, go, n
       <div className="hub-filter-group" role="group" aria-label="Filter plans">
         <SegmentedControl aria-label="Plan state" size="sm" value={filters.state} onValueChange={state => setFilters({ ...filters, state: state as HubState })}
         items={[{ value: 'open', label: 'Open', count: counts.open }, { value: 'closed', label: 'Closed', count: counts.closed }, { value: 'all', label: 'All', count: counts.all }]} />
-        <FilterMenu only={filters.only} onChange={only => setFilters({ ...filters, only })} />
+        <FilterMenu only={filters.only} onChange={only => setFilters({ ...filters, only })} markSeen={markSeen} />
       </div>
     </Row>}>
     {error && <Alert tone="warning">{error}</Alert>}
@@ -405,7 +422,7 @@ export function Hub({ projects, error, filter: asked, filters, setFilters, go, n
         <Text render={<h2 />} variant="title" className="hub-group-heading">{group.label} <span className="muted">{group.entries.length}</span></Text>
         <Table.Root className="hub-list" aria-label={group.label} columnWidths={showProject ? columnWidths : oneProjectWidths}>
           <Table.Head><Table.Row><Table.HeaderCell>Plan</Table.HeaderCell>{showProject && <Table.HeaderCell>Project</Table.HeaderCell>}<Table.HeaderCell>{group.id === 'closed' ? 'Ended' : 'Steps'}</Table.HeaderCell><Table.HeaderCell>Agents</Table.HeaderCell><Table.HeaderCell numeric>{waiting ? 'Waiting' : 'Changed'}</Table.HeaderCell></Table.Row></Table.Head>
-          {group.entries.map(entry => <HubEntryRows key={entryKey(entry)} entry={entry} open={!folded.has(entryKey(entry))} toggleFold={toggleFold} gutter={gutter}
+          {group.entries.map(entry => <HubEntryRows key={entryKey(entry)} entry={entry} marks={marks.get(entryKey(entry)) ?? noMarks} open={!folded.has(entryKey(entry))} toggleFold={toggleFold} gutter={gutter}
             showProject={showProject} waiting={waiting} now={now} byId={byId} go={go} resolved={resolved.get(entry.item.project.id)} notify={notify} />)}
         </Table.Root>
       </section>;
@@ -430,8 +447,40 @@ function RoadmapButton({ projects, chosen, go }: { projects: Project[]; chosen: 
   </Menu.Root>;
 }
 
-/** The hub's filter button: a menu of filters that narrow the plans shown, each on or off; the button marks that some are on. */
-function FilterMenu({ only, onChange }: { only: readonly HubOnly[]; onChange(only: HubOnly[]): void }) {
+/**
+ * What the hub marks as new to the user (seen/marks.ts), by entry: each of its plans' marks. A project's
+ * record begins when the hub first lists it (all its work then counts as seen), and forgets the work
+ * that has closed or gone. `markSeen` takes every plan shown as seen (null when none is marked).
+ */
+function useHubMarks(projects: Project[] | null, entries: HubEntry[]) {
+  const ids = useMemo(() => (projects ?? []).map(project => project.id), [projects]);
+  const seen = useSeen(ids);
+  useEffect(() => {
+    for (const project of projects ?? []) {
+      const summary = project.summary, record = seen.get(project.id);
+      if (!summary || record === undefined) continue;
+      if (record === null) { startSeen(project.id, [...summary.active, ...summary.closed].map(listedSubject)); continue; }
+      const gone = prunePatch(record, new Set(summary.active.map(work => work.id)));
+      if (gone) rememberSeen(project.id, { work: gone }, []);
+    }
+  }, [projects, seen]);
+  const marks = useMemo(() => new Map(entries.map(entry => [entryKey(entry), members(entry).map(member => workMark(seen.get(member.project.id), listedSubject(member.work)))])), [entries, seen]);
+  const marked = entries.flatMap(entry => members(entry).filter((_, at) => marks.get(entryKey(entry))?.[at]));
+  const markSeen = marked.length ? () => {
+    const at = new Date().toISOString();
+    const byProject = new Map<string, string[]>();
+    for (const item of marked) byProject.set(item.project.id, [...byProject.get(item.project.id) ?? [], item.work.id]);
+    for (const [projectId, workIds] of byProject) rememberSeen(projectId, { work: Object.fromEntries(workIds.map(id => [id, { opened: at }])) }, []);
+  } : null;
+  return { marks, markSeen };
+}
+const noMarks: RowMark[] = [];
+
+/**
+ * The hub's filter button: a menu of filters that narrow the plans shown, each on or off; the button
+ * marks that some are on. Under them, while plans are marked new, a way to take them all as seen.
+ */
+function FilterMenu({ only, onChange, markSeen }: { only: readonly HubOnly[]; onChange(only: HubOnly[]): void; markSeen: (() => void) | null }) {
   const set = (filter: HubOnly, on: boolean) => onChange(hubOnlyFilters.filter(item => item === filter ? on : only.includes(item)));
   const label = only.length ? 'Filters, ' + only.length + ' on' : 'Filters';
   return <Menu.Root aria-label="Filters" align="end"
@@ -441,5 +490,6 @@ function FilterMenu({ only, onChange }: { only: readonly HubOnly[]; onChange(onl
       {hubOnlyFilters.map(filter => <Menu.CheckboxItem key={filter} checked={only.includes(filter)} onCheckedChange={on => set(filter, on)}>{hubOnlyLabels[filter]}</Menu.CheckboxItem>)}
     </Menu.Group>
     {only.length > 0 && <><Menu.Separator /><Menu.Item onClick={() => onChange([])}>Clear filters</Menu.Item></>}
+    {markSeen && <><Menu.Separator /><Menu.Item onClick={markSeen}>Mark all as seen</Menu.Item></>}
   </Menu.Root>;
 }

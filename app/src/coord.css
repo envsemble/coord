@@ -535,6 +535,24 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .shelf-row-name { position: static; display: block; flex: 0 1 auto; min-inline-size: 0; overflow: hidden; color: var(--env-color-fg-default); text-overflow: ellipsis; white-space: nowrap; }
 .shelf-row-after { flex: none; margin-inline-start: auto; color: var(--env-color-fg-muted); }
 .shelf-row[data-asked] .shelf-row-name { font-weight: var(--env-font-weight-medium); }
+/* What is new to the user (seen/marks.ts): envUI's neutral Badge, static, at the end of its line,
+   so it takes and gives back its room without moving what comes before it. What changed in a plan
+   since it was last read is a thin bar in the margin beside its heading or step, in the neutral
+   strong border colour: quieter than a tag, and in no colour of links or of Your turn. */
+.seen-mark { flex: none; margin-block: -0.1875rem; }
+.hub-row-mark { display: inline-flex; flex: none; }
+.shelf-row-mark { margin-inline-start: auto; }
+.shelf-row-after + .shelf-row-mark { margin-inline-start: 0; }
+.work-node-head > .seen-mark { margin-inline-start: auto; }
+.prose :is(h1, h2, h3, h4, h5, h6)[data-changed], .ledger-step[data-finished] { position: relative; }
+.prose :is(h1, h2, h3, h4, h5, h6)[data-changed]::before, .ledger-step[data-finished]::before, .plan-changes-mark {
+  content: ''; inline-size: 0.1875rem; border-radius: var(--env-radius-full); background: var(--env-color-border-neutral-strong);
+}
+.prose :is(h1, h2, h3, h4, h5, h6)[data-changed]::before { position: absolute; inset-block: 0.2em; inset-inline-start: calc(-1 * var(--env-space-4)); }
+.ledger-step[data-finished]::before { position: absolute; inset-block: 0.125rem; inset-inline-start: calc(-1 * var(--env-space-3)); }
+.plan-changes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--env-space-1) var(--env-space-2); margin: 0 0 var(--env-space-4); }
+.plan-changes-mark { flex: none; align-self: stretch; }
+.plan-changes-clear { margin-inline-start: var(--env-space-1); }
 .shelf-halo, .work-node-halo { --env-halo-indicator: var(--env-color-bg-warning-emphasis); }
 .shelf-halo { --env-halo-radius: var(--env-radius-sm); }
 .work-node-halo { --env-halo-radius: var(--env-radius-control); }
