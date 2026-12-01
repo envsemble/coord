@@ -2388,7 +2388,7 @@ function ExportMenu({ items }) {
 }
 
 // src/ui/Bar.jsx
-import { Surface, Toolbar as Toolbar2 } from "@envsemble/envui";
+import { Toolbar as Toolbar2 } from "@envsemble/envui";
 import { jsx as jsx8 } from "react/jsx-runtime";
 function Bar({ label, className = "", children, ...props }) {
   return /* @__PURE__ */ jsx8(
@@ -2406,18 +2406,6 @@ function Bar({ label, className = "", children, ...props }) {
 function BarSurface({ className = "", children, ...props }) {
   return /* @__PURE__ */ jsx8("div", { className: `coord-bar${className ? ` ${className}` : ""}`, ...props, children });
 }
-function FloatingSurface({ className = "", children, ...props }) {
-  return /* @__PURE__ */ jsx8(
-    Surface,
-    {
-      radius: "full",
-      padding: 1,
-      className: `coord-float${className ? ` ${className}` : ""}`,
-      ...props,
-      children
-    }
-  );
-}
 
 // src/ui/ViewMenu.jsx
 import { Button, Menu as Menu2, Toolbar as Toolbar3 } from "@envsemble/envui";
@@ -2425,20 +2413,12 @@ import { jsx as jsx9, jsxs as jsxs6 } from "react/jsx-runtime";
 function ViewMenu({ items }) {
   const shown2 = items.filter(Boolean);
   if (!shown2.length) return null;
-  if (shown2.length === 1) {
+  if (shown2.length === 1 && !shown2[0].onChange) {
     const [item] = shown2;
     return /* @__PURE__ */ jsx9(
       Toolbar3.Item,
       {
-        render: /* @__PURE__ */ jsx9(
-          Button,
-          {
-            variant: "ghost",
-            "aria-pressed": item.onChange ? !!item.checked : void 0,
-            onClick: () => item.onChange ? item.onChange(!item.checked) : item.onSelect(),
-            children: item.label
-          }
-        )
+        render: /* @__PURE__ */ jsx9(Button, { variant: "ghost", onClick: item.onSelect, children: item.label })
       }
     );
   }
@@ -2545,7 +2525,7 @@ function CoordMark({ size = 28, label = "Coord" }) {
 }
 
 // src/viewer/ProvenanceBadge.jsx
-import { Badge, Surface as Surface2, Text as Text2 } from "@envsemble/envui";
+import { Badge, Surface, Text as Text2 } from "@envsemble/envui";
 
 // src/viewer/provenance.js
 var MONTHS = [
@@ -2656,7 +2636,7 @@ function ProvenanceBadge({ document: document2, className = "" }) {
   const provenance = describeProvenance(document2);
   if (provenance.kind === "unknown") return null;
   return /* @__PURE__ */ jsxs8(
-    Surface2,
+    Surface,
     {
       background: "default",
       radius: "full",
@@ -2937,29 +2917,8 @@ function reviewedPayload(payload) {
 }
 
 // src/viewer/useOverlayInsets.js
-import { useCallback as useCallback2, useLayoutEffect as useLayoutEffect4 } from "react";
-var GAP = 8;
-function useOverlayInsets(viewerRef, topRef) {
-  useLayoutEffect4(() => {
-    const viewer = viewerRef.current, top = topRef.current;
-    if (!viewer || !top || typeof ResizeObserver !== "function") return;
-    const update = () => {
-      const bottom = Math.max(
-        0,
-        ...[...top.children].map(
-          (child) => child.offsetTop + child.offsetHeight
-        )
-      );
-      viewer.style.setProperty(
-        "--coord-top-inset",
-        `${Math.round(top.offsetTop + bottom + GAP)}px`
-      );
-    };
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(top);
-    return () => observer.disconnect();
-  }, [viewerRef, topRef]);
+import { useCallback as useCallback2 } from "react";
+function useOverlayInsets(viewerRef) {
   return useCallback2(
     (canvas) => {
       const viewer = viewerRef.current || canvas?.parentElement;
@@ -2990,7 +2949,7 @@ function useOverlayInsets(viewerRef, topRef) {
 }
 
 // src/viewer/useToolbarDensity.js
-import { useLayoutEffect as useLayoutEffect5, useRef as useRef4, useState as useState5 } from "react";
+import { useLayoutEffect as useLayoutEffect4, useRef as useRef4, useState as useState5 } from "react";
 var MAX_LEVEL = 1;
 var HYSTERESIS = 24;
 var truncated = (bar) => [...bar.querySelectorAll("*")].some(
@@ -2999,11 +2958,11 @@ var truncated = (bar) => [...bar.querySelectorAll("*")].some(
 function useToolbarDensity(topRef, resetKey, contentKey) {
   const [level, setLevel] = useState5(0);
   const limits = useRef4([]);
-  useLayoutEffect5(() => {
+  useLayoutEffect4(() => {
     limits.current = [];
     setLevel(0);
   }, [resetKey]);
-  useLayoutEffect5(() => {
+  useLayoutEffect4(() => {
     const top = topRef.current;
     if (!top || typeof ResizeObserver !== "function") return;
     const check = () => {
@@ -3038,7 +2997,7 @@ function useToolbarDensity(topRef, resetKey, contentKey) {
 import {
   useCallback as useCallback5,
   useEffect as useEffect4,
-  useLayoutEffect as useLayoutEffect6,
+  useLayoutEffect as useLayoutEffect5,
   useMemo as useMemo5,
   useRef as useRef5,
   useState as useState9
@@ -3463,8 +3422,8 @@ function useChangeReview({
     total,
     /** Whether what stays the same fades, and setting it (the View menu's). */
     setFade,
-    /** The Changes panel's toggle on the band: "Changes" and how many, pressed while the panel shows. */
-    controls: (showing, onToggle) => /* @__PURE__ */ jsx19(
+    /** The way to the Changes panel on the band while it is closed: "Changes" and how many. */
+    controls: (onOpen) => /* @__PURE__ */ jsx19(
       Toolbar5.Item,
       {
         render: /* @__PURE__ */ jsx19(
@@ -3472,10 +3431,10 @@ function useChangeReview({
           {
             variant: "ghost",
             className: "changes-toggle",
-            "aria-pressed": showing,
             "aria-label": `Changes, ${rollup.count}`,
+            "aria-controls": "side-panel",
             end: /* @__PURE__ */ jsx19(Badge3, { count: rollup.count }),
-            onClick: onToggle,
+            onClick: onOpen,
             children: "Changes"
           }
         )
@@ -3588,7 +3547,7 @@ function useViewerState({
     document.addEventListener("keydown", escape);
     return () => document.removeEventListener("keydown", escape);
   }, [select]);
-  useLayoutEffect6(() => {
+  useLayoutEffect5(() => {
     if (panel && selected?.kind === "node")
       cameraRef.current?.revealNode(selected.id);
   }, [panel]);
@@ -3737,7 +3696,7 @@ function ScenarioPanel({ model, scenarios = null, onInspect }) {
 }
 
 // src/ui/Panel.jsx
-import { Surface as Surface3, Text as Text7 } from "@envsemble/envui";
+import { Surface as Surface2, Text as Text7 } from "@envsemble/envui";
 import { jsx as jsx21, jsxs as jsxs13 } from "react/jsx-runtime";
 function Panel({
   open,
@@ -3752,7 +3711,7 @@ function Panel({
   ...props
 }) {
   return /* @__PURE__ */ jsx21(
-    Surface3,
+    Surface2,
     {
       render: /* @__PURE__ */ jsx21("aside", {}),
       padding: 0,
@@ -3815,7 +3774,7 @@ function SidePanel({ state, model, scenarios }) {
 
 // src/viewer/CameraControls.jsx
 import { useSyncExternalStore } from "react";
-import { Button as Button7, Menu as Menu3 } from "@envsemble/envui";
+import { Button as Button7, Menu as Menu3, Surface as Surface3 } from "@envsemble/envui";
 import { jsx as jsx23, jsxs as jsxs15 } from "react/jsx-runtime";
 function ZoomMenu({ zoom, onZoom, onReset, onFit, fitLabel }) {
   return /* @__PURE__ */ jsxs15(
@@ -3875,15 +3834,14 @@ function CameraControls({
 }) {
   const props = { onZoom, onReset, onFit, fitLabel };
   return /* @__PURE__ */ jsx23(
-    FloatingSurface,
+    Surface3,
     {
-      className: `camera-controls${className ? ` ${className}` : ""}`,
+      radius: "full",
+      padding: 1,
+      className: `coord-zoom camera-controls${className ? ` ${className}` : ""}`,
       children: zoomStore ? /* @__PURE__ */ jsx23(ObservedZoomMenu, { store: zoomStore, ...props }) : /* @__PURE__ */ jsx23(ZoomMenu, { zoom, ...props })
     }
   );
-}
-function ZoomControl(props) {
-  return /* @__PURE__ */ jsx23("div", { className: "coord-panel coord-inline", children: /* @__PURE__ */ jsx23(CameraControls, { ...props }) });
 }
 
 // src/viewer/DiagramViewer.jsx
@@ -3944,7 +3902,7 @@ function ViewerContent({ plain = null, ...changeView }) {
   const zoomStore = useMemo7(createZoomStore, []);
   const cameraRef = useRef6(null);
   const viewerRef = useRef6(null), toolbarRef = useRef6(null);
-  const fitInsets = useOverlayInsets(viewerRef, toolbarRef);
+  const fitInsets = useOverlayInsets(viewerRef);
   const density = useToolbarDensity(
     toolbarRef,
     `${model.id}:${views.map((v) => v.key).join()}:${!!plain}:${changesShown}`
@@ -3976,10 +3934,7 @@ function ViewerContent({ plain = null, ...changeView }) {
           {
             ref: toolbarRef,
             density,
-            reviewControls: changes?.controls(
-              panel === "changes",
-              () => state.togglePanel("changes")
-            ),
+            reviewControls: panel !== "changes" && changes?.controls(() => state.togglePanel("changes")),
             viewOptions: [
               plain && {
                 key: "changes",
@@ -5455,7 +5410,7 @@ function DiagramPanelContent({
   const { model, views, scenarios = null } = payload;
   const camera = useRef8(null), zoomStore = useMemo9(createZoomStore, []);
   const viewerRef = useRef8(null), topRef = useRef8(null);
-  const fitInsets = useOverlayInsets(viewerRef, topRef);
+  const fitInsets = useOverlayInsets(viewerRef);
   const state = useViewerState({
     model,
     views,
@@ -5494,10 +5449,7 @@ function DiagramPanelContent({
                 onChange: state.changeView
               }
             ),
-            changes?.controls(
-              panel === "changes",
-              () => state.togglePanel("changes")
-            ),
+            panel !== "changes" && changes?.controls(() => state.togglePanel("changes")),
             scenarios && /* @__PURE__ */ jsx25(
               Toolbar6.Item,
               {
@@ -5614,7 +5566,7 @@ export {
   UMLNode,
   UMLRelation,
   ViewerErrorBoundary,
-  ZoomControl,
+  CameraControls as ZoomControl,
   changeCount,
   describeProvenance,
   formatCaptureDate

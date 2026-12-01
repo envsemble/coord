@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { Button, Menu } from "@envsemble/envui";
-import { FloatingSurface } from "../ui/Bar";
+import { Button, Menu, Surface } from "@envsemble/envui";
 import { ExpandUpIcon } from "../ui/icons";
 
 function ZoomMenu({ zoom, onZoom, onReset, onFit, fitLabel }) {
@@ -52,7 +51,9 @@ function ObservedZoomMenu({ store, ...props }) {
 }
 
 /**
- * The zoom control in the canvas's bottom corner: the zoom level alone, which
+ * The zoom control in the canvas's bottom corner (also a host's, as
+ * ZoomControl: it carries its own styles, `.coord-zoom`, and the host places
+ * it): the zoom level alone, which
  * opens a menu to zoom in, out, to 100% and to fit, with their keys. The
  * wheel, a pinch and the keys zoom without it. `zoomStore` (subscribe,
  * getSnapshot) or `zoom` gives the level; `fitLabel` names fitting the whole,
@@ -69,27 +70,16 @@ export function CameraControls({
 }) {
   const props = { onZoom, onReset, onFit, fitLabel };
   return (
-    <FloatingSurface
-      className={`camera-controls${className ? ` ${className}` : ""}`}
+    <Surface
+      radius="full"
+      padding={1}
+      className={`coord-zoom camera-controls${className ? ` ${className}` : ""}`}
     >
       {zoomStore ? (
         <ObservedZoomMenu store={zoomStore} {...props} />
       ) : (
         <ZoomMenu zoom={zoom} {...props} />
       )}
-    </FloatingSurface>
-  );
-}
-
-/**
- * The zoom control on its own, for a host's canvas: inside a root of its own
- * that carries the viewer's styles (embedded.css's .coord-panel) without its
- * size. The host places it.
- */
-export function ZoomControl(props) {
-  return (
-    <div className="coord-panel coord-inline">
-      <CameraControls {...props} />
-    </div>
+    </Surface>
   );
 }

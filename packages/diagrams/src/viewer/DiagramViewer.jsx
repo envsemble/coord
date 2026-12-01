@@ -77,7 +77,7 @@ function ViewerContent({ plain = null, ...changeView }) {
   const cameraRef = useRef(null);
   const viewerRef = useRef(null),
     toolbarRef = useRef(null);
-  const fitInsets = useOverlayInsets(viewerRef, toolbarRef);
+  const fitInsets = useOverlayInsets(viewerRef);
   const density = useToolbarDensity(
     toolbarRef,
     `${model.id}:${views.map((v) => v.key).join()}:${!!plain}:${changesShown}`,
@@ -106,9 +106,10 @@ function ViewerContent({ plain = null, ...changeView }) {
       <ViewerToolbar
         ref={toolbarRef}
         density={density}
-        reviewControls={changes?.controls(panel === "changes", () =>
-          state.togglePanel("changes"),
-        )}
+        reviewControls={
+          panel !== "changes" &&
+          changes?.controls(() => state.togglePanel("changes"))
+        }
         viewOptions={[
           plain && {
             key: "changes",

@@ -2,9 +2,10 @@ const fs = require("node:fs"),
   path = require("node:path");
 const postcss = require("postcss"),
   selectors = require("postcss-selector-parser");
-// Coord-owned roots: the panel, and Coord content that envUI portals (popovers
-// and dialogs) render outside it. Embedded rules only match inside them.
-const SCOPES = ["coord-panel", "coord-portal"];
+// Coord-owned roots: the panel, Coord content that envUI portals (popovers
+// and dialogs) render outside it, and the zoom control, which a host canvas
+// may use on its own. Embedded rules only match inside them.
+const SCOPES = ["coord-panel", "coord-portal", "coord-zoom"];
 function embeddedCSS(css) {
   const root = postcss.parse(css);
   root.walkRules((rule) => {

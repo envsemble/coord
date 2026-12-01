@@ -1,4 +1,4 @@
-import { Surface, Toolbar } from "@envsemble/envui";
+import { Toolbar } from "@envsemble/envui";
 
 /**
  * A row of controls on the band along the canvas's top: envUI's Toolbar of
@@ -26,22 +26,5 @@ export function BarSurface({ className = "", children, ...props }) {
     <div className={`coord-bar${className ? ` ${className}` : ""}`} {...props}>
       {children}
     </div>
-  );
-}
-
-/**
- * Something floating over the canvas on a surface of its own, as envUI's
- * popups float: the zoom control in the canvas's corner.
- */
-export function FloatingSurface({ className = "", children, ...props }) {
-  return (
-    <Surface
-      radius="full"
-      padding={1}
-      className={`coord-float${className ? ` ${className}` : ""}`}
-      {...props}
-    >
-      {children}
-    </Surface>
   );
 }

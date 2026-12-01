@@ -151,7 +151,7 @@ export const ZoomControl: ComponentType<{
   };
   onZoom(factor: number): void;
   onReset(): void;
-  onFit(): void;
+  onFit?(): void;
   /** What fitting the whole is called in the menu ("Zoom to fit" by default); null leaves it out. */
   fitLabel?: string | null;
   className?: string;

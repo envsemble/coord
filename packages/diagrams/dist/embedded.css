@@ -14,8 +14,13 @@
   /* Code in panels: the typeface and size of envUI's Code, which keeps
      them to itself. */
   --coord-font-code: ui-monospace, "Cascadia Code", Consolas, monospace;
-  /* The docked panel's width. */
-  --coord-panel-width: min(22rem, 100%);
+  /* The docked panel's width: its own, or less of a narrow canvas; and its
+     fill, set off from the canvas by tone, not by a rule. */
+  --coord-panel-width: min(22rem, 42%);
+  --coord-panel-fill: light-dark(
+    var(--env-color-bg-default),
+    var(--env-color-bg-popup)
+  );
   --coord-font-size-code: 0.8125rem;
 }
 .coord-panel {
@@ -47,8 +52,9 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--env-space-2) var(--env-space-4);
+  /* The start as every page's trail stands: its padding and the breadcrumb's. */
   padding: var(--coord-gutter) var(--coord-gutter) var(--env-space-5)
-    calc(var(--coord-gutter) + var(--env-space-2));
+    calc(2 * var(--env-space-3));
   background: linear-gradient(
     var(--canvas, var(--env-color-bg-page)) calc(100% - var(--env-space-6)),
     transparent
@@ -63,7 +69,7 @@
   min-width: 0;
 }
 .coord-panel .coord-overlay-start {
-  flex: 1 1 20rem;
+  flex: 1 1 0;
 }
 .coord-panel .coord-overlay-end {
   flex: none;
@@ -94,22 +100,27 @@
   min-width: 0;
 }
 
-/* What floats over the canvas, the zoom control and the panel, floats as
-   envUI's popups do: on their fill and soft shadow, with no outline; the zoom
-   frosted, the panel, read at length, solid. */
-.coord-panel .coord-float,.coord-panel
-.panel {
+/* The panel floats as envUI's popups do, on their fill and soft shadow, with
+   no outline (docked, it drops the shadow). */
+.coord-panel .panel {
   --env-surface-container: var(--env-color-bg-popup);
   box-shadow: var(--env-popup-shadow);
 }
-.coord-panel .coord-float {
+/* The zoom control (CameraControls, ZoomControl): a frosted popup pill, its
+   own scope, so a host canvas can use it outside the viewer. */
+.coord-zoom {
   --env-surface-container: color-mix(
     in srgb,
     var(--env-color-bg-popup) var(--env-popup-opacity),
     transparent
   );
   --env-control-height: var(--env-control-height-sm);
+  box-shadow: var(--env-popup-shadow);
   backdrop-filter: blur(var(--env-popup-blur)) saturate(1.4);
+}
+.coord-zoom .zoom-readout {
+  min-width: 3.5rem;
+  font-variant-numeric: tabular-nums;
 }
 /* The zoom, alone in the canvas's bottom corner; beside the panel while it
    shows. */
@@ -129,7 +140,7 @@
 /* Where colours are forced or contrast is raised, the floating layers keep
    an edge, as envUI's popups do. */
 @media (prefers-contrast: more), (forced-colors: active) {
-  .coord-panel .coord-float,.coord-panel
+  .coord-zoom,.coord-panel
   .panel {
     outline: var(--env-control-border-width) solid var(--env-elevation-2-border);
   }
@@ -162,11 +173,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.coord-panel .zoom-readout {
-  min-width: 3.5rem;
-  font-variant-numeric: tabular-nums;
-}
-
 /* Provenance: where a model came from, as a badge and a detail line. */
 .coord-panel .coord-provenance {
   display: inline-flex;
@@ -202,7 +208,16 @@
   width: var(--coord-panel-width);
   border-radius: 0;
   box-shadow: none;
+  --env-surface-container: var(--coord-panel-fill);
+  container: coord-panel / inline-size;
   user-select: text;
+}
+/* A narrow panel leaves out each change's kind, which would push its row onto
+   more lines; the name and what changed stay. */
+@container coord-panel (max-width: 20rem) {
+  .coord-panel .change-row-tag {
+    display: none;
+  }
 }
 .coord-panel .panel.open {
   display: flex;
@@ -226,7 +241,7 @@
   /* On the band's row: the same inset from the top and the bar's height. */
   min-height: calc(var(--coord-gutter) + var(--coord-bar-height));
   padding: var(--coord-gutter) var(--env-space-3) 0 var(--env-space-4);
-  background: var(--env-color-bg-popup);
+  background: var(--coord-panel-fill);
 }
 .coord-panel .panel-title {
   flex: 1 1 auto;
@@ -310,9 +325,6 @@
 .coord-panel .change-row-title {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
-  gap: var(--env-space-2);
-  width: 100%;
 }
 .coord-panel .change-row-tag {
   flex: none;
@@ -351,6 +363,9 @@
   display: inline-flex;
   flex: none;
   align-items: center;
+}
+.coord-panel .change-position:empty {
+  display: none;
 }
 .coord-panel .change-position {
   min-width: 4.5rem;
@@ -431,9 +446,9 @@
 }
 
 /* Narrow panels (embedded cards, phones): the pane takes the band's width. */
-/* Where docking would leave the diagram too narrow, the panel opens over it,
-   the canvas's whole width, until closed. */
-@container coord-viewer (max-width: 48rem) {
+/* Only where even a narrow docked panel would leave no diagram does it open
+   over the canvas, its whole width, until closed. */
+@container coord-viewer (max-width: 30rem) {
   .coord-panel .panel {
     left: 0;
     width: auto;
@@ -746,14 +761,6 @@
   width: 100%;
   height: 100%;
   min-height: 22.5rem;
-}
-/* The zoom control on its own (ZoomControl): the viewer's styles, not its size. */
-.coord-panel.coord-inline {
-  position: static;
-  width: auto;
-  height: auto;
-  min-height: 0;
-  overflow: visible;
 }
 .coord-panel .viewer {
   position: absolute;

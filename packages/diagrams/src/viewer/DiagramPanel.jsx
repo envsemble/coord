@@ -103,7 +103,7 @@ function DiagramPanelContent({
     zoomStore = useMemo(createZoomStore, []);
   const viewerRef = useRef(null),
     topRef = useRef(null);
-  const fitInsets = useOverlayInsets(viewerRef, topRef);
+  const fitInsets = useOverlayInsets(viewerRef);
   const state = useViewerState({
     model,
     views,
@@ -148,9 +148,8 @@ function DiagramPanelContent({
                     onChange={state.changeView}
                   />
                 )}
-                {changes?.controls(panel === "changes", () =>
-                  state.togglePanel("changes"),
-                )}
+                {panel !== "changes" &&
+                  changes?.controls(() => state.togglePanel("changes"))}
                 {scenarios && (
                   <Toolbar.Item
                     render={

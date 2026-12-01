@@ -79,17 +79,17 @@ export function useChangeReview({
     total,
     /** Whether what stays the same fades, and setting it (the View menu's). */
     setFade,
-    /** The Changes panel's toggle on the band: "Changes" and how many, pressed while the panel shows. */
-    controls: (showing, onToggle) => (
+    /** The way to the Changes panel on the band while it is closed: "Changes" and how many. */
+    controls: (onOpen) => (
       <Toolbar.Item
         render={
           <Button
             variant="ghost"
             className="changes-toggle"
-            aria-pressed={showing}
             aria-label={`Changes, ${rollup.count}`}
+            aria-controls="side-panel"
             end={<Badge count={rollup.count} />}
-            onClick={onToggle}
+            onClick={onOpen}
           >
             Changes
           </Button>

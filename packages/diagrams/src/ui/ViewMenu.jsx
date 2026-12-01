@@ -5,25 +5,20 @@ import { ExpandIcon } from "./icons";
  * The diagram's view options, in words, at the band's end: whether a proposal
  * shows its changes and fades what stays, and laying the diagram out again.
  * `items` are { key, label, checked?, onChange?, onSelect? }; one with
- * `onChange` is a check box, the others actions. Several sit behind one View
- * menu; a single one is a button of its own (a pressed toggle for a check
- * box); none, nothing.
+ * `onChange` is a check box, the others actions. They sit behind one View
+ * menu, which keeps its place as the options come and go; a single action
+ * (Reset layout, on a diagram with nothing else to offer) is a button of its
+ * own; none, nothing.
  */
 export function ViewMenu({ items }) {
   const shown = items.filter(Boolean);
   if (!shown.length) return null;
-  if (shown.length === 1) {
+  if (shown.length === 1 && !shown[0].onChange) {
     const [item] = shown;
     return (
       <Toolbar.Item
         render={
-          <Button
-            variant="ghost"
-            aria-pressed={item.onChange ? !!item.checked : undefined}
-            onClick={() =>
-              item.onChange ? item.onChange(!item.checked) : item.onSelect()
-            }
-          >
+          <Button variant="ghost" onClick={item.onSelect}>
             {item.label}
           </Button>
         }

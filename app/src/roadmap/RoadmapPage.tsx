@@ -16,7 +16,7 @@
 // in time order, each a link that says what it is and what it is joined to, and one stop for Tab:
 // the arrow keys move up and down a lane and between lanes. The layout is roadmap.ts's, the lines
 // routes.ts's, the camera's limits camera.ts's.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { Button, Card, Link, Popover, SegmentedControl, VisuallyHidden } from '@envsemble/envui';
 import { ZoomControl } from '@envsemble/coord-diagrams/react';
 import '@envsemble/coord-diagrams/embedded.css';
@@ -115,7 +115,7 @@ function ElsewhereNode({ node, label, tabIndex, onOpen }: { node: RoadmapNode; l
       : <span className="work-node-title" aria-hidden="true">{title}</span>}
   </span>;
   const facts = <span className="work-node-facts" aria-hidden="true">{link.projectName} {workNumber(link.workId)}{ended && ' · ' + ended}</span>;
-  return onOpen ? <Card interactive padding={0} background="page" className="work-node work-node-elsewhere" data-quiet={node.closed ? '' : undefined}>{head}{facts}</Card>
+  return onOpen ? <Card interactive padding={0} className="work-node work-node-elsewhere" data-quiet={node.closed ? '' : undefined}>{head}{facts}</Card>
     : <div className="work-node work-node-elsewhere" tabIndex={tabIndex} aria-label={label}>{head}{facts}</div>;
 }
 
@@ -129,11 +129,16 @@ function Arrowheads() {
   </defs>;
 }
 
-/** The zoom control, the diagram viewer's own, in the canvas's bottom corner: the zoom level, which opens a menu to zoom in, out and to 100%. (Fitting a long roadmap whole leaves it too small to read: 0 zooms out as far as it goes.) */
+/** The zoom control, the diagram viewer's own, in the canvas's bottom corner: the zoom level, which opens a menu to zoom in, out, to 100% and to fit. */
 function ZoomControls({ camera }: { camera: RoadmapCamera }) {
-  return <div className="roadmap-zoom">
-    <ZoomControl zoomStore={camera.zoom} onZoom={camera.zoomBy} onReset={camera.reset} onFit={camera.fit} fitLabel={null} />
-  </div>;
+  return <ZoomControl className="roadmap-zoom" zoomStore={camera.zoom} onZoom={camera.zoomBy} onReset={camera.reset} onFit={camera.fit} />;
+}
+
+/** The zoom below which a node is drawn as its block alone: its text too small to read, the roadmap's shape and its dates still readable. */
+const farZoom = 50;
+/** Whether the camera is zoomed out past farZoom. */
+function useFar(camera: RoadmapCamera) {
+  return useSyncExternalStore(camera.zoom.subscribe, () => camera.zoom.getSnapshot() < farZoom);
 }
 
 /** A date at the side: a month's name, a week's, today's, or where the work not started begins; the higher its rank, the likelier it shows where they crowd. */
@@ -232,7 +237,8 @@ function RoadmapCanvas({ map, m, projectName, openKey, fresh }: { map: Roadmap; 
     event.preventDefault();
     if (to) event.currentTarget.querySelector<HTMLElement>(`[data-key="${CSS.escape(to)}"] :is(a, [tabindex])`)?.focus({ preventScroll: true });
   };
-  return <div ref={canvas} className="roadmap">
+  const far = useFar(camera);
+  return <div ref={canvas} className="roadmap" data-far={far ? '' : undefined}>
     <div ref={grid} className="roadmap-grid" aria-hidden="true" />
     <div ref={world} className="roadmap-world" style={{ inlineSize: width, blockSize: height }}>
       <svg className="roadmap-edges" width={width} height={height} aria-hidden="true" data-lit={lit ? '' : undefined}>
@@ -327,7 +333,7 @@ export function RoadmapPage({ trail }: { trail: ReactNode }) {
   const controls = <>
     {snapshot.work.length > 0 && <SegmentedControl aria-label="Work shown" size="sm" value={show} onValueChange={value => setShow(value as RoadmapShow)}
       items={(['open', 'closed', 'all'] as const).map(value => ({ value, label: showLabels[value], count: map.counts[value] }))} />}
-    <Popover aria-label="About the roadmap" title="About the roadmap" width="lg" trigger={<Button variant="ghost" size="sm">About</Button>}>
+    <Popover aria-label="How to read the roadmap" title="How to read the roadmap" width="lg" trigger={<Button variant="ghost" size="sm">Guide</Button>}>
       <div className="info-body">
         <p>
           Every work item of the project, from the oldest at the top, at the week its work started (its first agent report, or when it was made), in the order it started.
@@ -339,7 +345,7 @@ export function RoadmapPage({ trail }: { trail: ReactNode }) {
           bring its lines forward. Work in another project is dashed; it opens there. Closed work is quieter.
         </p>
         <p>
-          Scroll or drag to move up and down; Ctrl and the wheel, or a pinch, zoom, as do + and − and the zoom in the corner, and 0 zooms out as far as it goes.
+          Scroll or drag to move up and down; Ctrl and the wheel, or a pinch, zoom, as do + and − and the zoom in the corner, and 0 fits the whole roadmap, its work drawn as blocks with its dates beside them.
           The arrow keys move up and down a lane and between lanes.
         </p>
         <p>All the work shows, closed too, so its history shows; Open and Closed narrow it. Work that is new since you last left the roadmap is marked New, until you leave it again.</p>
