@@ -812,7 +812,6 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .statistics-part .part-avatar { margin-block: calc(-1 * var(--env-space-1)); }
 .part-avatar { flex: none; display: grid; place-content: center; inline-size: 1.25rem; block-size: 1.25rem; border-radius: 0.3125rem; background: var(--env-color-bg-neutral-muted); color: var(--env-color-fg-default); font-size: 0.6875rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .plan-statistics-section { display: grid; gap: var(--env-space-3); }
-.plan-statistics-table { font-variant-numeric: tabular-nums; }
 /* The timeline: a lane per session and subagent on one scale of time, working stretches solid,
    waits for the person in amber behind them, now a line at the end. */
 .timeline { position: relative; display: grid; gap: var(--env-space-1); padding-block-start: 1.5rem; --timeline-names: 14rem; }

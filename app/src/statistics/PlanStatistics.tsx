@@ -1,11 +1,11 @@
 // A plan's statistics, at the end of its page, below its plan, side column and shelf: its timeline
 // (one lane per session and subagent with its working stretches and its waits for the person,
 // parallel work one lane above another, now marked, to zoom and move along) beside a side rail of its
-// headline figures and its agent time and tokens by model and reasoning effort. The timeline is also
-// a table, folded, for screen readers. A work item of several parts has one: every part's agents in
-// one timeline and its figures for all of them, or for one part picked.
+// headline figures and its agent time and tokens by model and reasoning effort. A work item of
+// several parts has one: every part's agents in one timeline and its figures for all of them, or for
+// one part picked.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
-import { Button, Disclosure, Menu, SegmentedControl, Table, Text } from '@envsemble/envui';
+import { Button, Menu, SegmentedControl, Text } from '@envsemble/envui';
 import { IconApps } from '@envsemble/envui/icons/Apps';
 import { IconChevronRight } from '@envsemble/envui/icons/ChevronRight';
 import { IconExpandMore } from '@envsemble/envui/icons/ExpandMore';
@@ -178,7 +178,6 @@ function Timeline({ timeline, sessions, live }: { timeline: WorkTimeline; sessio
   const ticks = timelineTicks(start, end);
   const working = timeline.lanes.reduce((sum, lane) => sum + laneWork(lane), 0);
   const summary = plural(timeline.lanes.length, 'lane') + ', ' + duration(working) + ' of work' + (timeline.waitedMs ? ', ' + duration(timeline.waitedMs) + ' waiting for you' : '') + ', shown from ' + absoluteDate(new Date(start).toISOString()) + ' to ' + absoluteDate(new Date(end).toISOString()) + '.';
-  const stretches = timeline.lanes.flatMap(lane => [...lane.working.map(([from, to]) => ({ lane, kind: 'Working', from, to })), ...lane.waiting.map(([from, to]) => ({ lane, kind: 'Waiting for you', from, to }))]).sort((a, b) => a.from.localeCompare(b.from));
   const name = (row: Row) => {
     const { lane } = row;
     if (row.folded) return <Button variant="ghost" size="sm" className="timeline-fold" start={row.open ? <IconExpandMore /> : <IconChevronRight />} aria-expanded={row.open}
@@ -206,16 +205,6 @@ function Timeline({ timeline, sessions, live }: { timeline: WorkTimeline; sessio
         </div>}
       </div>
       <p id="timeline-help" className="timeline-legend muted"><span className="timeline-key" data-kind="working" /> working <span className="timeline-key" data-kind="waiting" /> waiting for you <span className="timeline-key" data-kind="now" /> now · Shift and the wheel zoom, dragging moves; on the focused chart the arrow keys move and zoom, Home shows all</p>
-      <Disclosure title="The timeline as a table">
-        <Table.Root className="plan-statistics-table" aria-label="Timeline">
-          <Table.Head><Table.Row><Table.HeaderCell>Model</Table.HeaderCell><Table.HeaderCell>Session or subagent</Table.HeaderCell><Table.HeaderCell>What</Table.HeaderCell><Table.HeaderCell>From</Table.HeaderCell><Table.HeaderCell>To</Table.HeaderCell><Table.HeaderCell numeric>Length</Table.HeaderCell></Table.Row></Table.Head>
-          <Table.Body>{stretches.map((stretch, index) => <Table.Row key={index}>
-            <Table.Cell>{stretch.lane.model ? <ModelName model={stretch.lane.model} effort={stretch.lane.effort} /> : laneName(stretch.lane, sessions)}</Table.Cell><Table.Cell>{rowDetail({ lane: stretch.lane }, sessions).split(' · ')[0]}</Table.Cell><Table.Cell>{stretch.kind}</Table.Cell>
-            <Table.Cell>{absoluteDate(stretch.from)}</Table.Cell><Table.Cell>{absoluteDate(stretch.to)}</Table.Cell>
-            <Table.Cell numeric>{duration(Math.max(0, Date.parse(stretch.to) - Date.parse(stretch.from)))}</Table.Cell>
-          </Table.Row>)}</Table.Body>
-        </Table.Root>
-      </Disclosure>
     </> : <p className="muted">No session has worked on this plan since Coord began recording when agents work.</p>}
   </Section>;
 }
