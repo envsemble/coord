@@ -2,7 +2,7 @@
 
 ![The Coord hub, dark, on the computer Workstation: the open plans of the projects Coord and envUI, each with its project's avatar, starting with Your turn (ten plans, each saying what to do next, one a work item with its three parts nested under it); each row with its project, its steps done and how long it has waited; the title bar holds the Coord mark with Stable, Plans, Settings, the computer menu and the search, and the heading line the project menu, Statistics and the Open, Closed and All filter](../assets/hub.png)
 
-Coord is a desktop app for your Coord projects and their plans. Every window opens on the hub, one list of every plan of the computer's projects, and shows one place at a time: the hub, a plan, its statistics, a diagram, a file, statistics or Settings. Discuss changes with your agent in chat; the agent edits the records, and Coord shows them as they change.
+Coord is a desktop app for your Coord projects and their plans. Every window opens on the hub, one list of every plan of the computer's projects, and shows one place at a time: the hub, a plan, its statistics, a diagram, a file, statistics, a project's roadmap or Settings. Discuss changes with your agent in chat; the agent edits the records, and Coord shows them as they change.
 
 ## Install
 
@@ -42,7 +42,7 @@ Coord also refuses `--no-sandbox` and `ELECTRON_DISABLE_SANDBOX` given any other
 A window has one row at the top, its title bar, from the left:
 
 - the Coord mark, then the **back** and **forward** arrows;
-- **Plans**, a button that opens the hub with every plan (the hub leads on to each project's plans and the statistics);
+- **Plans**, a button that opens the hub with every plan (the hub leads on to each project's plans, the statistics and each project's roadmap);
 - **Settings**, a button that opens [Settings](#settings) (Ctrl+,);
 - the **computer menu**, the name of the computer the window works on: this computer and the paired ones (choosing one shows its plans in this window), and **Remote access…**, which opens **Settings › Remote access** (see [Remote computers](#remote-computers));
 - **Update**, beside the computer, while a newer Coord is on offer, downloading or ready (see [Updates](#updates));
@@ -52,7 +52,7 @@ The window's other commands (New Window, zoom, full screen) keep their shortcuts
 
 **The breadcrumbs** of each page lead back the way you came: **Plans** (every plan), the project (its plans), then the plan, as in Plans › Northwind › #0001; a part has its group before it (Plans › Northwind › #0005 › #0006).
 
-**Back and forward** step through what the window showed: the hub with its project filter, plans at their headings, their statistics, diagrams and files, and statistics. Use the arrows, Alt+← and Alt+→, or the mouse's back and forward buttons. A place shown again is where it was left. With a menu or dialog open, the mouse's buttons only close it, and fields keep Alt+← and Alt+→.
+**Back and forward** step through what the window showed: the hub with its project filter, plans at their headings, their statistics, diagrams and files, statistics and roadmaps. Use the arrows, Alt+← and Alt+→, or the mouse's back and forward buttons. A place shown again is where it was left. With a menu or dialog open, the mouse's buttons only close it, and fields keep Alt+← and Alt+→.
 
 **New Window** opens another window on the same computer; Ctrl+Shift+W closes one. Windows open at quit come back at the next start, each with its size, position and place; so does the last window closed. A window whose paired computer does not answer at the start shows the hub at once and its place when the computer answers.
 
@@ -73,7 +73,7 @@ The window's other commands (New Window, zoom, full screen) keep their shortcuts
 
 The hub lists every plan of the computer's active projects, grouped by whose turn its agents say it is, in this order: **Your turn** (what you are to do: merge a PR, try something, answer questions), **Working** (agents planning or implementing it), **Waiting** (on a PR's checks or reviews or something else, or blocked), **Later** (ready to start, drafts nobody is on, and work under way that says nothing, marked **No state**) and, when asked for, **Closed**. Every group lists the latest change first; only groups with plans show. Coord never guesses a status from what sessions do: agents declare it, and the session start points them at what no longer adds up.
 
-Its heading line holds the title (**Plans**, or the project's name when filtered), **Statistics** (all plans', or the project's), **Search every project**, the title bar's search in the same style, which opens the search and never filters the list, the project menu (**All projects**, or one active project; see [Projects](#projects)) and the state filter (**Open**, **Closed** or **All**, each with its count). The project chosen is part of the place, so back and forward and a plan's breadcrumb set it.
+Its heading line holds the title (**Plans**, or the project's name when filtered), **Statistics** (all plans', or the project's), **Roadmap** (the project's, or with every project shown a menu of them; see [Roadmap](#roadmap)), **Search every project**, the title bar's search in the same style, which opens the search and never filters the list, the project menu (**All projects**, or one active project; see [Projects](#projects)) and the state filter (**Open**, **Closed** or **All**, each with its count). The project chosen is part of the place, so back and forward and a plan's breadcrumb set it.
 
 Every plan is a row; a click anywhere on it but on a link opens the plan. A row shows:
 
@@ -138,6 +138,18 @@ Statistics open from the hub (all plans', or the project's when the hub shows on
 - **The figures** of the period, each with its change against the period before: agent time (every agent's added up), plans completed, the median time to complete (from acceptance to completion) and the time work waited on you.
 - **Work over time:** agent time per day or week, stacked by model and effort (each in a colour of its own, the same wherever Coord shows it), with the time at least one agent worked as a line and the plans completed marked; a bar says on hover what it holds, and the same figures are in a table, folded.
 - **Models and effort:** agent time and tokens by model and reasoning effort, with each one's share.
+
+## Roadmap
+
+A project's **roadmap** is all its work in the order it happened, as one picture. It opens from the hub's **Roadmap** when the hub shows the project (with every project shown, **Roadmap** asks which project's), under the breadcrumb Plans › the project › Roadmap, and comes back after a restart like any other place.
+
+- **Time runs left to right**, on an axis of months and weeks up to **Today**. Each work item is a node, drawn as a part is in a plan's strip: its number, status icon and title, then its status and steps. It stands where its work started: its first agent report, or, before any, when it was made ([Progress and statistics](../docs/progress-and-statistics.md#the-roadmap)).
+- **Arrows** join a work item's parts in their order and each handoff to the work that continues it. Work joined to the work before it goes on in that work's lane, so a chain of handoffs or a work item's parts read along one line; other work takes the first free lane at its time, and work with no arrow still shows, at its time. Where a lane needs room, because the next part started soon after the one before, the axis stretches there for every lane, so a node never stands later than its time. A part not yet started follows the part before it, after Today when that one was worked on today.
+- **Another project's work** at the other end of a handoff is a dashed node with that project's avatar and name; a click opens it in its project.
+- **Closed work** is quieter, its title and edge muted. Nothing on the roadmap pulses: the hub and the plan say what waits on you.
+- **Open**, **Closed** and **All** (the default, so the history shows) narrow it, each with its count.
+
+The roadmap fills the window and scrolls both ways inside its frame, opening at its newest end; the axis stays at the top and the month's name at the left. A click on a node opens its work item. The nodes are a list in time order for the keyboard and screen readers, each naming what it is joined to (**continues #0010**, **after part #0005-1**); Tab goes through them, the arrow keys move along a lane (← →) and to the nearest work in the lane above or below (↑ ↓), Home and End to the first and last.
 
 The Coord plugin's hooks record what agent sessions do on a work item: the model and its effort, agent time (subagents included), tokens, and whether the work was being planned or implemented. The reports go into the home database under the project, so they follow the work item when it is archived.
 

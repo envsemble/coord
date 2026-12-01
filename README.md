@@ -16,7 +16,7 @@ Coord is a desktop app and a plugin for Claude Code and Codex that keeps your ag
 
 - **The planning folder.** Each project has one in `~/.coord/planning`: a work item is a folder with `plan.md`, a ledger of its steps and state, and whatever else the work needs (diagrams, slates, references).
 - **The plugin.** Skills teach your agent to plan before it codes and to keep the plan true while it builds: `coord`, `coord-grill` (agree on the plan) and `coord-implement` (build the accepted plan). Delivery skills take a change to the end: `full-send` until it is merged, `full-stop` until its pull request is ready for you, with `council`, `opus-loop` and `babysit-pr` for review and CI. Tools change the planning state; hooks check every planning edit and measure each session's time, tokens, models and subagents.
-- **The app.** The hub, each plan with its steps and sessions, diagrams, statistics and the slates agents make, read from the same folder and updated as agents write to it.
+- **The app.** The hub, each plan with its steps and sessions, diagrams, statistics, a roadmap of each project's work and the slates agents make, read from the same folder and updated as agents write to it.
 
 No account, no service and no API key. Nothing leaves your computer unless you pair another device of yours.
 

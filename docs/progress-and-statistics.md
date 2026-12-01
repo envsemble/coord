@@ -40,6 +40,10 @@ In the app:
 
 **The work left is the steps not yet done.** It is an estimate by count, not by time: steps differ in size, and Coord does not predict dates. `coord check` validates the header. The exact format is in the planning contract, [`PLANS.md`](../packages/coord/templates/planning/PLANS.md#ledger-status-version-2).
 
+## The roadmap
+
+A project's roadmap in the app ([app guide](../app/README.md#roadmap)) places each work item where its work started: the time of its first report when agents have reported on it, else the day its plan was made (`created`), else when it was accepted or last changed. A part, or work that continues other work, never comes before the work it follows. Its node's label also says when it was last worked on: its last report, its completion, the last change of its plan or of its state, whichever is latest. Nothing is estimated: work not yet started has no date of its own, and a part waiting on the part before it stands after it.
+
 ## Work statistics
 
 Agents do not report statistics: the Coord plugin's [hooks](agent-interface.md#hooks) measure them. When an agent edits a work item's files in the planning folder, or changes the work through a Coord tool, the hook links its session to that work item. Whenever a turn of the session ends, or one of its subagents stops, Coord reads the session's log on this computer and records a report for the work item the session is on, covering what the session did there since its previous report, or since it came to that work item; a work item the session moved away from gets its report up to when it left. Each log is read from where the previous measurement stopped (the home keeps a cursor per log in `cache/session-logs/`). A report holds:
