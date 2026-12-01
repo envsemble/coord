@@ -583,36 +583,32 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
   .work-layout > .plan-shelf { order: -1; padding-block-end: 0; }
 }
 
-/* A work item of several parts is one page: its parts are its plan's sections, one after another,
-   each a heading (status, number and title, steps) that folds its summary and plan. The heading spans
-   the column, in the page's own colour and the title's size; it shows hover by its fill alone. */
-.work-parts { display: grid; gap: var(--env-space-2); }
+/* A work item of several parts is one page. Its side column lists every part, each part's ledger
+   folding (status, number and title, steps); the plan shows the parts whose ledgers are unfolded,
+   one after another, each under a plain heading (its number and title: the ledger says the rest). */
+.work-parts { display: grid; gap: var(--env-space-6); }
+.work-parts-empty { margin: 0; color: var(--env-color-fg-muted); }
 /* The part opened comes into view clear of the trail that floats over the page, as a heading does. */
-.work-part { scroll-margin-block-start: calc(var(--coord-sticky-top, var(--app-sticky-top, 0px)) + var(--env-space-4)); }
+.work-part { display: grid; gap: var(--env-space-2); scroll-margin-block-start: calc(var(--coord-sticky-top, var(--app-sticky-top, 0px)) + var(--env-space-4)); }
+.work-part[hidden] { display: none; }
 /* While a page opened at a part holds it at the top, the browser's scroll anchoring stays off: the page places it. */
 [data-placing] { overflow-anchor: none; }
-.work-part-fold, .part-ledger { color: var(--env-color-fg-default); font: inherit; }
-.work-part-fold > summary, .part-ledger > summary { width: 100%; }
-.work-part-fold > summary > .env-disclosure-indicator { block-size: 1.75rem; }
-:is(.work-part-fold, .part-ledger) > summary > :last-child { flex: 1; min-inline-size: 0; }
-/* A title that wraps keeps its icon, chevron and count on its first line. */
-.work-part-heading { display: flex; align-items: flex-start; gap: var(--env-space-2); min-inline-size: 0; margin: 0; line-height: 1.75rem; }
-.work-part-heading .status-icon { flex: none; inline-size: 1.25rem; block-size: 1.25rem; margin-block: 0.25rem; }
-.work-part-name { min-inline-size: 0; }
+.work-part-heading { margin: 0; }
 .work-part-number { color: var(--env-color-fg-muted); font-weight: 400; }
-.work-part-heading > .seen-mark { margin-block: calc((1.75rem - 1.425rem) / 2); }
-.work-part-count { flex: none; margin-inline-start: auto; color: var(--env-color-fg-muted); font-size: var(--env-font-size-body-sm); font-weight: 400; line-height: 1.75rem; font-variant-numeric: tabular-nums; }
-.work-part-body { display: grid; gap: var(--env-space-4); padding-block: var(--env-space-2) var(--env-space-6); }
+.work-part-body { display: grid; gap: var(--env-space-4); }
 .work-part-summary { margin: 0; }
-.work-part-missing { margin: 0; padding-block: var(--env-space-1); color: var(--env-color-fg-muted); }
 /* Who the status line speaks for, in a work item of several parts. */
 .work-status-part { color: var(--env-color-fg-muted); }
 /* The whole's progress: one bar cut into its parts, a hair apart, each as long as its steps are many. */
 .parts-bar { display: flex; gap: 0.1875rem; }
 .parts-bar-part { display: flex; flex: 1 1 0; min-inline-size: 0.25rem; }
 .parts-bar-part > .step-bar { inline-size: 100%; block-size: 0.5rem; }
-/* Then each part's ledger, one under another, folding: its status, number and title, and its steps done of all. */
+/* Then each part's ledger, one under another, folding: its status, number and title, and its steps
+   done of all (or New, for a part not opened yet); unfolded, its steps, and its plan in the plan. */
 .part-ledgers { display: grid; gap: var(--env-space-1); }
+.part-ledger { color: var(--env-color-fg-default); font: inherit; }
+.part-ledger > summary { width: 100%; }
+.part-ledger > summary > :last-child { flex: 1; min-inline-size: 0; }
 .part-ledger-title { display: grid; grid-template-columns: 1rem minmax(0, 1fr) auto; align-items: center; gap: var(--env-space-2); font-size: var(--env-font-size-body-sm); line-height: 1.5rem; }
 .part-ledger-title .status-icon { inline-size: 1rem; block-size: 1rem; }
 .part-ledger-name { overflow: hidden; font-weight: var(--env-font-weight-medium); text-overflow: ellipsis; white-space: nowrap; }

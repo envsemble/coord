@@ -669,16 +669,16 @@ test('a work item of several parts is one entry on the hub, a row for the whole 
   // Opened as a whole, the breadcrumb ends at the work item's number.
   await expect(trailEnd(window)).toHaveText('#0001');
   await expect(window.locator('.window-page .breadcrumb')).toHaveText(/^Plans.*Northwind.*#0001$/);
-  // One page for the work item: its parts are its plan's sections, in order, each a heading that folds its plan.
-  await expect(window.locator('.work-part-name')).toHaveText(['Part 1 · Saved payment methods', 'Part 2 · Order fulfilment model', 'Part 3 · Customer order notifications']);
-  const third = window.locator('.work-part[data-part="3"]');
-  const section = third.locator('details.work-part-fold');
-  const unfolded = await section.evaluate(element => (element as HTMLDetailsElement).open);
-  await third.locator('summary').click();
-  await expect.poll(() => section.evaluate(element => (element as HTMLDetailsElement).open)).toBe(!unfolded);
-  // Its side column has one Progress: a bar cut into its parts, then each part's ledger, one under another.
+  // One page for the work item: its side column has one Progress, a bar cut into its parts, then
+  // every part's ledger, folding; the plan shows the parts whose ledgers are unfolded.
   await expect(window.locator('.parts-bar-part')).toHaveCount(3);
   await expect(window.locator('.part-ledger-name')).toHaveText(['1. Saved payment methods', '2. Order fulfilment model', '3. Customer order notifications']);
+  const ledger = window.locator('details.part-ledger').nth(2);
+  const third = window.locator('.work-part[data-part="3"]');
+  const unfolded = await ledger.evaluate(element => (element as HTMLDetailsElement).open);
+  await ledger.locator('summary').click();
+  if (unfolded) await expect(third).toBeHidden();
+  else await expect(third.locator('.work-part-heading')).toHaveText('Part 3 · Customer order notifications');
   await goHome(window);
   await expect(group.locator('.hub-row-part')).toHaveCount(0);
   await group.locator('.hub-row').first().click({ position: { x: 700, y: 20 } });

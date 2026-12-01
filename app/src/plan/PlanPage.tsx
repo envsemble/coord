@@ -39,8 +39,8 @@ function AsideSection({ title, note, children }: { title: ReactNode; note?: Reac
   </section>;
 }
 
-/** What the side column shows of a work item of several parts: its parts, and those unfolded at first. */
-interface PartsAside { parts: Parts; unfolded: ReadonlySet<string> }
+/** What the side column shows of a work item of several parts: its parts, those unfolded now, and how to fold or unfold one. */
+interface PartsAside { parts: Parts; open: ReadonlySet<string>; toggle(id: string, now: boolean): void }
 
 /**
  * The side column: the work's progress and its sessions (its statistics are at the end of the page).
@@ -108,13 +108,15 @@ function partCounts(work: Work) {
 /**
  * Progress for a work item of several parts: one bar for the whole, cut into its parts (each as long
  * as its steps are many, filled as far as they are done), with the steps done of all; then each
- * part's ledger, one under another, folding; those unfolded at first are the plan's, and the part
- * opened when a search found one of its steps.
+ * part's ledger, one under another, folding: the list of the parts, each with its status, title and
+ * steps, and a part not opened yet marked New. A part unfolded here is read in the plan beside it;
+ * folded, it leaves the plan.
  */
-function PartsProgress({ partsAside: { parts, unfolded }, work, found, finished }: { partsAside: PartsAside; work: Work; found: string | null; finished?: ReadonlySet<string> }) {
+function PartsProgress({ partsAside: { parts, open, toggle }, work, found, finished }: { partsAside: PartsAside; work: Work; found: string | null; finished?: ReadonlySet<string> }) {
+  const { projectId } = useWindow();
+  const record = useSeenRecord(projectId);
   const known = parts.parts.filter((part): part is Part & { work: Work } => Boolean(part.work));
   const total = stepCounts(known.flatMap(part => shownSteps(part.work)));
-  // What the part opened marks arrives after the page opens (`finished` is set then, once for the visit).
   return <div className="ledger-progress">
     <span className="parts-bar" role="progressbar" aria-label="Ledger progress" aria-valuetext={stepSummary(total)} aria-valuemin={0} aria-valuemax={total.total} aria-valuenow={total.done}>
       {known.map(part => { const { counts, planning } = partCounts(part.work); return <span key={part.id} className="parts-bar-part" style={{ flexGrow: Math.max(1, counts.total) }}><StepBar counts={counts} planning={planning} compact /></span>; })}
@@ -123,11 +125,11 @@ function PartsProgress({ partsAside: { parts, unfolded }, work, found, finished 
     <div className="part-ledgers">
       {known.map(part => {
         const { counts } = partCounts(part.work), opened = part.work.id === work.id;
-        // The part opened's ledger is drawn again once, as its marks arrive, open if steps finished since its last read.
-        return <Disclosure key={part.id + (opened && finished ? ' read' : '')} className="part-ledger" defaultOpen={unfolded.has(part.id) || (opened && Boolean(found || finished?.size))} title={<span className="part-ledger-title">
+        const fresh = record !== undefined && !open.has(part.id) && workMark(record, workSubject(part.work)) === 'new';
+        return <Disclosure key={part.id} className="part-ledger" open={open.has(part.id)} onOpenChange={now => toggle(part.id, now)} title={<span className="part-ledger-title">
           <StatusIcon status={statusOf(part.work)} />
           <span className="part-ledger-name">{part.number}. {part.work.title}</span>
-          {counts.total > 0 && <span className="part-ledger-count">{counts.done}/{counts.total}</span>}
+          {fresh ? <SeenMark mark="new" /> : counts.total > 0 && <span className="part-ledger-count">{counts.done}/{counts.total}</span>}
         </span>}>
           <WorkLedger work={part.work} found={opened ? found : null} finished={opened ? finished : undefined} bare />
         </Disclosure>;
@@ -204,7 +206,20 @@ export function PlanPage({ work, snapshot, target }: { work: Work; snapshot: Sna
   const sessionLists = usePartsSessions(works.map(item => item.id), '');
   const sessions = useMemo(() => sessionLists ? combineSessions(sessionLists) : [], [sessionLists]);
   // A heading asked for unfolds the part it is in, the first part too.
-  const unfolded = useMemo(() => parts ? new Set([...unfoldedParts(parts), ...target.anchor ? [work.id] : []]) : new Set<string>(), [parts?.whole.id, work.id, target.anchor]);
+  const unfolded = useMemo(() => parts ? new Set([...unfoldedParts(parts), ...target.anchor || target.step ? [work.id] : []]) : new Set<string>(), [parts?.whole.id, work.id, target.anchor, target.step]);
+  // The parts unfolded in the plan now, which the side column's ledgers follow; as they start for each work item opened.
+  const [folding, setFolding] = useState<{ work: string; open: ReadonlySet<string> } | null>(null);
+  const open = folding?.work === work.id ? folding.open : unfolded;
+  const setOpen = (change: (was: ReadonlySet<string>) => ReadonlySet<string>) => setFolding(was => ({ work: work.id, open: change(was?.work === work.id ? was.open : unfolded) }));
+  // Stops holding the part opened at the top of the plan (PartSections), as the person folds or unfolds a part.
+  const release = useRef<(() => void) | null>(null);
+  // A part unfolded in its ledger comes into view in the plan (PartSections), once it is drawn.
+  const reveal = useRef<string | null>(null);
+  const toggle = (id: string, now: boolean) => {
+    release.current?.();
+    reveal.current = now ? id : null;
+    setOpen(was => { const next = new Set(was); if (now) next.add(id); else next.delete(id); return next; });
+  };
   // What changed since the plan was last read is marked on the plan of the part opened.
   const reading: Document | undefined = defaultDocument(work);
   const readsPlan = reading === planDocument(work) && reading?.format === 'markdown';
@@ -222,12 +237,12 @@ export function PlanPage({ work, snapshot, target }: { work: Work; snapshot: Sna
     <div className="work-layout">
       {tags?.length ? <div className="work-header"><TagList tags={tags} className="work-tags" /></div> : null}
       <div className="work-main">
-        {parts ? <PartSections key={work.id} parts={parts} unfolded={unfolded} snapshot={snapshot} target={target} changes={changes} readsPlan={readsPlan} />
+        {parts ? <PartSections key={work.id} parts={parts} unfolded={unfolded} open={open} setOpen={setOpen} release={release} reveal={reveal} snapshot={snapshot} target={target} changes={changes} readsPlan={readsPlan} />
           : <>{changes && <ChangesNote changes={changes} sections={readsPlan} />}<WorkReading work={work} snapshot={snapshot} anchor={target.anchor ?? null} changes={changes} readsPlan={readsPlan} /></>}
       </div>
       <WorkShelf works={works} asks={asks} />
       <PlanAside work={work} works={works} snapshot={snapshot} found={target.step ?? null} sessions={sessions} finished={changes?.steps}
-        partsAside={parts && { parts, unfolded }} key={work.id} />
+        partsAside={parts && { parts, open, toggle }} key={work.id} />
     </div>
     {/* The statistics, once agents reported or a session worked on it: below the plan, the side column and the shelf, whichever ends last. */}
     {(sessions.length > 0 || works.some(item => item.statistics?.reports)) && <Suspense fallback={null}>
@@ -258,20 +273,29 @@ function WorkReading({ work, snapshot, anchor, changes, readsPlan }: { work: Wor
  * view and marks what changed since its plan was last read, unfolding when steps of it finished. A
  * part the project does not have is named by its number.
  */
-function PartSections({ parts, unfolded, snapshot, target, changes, readsPlan }: { parts: Parts; unfolded: ReadonlySet<string>; snapshot: Snapshot; target: WorkTarget; changes: PlanChanges | null; readsPlan: boolean }) {
+function PartSections({ parts, unfolded, open, setOpen, release, reveal, snapshot, target, changes, readsPlan }: {
+  parts: Parts; unfolded: ReadonlySet<string>; snapshot: Snapshot; target: WorkTarget; changes: PlanChanges | null; readsPlan: boolean;
+  /** The parts unfolded now, in the side column's ledgers, kept by the page. */
+  open: ReadonlySet<string>; setOpen(change: (was: ReadonlySet<string>) => ReadonlySet<string>): void;
+  /** Where the hold of the part opened at the top puts its stop, for a fold or unfold to end it. */
+  release: { current: (() => void) | null };
+  /** A part just unfolded in its ledger, to bring into view once drawn. */
+  reveal: { current: string | null };
+}) {
   const { listed, projectId } = useWindow();
   const record = useSeenRecord(projectId);
-  const [open, setOpen] = useState<ReadonlySet<string>>(unfolded);
   // A part's plan, once unfolded, stays drawn while it is folded again, so what it marked as read holds.
   const [drawn, setDrawn] = useState<ReadonlySet<string>>(unfolded);
   const opened = parts.parts[parts.open];
   const section = useRef<HTMLDivElement>(null);
-  // Stops holding the part opened at the top (below), as the person folds or unfolds a part: set while it holds.
-  const release = useRef<(() => void) | null>(null);
-  const toggle = (id: string, now: boolean) => {
-    setOpen(was => { const next = new Set(was); if (now) next.add(id); else next.delete(id); return next; });
-    if (now) setDrawn(was => was.has(id) ? was : new Set([...was, id]));
-  };
+  // A part unfolded is drawn from then on, and stays drawn (hidden) while folded.
+  useEffect(() => { setDrawn(was => [...open].every(id => was.has(id)) ? was : new Set([...was, ...open])); }, [open]);
+  useEffect(() => {
+    const id = reveal.current;
+    if (!id || !open.has(id) || !drawn.has(id)) return;
+    reveal.current = null;
+    parted.current?.querySelector(`.work-part[data-part="${parts.parts.find(part => part.id === id)?.number}"]`)?.scrollIntoView({ block: 'start' });
+  }, [open, drawn]);
   // Opened at a part other than the first, the page starts at it, unless it comes back where it was
   // left (the window restoring a step back, or where the plan was last read, says so on its scroller);
   // a heading asked for scrolls on from there. The plans unfolded above it come in after, so it is put
@@ -306,7 +330,7 @@ function PartSections({ parts, unfolded, snapshot, target, changes, readsPlan }:
   useEffect(() => {
     if (!changes || unfoldedFinished.current) return;
     unfoldedFinished.current = true;
-    if (changes.steps.size) toggle(opened.id, true);
+    if (changes.steps.size) setOpen(was => new Set([...was, opened.id]));
   }, [changes]);
   // A part unfolded counts as opened: it is no longer New on the hub.
   const subjects = snapshot.work;
@@ -317,24 +341,18 @@ function PartSections({ parts, unfolded, snapshot, target, changes, readsPlan }:
     for (const part of parts.parts) if (part.work && part !== opened && open.has(part.id) && workMark(record, workSubject(part.work)) === 'new') rememberWork(projectId, part.id, openedPatch(record, part.id, at), subjects.map(workSubject));
   }, [open, record === undefined]);
   return <div ref={parted} className="work-parts">
+    {!open.size && <p className="work-parts-empty">Unfold a part in Progress to read its plan here.</p>}
     {parts.parts.map(part => {
-      if (!part.work) return <p key={part.id} className="work-part-missing"><span className="work-part-number">Part {part.number} · </span>{part.id} is not in this project</p>;
-      const work = part.work, isOpened = part === opened, { counts } = partCounts(work);
+      if (!part.work || !drawn.has(part.id)) return null;
+      const work = part.work, isOpened = part === opened;
       const summary = work === parts.whole ? null : listed(work.id)?.summary;
-      const fresh = record !== undefined && !open.has(part.id) && workMark(record, workSubject(work)) === 'new';
-      return <div key={part.id} ref={isOpened ? section : undefined} className="work-part" data-part={part.number}>
-        <Disclosure className="work-part-fold" open={open.has(part.id)} onOpenChange={now => { release.current?.(); toggle(part.id, now); }} title={<Text render={<h2 />} variant="title" className="work-part-heading">
-          <StatusIcon status={statusOf(work)} />
-          <span className="work-part-name"><span className="work-part-number">Part {part.number} · </span>{work.title}</span>
-          {fresh && <SeenMark mark="new" />}
-          {counts.total > 0 && <span className="work-part-count">{counts.done} of {counts.total}</span>}
-        </Text>}>
-          {drawn.has(part.id) && <div className="work-part-body">
-            {summary && <Text render={<p />} variant="body-sm" emphasis="muted" className="work-part-summary">{summary}</Text>}
-            {isOpened && changes && <ChangesNote changes={changes} sections={readsPlan} />}
-            <WorkReading work={work} snapshot={snapshot} anchor={isOpened ? target.anchor ?? null : null} changes={isOpened ? changes : undefined} readsPlan={readsPlan} />
-          </div>}
-        </Disclosure>
+      return <div key={part.id} ref={isOpened ? section : undefined} className="work-part" data-part={part.number} hidden={!open.has(part.id)}>
+        <Text render={<h2 />} variant="title" className="work-part-heading"><span className="work-part-number">Part {part.number} · </span>{work.title}</Text>
+        <div className="work-part-body">
+          {summary && <Text render={<p />} variant="body-sm" emphasis="muted" className="work-part-summary">{summary}</Text>}
+          {isOpened && changes && <ChangesNote changes={changes} sections={readsPlan} />}
+          <WorkReading work={work} snapshot={snapshot} anchor={isOpened ? target.anchor ?? null : null} changes={isOpened ? changes : undefined} readsPlan={readsPlan} />
+        </div>
       </div>;
     })}
   </div>;
