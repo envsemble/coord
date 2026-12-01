@@ -47,7 +47,8 @@ function useOnScreen(workId: string | null, ids: readonly string[], stepsKey: st
   }, [workId, idsKey, stepsKey]);
 }
 
-export function usePlanSeen(work: Work, snapshot: Snapshot): PlanChanges | null {
+/** `drawsSections`: the page shows the plan in Markdown, its sections drawn by the reader (not a README or another file). */
+export function usePlanSeen(work: Work, snapshot: Snapshot, drawsSections: boolean): PlanChanges | null {
   const { projectId } = useWindow();
   const record = useSeenRecord(projectId);
   const subjects = useRef(snapshot.work);
@@ -71,7 +72,7 @@ export function usePlanSeen(work: Work, snapshot: Snapshot): PlanChanges | null 
   // Opened: once the record is read, a visit per work item shown.
   useEffect(() => {
     if (!loaded || current.current?.workId === work.id) return;
-    apply(openVisit(record, work.id, drawn.current?.workId === work.id ? drawn.current.sections : null, steps, new Date().toISOString()));
+    apply(openVisit(record, work.id, drawn.current?.workId === work.id ? drawn.current.sections : null, steps, new Date().toISOString(), drawsSections));
   }, [loaded, work.id, record]);
   const open = visit?.workId === work.id && loaded ? visit : null;
   // Left: for another page or work item, or as the window closes or reloads (which leave no page to unmount).

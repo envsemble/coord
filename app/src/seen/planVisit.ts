@@ -23,6 +23,8 @@ export interface PlanVisit {
   stored: SeenWork;
   /** The plan's sections as the reader drew them (a digest by heading id); null until it has. */
   sections: Record<string, string> | null;
+  /** Whether the page draws the plan's sections: not when it shows a README or a file not in Markdown, read by its steps alone. */
+  drawsSections: boolean;
   /** The ledger's steps as they are now. */
   steps: readonly Step[];
   /** What has been on screen this visit: sections by their heading's id, steps by title. */
@@ -50,10 +52,11 @@ const merged = (visit: PlanVisit, remember: SeenWork | null): VisitStep => ({ vi
  * What the visit has read so far, to remember: the sections on screen and the steps finished that have
  * been on screen, and, when that is something the user had not read (a section new or changed, a step
  * finished, or the plan read for the first time) and it leaves nothing new unshown (every section as it
- * is now, every step done), that the plan was read now.
+ * is now, every step done), that the plan was read now. A page that draws no sections (a README) is
+ * read by its steps alone; one that will, not before the reader has drawn them.
  */
 function reading(visit: PlanVisit, at: string): VisitStep {
-  let remember: SeenWork | null = null, fresh = false, all = false;
+  let remember: SeenWork | null = null, fresh = false, all = !visit.drawsSections;
   if (visit.sections) {
     const stored = visit.stored.sections, sections = readSections(stored, visit.sections, visit.shown.sections);
     if (!same(stored, sections)) remember = { sections };
@@ -70,12 +73,13 @@ function reading(visit: PlanVisit, at: string): VisitStep {
 
 /**
  * A visit opening `workId` at `at`, with the sections the reader has drawn already (null when it has
- * not) and the ledger's steps: the work item is opened, and what it has read already is remembered.
+ * not, or `drawsSections` false when the page draws none) and the ledger's steps: the work item is
+ * opened, and what it has read already is remembered.
  */
-export function openVisit(record: SeenRecord | null, workId: string, sections: Record<string, string> | null, steps: readonly Step[], at: string): VisitStep {
+export function openVisit(record: SeenRecord | null, workId: string, sections: Record<string, string> | null, steps: readonly Step[], at: string, drawsSections = true): VisitStep {
   const before = record?.work[workId] ?? null;
   const opened = openedPatch(record, workId, at);
-  const visit: PlanVisit = { workId, before, stored: { ...before, ...opened }, sections, steps, shown: { sections: new Set(), steps: new Set() } };
+  const visit: PlanVisit = { workId, before, stored: { ...before, ...opened }, sections, drawsSections, steps, shown: { sections: new Set(), steps: new Set() } };
   const next = reading(visit, at);
   return { visit: next.visit, remember: { ...opened, ...next.remember } };
 }

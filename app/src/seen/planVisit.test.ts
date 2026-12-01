@@ -51,4 +51,10 @@ test('a visit to a plan: opened, its sections read as they come on screen, marke
   again = on(again, { type: 'shown', sections: ['why', 'design'], steps: ['Build'], at: at(10) });
   on(again, { type: 'leave', at: at(11) });
   assert.equal(record.work['work-0001']!.read, at(7));
+
+  // A page that draws no sections (a README) is read by its steps alone; a plan the reader has not drawn yet is not.
+  const page = (drawsSections: boolean) => visitStep(openVisit(record, 'work-0001', null, [...later, { title: 'Docs', status: 'done' }], at(12), drawsSections).visit,
+    { type: 'shown', sections: [], steps: ['Ship', 'Docs'], at: at(13) }).remember;
+  assert.equal(page(false)?.read, at(13));
+  assert.equal(page(true)?.read, undefined);
 });

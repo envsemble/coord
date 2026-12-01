@@ -160,8 +160,8 @@ export function PlanPage({ work, snapshot, target }: { work: Work; snapshot: Sna
   const sessions = useWorkSessions(work.id, '');
   const asks = slateAsks(work, snapshot);
   const parts = workParts(work, snapshot);
-  const changes = usePlanSeen(work, snapshot);
   const readsPlan = reading === plan && reading?.format === 'markdown';
+  const changes = usePlanSeen(work, snapshot, readsPlan);
   return <Page className="work-page" breadcrumbs={<Trail work={work.id} items={[{ label: workNumber(work.id) }]} />}
     title={parts ? parts.whole.title : work.title} meta={parts && <span className="work-number">{wholeNumber(work.id)} · {plural(parts.parts.length, 'part')}</span>} toolbar={<StatusLine work={work} status={status} projects={listing?.projects} asks={asks} />}
     description={parts ? <PartHead parts={parts} work={work} summary={summary} /> : summary}>
