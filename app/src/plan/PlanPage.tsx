@@ -214,7 +214,8 @@ export function PlanPage({ work, snapshot, target }: { work: Work; snapshot: Sna
   const readsPlan = reading === planDocument(work) && reading?.format === 'markdown';
   const changes = usePlanSeen(work, snapshot, readsPlan);
   const leadNumber = parts && lead !== parts.whole ? parts.parts.find(part => part.id === lead.id)?.number : undefined;
-  const tags = wholeListing?.tags;
+  // Its tags: every part's, each once.
+  const tags = parts ? [...new Set(works.flatMap(item => listed(item.id)?.tags ?? []))] : listing?.tags;
   // The projects the work is in: every part's, each once.
   const projects = parts ? [...new Map(works.flatMap(item => listed(item.id)?.projects ?? []).map(project => [project.project, project])).values()] : listing?.projects;
   return <Page className="work-page" breadcrumbs={<Trail work={work.id} here whole={parts?.open === 0} />}
