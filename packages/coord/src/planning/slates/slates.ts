@@ -36,11 +36,13 @@ export function slateOf(relative: string): string | null {
   return match ? match[1] : null;
 }
 
+/** Whether a name is hidden or a build's, which no reading of a planning folder goes into. */
+const skipped = (name: string) => name.startsWith('.') || ['node_modules', '__pycache__', 'dist', 'build'].includes(name);
+
 /** Whether `child` is inside `parent`, outside hidden and build folders: where a slate's files may be. */
 function readable(parent: string, child: string) {
   const relative = path.relative(parent, child);
-  return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative)
-    && !relative.split(path.sep).some(part => part.startsWith('.') || ['node_modules', '__pycache__', 'dist', 'build'].includes(part));
+  return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative) && !relative.split(path.sep).some(skipped);
 }
 
 export interface SlateProblem { file: string | null; line: number | null; column: number | null; text: string }
@@ -106,13 +108,28 @@ export function slatesAmong(folders: readonly string[], owners: readonly string[
   return new Map([...found].map(([owner, named]) => [owner, [...named.values()].sort((a, b) => a.name.localeCompare(b.name))]));
 }
 
-/** The slates of a work folder (absolute), sorted by name: those in `slates/`, and the pages of before that none shadows. */
+/**
+ * Whether a folder (absolute) holds a file, at any depth, outside hidden and build folders and not
+ * through a link: a folder of `slates/` (or `pages/`) is a slate when it does, as the planning
+ * folder's reading lists its files (planningIndex.ts's slatesOf).
+ */
+async function holdsFile(folder: string): Promise<boolean> {
+  let entries;
+  try { entries = await readdir(folder, { withFileTypes: true }); } catch { return false; }
+  for (const entry of entries) {
+    if (skipped(entry.name) || entry.isSymbolicLink()) continue;
+    if (entry.isFile() || (entry.isDirectory() && await holdsFile(path.join(folder, entry.name)))) return true;
+  }
+  return false;
+}
+
+/** The slates of a work folder (absolute), sorted by name: those in `slates/`, and the pages of before that none shadows; each a folder that holds a file. */
 export async function listSlates(workFolder: string): Promise<SlateListing[]> {
   const folders: string[] = [];
   for (const kind of slateFolders) {
     let entries;
     try { entries = await readdir(path.join(workFolder, kind), { withFileTypes: true }); } catch { continue; }
-    for (const entry of entries) if (entry.isDirectory()) folders.push('work/' + kind + '/' + entry.name);
+    for (const entry of entries) if (entry.isDirectory() && !skipped(entry.name) && await holdsFile(path.join(workFolder, kind, entry.name))) folders.push('work/' + kind + '/' + entry.name);
   }
   return slatesAmong(folders, ['work']).get('work') ?? [];
 }

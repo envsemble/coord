@@ -66,6 +66,10 @@ test('a page from before slates, in pages/ with page.tsx, is a slate: it lists, 
   // A page with a slate's name is shadowed by the slate.
   mkdirSync(path.join(work, 'pages', 'layout'));
   writeFileSync(path.join(work, 'pages', 'layout', 'page.tsx'), 'export default function Page() { return <div>; }\n');
+  // A slate is a folder that holds a file, as the planning folder's reading has it: not an empty one, nor one with only hidden files.
+  mkdirSync(path.join(work, 'slates', 'empty-too'));
+  mkdirSync(path.join(work, 'pages', 'hidden'));
+  writeFileSync(path.join(work, 'pages', 'hidden', '.keep'), '');
   assert.deepEqual(await listSlates(work), [{ name: 'layout', folder: 'slates/layout' }, { name: 'notes', folder: 'pages/notes' }]);
   const built = await buildSlate(root, page);
   assert.ok(built.ok && built.imports.includes('@envsemble/coord-page'), JSON.stringify(built));
