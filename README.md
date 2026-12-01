@@ -10,7 +10,7 @@
 
 Coord is a desktop app and a plugin for Claude Code and Codex that keeps your agents' plans. The plan, its steps, the decisions behind it and its diagrams are Markdown in a Git repository on your computer, so every session, agent and model starts from what was agreed. The app shows all of it, across every project, sorted by whose turn it is.
 
-![The Coord hub, dark: the open plans of the projects Coord and envUI, Your turn first, each saying what to do next, with its project, its steps done and how long it has waited](assets/hub.png)
+![The Coord hub, dark, showing every plan: a work item of three parts at Your turn, saying what to do next, its parts nested under it, then Coord's own finished work, each with its project, its steps or how it ended, and its agents](assets/hub.png)
 
 ## How it works
 
@@ -31,7 +31,7 @@ No account, no service and no API key. Nothing leaves your computer unless you p
 - **Work from your laptop** on your workstation's projects, paired over Tailscale.
 
 <p>
-  <img alt="A plan's statistics, dark: agent time, tokens, and a timeline with a lane for the session and each subagent, Fable and Opus reviewers taking turns" src="assets/statistics.png" width="49%">
+  <img alt="A work item's statistics at the end of its page, dark: a timeline with idle time folded, a lane for each of its nine parts and for each session, beside its agent time, tokens and models" src="assets/statistics.png" width="49%">
   <img alt="A page an agent made for envUI's landing page, dark: reference sites grouped by their idea, each with its screenshot and score" src="assets/research.png" width="49%">
 </p>
 

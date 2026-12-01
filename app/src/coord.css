@@ -794,7 +794,9 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
    waits for the person in amber behind them, now a line at the end. */
 .timeline { position: relative; display: grid; gap: var(--env-space-1); padding-block-start: 1.5rem; --timeline-names: 14rem; }
 .timeline-axis { position: absolute; inset: 0 0 auto var(--timeline-names); block-size: 100%; pointer-events: none; }
-.timeline-tick { position: absolute; inset-block-start: 0; block-size: 100%; padding-inline-start: 0.25rem; border-inline-start: 0.0625rem solid color-mix(in srgb, var(--env-color-fg-default) 12%, transparent); color: var(--env-color-fg-muted); font-size: var(--env-font-size-body-sm); white-space: nowrap; }
+.timeline-tick { position: absolute; inset-block: 1.5rem 0; border-inline-start: 0.0625rem solid color-mix(in srgb, var(--env-color-fg-default) 12%, transparent); }
+/* Its date, in the row above the lanes, moved back by its own width times where the tick is (0 at the start, 1 at the end). */
+.timeline-tick-label { position: absolute; inset-block-end: 100%; inset-inline-start: 0; padding-block-end: 0.125rem; translate: calc(var(--tick-x) * -100%) 0; color: var(--env-color-fg-muted); font-size: var(--env-font-size-body-sm); white-space: nowrap; }
 .timeline-lane { display: grid; grid-template-columns: var(--timeline-names) minmax(0, 1fr); align-items: center; min-block-size: 1.5rem; }
 .timeline-lane-name { display: flex; align-items: center; min-inline-size: 0; overflow: hidden; padding-inline-end: var(--env-space-2); font-size: var(--env-font-size-body-sm); text-overflow: ellipsis; white-space: nowrap; }
 /* A session's many subagents under a row of their own, a ghost button that folds them into it (their stretches together) and opens them. */
