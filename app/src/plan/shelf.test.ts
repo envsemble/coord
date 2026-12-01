@@ -12,6 +12,6 @@ test('the slate asked about is the work item\'s, by folder; a diagram\'s layers 
     entry('broken.puml', 'proposal', 'capture.puml', { valid: false }), entry('case.puml', 'scenario', null),
   ]);
   assert.deepEqual(rows.map(row => [row.path, row.layer]), [['capture.puml', 'Captured'], ['proposal.puml', 'Proposal'], ['alone.puml', null], ['broken.puml', null], ['case.puml', 'Scenario']]);
-  // A later layer is nested under the first, named without the start their titles share.
-  assert.deepEqual(rows.slice(0, 2).map(row => [row.name, row.nested]), [['Shop · captured', false], ['proposed', true]]);
+  // A later layer is nested under the first, named without the start their titles share, as a name.
+  assert.deepEqual(rows.slice(0, 2).map(row => [row.name, row.nested]), [['Shop · captured', false], ['Proposed', true]]);
 });

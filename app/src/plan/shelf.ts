@@ -28,7 +28,7 @@ export interface DiagramRow { path: string; title: string; name: string; layer: 
  * work item's count of diagrams before it arrives; the layers of one diagram follow its first file
  * in their order (the first capture, later captures, proposals), each named by its layer. A later
  * layer is nested under the first, its name without the start the layers' titles share
- * ("Checkout · proposed payment methods" under "Checkout · captured TypeScript" says "proposed payment methods").
+ * ("Checkout · proposed payment methods" under "Checkout · captured TypeScript" says "Proposed payment methods").
  */
 export function diagramRows(entries: readonly DiagramEntry[]): DiagramRow[] {
   const rows: DiagramRow[] = [];
@@ -40,7 +40,8 @@ export function diagramRows(entries: readonly DiagramEntry[]): DiagramRow[] {
     layers.forEach((layer, index) => {
       if (placed.has(layer.path)) return;
       placed.add(layer.path);
-      rows.push({ path: layer.path, title: layer.title, name: index ? layer.title.slice(shared) : layer.title, layer: layer.label, nested: index > 0 });
+      const own = layer.title.slice(shared);
+      rows.push({ path: layer.path, title: layer.title, name: index ? own.charAt(0).toUpperCase() + own.slice(1) : layer.title, layer: layer.label, nested: index > 0 });
     });
     // A file of a family that cannot be drawn is no layer: it is a row as itself.
     if (placed.has(entry.path)) continue;

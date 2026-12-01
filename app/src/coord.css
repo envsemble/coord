@@ -528,11 +528,13 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .plan-aside-count { color: var(--env-color-fg-muted); font-weight: 400; }
 .shelf-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.125rem; margin: 0 0 0 calc(-1 * var(--env-space-2)); padding: 0; list-style: none; }
 .shelf-item[data-placeholder] { visibility: hidden; }
-.shelf-row { position: relative; display: flex; align-items: center; gap: var(--env-space-2); min-block-size: 1.75rem; padding: 0.125rem var(--env-space-2); border-radius: var(--env-radius-sm); font-size: var(--env-font-size-body-sm); transition: background-color var(--env-motion-duration-fast) var(--env-motion-ease-enter); }
+/* A row's icon lines up with the column, its fill reaching past it; a name on two lines keeps its
+   icon, layer and mark on its first. */
+.shelf-row { position: relative; display: flex; align-items: flex-start; gap: var(--env-space-2); min-block-size: 1.75rem; padding: 0.25rem var(--env-space-2); line-height: 1.25rem; border-radius: var(--env-radius-sm); font-size: var(--env-font-size-body-sm); transition: background-color var(--env-motion-duration-fast) var(--env-motion-ease-enter); }
 .shelf-row:hover { background: var(--env-color-bg-row-hover); }
 .shelf-row:active { background: var(--env-color-bg-row-pressed); }
 .shelf-row:has(:focus-visible) { outline: 2px solid var(--env-color-border-focus); outline-offset: -2px; }
-.shelf-row-icon { flex: none; inline-size: 1.125rem; block-size: 1.125rem; }
+.shelf-row-icon { flex: none; inline-size: 1.125rem; block-size: 1.125rem; margin-block: 0.0625rem; }
 .shelf-row[data-kind='slate'] .shelf-row-icon { color: var(--env-color-fg-avatar-seafoam); }
 .shelf-row[data-kind='diagram'] .shelf-row-icon { color: var(--env-color-fg-accent); }
 /* A name too long for one line takes two, then is cut: the words that tell two layers of a diagram apart come last. */
@@ -547,7 +549,7 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
    strong border colour: quieter than a tag, and in no colour of links or of Your turn. */
 .seen-mark { flex: none; margin-block: -0.1875rem; }
 .hub-row-mark { display: inline-flex; flex: none; }
-.shelf-row-mark { margin-inline-start: auto; }
+.shelf-row-mark { margin-block: -0.0625rem; margin-inline-start: auto; }
 .shelf-row-after + .shelf-row-mark { margin-inline-start: 0; }
 .work-node-head > .seen-mark { margin-block: 0; margin-inline-start: auto; }
 .prose :is(h1, h2, h3, h4, h5, h6)[data-changed], .ledger-step[data-finished] { position: relative; }
@@ -561,10 +563,16 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .plan-changes-mark { flex: none; }
 .plan-changes-clear { vertical-align: baseline; }
 .shelf-halo, .work-node-halo { --env-halo-indicator: var(--env-color-bg-warning-emphasis); }
-/* envUI's ring mixes its colour at 40% in light and 75% in dark: in light, amber at 40% is a cream
-   line on white, the faintest thing on the page. The ring takes dark's strength in both themes, so
-   the ask is as clear in light as in dark. */
-:is(.shelf-halo, .work-node-halo) .env-halo-ring { background: color-mix(in srgb, var(--env-color-bg-warning-emphasis) 75%, transparent); }
+/* Temporary, until envUI gives its ring a stronger light colour (the follow-up in work-0046-6's plan),
+   then removed: envUI mixes the ring's colour at 40% in light, which makes amber a cream line on
+   white, the faintest thing on the page. In light the ring takes 55%, the least that reads on white
+   at the trough of its breath; dark keeps envUI's own 75%, and forced colours envUI's Highlight, which
+   this rule would otherwise outrank. */
+@media not (forced-colors: active) {
+  :is(.shelf-halo, .work-node-halo) .env-halo-ring {
+    background: light-dark(color-mix(in srgb, var(--env-color-bg-warning-emphasis) 55%, transparent), color-mix(in srgb, var(--env-color-bg-warning-emphasis) 75%, transparent));
+  }
+}
 .shelf-halo { --env-halo-radius: var(--env-radius-sm); }
 .work-node-halo { --env-halo-radius: var(--env-radius-control); }
 @media (max-width: 62rem) {
