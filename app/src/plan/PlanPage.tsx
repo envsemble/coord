@@ -265,6 +265,8 @@ function PartSections({ parts, unfolded, snapshot, target, changes, readsPlan }:
   const [drawn, setDrawn] = useState<ReadonlySet<string>>(unfolded);
   const opened = parts.parts[parts.open];
   const section = useRef<HTMLDivElement>(null);
+  // Stops holding the part opened at the top (below), as the person folds or unfolds a part: set while it holds.
+  const release = useRef<(() => void) | null>(null);
   const toggle = (id: string, now: boolean) => {
     setOpen(was => { const next = new Set(was); if (now) next.add(id); else next.delete(id); return next; });
     if (now) setDrawn(was => was.has(id) ? was : new Set([...was, id]));
@@ -272,8 +274,10 @@ function PartSections({ parts, unfolded, snapshot, target, changes, readsPlan }:
   // Opened at a part other than the first, the page starts at it, unless it comes back where it was
   // left (the window restoring a step back, or where the plan was last read, says so on its scroller);
   // a heading asked for scrolls on from there. The plans unfolded above it come in after, so it is put
-  // back at the top as they grow, until anything else moves the page (the person, with the wheel,
-  // keys or the scrollbar) or a few seconds pass.
+  // back at the top as they grow, with the browser's scroll anchoring off meanwhile (`data-placing`
+  // on the scroller, which the window's own restore leaves alone), until anything
+  // else moves the page (the person, with the wheel, keys or the scrollbar), a part is folded or
+  // unfolded, or a few seconds pass.
   const parted = useRef<HTMLDivElement>(null);
   // Set once this page placed the part, so an effect run again (development's StrictMode) carries on.
   const placing = useRef(false);
@@ -287,8 +291,10 @@ function PartSections({ parts, unfolded, snapshot, target, changes, readsPlan }:
     const grow = () => { if (moved()) stop(); else place(); };
     const scroll = () => { if (moved()) stop(); };
     const observer = new ResizeObserver(grow);
-    const stop = () => { observer.disconnect(); window.clearTimeout(timer); scroller.removeEventListener('scroll', scroll); };
+    const stop = () => { observer.disconnect(); window.clearTimeout(timer); scroller.removeEventListener('scroll', scroll); delete scroller.dataset.placing; release.current = null; };
     const timer = window.setTimeout(stop, 3000);
+    release.current = stop;
+    scroller.dataset.placing = '';
     place();
     observer.observe(list);
     scroller.addEventListener('scroll', scroll, { passive: true });
@@ -316,7 +322,7 @@ function PartSections({ parts, unfolded, snapshot, target, changes, readsPlan }:
       const summary = work === parts.whole ? null : listed(work.id)?.summary;
       const fresh = record !== undefined && !open.has(part.id) && workMark(record, workSubject(work)) === 'new';
       return <div key={part.id} ref={isOpened ? section : undefined} className="work-part" data-part={part.number}>
-        <Disclosure className="work-part-fold" open={open.has(part.id)} onOpenChange={now => toggle(part.id, now)} title={<Text render={<h2 />} variant="title" className="work-part-heading">
+        <Disclosure className="work-part-fold" open={open.has(part.id)} onOpenChange={now => { release.current?.(); toggle(part.id, now); }} title={<Text render={<h2 />} variant="title" className="work-part-heading">
           <StatusIcon status={statusOf(work)} />
           <span className="work-part-name"><span className="work-part-number">Part {part.number} · </span>{work.title}</span>
           {fresh && <SeenMark mark="new" />}
