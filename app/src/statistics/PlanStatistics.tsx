@@ -116,7 +116,8 @@ const dayName = (at: number) => new Date(at).toLocaleDateString(undefined, { mon
  * under a row that folds them into it and opens them), each working stretch and wait for the person
  * on one scale of time up to now; where lanes overlap, agents worked in parallel. At first its idle
  * time is folded: each stretch of time when anything worked as wide as its time, each idle gap a
- * narrow break, the work after a long one marked with how long it was. As it passed shows time as it
+ * narrow break, the work after a long one marked with how long it was, ending with the last work and
+ * without the now line. As it passed shows time as it
  * passed, where Shift and the mouse wheel zoom around the pointer and dragging moves
  * along time, as the arrow keys do on the focused chart. Each stretch says on hover what it was,
  * when, how long, which model and, for a work item of several parts, which part.
@@ -145,7 +146,8 @@ function Timeline({ timeline, sessions, live, parts, lit, chosen, onPoint, onCho
   const { start, end } = preset && preset !== 'folded' ? timelineSpan(asWorkTimeline, now, preset, live !== null) : view && !folded ? view : whole;
   const span = end - start;
   const stretches = useMemo(() => timeline.lanes.flatMap(lane => [...lane.working, ...lane.waiting].map(([from, to]) => [Date.parse(from), Date.parse(to)] as const)), [timeline]);
-  const scale: TimeScale = folded ? foldedScale(stretches, Math.max(now, ...stretches.map(([, to]) => to)), dayName) : linearScale(start, end);
+  // Folded, time ends with the last work, so the idle time since then leaves no gap.
+  const scale: TimeScale = folded ? foldedScale(stretches, Math.max(...stretches.map(([, to]) => to)), dayName) : linearScale(start, end);
   const show = (next: TimeView) => { setPreset(null); setView(next); };
   /** The tracks' left edge and width on screen, where time is drawn. */
   const track = () => chart.current?.querySelector('.timeline-track')?.getBoundingClientRect() ?? null;
@@ -258,7 +260,7 @@ function Timeline({ timeline, sessions, live, parts, lit, chosen, onPoint, onCho
             }))}
           </div>
         </div>)}
-        {(folded || end >= now - 1000) && <span className="timeline-now" aria-hidden="true" />}
+        {!folded && end >= now - 1000 && <span className="timeline-now" aria-hidden="true" />}
         {tip && <div className="timeline-tip" role="tooltip" data-flip={tip.x > (chart.current?.clientWidth ?? 0) - 320 ? '' : undefined} style={{ left: tip.x, top: tip.y }}>
           <strong>{stretchLabels[tip.kind]}</strong>
           <span>{absoluteDate(tip.from)} – {absoluteDate(tip.to)} · {duration(Math.max(0, Date.parse(tip.to) - Date.parse(tip.from)))}</span>
@@ -266,9 +268,9 @@ function Timeline({ timeline, sessions, live, parts, lit, chosen, onPoint, onCho
           <span className="muted">{rowDetail(tip.row, sessions)}</span>
         </div>}
       </div>
-      <p id="timeline-help" className="timeline-legend muted"><span className="timeline-key" data-kind="working" /> working <span className="timeline-key" data-kind="waiting" /> waiting for you <span className="timeline-key" data-kind="now" /> now · {folded
+      <p id="timeline-help" className="timeline-legend muted"><span className="timeline-key" data-kind="working" /> working <span className="timeline-key" data-kind="waiting" /> waiting for you · {folded
         ? <>idle time folded <span className="timeline-key" data-kind="break" /> (As it passed shows it as it was)</>
-        : 'Shift and the wheel zoom, dragging moves; on the focused chart the arrow keys move and zoom, Home folds the idle time again'}{parts.length > 0 && ' · point at a part to see its time, click to choose it'}</p>
+        : <><span className="timeline-key" data-kind="now" /> now · Shift and the wheel zoom, dragging moves; on the focused chart the arrow keys move and zoom, Home folds the idle time again</>}{parts.length > 0 && ' · point at a part to see its time, click to choose it'}</p>
     </> : <p className="muted">No session has worked on this plan since Coord began recording when agents work.</p>}
   </Section>;
 }
