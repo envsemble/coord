@@ -23,12 +23,12 @@ const breakWidth = 0.025;
 /** Room kept around each stretch of work, so its edges do not touch a break. */
 const pad = 15 * 60_000;
 
-/** The times anything worked, and now, each with a little room around it (none past now), idle gaps shorter than `foldOver` joined, in order. */
-export function workSpans(stretches: readonly (readonly [number, number])[], now: number): { from: number; to: number }[] {
+/** The times anything worked, and `end` (where the chart ends), each with a little room around it (none past `end`), idle gaps shorter than `foldOver` joined, in order. */
+export function workSpans(stretches: readonly (readonly [number, number])[], end: number): { from: number; to: number }[] {
   const spans: { from: number; to: number }[] = [];
-  // Now is a moment of its own: shortly after the work it joins it, long after it stands after a break.
-  for (const [start, end] of [...stretches, [now, now] as const].sort((one, other) => one[0] - other[0])) {
-    const from = start - pad, to = Math.min(end + pad, now), last = spans.at(-1);
+  // The end is a moment of its own: shortly after the work it joins it, long after it stands after a break.
+  for (const [start, stop] of [...stretches, [end, end] as const].sort((one, other) => one[0] - other[0])) {
+    const from = start - pad, to = Math.min(stop + pad, end), last = spans.at(-1);
     if (last && from <= last.to + foldOver) last.to = Math.max(last.to, to);
     else spans.push({ from, to });
   }
@@ -40,8 +40,8 @@ export function workSpans(stretches: readonly (readonly [number, number])[], now
  * time, a break between each two. Marked: the first span's day, and the day of each span after a
  * break of `markOver` or more, with how long the break was ("Nov 30 · 9 days later").
  */
-export function foldedScale(stretches: readonly (readonly [number, number])[], now: number, day: (at: number) => string): TimeScale {
-  const spans = workSpans(stretches, now);
+export function foldedScale(stretches: readonly (readonly [number, number])[], end: number, day: (at: number) => string): TimeScale {
+  const spans = workSpans(stretches, end);
   const room = 1 - breakWidth * (spans.length - 1);
   const total = Math.max(1, spans.reduce((sum, span) => sum + Math.max(1, span.to - span.from), 0));
   const starts: number[] = [];
