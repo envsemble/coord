@@ -53,9 +53,11 @@ function foldPackages(view, classes, relations, generalizations, clusters) {
       target: y,
       names: [],
       relations: [],
+      forward: [],
     };
     pair.names.push(name);
     pair.relations.push(relation);
+    pair.forward.push(x === pair.source);
     pairs.set(key, pair);
   };
   for (const r of relations) join(r.sourceId, r.targetId, r.name || "", r);
@@ -80,22 +82,33 @@ function foldPackages(view, classes, relations, generalizations, clusters) {
     foldedGeneralizations = [];
   [...pairs.values()].forEach((p, i) => {
     const one = p.relations.length === 1 ? p.relations[0] : null;
-    // One generalization alone: the package of the specific is a kind of
-    // the other's, drawn so.
-    if (one?.generalization)
+    // Generalizations alone, all one way: the package of the specifics is
+    // a kind of the other's, drawn so.
+    const kinds =
+      p.relations.every((r) => r?.generalization) && p.forward.every(Boolean);
+    // Dependencies alone, as several: one dependency, so a diagram whose
+    // lines all are draws them alike.
+    const uses = p.relations.every(
+      (r) => r && !r.generalization && r.stereotype === "dependency",
+    );
+    if (kinds)
       foldedGeneralizations.push({
         id: `folded-${i}`,
         specificId: p.source,
         generalId: p.target,
-        ...(one.generalization.realization ? { realization: true } : {}),
-        folded: 1,
+        ...(p.relations.every((r) => r.generalization.realization)
+          ? { realization: true }
+          : {}),
+        folded: p.relations.length,
       });
     else
       lines.push({
         id: `folded-${i}`,
         sourceId: p.source,
         targetId: p.target,
-        ...kindOf(one),
+        ...(one || !uses
+          ? kindOf(one)
+          : { type: "association", stereotype: "dependency" }),
         name: p.names.length === 1 ? p.names[0] : `${p.names.length} relations`,
         folded: p.names.length,
       });
