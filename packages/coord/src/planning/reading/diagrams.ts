@@ -65,6 +65,8 @@ export interface DiagramHistoryEntry {
   parent: { workId: string; path: string } | null;
   /** A proposal its work item captured nothing after: a branch not built, or not yet. */
   leaf: boolean;
+  /** A capture's copies in other work items (or under other names), which are this version too. */
+  copies: { workId: string; path: string }[];
 }
 
 /** Diagram files larger than this are listed with a problem and not read. */
@@ -127,8 +129,8 @@ class LayoutStore {
   constructor(folder: string) { this.folder = folder; }
   private file(key: string) { return path.join(this.folder, createHash('sha256').update(coord.layoutVersion() + '\0' + key).digest('hex').slice(0, 40) + '.json.gz'); }
   async read(key: string): Promise<Map<string, ViewerPayload> | null> {
-    const file = this.file(key);
     try {
+      const file = this.file(key);
       const entries = JSON.parse((await unpacked(await readFile(file))).toString('utf8')) as [string, ViewerPayload][];
       const now = new Date();
       void utimes(file, now, now).catch(() => undefined);
@@ -294,11 +296,11 @@ export class DiagramCatalog {
     for (const source of new Set(found.map(item => item.entry.source!))) {
       const members = found.filter(item => item.entry.source === source);
       // Each file by work item and path, and the version a copied capture is one with.
-      const at = (workId: string, path: string) => workId + ' ' + path;
+      const at = (workId: string, path: string) => workId + '\0' + path;
       const same = new Map<string, string>();
       const first = new Map<string, string>();
       for (const { work, entry } of members.filter(item => item.entry.role === 'capture')) {
-        const copy = entry.capturedAt + ' ' + entry.revision;
+        const copy = entry.capturedAt + '\0' + entry.revision;
         if (!first.has(copy)) first.set(copy, at(work.id, entry.path));
         same.set(at(work.id, entry.path), first.get(copy)!);
       }
@@ -320,10 +322,12 @@ export class DiagramCatalog {
       };
       const entries: DiagramHistoryEntry[] = [];
       const add = ({ work, entry }: { work: IndexedWork; entry: DiagramEntry }, parent: string | null, capturedAt: string | null, leaf: boolean) => {
-        const [parentWork, parentPath] = parent ? parent.split(' ') : [];
+        const [parentWork, parentPath] = parent ? parent.split('\0') : [];
+        const key = at(work.id, entry.path);
+        const copies = [...same].filter(([copy, version]) => version === key && copy !== key).map(([copy]) => ({ workId: copy.split('\0')[0], path: copy.split('\0')[1] }));
         entries.push({
           workId: work.id, workTitle: work.title ?? work.id, path: entry.path, title: entry.title, role: entry.role as 'capture' | 'proposal',
-          capturedAt, parent: parent ? { workId: parentWork, path: parentPath } : null, leaf,
+          capturedAt, parent: parent ? { workId: parentWork, path: parentPath } : null, leaf, copies,
         });
       };
       let previous: string | null = null;

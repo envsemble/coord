@@ -221,4 +221,5 @@ test('a model\'s history runs through its captures in every work item, each foll
     ['work-2:next.puml', 'proposal', 'work-1:captures/checkout.puml', false],
     ['work-2:after.puml', 'capture', 'work-1:captures/checkout.puml', false],
   ]);
+  assert.deepEqual(history[0].copies, [{ workId: 'work-2', path: 'before.puml' }], 'the copy names the version it is');
 });

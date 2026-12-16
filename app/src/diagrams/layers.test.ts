@@ -32,9 +32,9 @@ test('a family is one diagram: its first capture, later captures by date, then p
 });
 
 test("a model's history names a capture by its date and a proposal by what sets it apart, each with its work item", () => {
-  const capture = { workId: 'work-0001', workTitle: 'Orders', path: 'a.puml', title: 'Orders', role: 'capture' as const, capturedAt: '2026-11-01T10:00:00Z', parent: null, leaf: false };
+  const capture = { workId: 'work-0001', workTitle: 'Orders', path: 'a.puml', title: 'Orders', role: 'capture' as const, capturedAt: '2026-11-01T10:00:00Z', parent: null, leaf: false, copies: [] };
   const parent = { workId: 'work-0001', path: 'a.puml' };
-  const proposal = (workId: string, path: string, title: string, leaf: boolean) => ({ workId, workTitle: 'Orders', path, title, role: 'proposal' as const, capturedAt: null, parent, leaf });
+  const proposal = (workId: string, path: string, title: string, leaf: boolean) => ({ workId, workTitle: 'Orders', path, title, role: 'proposal' as const, capturedAt: null, parent, leaf, copies: [] });
   const labels = historyLabels([capture, proposal('work-0001', 'b.puml', 'Orders split', true), proposal('work-0002', 'c.puml', 'Orders merged', false)]).map(item => item.label);
   assert.deepEqual(labels, [shortDate(capture.capturedAt) + ' · #0001-1', 'Split, not built · #0001-1', 'Merged · #0002-1']);
 });

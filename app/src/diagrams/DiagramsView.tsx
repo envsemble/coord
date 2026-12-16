@@ -152,20 +152,28 @@ export function DiagramsView({ work, target }: { work: Work; target: DiagramTarg
     return () => { current = false; };
   }, [elsewhere, versionElsewhere]);
   const historyItems = useMemo(() => historyLabels(history), [history]);
-  const at = historyItems.findIndex(item => item.key === shownKey);
+  // The version shown: the file itself, or a capture it is a copy of.
+  const at = history.findIndex(item => historyKey(item) === shownKey || item.copies.some(copy => historyKey(copy) === shownKey));
+  // A version's file in this work item: itself, or its copy here.
+  const here = useCallback((version: DiagramHistoryEntry) => version.workId === work.id ? version.path : version.copies.find(copy => copy.workId === work.id)?.path ?? null, [work.id]);
+  // A version shown from another work item leaves once the history no longer has it.
+  useEffect(() => {
+    if (elsewhere && history.length && !history.some(item => historyKey(item) === historyKey(elsewhere))) setElsewhere(null);
+  }, [history, elsewhere]);
   // The versions either side of the one shown, from other work items, are asked for ahead.
   useEffect(() => {
     for (const next of [history[at - 1], history[at + 1]])
-      if (next && next.workId !== work.id) versionElsewhere(next.workId, next.path).catch(() => { /* Shown when chosen. */ });
-  }, [history, at, work.id, versionElsewhere]);
+      if (next && !here(next)) versionElsewhere(next.workId, next.path).catch(() => { /* Shown when chosen. */ });
+  }, [history, at, here, versionElsewhere]);
   const scrub = useCallback((key: string) => {
     const version = history.find(item => historyKey(item) === key);
     if (!version) return;
-    if (version.workId !== work.id) { setElsewhere({ workId: version.workId, path: version.path }); return; }
+    const local = here(version);
+    if (!local) { setElsewhere({ workId: version.workId, path: version.path }); return; }
     setElsewhere(null);
-    if (version.path !== selected) select(version.path);
-  }, [history, work.id, selected, select]);
-  const scrubbed = useMemo(() => historyItems.length > 1 && at >= 0 ? { items: historyItems, value: shownKey, onChange: scrub } : null, [historyItems, at, shownKey, scrub]);
+    if (local !== selected) select(local);
+  }, [history, here, selected, select]);
+  const scrubbed = useMemo(() => historyItems.length > 1 && at >= 0 ? { items: historyItems, value: historyItems[at].key, onChange: scrub } : null, [historyItems, at, scrub]);
 
   // `[` and `]` step to the previous and next version: in the model's history where it has one, else
   // among the diagram's layers.
@@ -198,9 +206,12 @@ export function DiagramsView({ work, target }: { work: Work; target: DiagramTarg
   const notices = [listError, error].filter(Boolean);
   const own = entry?.valid === false ? undefined : loaded?.payloads.get(selected);
   // Another work item's version, once it arrives; until then the version shown before stays.
-  const shownBefore = useRef<ViewerPayload | undefined>(undefined);
-  const payload = elsewhere ? (elsewhereLoaded?.key === shownKey ? elsewhereLoaded.payload : shownBefore.current) : own;
-  shownBefore.current = payload ?? shownBefore.current;
+  // The panel is mounted again only once another work item's version arrives, not while it loads.
+  const shownBefore = useRef<{ payload: ViewerPayload | undefined; from: string | null }>({ payload: undefined, from: null });
+  const arrived = elsewhere && elsewhereLoaded?.key === shownKey ? elsewhereLoaded.payload : undefined;
+  const onScreen = elsewhere ? (arrived ? { payload: arrived, from: elsewhere.workId } : shownBefore.current) : { payload: own, from: null };
+  if (onScreen.payload) shownBefore.current = onScreen;
+  const payload = onScreen.payload;
   const focus = useMemo(() => !elsewhere && payload && target.element ? { kind: 'node' as const, id: elementId(payload.model, target.element) } : null, [elsewhere, payload, target.element]);
   const empty = diagrams && !listed.length && !selected;
   // The plan's breadcrumb, at the diagram's top left, as on the plan's other pages, ending at the diagram shown;
@@ -215,7 +226,7 @@ export function DiagramsView({ work, target }: { work: Work; target: DiagramTarg
   return <section className="diagrams" aria-label="Work diagrams">
     {entry && <VisuallyHidden render={<h1 />} className="diagram-title">{entry.title}</VisuallyHidden>}
     <div className="diagrams-canvas">
-      {payload ? <ViewerErrorBoundary key={(elsewhere ? elsewhere.workId + ':' : '') + (payload.family ?? selected)} resetKey={payload.model.document?.revision.id}>
+      {payload ? <ViewerErrorBoundary key={(onScreen.from ? onScreen.from + ':' : '') + (payload.family ?? selected)} resetKey={payload.model.document?.revision.id}>
         <DiagramPanel payload={payload} theme={theme} focus={focus} sections={trail} versions={scrubbed ? null : versions} history={scrubbed} />
       </ViewerErrorBoundary>
       : <>
