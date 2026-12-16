@@ -155,7 +155,7 @@ export class Host {
     this.options = options;
     this.database = HomeDatabase.open(options.home);
     this.access = new AccessStore(this.database, options.log, options.owner);
-    this.openProjects = new OpenProjects({ key: () => this.access.projectIdKey, database: this.database, log: options.log, watchDelay: options.watchDelay, idleClose: options.idleClose, onChange: state => this.projectChanged(state) });
+    this.openProjects = new OpenProjects({ key: () => this.access.projectIdKey, database: this.database, layoutFolder: path.join(options.home, 'cache', 'diagrams'), log: options.log, watchDelay: options.watchDelay, idleClose: options.idleClose, onChange: state => this.projectChanged(state) });
   }
 
   get descriptor(): HostDescriptor { return { protocol: protocolVersion, hostId: this.access.hostId, name: this.access.name, version: this.options.version }; }

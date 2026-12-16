@@ -3,7 +3,10 @@
 // the viewer. A diagram is identified by its path in the work folder. Plans link diagrams with
 // ordinary Markdown links (see diagramLinks.ts).
 import { createHash } from 'node:crypto';
-import { readFile, stat } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import { gunzip, gzip } from 'node:zlib';
 import coord, { type DiagramFile, type DiagramProblem, type DiagramSummary, type ViewerPayload } from '@envsemble/coord-diagrams';
 import { PlanningError, readDocument, resolveDocument } from './planningIndex.ts';
 import { describeProvenance, type CaptureSource, type Provenance } from './provenance.ts';
@@ -108,14 +111,60 @@ function describeFiles(files: DiagramFile[], oversized: string[] = []): DiagramE
   return entries.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 }
 
-interface Read { files: DiagramFile[]; oversized: string[]; key: string }
+interface Read { files: DiagramFile[]; oversized: string[]; key: string; content: string }
+
+/** Laid-out families kept on disk, at most; the least recently used go first. */
+const keptLayouts = 200;
+const packed = promisify(gzip), unpacked = promisify(gunzip);
+
+/**
+ * Laid-out families on disk, so a diagram opens at once after a restart: each in a file named for the
+ * layout's version and the contents it was laid out from, read whichever work item holds them.
+ */
+class LayoutStore {
+  private writes = 0;
+  private readonly folder: string;
+  constructor(folder: string) { this.folder = folder; }
+  private file(key: string) { return path.join(this.folder, createHash('sha256').update(coord.layoutVersion() + '\0' + key).digest('hex').slice(0, 40) + '.json.gz'); }
+  async read(key: string): Promise<Map<string, ViewerPayload> | null> {
+    const file = this.file(key);
+    try {
+      const entries = JSON.parse((await unpacked(await readFile(file))).toString('utf8')) as [string, ViewerPayload][];
+      const now = new Date();
+      void utimes(file, now, now).catch(() => undefined);
+      return new Map(entries);
+    } catch { return null; }
+  }
+  async write(key: string, payloads: Map<string, ViewerPayload>) {
+    const file = this.file(key), temporary = file + '.' + process.pid + '.tmp';
+    try {
+      await mkdir(this.folder, { recursive: true });
+      await writeFile(temporary, await packed(JSON.stringify([...payloads])));
+      await rename(temporary, file);
+      if (++this.writes % 16 === 1) await this.prune();
+    } catch { await rm(temporary, { force: true }).catch(() => undefined); }
+  }
+  /** Leaves the most recently used families. */
+  private async prune() {
+    const names = (await readdir(this.folder)).filter(name => name.endsWith('.json.gz'));
+    if (names.length <= keptLayouts) return;
+    const dated = await Promise.all(names.map(async name => ({ name, used: (await stat(path.join(this.folder, name)).catch(() => null))?.mtimeMs ?? 0 })));
+    dated.sort((first, second) => second.used - first.used);
+    await Promise.all(dated.slice(keptLayouts).map(item => rm(path.join(this.folder, item.name), { force: true })));
+  }
+}
 
 /** The diagrams of a planning folder's work items. Descriptions and layouts are kept per content, so a change to any file is seen at once. */
 export class DiagramCatalog {
   private described = new Map<string, DiagramEntry[]>();
   private layouts = new Map<string, Promise<Map<string, ViewerPayload>>>();
+  private store: LayoutStore | null;
   readonly planningRoot: string;
-  constructor(planningRoot: string) { this.planningRoot = planningRoot; }
+  /** `layoutFolder`: where laid-out families are kept across restarts; without it, only while open. */
+  constructor(planningRoot: string, options: { layoutFolder?: string | null } = {}) {
+    this.planningRoot = planningRoot;
+    this.store = options.layoutFolder ? new LayoutStore(options.layoutFolder) : null;
+  }
 
   private work(snapshot: PlanningIndex, id: string) {
     const work = snapshot.work.find(item => item.id === id);
@@ -137,8 +186,8 @@ export class DiagramCatalog {
         files.push({ path: relative, text: await readFile(filename, 'utf8') });
       } catch { /* A file removed since the index was read is no longer listed. */ }
     }
-    const key = work.id + '\0' + [...files.map(file => file.path + ':' + digest(file.text)), ...oversized].join('\0');
-    return { files, oversized, key };
+    const content = [...files.map(file => file.path + ':' + digest(file.text)), ...oversized].join('\0');
+    return { files, oversized, key: work.id + '\0' + content, content };
   }
   private describe(read: Read) {
     let entries = this.described.get(read.key);
@@ -168,8 +217,15 @@ export class DiagramCatalog {
     const key = read.key + '\0' + root;
     let pending = this.layouts.get(key);
     if (!pending) {
-      pending = coord.prepareDiagrams({ files: read.files, paths: [root] })
-        .then(({ prepared }) => new Map([...prepared].map(([path, viewer]) => [path, viewer.payload])));
+      const store = this.store, stored = read.content + '\0' + root;
+      pending = (async () => {
+        const kept = await store?.read(stored);
+        if (kept) return kept;
+        const { prepared } = await coord.prepareDiagrams({ files: read.files, paths: [root] });
+        const payloads = new Map([...prepared].map(([file, viewer]) => [file, viewer.payload]));
+        await store?.write(stored, payloads);
+        return payloads;
+      })();
       this.layouts.set(key, pending);
       if (this.layouts.size > 8) this.layouts.delete(this.layouts.keys().next().value!);
       pending.catch(() => this.layouts.delete(key));

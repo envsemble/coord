@@ -547,6 +547,13 @@ export interface SemanticComparison {
   proposedRevision?: string;
 }
 /**
+ * The version of the layout this copy of the library draws: a fingerprint of
+ * the code that lays diagrams out. Payloads `prepareDiagrams` made with one
+ * version can be kept, such as on disk, and used again while it is the same.
+ */
+export function layoutVersion(): string;
+
+/**
  * An offline viewer in one HTML file: a viewer `prepared` with its artifacts
  * by {@link prepareDiagrams}, carrying the diagram `file` it shows.
  */

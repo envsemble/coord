@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import path from 'node:path';
 import os from 'node:os';
 import coord from '@envsemble/coord-diagrams';
@@ -78,9 +79,10 @@ test('a work item\'s diagrams are its .puml files, with their roles, families, p
   ]);
 });
 
-test('a diagram is prepared with its family, laid out once, and an invalid one is refused', async t => {
+test('a diagram is prepared with its family, laid out once and kept across restarts, and an invalid one is refused', async t => {
   const { root, snapshot, write } = folder(t);
-  const catalog = new DiagramCatalog(root);
+  const layoutFolder = path.join(root, '.cache');
+  const catalog = new DiagramCatalog(root, { layoutFolder });
   const vault = await catalog.prepared(snapshot, 'work-1', 'proposals/vault.puml');
   assert.equal(vault.family, 'captures/checkout.puml');
   assert.deepEqual(vault.siblings!.map(item => item.path).sort(), ['captures/checkout.puml', 'proposals/customer.puml']);
@@ -88,6 +90,12 @@ test('a diagram is prepared with its family, laid out once, and an invalid one i
   assert.equal(vault.exports.bundle, '');
   const again = await catalog.prepared(snapshot, 'work-1', 'captures/checkout.puml');
   assert.equal(again.siblings!.find(item => item.path === 'proposals/vault.puml')!.payload.model, vault.model, 'one layout serves the family');
+  // A catalog opened later draws the family from what the first kept.
+  const [kept] = readdirSync(layoutFolder);
+  const stored = JSON.parse(gunzipSync(readFileSync(path.join(layoutFolder, kept))).toString()) as [string, { model: { title: string } }][];
+  stored.find(([file]) => file === 'proposals/vault.puml')![1].model.title = 'From disk';
+  writeFileSync(path.join(layoutFolder, kept), gzipSync(JSON.stringify(stored)));
+  assert.equal((await new DiagramCatalog(root, { layoutFolder }).prepared(snapshot, 'work-1', 'proposals/vault.puml')).model.title, 'From disk');
   const glossary = await catalog.prepared(snapshot, 'work-1', 'glossary.puml');
   assert.equal(glossary.siblings, undefined);
   assert.equal(glossary.model.document?.path, 'glossary.puml');

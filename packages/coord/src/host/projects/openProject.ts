@@ -36,7 +36,7 @@ async function exists(directory: string) {
   try { return (await stat(directory)).isDirectory(); } catch { return false; }
 }
 
-export interface OpenProjectOptions { projectId: string; database: HomeDatabase | null; log: Logger; onChange(state: OpenProjectState): void; watchDelay?: { debounce: number; maxWait: number } }
+export interface OpenProjectOptions { projectId: string; database: HomeDatabase | null; layoutFolder?: string | null; log: Logger; onChange(state: OpenProjectState): void; watchDelay?: { debounce: number; maxWait: number } }
 
 export class OpenProject {
   readonly root: string;
@@ -72,7 +72,7 @@ export class OpenProject {
   }
 
   async start() {
-    this.planningReader = await PlanningReader.open(this.root, { database: this.options.database });
+    this.planningReader = await PlanningReader.open(this.root, { database: this.options.database, layoutFolder: this.options.layoutFolder });
     await this.reload();
     if (this.status !== 'missing') this.watch();
   }
