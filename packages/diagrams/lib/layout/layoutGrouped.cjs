@@ -127,8 +127,6 @@ async function layoutGrouped(
       room: roomIn(cluster),
       across: acrossIn(cluster),
       compact: true,
-      // Routed with the rest, once the groups are placed.
-      unrouted: false,
       columns: view.columns
         .map((column) => column.filter((id) => members.has(id)))
         .filter((column) => column.length),

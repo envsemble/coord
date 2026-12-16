@@ -5,7 +5,7 @@ const defaultNodeIds = (model) =>
     .map((c) => c.id);
 // The columns a view's elements are laid out in when it names none: each
 // relation runs the way it reads, from a table to the table its key refers
-// to, from a part's whole to the part, from a subclass to its superclass,
+// to, from a part's whole to the part, from a superclass to its subclasses,
 // and an element stands one column past the furthest element that leads to
 // it. A relation that would close a cycle runs back. Elements joined only
 // within a column are never in one column together with their neighbour:
@@ -22,7 +22,9 @@ function naturalColumns(names, edges, generalizations) {
           ? [e.targetId, e.sourceId]
           : [e.sourceId, e.targetId],
     ),
-    ...generalizations.map((g) => [g.specificId, g.generalId]),
+    // A subtype stands in the column past its supertype, so that a
+    // hierarchy's lines are short, whatever else leads to the supertype.
+    ...generalizations.map((g) => [g.generalId, g.specificId]),
   ].filter(([a, b]) => a !== b);
   for (const [a, b] of directed) out.get(a).push(b);
   // Depth-first, in the view's order, to find the relations that close a
