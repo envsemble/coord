@@ -100,6 +100,7 @@ export function UMLRelation({
   kind = "edge",
   accessibleName,
   jumps,
+  dependenciesPlain = false,
 }) {
   const target = { kind, id: edge.id };
   const highlighted = focus?.[kind === "group" ? "groups" : "edges"]?.has(
@@ -163,12 +164,14 @@ export function UMLRelation({
                   : "var(--diagram-edge,#59636e)"
             }
             strokeWidth={change ? "2" : "1.4"}
+            // Dashed: a realization, or a dependency among other kinds of
+            // line; where every line is a dependency, the dashes would set
+            // nothing apart. A change shows in its colour alone.
             strokeDasharray={
-              change === "removed"
-                ? "2 4"
-                : edge.realization || edge.stereotype === "dependency"
-                  ? "6 4"
-                  : undefined
+              edge.realization ||
+              (edge.stereotype === "dependency" && !dependenciesPlain)
+                ? "6 4"
+                : undefined
             }
             markerStart={
               edge.type === "association"

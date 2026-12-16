@@ -244,6 +244,14 @@ export const UMLDiagram = memo(function UMLDiagram({
   // jumps the upright one.
   const jumps = useMemo(() => drawnRoutes(diagram), [diagram]);
   const rooms = useMemo(() => labelRooms(diagram), [diagram]);
+  // A diagram all of whose lines are dependencies (one part using another)
+  // draws them solid.
+  const dependenciesPlain = useMemo(
+    () =>
+      diagram.edges.length > 0 &&
+      diagram.edges.every((e) => e.stereotype === "dependency"),
+    [diagram],
+  );
   // Far away every name takes one size.
   const farSize = useMemo(() => farSizeOf(diagram.nodes), [diagram.nodes]);
   const geometry = useMemo(() => {
@@ -362,6 +370,7 @@ export const UMLDiagram = memo(function UMLDiagram({
             <UMLRelation
               key={edge.id}
               jumps={jumps.get(`edge:${edge.id}`)}
+              dependenciesPlain={dependenciesPlain}
               {...{ edge, focus, selected, handlers, markerId }}
             />
           ))}
@@ -401,6 +410,7 @@ export const UMLDiagram = memo(function UMLDiagram({
     states,
     jumps,
     rooms,
+    dependenciesPlain,
     farSize,
   ]);
   const overlay = useMemo(() => {
@@ -437,6 +447,7 @@ export const UMLDiagram = memo(function UMLDiagram({
             <UMLRelation
               key={edge.id}
               jumps={jumps.get(`edge:${edge.id}`)}
+              dependenciesPlain={dependenciesPlain}
               {...{ edge, focus, selected, markerId }}
             />
           ))}
@@ -464,7 +475,16 @@ export const UMLDiagram = memo(function UMLDiagram({
         </g>
       </svg>
     );
-  }, [diagram, focus, selected, markerId, interactive, jumps, farSize]);
+  }, [
+    diagram,
+    focus,
+    selected,
+    markerId,
+    interactive,
+    jumps,
+    dependenciesPlain,
+    farSize,
+  ]);
   if (!interactive) return geometry;
   return (
     <div

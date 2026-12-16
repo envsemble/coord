@@ -230,10 +230,9 @@ test("the canvas marks changes in its own geometry, so exports and the backdrop 
       svg.includes(">Removed<"),
   );
   assert(svg.includes('stroke="var(--change-added,#1a7f37)"'));
-  assert(
-    svg.includes('stroke-dasharray="2 4"'),
-    "removed relations are dotted",
-  );
+  // A removed relation is drawn in its colour, not dotted besides.
+  assert(svg.includes('stroke="var(--change-removed'));
+  assert(!svg.includes('stroke-dasharray="2 4"'));
   assert.match(svg, /marker-end="url\(#[^"]+-DEPENDENCY-added\)"/);
   // Its colour says how a relation changed: no mark on the line.
   assert(!svg.includes("edge-change-mark"));

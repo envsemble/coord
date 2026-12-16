@@ -203,7 +203,6 @@ export function UMLNode({
           change ? CHANGE_COLORS[change] : "var(--diagram-border,#818b98)"
         }
         strokeWidth={change ? "2.25" : "1"}
-        strokeDasharray={change === "removed" ? "6 4" : undefined}
         vectorEffect="non-scaling-stroke"
       />
       <g className="node-near">
