@@ -37,6 +37,18 @@
 - **A link opens on Coord's own home page:** the tab a click opens is the site as everyone knows it, with one line above the heading that says what the link opens and offers it again. Someone without Coord is already at the download buttons. A link that names no work says so, and a phone or a Mac says the link opens on a Windows or Linux computer.
 - **Nothing is sent anywhere:** the page is a file, and the project and the number follow the `#` of its address, which browsers keep to themselves. The app registers itself for `coord://open/…` links at its start and opens nothing for any other address.
 
+**Diagrams**
+
+- **Lines you can follow:** lines are routed with libavoid around every box, keep to their packages and meet a package at its border, leave a box from the side facing their other end, turn as little as they can on rounded corners, hop where they cross, and spread apart where they would run together; inheritance joins into one trunk per supertype, and subtypes stand beside their supertype. No line runs through a box it does not end at.
+- **Compact, quiet boxes:** qualified types are shortened, long boxes are capped and their operations folded, and a box's kind (table, interface, enumeration, object) colours its header alone. Lines are thinner; a captured type use is solid where every line of a diagram is one.
+- **Readable at every zoom:** far away names stay one size, fit their boxes (shrinking before they are cut) and rows show as faint bars; labels and counts grow towards a readable size as you zoom out, into the free room around them only.
+- **Overview:** a diagram in packages folds each package into one box, the lines between them standing for the relations they carry; pressing a package opens the whole diagram on it. In a change view it marks every package that holds a change.
+- **Each layer its own layout:** a capture's later captures and proposals are each laid out for what they hold, the classes they share gliding to their places on a switch, and a proposal's change view shows what is new, changed and removed by colour alone, without dotted lines or + and − marks.
+- **One card for one diagram:** a work item's panel shows a diagram's versions as one widget, not one per file.
+- **A model's history:** a captured model's versions across the project (every capture of the same code or database, in any work item, each followed by the proposals over it, and those never built marked) are a slider along the diagram's bottom: scrub it, or press `[` and `]`, to see each in turn in place.
+- **Opens at once:** laid-out diagrams are kept in the Coord home's `cache/diagrams/`, so a diagram that took seconds to lay out opens in a few dozen milliseconds after a restart.
+- **No dragging:** the layout is always Coord's own, so a diagram reads the same each time; arrangements saved beside diagrams (`*.layout.json`) are no longer read, and **Reset layout** is gone.
+
 ## 0.10.0 — Coord on envUI 3 — 2026-11-21
 
 **Search and the hub**
