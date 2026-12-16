@@ -223,7 +223,11 @@ export function UMLNode({
         <text
           className="node-name"
           x={node.width / 2}
-          y={header - 11}
+          y={
+            box.sections.length || box.label || box.packageText
+              ? header - 11
+              : header / 2 + NAME_SIZE * 0.36
+          }
           textAnchor="middle"
           fill="var(--text,#1f2328)"
           fontSize={NAME_SIZE}

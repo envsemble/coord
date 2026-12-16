@@ -158,15 +158,6 @@ function DiagramPanelContent({
             <div className="coord-overlay-end">
               <Bar label="Diagram tools" className="coord-bar-tools">
                 {leading && <div className="bar-leading">{leading}</div>}
-                {showVersions && (
-                  <ViewSwitcher
-                    label="Version"
-                    items={versions.items}
-                    compact={density > 0 || versions.items.length > 4}
-                    value={versions.value}
-                    onChange={versions.onChange}
-                  />
-                )}
                 {showViews && (
                   <ViewSwitcher
                     items={views}
@@ -213,6 +204,17 @@ function DiagramPanelContent({
                     },
                   ]}
                 />
+                {/* Last, so it keeps its place as the tools before it come
+                    and go from one version to the next. */}
+                {showVersions && (
+                  <ViewSwitcher
+                    label="Version"
+                    items={versions.items}
+                    compact={density > 0 || versions.items.length > 4}
+                    value={versions.value}
+                    onChange={versions.onChange}
+                  />
+                )}
               </Bar>
             </div>
           )}

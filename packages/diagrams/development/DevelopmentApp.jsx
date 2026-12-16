@@ -23,11 +23,13 @@ function versionsOf(family) {
       month: "short",
       day: "numeric",
     });
-  // With its time when another capture has that date too.
+  // The first capture is "Captured"; a later one is dated, with its time
+  // when another later capture has that date too.
+  const later = captures.slice(1);
   const date = (d) =>
-    !d.capturedAt
+    d === captures[0] || !d.capturedAt
       ? "Captured"
-      : captures.filter((c) => c.capturedAt && day(c) === day(d)).length > 1
+      : later.filter((c) => c.capturedAt && day(c) === day(d)).length > 1
         ? new Date(d.capturedAt).toLocaleString(undefined, {
             month: "short",
             day: "numeric",
@@ -35,18 +37,25 @@ function versionsOf(family) {
             minute: "2-digit",
           })
         : day(d);
-  // Captures of one minute: each counted, in order.
-  const labels = captures.map(date);
+  // Later captures of one minute: told apart by their files' names, or else
+  // counted in order.
   const seen = new Map();
-  const counted = (label) => {
-    if (labels.filter((l) => l === label).length < 2) return label;
+  const stem = (d) => d.path.replace(/^.*\//, "").replace(/\.[^.]*$/, "");
+  const counted = (d) => {
+    const label = date(d);
+    const twins = captures.filter(
+      (c) => c !== captures[0] && date(c) === label,
+    );
+    if (twins.length < 2) return label;
+    const named = apart(twins.map(stem));
+    if (named) return `${label} · ${named[twins.indexOf(d)]}`;
     const count = (seen.get(label) || 0) + 1;
     seen.set(label, count);
     return `${label} · ${count}`;
   };
   const told = apart(proposals.map((d) => d.title || d.path));
   return [
-    ...captures.map((d) => ({ key: d.path, label: counted(date(d)) })),
+    ...captures.map((d) => ({ key: d.path, label: counted(d) })),
     ...proposals.map((d, i) => ({
       key: d.path,
       label:

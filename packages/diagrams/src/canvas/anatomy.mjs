@@ -26,6 +26,8 @@ export const MIN_WIDTH = 150;
 export const MAX_WIDTH = 300;
 /** The most member rows a box shows before it folds the rest into one. */
 export const MAX_ROWS = 16;
+/** The height of a box without rows. */
+export const BARE_HEIGHT = 52;
 
 /** Font sizes, in the diagram's pixels. */
 export const NAME_SIZE = 13.5;
@@ -248,9 +250,11 @@ export function nodeAnatomy(node, options = {}) {
   const width = options.width ?? Math.min(MAX_WIDTH, Math.ceil(natural));
   const sections = [rows, methodRows].filter((s) => s.length);
   const bodyRows = rows.length + methodRows.length;
+  // A box without rows is all header, tall enough for its name on two
+  // lines from far away (see farSize).
   const height = bodyRows
     ? header + bodyRows * ROW + sections.length * BODY_PAD * 2
-    : header;
+    : Math.max(header, BARE_HEIGHT);
   // Each row fitted to the width: a type keeps at least a third of it.
   const inner = width - PAD_X * 2 - gutter;
   const fit = (r) => {
@@ -272,7 +276,7 @@ export function nodeAnatomy(node, options = {}) {
   return {
     kind: kindOf(node),
     label,
-    header,
+    header: bodyRows ? header : height,
     width,
     height,
     gutter,

@@ -30,20 +30,24 @@ export function familyLayers(diagrams: readonly LayerEntry[], path: string): Lay
       : proposals.length === 1 ? 'Proposal' : told?.get(member.title) ?? 'Proposal ' + ++proposal;
     return { path: member.path, title: member.title, kind: capture ? 'capture' : 'proposal', label } as Layer;
   });
-  // Later captures of one minute: told apart by their titles where those differ, or else counted in order.
+  // Later captures of one minute: told apart by their titles where those differ, or their files' names, or else
+  // counted in order.
   const later = (layer: Layer) => layer.kind === 'capture' && layer.path !== family;
   const alike = (layer: Layer) => layers.filter(other => later(other) && other.label === layer.label);
   const seen = new Map<string, number>();
   return layers.map(layer => {
     const twins = later(layer) ? alike(layer) : [];
     if (twins.length < 2) return layer;
-    const titled = apart(twins.map(twin => twin.title))?.get(layer.title);
+    const titled = apart(twins.map(twin => twin.title))?.get(layer.title) ?? apart(twins.map(twin => stem(twin.path)))?.get(stem(layer.path));
     if (titled) return { ...layer, label: layer.label + ' · ' + titled };
     const count = (seen.get(layer.label) ?? 0) + 1;
     seen.set(layer.label, count);
     return { ...layer, label: layer.label + ' · ' + count };
   });
 }
+
+/** A file's name without its folder and extension. */
+const stem = (path: string) => path.replace(/^.*[\\/]/, '').replace(/\.[^.]*$/, '');
 
 /**
  * What tells titles apart: each less the words all of them begin and end with ("Running parts today", "Running
