@@ -123,9 +123,10 @@ function DiagramPanelContent({
   // A proposal's change view folds as the proposal does, each package that
   // holds a change marked as changed.
   const overview = useMemo(() => {
-    if (view.diagram.folded) return view.diagram.folded;
-    const own = plain?.views.find((v) => v.key === view.key)?.diagram.folded;
-    if (!own) return null;
+    const own =
+      view.diagram.folded ||
+      plain?.views.find((v) => v.key === view.key)?.diagram.folded;
+    if (!own || !review) return own || null;
     const changed = new Set();
     for (const n of view.diagram.nodes)
       if (isChanged(n.changeStatus)) changed.add(n.id);
@@ -139,7 +140,7 @@ function DiagramPanelContent({
           : n,
       ),
     };
-  }, [view, plain]);
+  }, [view, plain, review]);
   const folded = foldShown ? overview : null;
   const diagram = folded || view.diagram;
   const { select, frame } = state;
