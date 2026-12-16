@@ -878,6 +878,8 @@ async function layoutFlat(view, classes, relations, generalizations) {
         targetAggregation: data.targetAggregation,
         targetMultiplicity: data.targetMultiplicity,
         ...(data.navigable ? { navigable: true } : {}),
+        // A line of a folded view: how many relations it stands for.
+        ...(data.folded ? { folded: data.folded } : {}),
         ...(data.generalization ? {} : rowsOf.get(data.id)),
         ...(twinOf.has(data.id) ? { follows: twinOf.get(data.id) } : {}),
         paths: members

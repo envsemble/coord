@@ -18,6 +18,11 @@ const FOCUS_READABLE = 0.5;
 // the change tags go too (the level "far").
 const FAR_SCALE = 0.6;
 const LABELS_SCALE = 0.4;
+// A line's name: its size in the world, the least it shows at on screen
+// between near and far, and the most it grows by to do so.
+const LABEL_SIZE = 13;
+const LABEL_PX = 9.5;
+const LABEL_BOOST = 1.7;
 const NO_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
 // How far the grid layer extends past the canvas on each side (its stylesheet
 // inset), and how many raster sizes it has per doubling of the zoom.
@@ -61,7 +66,8 @@ export function createCamera({
   // The world is promoted to a layer of its own only while it moves: a layer
   // the compositor scales keeps the raster of the zoom it was drawn at, so
   // once the camera settles it is drawn again, sharp at its new scale.
-  let lod = null;
+  let lod = null,
+    labelBoost = 1;
   function paint(moving = false) {
     const world = worldRef.current;
     world.style.transform = `translate(${camera.x}px,${camera.y}px) scale(${camera.scale})`;
@@ -78,6 +84,19 @@ export function createCamera({
     if (level !== lod) {
       lod = level;
       if (world.dataset) world.dataset.lod = level;
+    }
+    // Farther than near, a line's name grows against the zoom (up to
+    // LABEL_BOOST), so it stays about LABEL_PX on screen; in steps, so a
+    // zoom does not restyle the labels every frame.
+    const boost =
+      level === "mid"
+        ? Math.round(
+            Math.min(LABEL_BOOST, LABEL_PX / (LABEL_SIZE * camera.scale)) * 20,
+          ) / 20
+        : 1;
+    if (boost !== labelBoost) {
+      labelBoost = boost;
+      world.style.setProperty?.("--label-boost", String(boost));
     }
     if (grid) {
       // The dot pattern is rasterized at a zoom rounded down to one of eight

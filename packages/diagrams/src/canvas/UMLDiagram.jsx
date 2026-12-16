@@ -24,7 +24,8 @@ const markerColor = (state, normal) =>
  * A diagram’s packages: quiet regions behind their elements, each named in
  * its top left corner, so a group reads as one without boxing it in.
  */
-function UMLPackages({ packages }) {
+/** The packages' regions, the one just `opened` from the Overview outlined. */
+function UMLPackages({ packages, opened }) {
   if (!packages?.length) return null;
   return (
     <g className="package-layer" aria-hidden="true">
@@ -32,6 +33,7 @@ function UMLPackages({ packages }) {
         <g
           key={p.name}
           data-package={p.name}
+          data-opened={p.name === opened || undefined}
           transform={`translate(${p.x} ${p.y})`}
         >
           <rect
@@ -61,6 +63,7 @@ export const UMLDiagram = memo(function UMLDiagram({
   diagram,
   active = null,
   selected = null,
+  opened = null,
   handlers,
   backgroundURL,
 }) {
@@ -344,7 +347,7 @@ export const UMLDiagram = memo(function UMLDiagram({
             </marker>
           ))}
         </defs>
-        <UMLPackages packages={diagram.packages} />
+        <UMLPackages packages={diagram.packages} opened={opened} />
         <g className="relation-routes">
           {(diagram.generalizationGroups || []).map((group) => (
             <UMLGeneralizationGroup

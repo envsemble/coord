@@ -266,7 +266,7 @@ export function UMLRelationLabels({
           {label.kind !== "name" ? (
             <MultiplicityLabel label={label} />
           ) : (
-            <>
+            <g className="edge-label-body">
               <rect
                 width={label.width}
                 height={label.height}
@@ -285,7 +285,7 @@ export function UMLRelationLabels({
                   </tspan>
                 ))}
               </text>
-            </>
+            </g>
           )}
         </g>
       ))}

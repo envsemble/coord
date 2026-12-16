@@ -85,6 +85,64 @@ export const DiagramPanel = memo(function DiagramPanel(props) {
     />
   );
 });
+/**
+ * The folded `own` scene of a view, marked with the changes of `changed`,
+ * the change view it folds; `own` as it is without one.
+ */
+function overviewOf(own, changed) {
+  if (!own || !changed) return own || null;
+  const owner = new Map();
+  for (const p of changed.packages || [])
+    for (const id of p.members) owner.set(id, `package:${p.name}`);
+  const endOf = (id) => owner.get(id) || id;
+  const pair = (a, b) => [a, b].sort().join("\u0000");
+  const status = new Map();
+  const within = new Set();
+  for (const n of changed.nodes)
+    if (isChanged(n.changeStatus)) {
+      status.set(n.id, n.changeStatus);
+      within.add(endOf(n.id));
+    }
+  const across = new Map();
+  for (const e of changed.edges) {
+    if (!isChanged(e.changeStatus)) continue;
+    const [x, y] = [endOf(e.source), endOf(e.target)];
+    if (x === y) within.add(x);
+    else
+      across.set(pair(x, y), [
+        ...(across.get(pair(x, y)) || []),
+        e.changeStatus,
+      ]);
+  }
+  // A line between packages: as every relation it stands for changed, when
+  // they all changed alike, else modified.
+  const lineChange = (e) => {
+    const all = across.get(pair(e.source, e.target));
+    if (!all) return e.changeStatus;
+    return all.every((c) => c === all[0]) && (e.folded || 1) === all.length
+      ? all[0]
+      : "modified";
+  };
+  const node = (n) => {
+    if (!within.has(n.id)) return n;
+    if (!n.members)
+      return { ...n, changeStatus: status.get(n.id) || "modified" };
+    const rows = (n.attributes || []).map((a) => {
+      const change = status.get(a.id.slice(n.id.length + 1));
+      return change ? { ...a, changeStatus: change } : a;
+    });
+    return { ...n, changeStatus: "modified", attributes: rows };
+  };
+  return {
+    ...own,
+    nodes: own.nodes.map(node),
+    edges: own.edges.map((e) => {
+      const change = lineChange(e);
+      return change === e.changeStatus ? e : { ...e, changeStatus: change };
+    }),
+  };
+}
+
 function DiagramPanelContent({
   payload: changeView,
   theme = "dark",
@@ -120,27 +178,28 @@ function DiagramPanelContent({
   // Overview, a toggle in the band); choosing one opens the whole diagram on
   // that package's elements, and the toggle leads back.
   const [foldShown, setFoldShown] = useState(false);
-  // A proposal's change view folds as the proposal does, each package that
-  // holds a change marked as changed.
-  const overview = useMemo(() => {
-    const own =
-      view.diagram.folded ||
-      plain?.views.find((v) => v.key === view.key)?.diagram.folded;
-    if (!own || !review) return own || null;
-    const changed = new Set();
-    for (const n of view.diagram.nodes)
-      if (isChanged(n.changeStatus)) changed.add(n.id);
-    for (const e of view.diagram.edges)
-      if (isChanged(e.changeStatus)) changed.add(e.source).add(e.target);
-    return {
-      ...own,
-      nodes: own.nodes.map((n) =>
-        (n.members || [n.id]).some((id) => changed.has(id))
-          ? { ...n, changeStatus: "modified" }
-          : n,
+  // The package last opened from it, outlined until another choice.
+  const [opened, setOpened] = useState(null);
+  // Each view and version opens unfolded.
+  const [shownKey, setShownKey] = useState(view.key);
+  if (shownKey !== view.key) {
+    setShownKey(view.key);
+    setFoldShown(false);
+    setOpened(null);
+  }
+  // A proposal's change view folds as the proposal does: a package is marked
+  // changed where a change lies within it (an element, or a relation between
+  // two of its elements), its changed elements' rows marked too, and a line
+  // between packages takes the change of the relations it stands for.
+  const overview = useMemo(
+    () =>
+      overviewOf(
+        view.diagram.folded ||
+          plain?.views.find((v) => v.key === view.key)?.diagram.folded,
+        review && view.diagram,
       ),
-    };
-  }, [view, plain, review]);
+    [view, plain, review],
+  );
   const folded = foldShown ? overview : null;
   const diagram = folded || view.diagram;
   const { select, frame } = state;
@@ -149,8 +208,14 @@ function DiagramPanelContent({
       const box =
         target?.kind === "node" &&
         folded?.nodes.find((n) => n.id === target.id && n.members);
-      if (!box) return select(target);
+      setOpened(null);
+      if (!box) {
+        // An element outside every package is shown in the whole diagram.
+        if (folded && target) setFoldShown(false);
+        return select(target);
+      }
       setFoldShown(false);
+      setOpened(box.name);
       select(null);
       frame(box.members);
     },
@@ -264,6 +329,7 @@ function DiagramPanelContent({
           ref={camera}
           diagram={diagram}
           selected={folded ? null : state.selected}
+          opened={folded ? null : opened}
           hovered={state.hovered}
           focusRequest={state.focusRequest}
           fitInsets={fitInsets}

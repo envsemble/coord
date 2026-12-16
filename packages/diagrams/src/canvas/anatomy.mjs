@@ -344,18 +344,20 @@ export function farSize(nodes) {
   }
   return FAR_SIZES.at(-1);
 }
+/** The least a name too long for its box is made, to show it whole. */
+const FAR_LEAST = 12;
 /**
  * An element's name as a box shows it from far away, in its header at the
- * diagram's far size: on one line, or broken in two where words meet, or
- * cut short.
+ * diagram's far size: on one line, or broken in two where words meet. One of
+ * the few that fit neither way is made smaller, as little as shows it whole
+ * (down to FAR_LEAST), or else cut short.
  */
 export function farLabel(name, width, size, height) {
-  return {
-    size,
-    lines: farLines(name, width, size, height) || [
-      fitText(name, width - PAD_X * 2, size, true),
-    ],
-  };
+  for (let at = size; at >= Math.min(size, FAR_LEAST); at -= 1) {
+    const lines = farLines(name, width, at, height);
+    if (lines) return { size: at, lines };
+  }
+  return { size, lines: [fitText(name, width - PAD_X * 2, size, true)] };
 }
 /** The height of a box's header far away: room for its name's lines. */
 export const farHeader = (far, header, height) =>

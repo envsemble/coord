@@ -17,6 +17,7 @@ export const DiagramCanvas = memo(
     {
       diagram,
       selected,
+      opened = null,
       hovered,
       focusRequest,
       backgroundURL,
@@ -86,6 +87,7 @@ export const DiagramCanvas = memo(
             diagram={diagram}
             active={hovered || focused || selected}
             selected={selected}
+            opened={opened}
             backgroundURL={backgroundURL}
             handlers={handlers}
           />

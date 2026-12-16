@@ -6,10 +6,11 @@
 export const JUMP = 5;
 /** The most a corner is rounded by; less where its segments are short. */
 export const CORNER = 8;
-// No jump this close to a route's end, where its arrowhead, diamond or crow's
-// foot sits (whether on the line that jumps or the one it jumps), nor this
-// close to a corner's curve.
-const END_ROOM = 36;
+// No jump this close to a route's end where its arrowhead, diamond or crow's
+// foot sits (whether on the line that jumps or the one it jumps), less at a
+// plain end, nor this close to a corner's curve.
+const MARKER_ROOM = 24;
+const PLAIN_ROOM = JUMP * 2;
 const BEND_ROOM = JUMP + 2;
 
 const parse = (d) => {
@@ -40,6 +41,20 @@ function cornerRadii(p) {
   }
   return radii;
 }
+/** Whether a relation draws a marker at its start and at its end. */
+function markedEnds(e) {
+  const fk = e.stereotype === "foreign key";
+  const start =
+    fk || (e.type === "association" && Boolean(e.sourceAggregation));
+  const end =
+    fk ||
+    e.type === "generalization" ||
+    e.stereotype === "dependency" ||
+    Boolean(e.navigable) ||
+    Boolean(e.targetAggregation);
+  return [start, end];
+}
+const roomOf = (marked) => (marked ? MARKER_ROOM : PLAIN_ROOM);
 const toward = (from, to, by) => {
   const length = Math.abs(to.x - from.x) + Math.abs(to.y - from.y) || 1;
   return {
@@ -58,9 +73,20 @@ const toward = (from, to, by) => {
 export function drawnRoutes(scene) {
   const routes = [];
   for (const g of scene.generalizationGroups || [])
-    routes.push({ key: `group:${g.id}`, paths: g.paths || [] });
-  for (const e of scene.edges || [])
-    routes.push({ key: `edge:${e.id}`, paths: e.branchPaths || e.paths || [] });
+    routes.push({
+      key: `group:${g.id}`,
+      paths: g.paths || [],
+      rooms: [MARKER_ROOM, MARKER_ROOM],
+    });
+  for (const e of scene.edges || []) {
+    const paths = e.branchPaths || e.paths || [];
+    // A route drawn in pieces (a branch of a tree) keeps the most room.
+    const rooms =
+      paths.length === 1 && !e.branchPaths
+        ? markedEnds(e).map(roomOf)
+        : [MARKER_ROOM, MARKER_ROOM];
+    routes.push({ key: `edge:${e.id}`, paths, rooms });
+  }
   // Every upright segment, by its x.
   const uprights = [];
   for (const r of routes)
@@ -73,10 +99,11 @@ export function drawnRoutes(scene) {
             x: p[i].x,
             y0: Math.min(p[i].y, p[i - 1].y),
             y1: Math.max(p[i].y, p[i - 1].y),
-            // Where the route ends on this segment, its marker's place.
+            // Where the route ends on this segment, with the room its
+            // marker there needs.
             ends: [
-              ...(i === 1 ? [p[0].y] : []),
-              ...(i === p.length - 1 ? [p[i].y] : []),
+              ...(i === 1 ? [{ y: p[0].y, room: r.rooms[0] }] : []),
+              ...(i === p.length - 1 ? [{ y: p[i].y, room: r.rooms[1] }] : []),
             ],
           });
     }
@@ -108,8 +135,9 @@ export function drawnRoutes(scene) {
           const dir = b.x > a.x ? 1 : -1;
           const lo = Math.min(a.x, b.x),
             hi = Math.max(a.x, b.x);
-          const startRoom = i === 1 ? END_ROOM : BEND_ROOM + radii[i - 1];
-          const endRoom = i === p.length - 1 ? END_ROOM : BEND_ROOM + radii[i];
+          const startRoom = i === 1 ? r.rooms[0] : BEND_ROOM + radii[i - 1];
+          const endRoom =
+            i === p.length - 1 ? r.rooms[1] : BEND_ROOM + radii[i];
           for (let k = firstAt(lo); k < uprights.length; k++) {
             const u = uprights[k];
             if (u.x >= hi) break;
@@ -119,7 +147,8 @@ export function drawnRoutes(scene) {
             const along = (u.x - a.x) * dir;
             const length = (b.x - a.x) * dir;
             if (along < startRoom || length - along < endRoom) continue;
-            if (u.ends.some((y) => Math.abs(y - a.y) < END_ROOM)) continue;
+            if (u.ends.some((end) => Math.abs(end.y - a.y) < end.room))
+              continue;
             crossings.push(u.x);
           }
           crossings.sort((m, n) => (m - n) * dir);

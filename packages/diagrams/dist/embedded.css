@@ -667,6 +667,19 @@
 .coord-panel #world:is([data-lod="mid"], [data-lod="far"]) .node-far {
   display: inline;
 }
+/* The package just opened from the Overview, outlined until another choice. */
+.coord-panel .package-layer [data-opened] rect {
+  stroke: var(--diagram-muted);
+  stroke-width: 2;
+  fill: color-mix(in srgb, var(--env-color-fg-muted) 11%, transparent);
+}
+/* Between near and far, a line's name grows against the zoom (the camera
+   sets the boost), so it stays readable. */
+.coord-panel #world[data-lod="mid"] .edge-label-body {
+  transform: scale(var(--label-boost, 1));
+  transform-box: fill-box;
+  transform-origin: center;
+}
 .coord-panel #world[data-lod="far"] .edge-label,.coord-panel
 #world[data-lod="far"] .relation-label-layer,.coord-panel
 #world:is([data-lod="mid"], [data-lod="far"]) .change-tag {
@@ -852,8 +865,8 @@
 .coord-panel .fade-unchanged .diagram-base [data-change="unchanged"] text {
   opacity: 0.72;
 }
-/* Zoomed out, the boxes show only their names:
-   the unchanged context stays readable enough to find one's way by. */
+/* Zoomed out, the boxes show only their names: the unchanged boxes stay
+   faded, their names at full strength, to find one's way by. */
 .coord-panel .fade-unchanged
   #world:is([data-lod="mid"], [data-lod="far"])
   .diagram-base
@@ -873,7 +886,7 @@
   .diagram-base
   [data-change="unchanged"]
   text {
-  opacity: 0.88;
+  opacity: 1;
 }
 
 .coord-panel {

@@ -173,6 +173,11 @@ Audit ..> Payment
       [e.source, e.target].sort().join() === "package:Billing,package:Sales",
   );
   assert.equal(between.length, 1);
+  // It says how many relations it stands for, for the change it takes.
+  assert.equal(
+    between[0].folded,
+    Number(between[0].name.match(/^(\d+) relations$/)?.[1] ?? 1),
+  );
   assert(between[0].paths[0].startsWith("M"));
   // An element moved away takes its package's region with it.
   const { arrangeScene } = require("../src/canvas/arrange.mjs");
