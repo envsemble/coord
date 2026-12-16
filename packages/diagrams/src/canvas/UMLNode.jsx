@@ -31,6 +31,7 @@ const KIND_FILL = {
   enum: "var(--kind-enum,#f6eccd)",
   table: "var(--kind-table,#dcefee)",
   object: "var(--kind-object,#f4e3e1)",
+  package: "var(--kind-package,#eceef0)",
 };
 
 // A described element or member shows its description as its tooltip.
@@ -136,7 +137,7 @@ export function UMLNode({
   const radius = 6;
   // Far away, a box shows only its name, larger, in its header, as large as
   // every other box's.
-  const far = farLabel(node.name, node.width, farSize);
+  const far = farLabel(node.name, node.width, farSize, node.height);
   const farTop = farHeader(far, header, node.height);
   const headerShape = (h) =>
     h >= node.height

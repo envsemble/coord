@@ -139,7 +139,26 @@ Audit ..> Payment
   );
   assert(billed.paths[0].startsWith("M"));
   assert(billed.labels.some((l) => l.text === "billed by" && l.x > 0));
-  // An element dragged away takes its package's region with it.
+  // Folded, each package is one box listing its elements, and the relations
+  // between two packages one line.
+  const folded = scene.folded;
+  assert.deepEqual(folded.nodes.map((n) => n.id).sort(), [
+    "Audit",
+    "package:Billing",
+    "package:Sales",
+  ]);
+  assert.deepEqual(folded.nodes.find((n) => n.id === "package:Sales").members, [
+    "Customer",
+    "Order",
+    "Line",
+  ]);
+  const between = folded.edges.filter(
+    (e) =>
+      [e.source, e.target].sort().join() === "package:Billing,package:Sales",
+  );
+  assert.equal(between.length, 1);
+  assert(between[0].paths[0].startsWith("M"));
+  // An element moved away takes its package's region with it.
   const { arrangeScene } = require("../src/canvas/arrange.mjs");
   const customer = nodes.get("Customer");
   const moved = arrangeScene(scene, {

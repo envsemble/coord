@@ -525,6 +525,111 @@ function alongside(a, b, c, d) {
 }
 
 /**
+ * The walls of `packages`' borders, each a thin box, broken by a door on
+ * each side its lines cross: one for the lines it shares with each other
+ * package (or with the open canvas), wide enough for them to run apart,
+ * where their own ends lie along that side. `jobs` are the lines to route,
+ * each with its `ends` (boxes, or points where a tree's lines meet).
+ */
+function packageWalls(packages, names, jobs) {
+  const regions = packages.filter((p) => p.members?.length && p.width > 0);
+  if (!regions.length) return [];
+  const owner = new Map();
+  regions.forEach((p, i) => p.members.forEach((id) => owner.set(id, i)));
+  const inside = (r, q) =>
+    q.x > r.x && q.x < r.x + r.width && q.y > r.y && q.y < r.y + r.height;
+  const packageOf = (end) =>
+    end.id !== undefined && owner.has(end.id)
+      ? owner.get(end.id)
+      : regions.findIndex((r) => inside(r, centreOf(end)));
+  // The lines through each side of each package, by what is beyond.
+  const doors = regions.map(() => [[], [], [], []]);
+  for (const job of jobs) {
+    if (!job.ends) continue;
+    const [a, b] = job.ends;
+    const pa = packageOf(a),
+      pb = packageOf(b);
+    if (pa === pb) continue;
+    for (const [here, there, end, other] of [
+      [pa, pb, a, b],
+      [pb, pa, b, a],
+    ]) {
+      if (here < 0) continue;
+      const side = facing(regions[here], other);
+      const along = alongY(side) ? centreOf(end).y : centreOf(end).x;
+      const doorsHere = doors[here][side];
+      const door = doorsHere.find((d) => d.to === there);
+      if (door) door.at.push(along);
+      else doorsHere.push({ to: there, at: [along] });
+    }
+  }
+  const walls = [];
+  const THICK = 2;
+  regions.forEach((r, i) => {
+    const name = names[packages.indexOf(r)];
+    for (let side = 0; side < 4; side++) {
+      const lo0 = alongY(side) ? r.y : r.x,
+        hi0 = alongY(side) ? r.y + r.height : r.x + r.width;
+      // A door on the top keeps clear of the package's name.
+      const lo =
+        side === 3 && name ? Math.max(lo0, name.x + name.width + BUFFER) : lo0;
+      const hi = hi0;
+      const gaps = doors[i][side]
+        .map((d) => {
+          const width = Math.max(48, d.at.length * 20 + BUFFER * 4);
+          const middle = d.at.reduce((sum, v) => sum + v, 0) / d.at.length;
+          return { middle, width };
+        })
+        .sort((m, n) => m.middle - n.middle);
+      // Doors kept apart and within the side, or the side left open.
+      let cursor = lo;
+      for (const g of gaps) {
+        g.from = Math.max(cursor, g.middle - g.width / 2);
+        g.to = g.from + g.width;
+        cursor = g.to + BUFFER * 2;
+      }
+      if (gaps.length && gaps.at(-1).to > hi) {
+        let end = hi;
+        for (const g of [...gaps].reverse()) {
+          if (g.to > end) {
+            g.to = end;
+            g.from = end - g.width;
+          }
+          end = g.from - BUFFER * 2;
+        }
+        if (gaps[0].from < lo) continue;
+      }
+      let from = lo0;
+      const pieces = [];
+      for (const g of gaps) {
+        pieces.push([from, g.from]);
+        from = g.to;
+      }
+      pieces.push([from, hi0]);
+      for (const [a, b] of pieces) {
+        if (b - a < 1) continue;
+        walls.push(
+          alongY(side)
+            ? {
+                x: (side === 0 ? r.x + r.width : r.x) - THICK / 2,
+                y: a,
+                width: THICK,
+                height: b - a,
+              }
+            : {
+                x: a,
+                y: (side === 1 ? r.y + r.height : r.y) - THICK / 2,
+                width: b - a,
+                height: THICK,
+              },
+        );
+      }
+    }
+  });
+  return walls;
+}
+
+/**
  * A gathered tree's branch reaching the gathering line and running along it
  * to the junction, rather than turning beside it: the router keeps lines
  * that touch end to end apart, which here would split the tree's bus.
@@ -1590,6 +1695,7 @@ export function arrangeScene(scene, positions = {}, options = {}) {
     if (r.reroute && !r.route) {
       const [a, b] = r.ends;
       jobs.push({
+        ends: [a.box, b.box],
         from: endOf(a, r.edge.id + "\u0000source"),
         to: endOf(b, r.edge.id + "\u0000target"),
         done: (points) => {
@@ -1612,6 +1718,7 @@ export function arrangeScene(scene, positions = {}, options = {}) {
         const [gather, near, port] = t.trunk;
         const stub = junctions.push(near) - 1;
         jobs.push({
+          ends: [pointBox(gather), pointBox(near)],
           from: { junction },
           to: { junction: stub },
           tree: t,
@@ -1629,6 +1736,7 @@ export function arrangeScene(scene, positions = {}, options = {}) {
         const a = m.end;
         jobs.push({
           tree: t,
+          ends: [a.box, pointBox(t.trunk[0])],
           from: endOf(a),
           to: { junction },
           done: (points) => {
@@ -1643,8 +1751,11 @@ export function arrangeScene(scene, positions = {}, options = {}) {
         });
       }
     }
+  // A package's border is a wall, with a door where its own lines cross
+  // it: a line between packages runs through the gaps between them, never
+  // through a third.
   const routes = routeAll({
-    boxes: shapes,
+    boxes: [...shapes, ...packageWalls(packages, names, jobs)],
     connectors: jobs,
     junctions,
   });

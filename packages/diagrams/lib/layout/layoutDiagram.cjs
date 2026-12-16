@@ -9,6 +9,7 @@ const {
 const { knownMultiplicity } = require("./multiplicity.cjs");
 const { layoutGroups } = require("./groups.cjs");
 const { layoutGrouped } = require("./layoutGrouped.cjs");
+const { foldPackages } = require("./foldPackages.cjs");
 const {
   nodeAnatomy,
   relationRows,
@@ -604,6 +605,14 @@ async function layoutFlat(view, classes, relations, generalizations) {
         ? "false"
         : "true",
       "elk.layered.edgeLabels.sideSelection": "SMART_UP",
+      // A package's elements wrap round in rows when they would stand in one
+      // long line, so its region holds no long empty stretches.
+      ...(view.compact
+        ? {
+            "elk.layered.wrapping.strategy": "MULTI_EDGE",
+            "elk.aspectRatio": "1.6",
+          }
+        : {}),
       "elk.layered.thoroughness": "25",
       "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
       "elk.layered.cycleBreaking.strategy": "GREEDY",
@@ -830,6 +839,8 @@ async function layoutFlat(view, classes, relations, generalizations) {
             : {}),
           attributes: c.attributes,
           methods: c.methods || [],
+          // A folded package's box: the elements it stands for.
+          ...(c.members ? { members: c.members } : {}),
         };
       }),
     generalizationGroups: groups.map((g) => ({
@@ -1058,10 +1069,33 @@ async function layoutDiagram(view, classes, relations, generalizations) {
   }
   // The groups' relations are routed round them as any other's.
   const { arrangeScene } = require("../../src/canvas/arrange.mjs");
-  return layoutGrouped(view, classes, relations, generalizations, clusters, {
-    layoutFlat,
-    route: arrangeScene,
-    edgeLabels,
-  });
+  const grouped = await layoutGrouped(
+    view,
+    classes,
+    relations,
+    generalizations,
+    clusters,
+    { layoutFlat, route: arrangeScene, edgeLabels },
+  );
+  // Its packages folded, for the overview the reader can switch to.
+  const fold = foldPackages(
+    view,
+    classes,
+    relations,
+    generalizations,
+    clusters,
+  );
+  if (fold) {
+    const folded = await layoutEitherWay(
+      fold.view,
+      fold.classes,
+      fold.relations,
+      fold.generalizations,
+    ).catch(() => null);
+    // Its own key, so the camera keeps its own place in each.
+    if (folded)
+      grouped.diagram.folded = { ...folded.diagram, key: `${view.key}-folded` };
+  }
+  return grouped;
 }
 module.exports = { layoutDiagram, relationLabel, labelSize };

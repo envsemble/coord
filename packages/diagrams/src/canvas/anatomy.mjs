@@ -94,6 +94,7 @@ export function shortType(type) {
 export function kindLabel(node) {
   if (node.stereotype === "interface") return "interface";
   if (node.stereotype === "enum") return "enum";
+  if (node.stereotype === "package") return "package";
   if (node.stereotype === "object") return null;
   if (node.isAbstract) return "abstract";
   return null;
@@ -104,6 +105,7 @@ export function kindOf(node) {
   if (node.stereotype === "interface") return "interface";
   if (node.stereotype === "enum") return "enum";
   if (node.stereotype === "object") return "object";
+  if (node.stereotype === "package") return "package";
   if (node.isAbstract) return "abstract";
   return "class";
 }
@@ -301,10 +303,16 @@ function nameBreaks(name) {
   }
   return breaks;
 }
-/** A name on one line, or on two, in a box's width at `size`; null when it fits neither way. */
-function farLines(name, width, size) {
+/** The height a name's lines take far away, with room round them. */
+const farHeight = (count, size) => count * size * 1.2 + 8;
+/**
+ * A name on one line, or on two, in a box at `size`: two lines only where
+ * the box is tall enough for them. Null when it fits neither way.
+ */
+function farLines(name, width, size, height = Infinity) {
   const room = width - PAD_X * 2;
   if (textWidth(name, size, true) <= room) return [name];
+  if (farHeight(2, size) > height) return null;
   let best = null;
   for (const at of nameBreaks(name)) {
     const lines = [name.slice(0, at), name.slice(at)];
@@ -316,12 +324,13 @@ function farLines(name, width, size) {
 }
 /**
  * The one size every name of a diagram's boxes takes from far away, so
- * that they read alike: the largest at which each fits its box's width, on
- * one line or two.
+ * that they read alike: the largest at which each fits its box, on one line
+ * or, where the box is tall enough, two.
  */
 export function farSize(nodes) {
   for (const size of FAR_SIZES)
-    if (nodes.every((n) => farLines(n.name, n.width, size))) return size;
+    if (nodes.every((n) => farLines(n.name, n.width, size, n.height)))
+      return size;
   return FAR_SIZES.at(-1);
 }
 /**
@@ -329,17 +338,17 @@ export function farSize(nodes) {
  * diagram's far size: on one line, or broken in two where words meet, or
  * cut short.
  */
-export function farLabel(name, width, size) {
+export function farLabel(name, width, size, height) {
   return {
     size,
-    lines: farLines(name, width, size) || [
+    lines: farLines(name, width, size, height) || [
       fitText(name, width - PAD_X * 2, size, true),
     ],
   };
 }
 /** The height of a box's header far away: room for its name's lines. */
 export const farHeader = (far, header, height) =>
-  Math.min(height, Math.max(header, far.lines.length * far.size * 1.2 + 14));
+  Math.min(height, Math.max(header, farHeight(far.lines.length, far.size) + 6));
 
 /**
  * Where a member's row is in its box, from the box's top: the middle of its

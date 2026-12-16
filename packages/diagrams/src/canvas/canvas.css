@@ -88,6 +88,12 @@
     var(--env-color-bg-avatar-blush) 62%,
     var(--surface)
   );
+  /* A folded package heads its box in the regions' own grey. */
+  --kind-package: color-mix(
+    in srgb,
+    var(--env-color-fg-muted) 14%,
+    var(--surface)
+  );
   /* A column's key mark. */
   --diagram-key: var(--env-color-fg-muted);
   /* A proposal's changes: added, changed and removed elements. */

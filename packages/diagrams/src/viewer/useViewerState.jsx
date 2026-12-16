@@ -78,6 +78,8 @@ export function useViewerState({
     [panel],
   );
   const closePanel = useCallback(() => setSide(null), []);
+  // Elements framed together, such as a folded package's.
+  const frame = useCallback((ids) => setFocusRequest({ ids }), []);
   const changeView = useCallback(
     (key) => {
       setViewKey(key);
@@ -152,6 +154,7 @@ export function useViewerState({
     hover,
     clearHover,
     focusRequest,
+    frame,
     choose,
     changes,
     panel,

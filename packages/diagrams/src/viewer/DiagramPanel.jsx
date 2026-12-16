@@ -1,7 +1,7 @@
 import { reviewedPayload } from "./reviewedPayload";
 import { useOverlayInsets } from "./useOverlayInsets";
 import { useToolbarDensity } from "./useToolbarDensity";
-import { memo, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useMemo, useRef, useState } from "react";
 import { Button, Theme, Toolbar } from "@envsemble/envui";
 import { EmptyState } from "../ui/EmptyState";
 import { DiagramCanvas } from "../canvas/DiagramCanvas";
@@ -115,6 +115,24 @@ function DiagramPanelContent({
     cameraRef: camera,
   });
   const { view, changes, panel } = state;
+  // A grouped diagram can show its packages folded, each one box; choosing
+  // one opens the whole diagram on that package's elements.
+  const [foldShown, setFoldShown] = useState(false);
+  const folded = foldShown && !review ? view.diagram.folded : null;
+  const diagram = folded || view.diagram;
+  const { select, frame } = state;
+  const onSelect = useCallback(
+    (target) => {
+      const box =
+        target?.kind === "node" &&
+        folded?.nodes.find((n) => n.id === target.id && n.members);
+      if (!box) return select(target);
+      setFoldShown(false);
+      select(null);
+      frame(box.members);
+    },
+    [folded, select, frame],
+  );
   // Within a family the toolbar keeps its density; another member's controls
   // are measured as they appear.
   const density = useToolbarDensity(
@@ -174,6 +192,13 @@ function DiagramPanelContent({
                 )}
                 <ViewMenu
                   items={[
+                    view.diagram.folded &&
+                      !review && {
+                        key: "fold",
+                        label: "Fold packages",
+                        checked: foldShown,
+                        onChange: setFoldShown,
+                      },
                     plain && {
                       key: "changes",
                       label: "Show changes",
@@ -201,12 +226,12 @@ function DiagramPanelContent({
         />
         <DiagramCanvas
           ref={camera}
-          diagram={view.diagram}
-          selected={state.selected}
+          diagram={diagram}
+          selected={folded ? null : state.selected}
           hovered={state.hovered}
           focusRequest={state.focusRequest}
           fitInsets={fitInsets}
-          onSelect={state.select}
+          onSelect={onSelect}
           onZoom={zoomStore.set}
           onHover={state.hover}
           onClearHover={state.clearHover}

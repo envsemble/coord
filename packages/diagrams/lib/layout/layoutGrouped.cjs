@@ -126,6 +126,7 @@ async function layoutGrouped(
       nodeIds: cluster.members,
       room: roomIn(cluster),
       across: acrossIn(cluster),
+      compact: true,
       columns: view.columns
         .map((column) => column.filter((id) => members.has(id)))
         .filter((column) => column.length),

@@ -159,4 +159,4 @@ function prepareViews(model, settings) {
     };
   });
 }
-module.exports = { prepareViews, defaultNodeIds };
+module.exports = { prepareViews, defaultNodeIds, naturalColumns };
