@@ -139,6 +139,22 @@ Audit ..> Payment
   );
   assert(billed.paths[0].startsWith("M"));
   assert(billed.labels.some((l) => l.text === "billed by" && l.x > 0));
+  // No line runs through a box that is neither of its ends.
+  for (const e of scene.edges) {
+    const p = (e.paths[0].match(/-?[\d.]+/g) || []).map(Number);
+    for (let i = 2; i + 1 < p.length; i += 2)
+      for (const n of scene.nodes)
+        if (n.id !== e.source && n.id !== e.target)
+          assert(
+            !(
+              Math.max(p[i - 2], p[i]) > n.x + 2 &&
+              Math.min(p[i - 2], p[i]) < n.x + n.width - 2 &&
+              Math.max(p[i - 1], p[i + 1]) > n.y + 2 &&
+              Math.min(p[i - 1], p[i + 1]) < n.y + n.height - 2
+            ),
+            `${e.id} runs through ${n.id}`,
+          );
+  }
   // Folded, each package is one box listing its elements, and the relations
   // between two packages one line.
   const folded = scene.folded;

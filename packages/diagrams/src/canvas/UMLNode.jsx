@@ -135,7 +135,10 @@ export function UMLNode({
   const change = isChanged(node.changeStatus) ? node.changeStatus : null;
   const tag = change && changeTag(node);
   const headerFill = KIND_FILL[box.kind] || KIND_FILL.class;
-  const header = Math.min(box.header, node.height);
+  // A box without rows is all header, also when its lines made it taller.
+  const header = box.sections.length
+    ? Math.min(box.header, node.height)
+    : node.height;
   const radius = 6;
   // Far away, a box shows only its name, larger, in its header, as large as
   // every other box's.

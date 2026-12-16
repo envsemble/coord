@@ -5,6 +5,7 @@ import { memo, useCallback, useMemo, useRef, useState } from "react";
 import { Button, Theme, Toolbar } from "@envsemble/envui";
 import { EmptyState } from "../ui/EmptyState";
 import { DiagramCanvas } from "../canvas/DiagramCanvas";
+import { isChanged } from "../canvas/UMLNode";
 import { ViewSwitcher } from "../ui/ViewSwitcher";
 import { CameraControls } from "./CameraControls";
 import { Bar, BarSurface } from "../ui/Bar";
@@ -119,7 +120,27 @@ function DiagramPanelContent({
   // Overview, a toggle in the band); choosing one opens the whole diagram on
   // that package's elements, and the toggle leads back.
   const [foldShown, setFoldShown] = useState(false);
-  const folded = foldShown && !review ? view.diagram.folded : null;
+  // A proposal's change view folds as the proposal does, each package that
+  // holds a change marked as changed.
+  const overview = useMemo(() => {
+    if (view.diagram.folded) return view.diagram.folded;
+    const own = plain?.views.find((v) => v.key === view.key)?.diagram.folded;
+    if (!own) return null;
+    const changed = new Set();
+    for (const n of view.diagram.nodes)
+      if (isChanged(n.changeStatus)) changed.add(n.id);
+    for (const e of view.diagram.edges)
+      if (isChanged(e.changeStatus)) changed.add(e.source).add(e.target);
+    return {
+      ...own,
+      nodes: own.nodes.map((n) =>
+        (n.members || [n.id]).some((id) => changed.has(id))
+          ? { ...n, changeStatus: "modified" }
+          : n,
+      ),
+    };
+  }, [view, plain]);
+  const folded = foldShown ? overview : null;
   const diagram = folded || view.diagram;
   const { select, frame } = state;
   const onSelect = useCallback(
@@ -143,6 +164,8 @@ function DiagramPanelContent({
   );
   const showViews = views.length > 1;
   const showVersions = versions?.items?.length > 1;
+  const toolsBefore =
+    !!leading || showViews || !!changes || !!plain || !!scenarios || !!overview;
   const hasTools =
     !!leading || showViews || showVersions || !!plain || !!scenarios;
   return (
@@ -182,7 +205,7 @@ function DiagramPanelContent({
                     }
                   />
                 )}
-                {view.diagram.folded && !review && (
+                {overview && (
                   <Toolbar.Item
                     render={
                       <Button
@@ -212,7 +235,10 @@ function DiagramPanelContent({
                   ]}
                 />
                 {/* Last, so it keeps its place as the tools before it come
-                    and go from one version to the next. */}
+                    and go from one version to the next, and set apart
+                    from them, so a pressed tool does not read as a
+                    version. */}
+                {showVersions && toolsBefore && <Toolbar.Separator />}
                 {showVersions && (
                   <ViewSwitcher
                     label="Version"

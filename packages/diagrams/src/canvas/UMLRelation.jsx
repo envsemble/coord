@@ -1,7 +1,7 @@
 import { elementClass, interactionProps, sameTarget } from "./interaction";
 import { CHANGE_COLORS, isChanged } from "./UMLNode";
 import { knownMultiplicity } from "../model/multiplicity";
-import { changeGlyph, informativeName } from "../review/changes";
+import { informativeName } from "../review/changes";
 
 function relationName(edge) {
   if (edge.type === "generalization")
@@ -12,49 +12,6 @@ function relationName(edge) {
   const end = (name, count) =>
     knownMultiplicity(count) ? `${name} (${count})` : name;
   return `${own || edge.stereotype || "Association"}: ${end(edge.sourceName, edge.sourceMultiplicity)}, ${end(edge.targetName, edge.targetMultiplicity)}`;
-}
-
-// Where a changed relation shows its +, ~ or − (so the change does not rest
-// on colour alone): a point on its longest segments that no label covers,
-// tried from the middle out, since the layout centres the name label there.
-const MARK_GAP = 9;
-// Room kept at a route's ends, for arrowheads, diamonds and crow's feet; a
-// bend needs only the mark's own gap.
-const MARK_END = 18;
-const MARK_PLACES = [0.5, 0.35, 0.65, 0.2, 0.8];
-export function changeMarkPoint(paths, labels = []) {
-  const segments = [];
-  for (const d of paths) {
-    const n = (d.match(/-?\d+(?:\.\d+)?/g) || []).map(Number);
-    for (let i = 2; i + 1 < n.length; i += 2)
-      segments.push({
-        from: [n[i - 2], n[i - 1]],
-        to: [n[i], n[i + 1]],
-        length: Math.abs(n[i] - n[i - 2]) + Math.abs(n[i + 1] - n[i - 1]),
-        before: i === 2 ? MARK_END : MARK_GAP,
-        after: i + 2 >= n.length ? MARK_END : MARK_GAP,
-      });
-  }
-  const free = ({ x, y }) =>
-    !labels.some(
-      (l) =>
-        x > l.x - MARK_GAP &&
-        x < l.x + l.width + MARK_GAP &&
-        y > l.y - MARK_GAP &&
-        y < l.y + l.height + MARK_GAP,
-    );
-  for (const { from, to, length, before, after } of segments.sort(
-    (a, b) => b.length - a.length,
-  ))
-    for (const place of MARK_PLACES) {
-      if (place * length < before || (1 - place) * length < after) continue;
-      const point = {
-        x: from[0] + (to[0] - from[0]) * place,
-        y: from[1] + (to[1] - from[1]) * place,
-      };
-      if (free(point)) return point;
-    }
-  return null;
 }
 
 // A foreign key's ends in crow's-foot notation, read from its counts: at
@@ -134,27 +91,6 @@ function CrowFeet({ edge, d, stroke }) {
   );
 }
 
-function ChangeMarkGlyph({ change, at }) {
-  return (
-    <g
-      className="edge-change-mark"
-      transform={`translate(${at.x} ${at.y})`}
-      aria-hidden="true"
-    >
-      <circle r="7.5" fill={CHANGE_COLORS[change]} />
-      <text
-        y="4.5"
-        textAnchor="middle"
-        fill="var(--canvas,#ffffff)"
-        fontSize="13"
-        fontWeight="700"
-      >
-        {changeGlyph(change)}
-      </text>
-    </g>
-  );
-}
-
 export function UMLRelation({
   edge,
   focus,
@@ -187,7 +123,6 @@ export function UMLRelation({
     accessibleName ||
     `${relationName(edge)}${change ? `, ${change === "added" ? "new" : change === "removed" ? "removed" : "changed"}` : ""}`;
   const routes = edge.branchPaths || edge.paths;
-  const mark = change ? changeMarkPoint(routes, edge.labels) : null;
   return (
     <g
       className={`${elementClass(kind, edge.id, focus, selected)} relation-route${edge.type === "generalization" ? " generalization" : ""}${change ? " changed" : ""}`}
@@ -270,7 +205,6 @@ export function UMLRelation({
           )}
         </g>
       ))}
-      {mark && <ChangeMarkGlyph change={change} at={mark} />}
     </g>
   );
 }

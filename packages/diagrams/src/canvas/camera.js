@@ -367,7 +367,9 @@ export function createCamera({
 
   // Centres several nodes together, such as the two ends of a relation,
   // zooming out only as far as they need to fit beside each other.
-  function focusNodes(ids, rightInset = 0) {
+  // `fill`: the nodes framed as large as fits, up to their natural size,
+  // rather than kept near the reader's zoom (a folded package opened).
+  function focusNodes(ids, rightInset = 0, fill = false) {
     const boxes = ids
       .map((id) =>
         worldRef.current.querySelector(`.node[data-node-id="${id}"]`),
@@ -396,7 +398,9 @@ export function createCamera({
       (area.height - 2 * FIT_PADDING) / Math.max(1, bottom - top),
     );
     const scale = clampScale(
-      Math.min(Math.max(camera.scale, 0.85), Math.max(0.3, fits)),
+      fill
+        ? Math.min(1, Math.max(0.3, fits))
+        : Math.min(Math.max(camera.scale, 0.85), Math.max(0.3, fits)),
     );
     moveTo(
       {

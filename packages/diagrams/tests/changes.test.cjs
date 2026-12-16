@@ -235,11 +235,8 @@ test("the canvas marks changes in its own geometry, so exports and the backdrop 
     "removed relations are dotted",
   );
   assert.match(svg, /marker-end="url\(#[^"]+-DEPENDENCY-added\)"/);
-  // Beyond colour, a changed relation carries its +, ~ or − on the line.
-  assert.match(
-    svg,
-    /<g class="edge-change-mark"[^>]*><circle r="7.5" fill="var\(--change-added,#1a7f37\)"><\/circle><text[^>]*>\+<\/text>/,
-  );
+  // Its colour says how a relation changed: no mark on the line.
+  assert(!svg.includes("edge-change-mark"));
   assert.match(svg, /<marker[^>]+-DEPENDENCY-removed"/);
   // Member rows: a removed member is struck through, an added one marked +.
   assert.match(svg, /text-decoration="line-through"[^>]*>legacy</);
@@ -427,39 +424,6 @@ test("a relation changed in place is laid out once, also on one class, and the b
   const row = rollup.rows.find((r) => r.id === id);
   assert(row.target);
   assert.equal(row.summary.text, "knows · targetMultiplicity: 0..* → 0..1");
-});
-
-test("a changed relation's mark avoids its labels", async () => {
-  const { changeMarkPoint } = loadComponents("src/canvas/UMLRelation.jsx");
-  // The middle is under the name label; the mark moves along the segment.
-  const point = changeMarkPoint(
-    ["M0 0 L200 0"],
-    [{ x: 80, y: -10, width: 40, height: 20 }],
-  );
-  assert(point && (point.x < 71 || point.x > 129), JSON.stringify(point));
-  assert.equal(changeMarkPoint(["M0 0 L30 0"], []), null, "too short");
-  // A relation whose count changed carries its mark, on a route long enough
-  // to leave room beside its labels.
-  const order = [
-    "class Order",
-    "class Line",
-    "class Product",
-    'Order "1" -- "0..*" Line',
-    'Line "0..*" -- "1" Product',
-    'Order "0..*" -- "0..*" Product',
-  ].join("\n");
-  const { view } = await diagramProposal(
-    order,
-    order.replace('"0..*" -- "0..*" Product', '"0..*" -- "1..*" Product'),
-  );
-  const id = "relation:Order:Product";
-  const svg = renderSVG(
-    view.views.find((v) => v.diagram.edges.some((e) => e.id === id)).diagram,
-  );
-  const start = svg.indexOf(`data-edge="${id}"`);
-  assert(start > 0);
-  const end = svg.indexOf("data-edge=", start + 1);
-  assert(svg.slice(start, end).includes('class="edge-change-mark"'));
 });
 
 test("a class moved to another package says so", async () => {

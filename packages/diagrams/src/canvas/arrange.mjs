@@ -1962,6 +1962,15 @@ export function arrangeScene(scene, positions = {}, options = {}) {
       });
     }
   }
+  // A line the router found no way for among the packages' walls (a door
+  // too narrow for it) is routed on its own round the boxes alone, rather
+  // than drawn as a plain elbow through whatever stands in its way; the
+  // pass below then keeps it out of other packages where it can.
+  if (routes)
+    jobs.forEach((job, k) => {
+      if (routes[k] || job.tree) return;
+      routes[k] = routeAll({ boxes: shapes, connectors: [job] })?.[0] ?? null;
+    });
   // A line that strayed out of its package and back, or through another
   // package, by a door kept for other lines, is routed again.
   if (routes) keepToPackages(routes, jobs, packages, shapes);

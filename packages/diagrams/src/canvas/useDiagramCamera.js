@@ -37,7 +37,11 @@ export function useDiagramCamera({
   }, [controls, diagram.key, diagram.initialFocus]);
   useLayoutEffect(() => {
     if (focusRequest?.ids)
-      controls.focusNodes(focusRequest.ids, focusRequest.rightInset);
+      controls.focusNodes(
+        focusRequest.ids,
+        focusRequest.rightInset,
+        focusRequest.fill,
+      );
     else if (focusRequest)
       controls.focusNode(focusRequest.id, focusRequest.rightInset);
   }, [controls, focusRequest]);
