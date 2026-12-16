@@ -6,6 +6,9 @@ const { test } = require("node:test");
 const { transformSync } = require("esbuild");
 const { renderSVG } = require("../lib/render/renderSVG.cjs");
 const { validateDiagram } = require("../lib/layout/validateDiagram.cjs");
+const { createElement } = require("react");
+const { renderToStaticMarkup } = require("react-dom/server");
+const { loadComponents } = require("./loadComponents.cjs");
 
 const code = transformSync(
   fs.readFileSync(path.join(__dirname, "../src/canvas/interaction.js"), "utf8"),
@@ -172,6 +175,36 @@ test("a box says its kind by its header's colour and label, its body stays neutr
     svg.match(/class="node-box"[^>]*fill="var\(--surface,/g).length,
     diagram.nodes.length,
   );
+});
+test("a box folds the rows it has no room for behind a link that expands it to show every one", () => {
+  const { UMLNode } = loadComponents();
+  const node = {
+    ...{ id: "Big", name: "Big", stereotype: "class", foldMethods: true },
+    ...{ x: 0, y: 0, width: 220, height: 300 },
+    attributes: Array.from({ length: 20 }, (_, i) => ({
+      id: `Big.field${i}`,
+      name: `field${i}`,
+      type: "String",
+    })),
+    methods: ["open(): void", "close(): void", "size(): int"].map((type) => ({
+      id: `Big.${type}`,
+      name: type,
+      type,
+    })),
+  };
+  const svg = (expanded) =>
+    renderToStaticMarkup(
+      createElement("svg", null, createElement(UMLNode, { node, expanded })),
+    );
+  const folded = svg(false);
+  assert.match(folded, /data-expand=""[^>]*>5 more members</);
+  assert.match(folded, /data-expand=""[^>]*>3 methods</);
+  assert(!folded.includes(">field19<"));
+  const whole = svg(true);
+  for (let i = 0; i < 20; i++) assert(whole.includes(`>field${i}<`));
+  assert(whole.includes(">size(): int<") && !whole.includes("data-expand"));
+  // It grows down past the height it was laid out at.
+  assert(Number(whole.match(/class="node-box"[^>]*height="(\d+)"/)[1]) > 300);
 });
 test("a route that crosses another jumps it, and one that only meets it does not", async () => {
   const { drawnRoutes } = await import("../src/canvas/jumps.mjs");

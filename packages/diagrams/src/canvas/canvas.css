@@ -43,6 +43,8 @@
   --diagram-inheritance: var(--env-color-fg-muted);
   --diagram-label: var(--env-color-fg-default);
   --diagram-muted: var(--env-color-fg-muted);
+  /* "6 more members": a link that expands its box. */
+  --diagram-link: var(--env-color-fg-link);
   --diagram-attribute: var(--env-color-fg-muted);
   /* A package: a quiet region behind its elements. */
   --diagram-package: color-mix(
@@ -220,6 +222,15 @@
 .node {
   cursor: pointer;
   outline: none;
+}
+/* An expanded box lies over the diagram, and takes the pointer there so what
+   it covers does not. */
+.diagram-overlay .node.expanded,
+.diagram-overlay .node.expanded * {
+  pointer-events: auto;
+}
+.node.expanded .node-box {
+  filter: drop-shadow(0 4px 12px var(--env-color-bg-backdrop-muted));
 }
 /* A changed node keeps its change border in every state; hover, focus and
    selection draw a ring around it instead. */

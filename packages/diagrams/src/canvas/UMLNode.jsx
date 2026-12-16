@@ -50,15 +50,16 @@ function Row({ row, y, width, gutter }) {
   const tip = [shortened && row.full, row.description]
     .filter(Boolean)
     .join("\n");
+  // What the box leaves out, as a link that expands it in place.
   if (row.kind === "more")
     return (
       <text
         className="row-more"
+        data-expand=""
         x={PAD_X + gutter}
         y={baseline}
         fontSize={ROW_SIZE - 1}
-        fontStyle="italic"
-        fill="var(--diagram-muted,#59636e)"
+        fill="var(--diagram-link,#0969da)"
       >
         {row.nameText}
       </text>
@@ -126,33 +127,36 @@ export function UMLNode({
   handlers,
   idPrefix = "",
   farSize = 18,
+  expanded = false,
+  focusable = true,
 }) {
   const target = { kind: "node", id: node.id };
   const box = nodeAnatomy(node, {
     foldMethods: node.foldMethods,
     width: node.width,
+    expanded,
   });
+  // Expanded, the box grows down over what lies below it to show every row.
+  const height = expanded ? Math.max(node.height, box.height) : node.height;
   const change = isChanged(node.changeStatus) ? node.changeStatus : null;
   const tag = change && changeTag(node);
   const headerFill = KIND_FILL[box.kind] || KIND_FILL.class;
   // A box without rows is all header, also when its lines made it taller.
-  const header = box.sections.length
-    ? Math.min(box.header, node.height)
-    : node.height;
+  const header = box.sections.length ? Math.min(box.header, height) : height;
   const radius = 6;
   // Far away, a box shows only its name, larger, in its header, as large as
   // every other box's.
-  const far = farLabel(node.name, node.width, farSize, node.height);
-  const farTop = farHeader(far, header, node.height);
+  const far = farLabel(node.name, node.width, farSize, height);
+  const farTop = farHeader(far, header, height);
   const headerShape = (h) =>
-    h >= node.height
-      ? `M0 ${radius} a${radius} ${radius} 0 0 1 ${radius} -${radius} H${node.width - radius} a${radius} ${radius} 0 0 1 ${radius} ${radius} V${node.height - radius} a${radius} ${radius} 0 0 1 -${radius} ${radius} H${radius} a${radius} ${radius} 0 0 1 -${radius} -${radius} Z`
+    h >= height
+      ? `M0 ${radius} a${radius} ${radius} 0 0 1 ${radius} -${radius} H${node.width - radius} a${radius} ${radius} 0 0 1 ${radius} ${radius} V${height - radius} a${radius} ${radius} 0 0 1 -${radius} ${radius} H${radius} a${radius} ${radius} 0 0 1 -${radius} -${radius} Z`
       : `M0 ${h} V${radius} a${radius} ${radius} 0 0 1 ${radius} -${radius} H${node.width - radius} a${radius} ${radius} 0 0 1 ${radius} ${radius} V${h} Z`;
   let y = header;
   return (
     <g
       id={`${idPrefix}node-${node.id}`}
-      className={`${elementClass("node", node.id, focus, selected)}${change ? " changed" : ""}`}
+      className={`${elementClass("node", node.id, focus, selected)}${change ? " changed" : ""}${expanded ? " expanded" : ""}`}
       data-name={node.name}
       data-node-id={node.id}
       data-kind={box.kind}
@@ -162,7 +166,7 @@ export function UMLNode({
       aria-label={tag ? `${node.name}, ${tag.text.toLowerCase()}` : node.name}
       aria-pressed={handlers ? sameTarget(target, selected) : undefined}
       transform={`translate(${node.x} ${node.y})`}
-      {...interactionProps(target, handlers)}
+      {...interactionProps(target, handlers, focusable)}
     >
       <Tooltip text={node.description} />
       {change && (
@@ -171,7 +175,7 @@ export function UMLNode({
           x="-5"
           y="-5"
           width={node.width + 10}
-          height={node.height + 10}
+          height={height + 10}
           rx={radius + 4}
           fill="none"
           stroke="transparent"
@@ -182,7 +186,7 @@ export function UMLNode({
       <rect
         className="node-box"
         width={node.width}
-        height={node.height}
+        height={height}
         rx={radius}
         fill="var(--surface,#ffffff)"
       />
@@ -196,7 +200,7 @@ export function UMLNode({
       <rect
         className="node-outline"
         width={node.width}
-        height={node.height}
+        height={height}
         rx={radius}
         fill="none"
         stroke={

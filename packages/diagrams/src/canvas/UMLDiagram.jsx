@@ -65,6 +65,7 @@ export const UMLDiagram = memo(function UMLDiagram({
   active = null,
   selected = null,
   opened = null,
+  expanded = null,
   handlers,
   backgroundURL,
 }) {
@@ -416,6 +417,8 @@ export const UMLDiagram = memo(function UMLDiagram({
   const overlay = useMemo(() => {
     if (!interactive || !focus) return null;
     const index = interactionIndex(diagram);
+    // The expanded box, every row shown, over everything else.
+    const grown = expanded && index.nodes.get(expanded);
     const groups = [...focus.groups].map((id) => index.groups.get(id));
     const edges = [...focus.edges].map((id) => index.edges.get(id));
     const nodes = [...focus.nodes]
@@ -425,6 +428,7 @@ export const UMLDiagram = memo(function UMLDiagram({
       <svg
         key={`${focus.primary.kind}:${focus.primary.id}`}
         className="diagram-overlay"
+        overflow="visible"
         width={diagram.width}
         height={diagram.height}
         viewBox={`0 0 ${diagram.width} ${diagram.height}`}
@@ -465,13 +469,26 @@ export const UMLDiagram = memo(function UMLDiagram({
           ))}
         </g>
         <g className="node-layer">
-          {nodes.map((node) => (
+          {nodes
+            .filter((node) => node !== grown)
+            .map((node) => (
+              <UMLNode
+                key={node.id}
+                idPrefix={`overlay-${markerId}-`}
+                {...{ node, focus, selected, farSize }}
+              />
+            ))}
+          {grown && (
             <UMLNode
-              key={node.id}
+              key={grown.id}
               idPrefix={`overlay-${markerId}-`}
-              {...{ node, focus, selected, farSize }}
+              node={grown}
+              handlers={stableHandlers}
+              focusable={false}
+              expanded
+              {...{ focus, selected, farSize }}
             />
-          ))}
+          )}
         </g>
       </svg>
     );
@@ -479,6 +496,8 @@ export const UMLDiagram = memo(function UMLDiagram({
     diagram,
     focus,
     selected,
+    expanded,
+    stableHandlers,
     markerId,
     interactive,
     jumps,

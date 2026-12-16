@@ -246,8 +246,11 @@ function nodeAnatomy(node, options = {}) {
       keep.add(r.id);
     }
     const hidden = rows.length - keep.size;
-    rows = rows.filter((r) => keep.has(r.id));
-    if (hidden > 0)
+    rows = options.expanded ? [
+      ...rows.filter((r) => keep.has(r.id)),
+      ...rows.filter((r) => !keep.has(r.id))
+    ] : rows.filter((r) => keep.has(r.id));
+    if (hidden > 0 && !options.expanded)
       rows.push({
         id: `${node.id}:more`,
         kind: "more",
@@ -255,13 +258,13 @@ function nodeAnatomy(node, options = {}) {
         type: ""
       });
   }
-  const methodRows = options.foldMethods ? methods.some((m) => m.changeStatus && m.changeStatus !== "unchanged") ? methods.filter((m) => m.changeStatus && m.changeStatus !== "unchanged").map(methodRow) : [] : methods.map(methodRow);
-  const foldedMethods = options.foldMethods ? methods.length - methodRows.length : 0;
+  const methodRows = options.foldMethods && !options.expanded ? methods.some((m) => m.changeStatus && m.changeStatus !== "unchanged") ? methods.filter((m) => m.changeStatus && m.changeStatus !== "unchanged").map(methodRow) : [] : methods.map(methodRow);
+  const foldedMethods = options.foldMethods && !options.expanded ? methods.length - methodRows.length : 0;
   if (foldedMethods > 0)
     methodRows.push({
       id: `${node.id}:operations`,
       kind: "more",
-      name: `${foldedMethods} operation${foldedMethods === 1 ? "" : "s"}`,
+      name: `${foldedMethods} method${foldedMethods === 1 ? "" : "s"}`,
       type: ""
     });
   const gutter = table ? KEY_GUTTER : 0;
@@ -383,11 +386,11 @@ function Row({ row, y, width, gutter }) {
       "text",
       {
         className: "row-more",
+        "data-expand": "",
         x: PAD_X + gutter,
         y: baseline,
         fontSize: ROW_SIZE - 1,
-        fontStyle: "italic",
-        fill: "var(--diagram-muted,#59636e)",
+        fill: "var(--diagram-link,#0969da)",
         children: row.nameText
       }
     );
@@ -456,27 +459,31 @@ function UMLNode({
   selected,
   handlers,
   idPrefix = "",
-  farSize: farSize2 = 18
+  farSize: farSize2 = 18,
+  expanded = false,
+  focusable = true
 }) {
   const target = { kind: "node", id: node.id };
   const box = nodeAnatomy(node, {
     foldMethods: node.foldMethods,
-    width: node.width
+    width: node.width,
+    expanded
   });
+  const height = expanded ? Math.max(node.height, box.height) : node.height;
   const change = isChanged(node.changeStatus) ? node.changeStatus : null;
   const tag = change && changeTag(node);
   const headerFill = KIND_FILL[box.kind] || KIND_FILL.class;
-  const header = box.sections.length ? Math.min(box.header, node.height) : node.height;
+  const header = box.sections.length ? Math.min(box.header, height) : height;
   const radius = 6;
-  const far = farLabel(node.name, node.width, farSize2, node.height);
-  const farTop = farHeader(far, header, node.height);
-  const headerShape = (h) => h >= node.height ? `M0 ${radius} a${radius} ${radius} 0 0 1 ${radius} -${radius} H${node.width - radius} a${radius} ${radius} 0 0 1 ${radius} ${radius} V${node.height - radius} a${radius} ${radius} 0 0 1 -${radius} ${radius} H${radius} a${radius} ${radius} 0 0 1 -${radius} -${radius} Z` : `M0 ${h} V${radius} a${radius} ${radius} 0 0 1 ${radius} -${radius} H${node.width - radius} a${radius} ${radius} 0 0 1 ${radius} ${radius} V${h} Z`;
+  const far = farLabel(node.name, node.width, farSize2, height);
+  const farTop = farHeader(far, header, height);
+  const headerShape = (h) => h >= height ? `M0 ${radius} a${radius} ${radius} 0 0 1 ${radius} -${radius} H${node.width - radius} a${radius} ${radius} 0 0 1 ${radius} ${radius} V${height - radius} a${radius} ${radius} 0 0 1 -${radius} ${radius} H${radius} a${radius} ${radius} 0 0 1 -${radius} -${radius} Z` : `M0 ${h} V${radius} a${radius} ${radius} 0 0 1 ${radius} -${radius} H${node.width - radius} a${radius} ${radius} 0 0 1 ${radius} ${radius} V${h} Z`;
   let y = header;
   return /* @__PURE__ */ jsxs(
     "g",
     {
       id: `${idPrefix}node-${node.id}`,
-      className: `${elementClass("node", node.id, focus, selected)}${change ? " changed" : ""}`,
+      className: `${elementClass("node", node.id, focus, selected)}${change ? " changed" : ""}${expanded ? " expanded" : ""}`,
       "data-name": node.name,
       "data-node-id": node.id,
       "data-kind": box.kind,
@@ -486,7 +493,7 @@ function UMLNode({
       "aria-label": tag ? `${node.name}, ${tag.text.toLowerCase()}` : node.name,
       "aria-pressed": handlers ? sameTarget(target, selected) : void 0,
       transform: `translate(${node.x} ${node.y})`,
-      ...interactionProps(target, handlers),
+      ...interactionProps(target, handlers, focusable),
       children: [
         /* @__PURE__ */ jsx(Tooltip, { text: node.description }),
         change && /* @__PURE__ */ jsx(
@@ -496,7 +503,7 @@ function UMLNode({
             x: "-5",
             y: "-5",
             width: node.width + 10,
-            height: node.height + 10,
+            height: height + 10,
             rx: radius + 4,
             fill: "none",
             stroke: "transparent",
@@ -509,7 +516,7 @@ function UMLNode({
           {
             className: "node-box",
             width: node.width,
-            height: node.height,
+            height,
             rx: radius,
             fill: "var(--surface,#ffffff)"
           }
@@ -529,7 +536,7 @@ function UMLNode({
           {
             className: "node-outline",
             width: node.width,
-            height: node.height,
+            height,
             rx: radius,
             fill: "none",
             stroke: change ? CHANGE_COLORS[change] : "var(--diagram-border,#818b98)",
@@ -1899,6 +1906,7 @@ var UMLDiagram = memo(function UMLDiagram2({
   active = null,
   selected = null,
   opened = null,
+  expanded = null,
   handlers,
   backgroundURL
 }) {
@@ -2211,6 +2219,7 @@ var UMLDiagram = memo(function UMLDiagram2({
   const overlay = useMemo(() => {
     if (!interactive || !focus) return null;
     const index2 = interactionIndex(diagram);
+    const grown2 = expanded && index2.nodes.get(expanded);
     const groups = [...focus.groups].map((id) => index2.groups.get(id));
     const edges = [...focus.edges].map((id) => index2.edges.get(id));
     const nodes = [...focus.nodes].map((id) => index2.nodes.get(id)).filter(Boolean);
@@ -2218,6 +2227,7 @@ var UMLDiagram = memo(function UMLDiagram2({
       "svg",
       {
         className: "diagram-overlay",
+        overflow: "visible",
         width: diagram.width,
         height: diagram.height,
         viewBox: `0 0 ${diagram.width} ${diagram.height}`,
@@ -2257,14 +2267,28 @@ var UMLDiagram = memo(function UMLDiagram2({
             )),
             edges.map((edge) => /* @__PURE__ */ jsx4(UMLRelationLabels, { ...{ edge, focus, selected } }, edge.id))
           ] }),
-          /* @__PURE__ */ jsx4("g", { className: "node-layer", children: nodes.map((node) => /* @__PURE__ */ jsx4(
-            UMLNode,
-            {
-              idPrefix: `overlay-${markerId}-`,
-              ...{ node, focus, selected, farSize: farSize2 }
-            },
-            node.id
-          )) })
+          /* @__PURE__ */ jsxs3("g", { className: "node-layer", children: [
+            nodes.filter((node) => node !== grown2).map((node) => /* @__PURE__ */ jsx4(
+              UMLNode,
+              {
+                idPrefix: `overlay-${markerId}-`,
+                ...{ node, focus, selected, farSize: farSize2 }
+              },
+              node.id
+            )),
+            grown2 && /* @__PURE__ */ jsx4(
+              UMLNode,
+              {
+                idPrefix: `overlay-${markerId}-`,
+                node: grown2,
+                handlers: stableHandlers,
+                focusable: false,
+                expanded: true,
+                ...{ focus, selected, farSize: farSize2 }
+              },
+              grown2.id
+            )
+          ] })
         ]
       },
       `${focus.primary.kind}:${focus.primary.id}`
@@ -2273,6 +2297,8 @@ var UMLDiagram = memo(function UMLDiagram2({
     diagram,
     focus,
     selected,
+    expanded,
+    stableHandlers,
     markerId,
     interactive,
     jumps,
@@ -2921,6 +2947,11 @@ var DiagramCanvas = memo2(
   }, ref) {
     const canvasRef = useRef3(null), worldRef = useRef3(null);
     const [focused, setFocused] = useState2(null);
+    const [expanded, setExpanded] = useState2(null);
+    const expandFrom = (element, target) => {
+      if (target?.kind === "node" && element?.closest?.("[data-expand]"))
+        setExpanded(target.id);
+    };
     const clearTransient = useCallback(() => {
       onClearHover();
       setFocused(null);
@@ -2933,7 +2964,10 @@ var DiagramCanvas = memo2(
       onZoom,
       // A background tap has no model target and clears selection. The camera
       // invokes this only for taps, so panning and zooming retain selection.
-      onTap: (element) => onSelect(readTarget(element)),
+      onTap: (element) => {
+        expandFrom(element, readTarget(element));
+        onSelect(readTarget(element));
+      },
       onMotion: clearTransient,
       insets: fitInsets
     });
@@ -2947,6 +2981,8 @@ var DiagramCanvas = memo2(
       diagram.initialFocus
     ]);
     useLayoutEffect3(clearTransient, [clearTransient, selected]);
+    if (expanded && (selected?.kind !== "node" || selected.id !== expanded))
+      setExpanded(null);
     useEffect(() => {
       const escape = (e) => {
         if (e.key === "Escape") clearTransient();
@@ -2958,7 +2994,10 @@ var DiagramCanvas = memo2(
       onHover,
       onFocus: (value) => setFocused((old) => sameTarget(old, value) ? old : value),
       onActivate: (value, e) => {
-        if (e.type === "keydown" || !controls.hasDragged()) onSelect(value);
+        if (e.type === "keydown" || !controls.hasDragged()) {
+          expandFrom(e.target, value);
+          onSelect(value);
+        }
       }
     };
     return /* @__PURE__ */ jsxs4(
@@ -2977,6 +3016,7 @@ var DiagramCanvas = memo2(
               active: hovered || focused || selected,
               selected,
               opened,
+              expanded,
               backgroundURL,
               handlers
             }

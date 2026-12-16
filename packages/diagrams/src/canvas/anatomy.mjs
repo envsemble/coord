@@ -162,7 +162,9 @@ function methodRow(member) {
 /**
  * A box's anatomy: its kind label, header height, rows and size. `options`:
  * `foldMethods` folds operations into one row (code captures);
- * `width` fits the rows to a width already decided.
+ * `width` fits the rows to a width already decided; `expanded` shows every
+ * row, the hidden ones after those the folded box shows (so the rows its
+ * lines meet keep their places), as an expanded box over the diagram does.
  */
 /**
  * What a box says above its name besides its kind: its package, in a captured
@@ -204,8 +206,13 @@ export function nodeAnatomy(node, options = {}) {
       keep.add(r.id);
     }
     const hidden = rows.length - keep.size;
-    rows = rows.filter((r) => keep.has(r.id));
-    if (hidden > 0)
+    rows = options.expanded
+      ? [
+          ...rows.filter((r) => keep.has(r.id)),
+          ...rows.filter((r) => !keep.has(r.id)),
+        ]
+      : rows.filter((r) => keep.has(r.id));
+    if (hidden > 0 && !options.expanded)
       rows.push({
         id: `${node.id}:more`,
         kind: "more",
@@ -213,21 +220,23 @@ export function nodeAnatomy(node, options = {}) {
         type: "",
       });
   }
-  const methodRows = options.foldMethods
-    ? methods.some((m) => m.changeStatus && m.changeStatus !== "unchanged")
-      ? methods
-          .filter((m) => m.changeStatus && m.changeStatus !== "unchanged")
-          .map(methodRow)
-      : []
-    : methods.map(methodRow);
-  const foldedMethods = options.foldMethods
-    ? methods.length - methodRows.length
-    : 0;
+  const methodRows =
+    options.foldMethods && !options.expanded
+      ? methods.some((m) => m.changeStatus && m.changeStatus !== "unchanged")
+        ? methods
+            .filter((m) => m.changeStatus && m.changeStatus !== "unchanged")
+            .map(methodRow)
+        : []
+      : methods.map(methodRow);
+  const foldedMethods =
+    options.foldMethods && !options.expanded
+      ? methods.length - methodRows.length
+      : 0;
   if (foldedMethods > 0)
     methodRows.push({
       id: `${node.id}:operations`,
       kind: "more",
-      name: `${foldedMethods} operation${foldedMethods === 1 ? "" : "s"}`,
+      name: `${foldedMethods} method${foldedMethods === 1 ? "" : "s"}`,
       type: "",
     });
   const gutter = table ? KEY_GUTTER : 0;
