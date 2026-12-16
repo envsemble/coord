@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DiagramPanel, ViewerErrorBoundary } from '@envsemble/coord-diagrams/react';
 import type { ViewerPayload } from '@envsemble/coord-diagrams';
 import '@envsemble/coord-diagrams/embedded.css';
-import type { DiagramEntry, Target, Work } from '../types';
+import type { DiagramEntry, DiagramHistoryEntry, Target, Work } from '../types';
 import { api } from '../api';
 import { diagramTarget } from '../navigation/targets';
 import { selectDiagram } from './diagramSelection';
-import { familyLayers, stepLayer } from './layers';
+import { familyLayers, historyKey, historyLabels, stepLayer } from './layers';
 import { elementId } from '@envsemble/coord/planning/provenance';
 import { Alert, Spinner, VisuallyHidden, useThemePreference } from '@envsemble/envui';
 import { EmptyState } from '../ui/EmptyState';
@@ -27,6 +27,9 @@ function loadedFrom(path: string, answer: Answer, revisions: string): Loaded {
 }
 
 const noDiagrams: DiagramEntry[] = [];
+const noHistory: DiagramHistoryEntry[] = [];
+/** Versions of other work items kept for scrubbing back to them, at most. */
+const keptVersions = 16;
 
 /** What is wrong with a diagram that cannot be drawn, line by line. */
 function Problems({ diagram }: { diagram: DiagramEntry }) {
@@ -44,6 +47,10 @@ const typing = (target: EventTarget | null) => target instanceof HTMLElement && 
  * the later captures compared with it and the proposals over it are one diagram with layers: they
  * arrive together, so another layer shows at once in the same panel, each laid out for what it
  * holds. The Files tree lists a diagram's layers under its first file; the viewer's Version control and `[` and `]` step through them; each switch is a step Back returns from.
+ * A capture's model has a history across the project: every capture of what it was captured from and
+ * the proposals over them, in time. Where it has, a scrubber along the canvas's bottom (and `[` and `]`)
+ * steps through it in place of the Version control: a version of this work item is selected as a layer
+ * is; one of another work item is shown here, its trail leading to it there.
  * Another diagram opens from the Files tree, a plan's link or Search.
  */
 export function DiagramsView({ work, target }: { work: Work; target: DiagramTarget }) {
@@ -54,6 +61,13 @@ export function DiagramsView({ work, target }: { work: Work; target: DiagramTarg
   const [diagramError, setDiagramError] = useState<{ path: string; message: string } | null>(null);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [shown, setShown] = useState('');
+  const [history, setHistory] = useState<DiagramHistoryEntry[]>(noHistory);
+  // A version of the model's history from another work item, shown here, and the payloads of such
+  // versions as they arrive (requests kept, so scrubbing back shows one at once).
+  const [elsewhere, setElsewhere] = useState<{ workId: string; path: string } | null>(null);
+  const [elsewhereLoaded, setElsewhereLoaded] = useState<{ key: string; payload: ViewerPayload } | null>(null);
+  const [elsewhereError, setElsewhereError] = useState<{ key: string; message: string } | null>(null);
+  const versionsElsewhere = useRef(new Map<string, Promise<ViewerPayload>>());
   const listed = diagrams ?? noDiagrams;
   const selected = selectDiagram(listed, shown, target.path || '');
   const entry = listed.find(diagram => diagram.path === selected);
@@ -93,39 +107,116 @@ export function DiagramsView({ work, target }: { work: Work; target: DiagramTarg
   const select = useCallback((next: string) => retarget(diagramTarget(work.id, next)), [retarget, work.id]);
   // The versions the viewer's toolbar switches between, as the Files tree names them.
   const versions = useMemo(() => layers.length ? { items: layers.map(layer => ({ key: layer.path, label: layer.label })), value: selected, onChange: select } : null, [layers, selected, select]);
-  // `[` and `]` step to the previous and next layer.
+
+  // The model's history, read again as the folder's files change; another diagram opens here.
+  const source = entry?.valid ? entry.source : null;
+  useEffect(() => { setElsewhere(null); }, [work.id, target.path]);
   useEffect(() => {
-    if (!layers.length) return;
+    versionsElsewhere.current.clear();
+    if (!source || !selected) { setHistory(noHistory); return; }
+    let current = true;
+    api.diagramHistory(projectId, work.id, selected).then(next => {
+      if (current) setHistory(previous => JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
+    }).catch(() => { if (current) setHistory(noHistory); });
+    return () => { current = false; };
+    // The history is the model's: another of its versions selected here reads the same one.
+  }, [projectId, work.id, source, files]);
+  /** Another work item's version of the model, asked for once and kept, with the versions that arrive with it. */
+  const versionElsewhere = useCallback((workId: string, path: string) => {
+    const kept = versionsElsewhere.current;
+    const key = historyKey({ workId, path });
+    let pending = kept.get(key);
+    if (!pending) {
+      const answer = api.diagram(projectId, workId, path) as Promise<Answer>;
+      pending = answer.then(({ siblings = [], ...payload }) => {
+        for (const sibling of siblings) {
+          const other = historyKey({ workId, path: sibling.path });
+          if (!kept.has(other)) kept.set(other, Promise.resolve(sibling.payload));
+        }
+        return payload as ViewerPayload;
+      });
+      kept.set(key, pending);
+      pending.catch(() => kept.delete(key));
+      while (kept.size > keptVersions) kept.delete(kept.keys().next().value!);
+    }
+    return pending;
+  }, [projectId]);
+  const shownKey = elsewhere ? historyKey(elsewhere) : historyKey({ workId: work.id, path: selected });
+  useEffect(() => {
+    if (!elsewhere) return;
+    let current = true;
+    const key = historyKey(elsewhere);
+    versionElsewhere(elsewhere.workId, elsewhere.path).then(payload => {
+      if (current) { setElsewhereLoaded({ key, payload }); setElsewhereError(null); }
+    }).catch(error => { if (current) setElsewhereError({ key, message: (error as Error).message }); });
+    return () => { current = false; };
+  }, [elsewhere, versionElsewhere]);
+  const historyItems = useMemo(() => historyLabels(history), [history]);
+  const at = historyItems.findIndex(item => item.key === shownKey);
+  // The versions either side of the one shown, from other work items, are asked for ahead.
+  useEffect(() => {
+    for (const next of [history[at - 1], history[at + 1]])
+      if (next && next.workId !== work.id) versionElsewhere(next.workId, next.path).catch(() => { /* Shown when chosen. */ });
+  }, [history, at, work.id, versionElsewhere]);
+  const scrub = useCallback((key: string) => {
+    const version = history.find(item => historyKey(item) === key);
+    if (!version) return;
+    if (version.workId !== work.id) { setElsewhere({ workId: version.workId, path: version.path }); return; }
+    setElsewhere(null);
+    if (version.path !== selected) select(version.path);
+  }, [history, work.id, selected, select]);
+  const scrubbed = useMemo(() => historyItems.length > 1 && at >= 0 ? { items: historyItems, value: shownKey, onChange: scrub } : null, [historyItems, at, shownKey, scrub]);
+
+  // `[` and `]` step to the previous and next version: in the model's history where it has one, else
+  // among the diagram's layers.
+  useEffect(() => {
+    if (!scrubbed && !layers.length) return;
     const key = (event: KeyboardEvent) => {
       // AltGr, which some layouts need for [ and ], reports Ctrl and Alt together on Windows.
       const altGraph = event.ctrlKey && event.altKey;
       if ((event.key !== '[' && event.key !== ']') || (!altGraph && (event.ctrlKey || event.altKey)) || event.metaKey || event.defaultPrevented || typing(event.target)) return;
-      const next = stepLayer(layers, selected, event.key === ']' ? 1 : -1);
+      const step = event.key === ']' ? 1 : -1;
+      if (scrubbed) {
+        const next = scrubbed.items[at + step];
+        if (!next) return;
+        event.preventDefault();
+        scrub(next.key);
+        return;
+      }
+      const next = stepLayer(layers, selected, step);
       if (!next || next === selected) return;
       event.preventDefault();
       select(next);
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [layers, selected, select]);
+  }, [scrubbed, at, scrub, layers, selected, select]);
 
   // The viewer draws again only when what it is given changes: the element in focus stays the same
   // object while nothing of its does.
-  const error = diagramError?.path === selected ? diagramError.message : '';
+  const error = elsewhere ? (elsewhereError?.key === shownKey ? elsewhereError.message : '') : diagramError?.path === selected ? diagramError.message : '';
   const notices = [listError, error].filter(Boolean);
-  const payload = entry?.valid === false ? undefined : loaded?.payloads.get(selected);
-  const focus = useMemo(() => payload && target.element ? { kind: 'node' as const, id: elementId(payload.model, target.element) } : null, [payload, target.element]);
+  const own = entry?.valid === false ? undefined : loaded?.payloads.get(selected);
+  // Another work item's version, once it arrives; until then the version shown before stays.
+  const shownBefore = useRef<ViewerPayload | undefined>(undefined);
+  const payload = elsewhere ? (elsewhereLoaded?.key === shownKey ? elsewhereLoaded.payload : shownBefore.current) : own;
+  shownBefore.current = payload ?? shownBefore.current;
+  const focus = useMemo(() => !elsewhere && payload && target.element ? { kind: 'node' as const, id: elementId(payload.model, target.element) } : null, [elsewhere, payload, target.element]);
   const empty = diagrams && !listed.length && !selected;
-  // The plan's breadcrumb, at the diagram's top left, as on the plan's other pages, ending at the diagram shown.
+  // The plan's breadcrumb, at the diagram's top left, as on the plan's other pages, ending at the diagram shown;
+  // for another work item's version, that work item's, its last crumb opening the version there.
   const title = entry?.title;
-  const trail = useMemo(() => <Trail work={work.id} items={title ? [{ label: title }] : []} />, [work.id, title]);
+  const other = elsewhere && history.find(item => historyKey(item) === shownKey);
+  const trail = useMemo(() => other
+    ? <Trail work={other.workId} items={[{ label: other.title, target: diagramTarget(other.workId, other.path) }]} />
+    : <Trail work={work.id} items={title ? [{ label: title }] : []} />, [other, work.id, title]);
 
   // The diagram is named by the Files tree, where it is marked; its name heads the page for assistive technology.
   return <section className="diagrams" aria-label="Work diagrams">
     {entry && <VisuallyHidden render={<h1 />} className="diagram-title">{entry.title}</VisuallyHidden>}
     <div className="diagrams-canvas">
-      {payload ? <ViewerErrorBoundary key={payload.family ?? selected} resetKey={payload.model.document?.revision.id}>
-        <DiagramPanel payload={payload} theme={theme} focus={focus} sections={trail} versions={versions} />
+      {payload ? <ViewerErrorBoundary key={(elsewhere ? elsewhere.workId + ':' : '') + (payload.family ?? selected)} resetKey={payload.model.document?.revision.id}>
+        <DiagramPanel payload={payload} theme={theme} focus={focus} sections={trail} versions={scrubbed ? null : versions} history={scrubbed} />
       </ViewerErrorBoundary>
       : <>
         <div className="diagrams-trail">{trail}</div>

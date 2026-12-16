@@ -184,6 +184,7 @@ function channels(manager: WindowManager, actions: IpcActions): Record<InvokeCha
     'project:diagram': { args: [projectId, workId, diagramPath], handle: async (window, projectId: string, work: string, file: string) => (await window.readable(projectId)).request('project.diagram', { projectId, work, path: file }) },
     'project:references': { args: [projectId, nullable(workId), relativePath], handle: async (window, projectId: string, work: string | null, file: string) => (await window.readable(projectId)).request('project.references', { projectId, work, path: file }) },
     'project:diagramIndex': { args: [projectId], handle: async (window, projectId: string) => (await window.readable(projectId)).request('project.diagramIndex', { projectId }) },
+    'project:diagramHistory': { args: [projectId, workId, diagramPath], handle: async (window, projectId: string, work: string, file: string) => (await window.readable(projectId)).request('project.diagramHistory', { projectId, work, path: file }) },
     // A slate: its build, the files it writes and the Coord tools it calls, on the project's computer. The host
     // builds a slate with `project.page`, the name it had before slates, so this app and paired hosts of
     // either version still talk (host/contract.ts).

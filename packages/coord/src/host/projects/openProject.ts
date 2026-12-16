@@ -7,7 +7,7 @@ import { readDocument, readText, workStatistics, writeDocument, type HomeDatabas
 import { buildSlate, legacyAttention, slateAsks } from '../../planning/slates/slates.ts';
 import { callTool } from '../../cli/commands/mcp.ts';
 import { PlanningReader } from '../../planning/reading/reader.ts';
-import type { DiagramEntry, DiagramIndexEntry, DiagramReference, OpenProjectState, SlateBuild, ProjectStatus, Snapshot, ToolOutcome } from '../contract.ts';
+import type { DiagramEntry, DiagramHistoryEntry, DiagramIndexEntry, DiagramReference, OpenProjectState, SlateBuild, ProjectStatus, Snapshot, ToolOutcome } from '../contract.ts';
 import { HostError, type Logger } from '../errors.ts';
 import { watchFolder, type FolderWatcher } from './folderWatcher.ts';
 
@@ -57,6 +57,7 @@ export class OpenProject {
   private again = false;
   private closed = false;
   private diagramIndexCache: { revision: number; entries: Promise<DiagramIndexEntry[]> } | null = null;
+  private historiesCache: { revision: number; histories: Promise<Map<string, DiagramHistoryEntry[]>> } | null = null;
   private readonly options: OpenProjectOptions;
 
   constructor(root: string, options: OpenProjectOptions) {
@@ -118,6 +119,7 @@ export class OpenProject {
     }
     this.files = ++this.revision;
     this.diagramIndexCache = null;
+    this.historiesCache = null;
     this.emit();
   }
 
@@ -229,6 +231,22 @@ export class OpenProject {
     const entries = this.reader().diagrams.index(this.snapshot());
     this.diagramIndexCache = { revision: this.files, entries };
     return entries;
+  }
+
+  /**
+   * A diagram's model history across the folder: every capture of what it was captured from and the
+   * proposals over them, in time; none for a diagram no capture leads to. Worked out for every model at
+   * once, and reused until the folder changes.
+   */
+  async diagramHistory(work: string, file: string): Promise<DiagramHistoryEntry[]> {
+    const entry = (await this.diagrams(work)).find(item => item.path === file);
+    if (!entry?.source) return [];
+    if (this.historiesCache?.revision !== this.files) {
+      const histories = this.reader().diagrams.histories(this.snapshot());
+      this.historiesCache = { revision: this.files, histories };
+      histories.catch(() => { if (this.historiesCache?.histories === histories) this.historiesCache = null; });
+    }
+    return (await this.historiesCache.histories).get(entry.source) ?? [];
   }
 
 

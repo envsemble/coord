@@ -186,3 +186,31 @@ test('scope changes during a concurrent load cannot serve the previous work inde
   assert(results.every(result => result.version === 'new'));
 });
 
+
+test('a model\'s history runs through its captures in every work item, each followed by the proposals over it', async t => {
+  const { root, snapshot, write } = folder(t);
+  // Work 2 copies the first capture as its starting point, proposes a change, and captures the model again once built.
+  const later = (() => {
+    const { diagram } = coord.parseDiagram('@startuml\ntitle Checkout\nclass Checkout {\n  id : string\n  vault : string\n}\nclass Payment\nCheckout --> Payment : pays with\n@enduml\n');
+    diagram!.capture = { ...CAPTURE, capturedAt: '2026-10-02T10:00:00.000Z' };
+    return coord.formatDiagram(diagram!);
+  })();
+  const files: Record<string, string> = {
+    'active/2/before.puml': capture(),
+    'active/2/next.puml': proposal('Next', '  vault : string\n').replace("' coord proposal ../captures/checkout.puml", "' coord proposal before.puml"),
+    'active/2/after.puml': later,
+  };
+  for (const [name, text] of Object.entries(files)) write(name, text);
+  const documents = [...snapshot.documents, ...Object.keys(files).map(name => ({ path: name, workId: 'work-2', category: 'document' }))];
+  const histories = await new DiagramCatalog(root).histories({ ...snapshot, documents } as Snapshot);
+  assert.equal(histories.size, 1);
+  const [history] = histories.values();
+  assert.deepEqual(history.map(entry => [entry.workId + ':' + entry.path, entry.role, entry.parent && entry.parent.workId + ':' + entry.parent.path, entry.leaf]), [
+    ['work-1:captures/checkout.puml', 'capture', null, false],
+    ['work-1:proposals/customer.puml', 'proposal', 'work-1:captures/checkout.puml', true],
+    ['work-1:proposals/vault.puml', 'proposal', 'work-1:captures/checkout.puml', true],
+    // The copy in work 2 is the same version as the capture it copies.
+    ['work-2:next.puml', 'proposal', 'work-1:captures/checkout.puml', false],
+    ['work-2:after.puml', 'capture', 'work-1:captures/checkout.puml', false],
+  ]);
+});

@@ -15,9 +15,10 @@ export function useOverlayInsets(viewerRef) {
         viewer.querySelector(selector)?.getBoundingClientRect();
       const top = edge(":scope > .coord-overlay-top");
       const inspector = edge(":scope > .side-panel.open");
+      const history = edge(":scope > .coord-overlay-history");
       return {
         top: top ? Math.max(0, top.bottom - box.top) : 0,
-        bottom: 0,
+        bottom: history ? Math.max(0, box.bottom - history.top) : 0,
         left: 0,
         // A full-width inspector on narrow panels covers the diagram anyway.
         right:

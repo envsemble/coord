@@ -3,11 +3,11 @@
 // Only types, constants and pure functions live here, so every client can import it. Every method declares the
 // scope it requires; the host checks it before any handler runs.
 import type { DocumentContent, HandoffLink, PlanningIndex, ProjectState, ProjectSummary as PlanningProjectSummary, ProjectWork, ProjectWorkState, ProjectWorkStatistics, Work } from '../planning/index.ts';
-import type { DiagramEntry, DiagramIndexEntry, DiagramReference } from '../planning/reading/diagrams.ts';
+import type { DiagramEntry, DiagramHistoryEntry, DiagramIndexEntry, DiagramReference } from '../planning/reading/diagrams.ts';
 import type { SlateBuild, SlateProblem } from '../planning/slates/slates.ts';
 import { slatesInFiles } from '../planning/slates/listing.ts';
 
-export type { DiagramEntry, DiagramIndexEntry, DiagramReference, HandoffLink, SlateBuild, SlateProblem, ProjectState, ProjectWork, ProjectWorkState, ProjectWorkStatistics };
+export type { DiagramEntry, DiagramHistoryEntry, DiagramIndexEntry, DiagramReference, HandoffLink, SlateBuild, SlateProblem, ProjectState, ProjectWork, ProjectWorkState, ProjectWorkStatistics };
 /** A Coord tool's result for a slate: its value, or the refusal an agent would read. */
 export type ToolOutcome = { ok: true; value: unknown } | { ok: false; error: string };
 
@@ -286,6 +286,8 @@ export interface Methods {
   'project.references': { params: { projectId: string; work: string | null; path: string }; result: DiagramReference[] };
   /** Every diagram of the project, for quick open. */
   'project.diagramIndex': { params: { projectId: string }; result: DiagramIndexEntry[] };
+  /** A diagram's model history across the project: the captures of what it was captured from, and the proposals over them. */
+  'project.diagramHistory': { params: { projectId: string; work: string; path: string }; result: DiagramHistoryEntry[] };
   /**
    * Build a slate (`path`: its folder, `<work>/slates/<name>`, or `<work>/pages/<name>` from before)
    * for a window to run: its code, or why it does not build. The method keeps the name it had before
@@ -327,6 +329,7 @@ export const methodScopes: { readonly [M in MethodName]: Scope } = {
   'project.diagram': 'computer',
   'project.references': 'computer',
   'project.diagramIndex': 'computer',
+  'project.diagramHistory': 'computer',
   'project.page': 'computer',
   'project.readText': 'computer',
   'project.write': 'computer',

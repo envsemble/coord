@@ -148,6 +148,7 @@ export const methodParams: { readonly [M in MethodName]: Validator<Methods[M]['p
   'project.diagram': object({ projectId, work: workId, path: diagramPath }),
   'project.references': object({ projectId, work: nullable(workId), path: relativePath }),
   'project.diagramIndex': object({ projectId }),
+  'project.diagramHistory': object({ projectId, work: workId, path: diagramPath }),
   'project.page': object({ projectId, path: slatePath }),
   'project.readText': object({ projectId, path: relativePath }),
   'project.write': object({ projectId, path: relativePath, content: fileContent }),

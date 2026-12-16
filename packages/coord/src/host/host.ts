@@ -803,6 +803,7 @@ export class Host {
       case 'project.diagram': { const { projectId, work, path: file } = p as { projectId: string; work: string; path: string }; return this.subscribed(connection, projectId).diagram(work, file) as never; }
       case 'project.references': { const { projectId, work, path: file } = p as { projectId: string; work: string | null; path: string }; return this.subscribed(connection, projectId).references(work, file) as never; }
       case 'project.diagramIndex': return this.subscribed(connection, (p as { projectId: string }).projectId).diagramIndex() as never;
+      case 'project.diagramHistory': { const { projectId, work, path: file } = p as { projectId: string; work: string; path: string }; return this.subscribed(connection, projectId).diagramHistory(work, file) as never; }
       case 'project.page': { const { projectId, path: folder } = p as { projectId: string; path: string }; return this.subscribed(connection, projectId).slate(folder) as never; }
       case 'project.readText': { const { projectId, path: file } = p as { projectId: string; path: string }; return this.subscribed(connection, projectId).readText(file) as never; }
       case 'project.write': { const { projectId, path: file, content } = p as { projectId: string; path: string; content: string }; return this.subscribed(connection, projectId).write(file, content).then(() => null) as never; }

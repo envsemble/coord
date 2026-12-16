@@ -117,13 +117,19 @@ function FolderApp({ folder }) {
       <DiagramPanel
         payload={folder.payloads[shown]}
         theme={theme}
-        versions={{
-          items: versionsOf(family),
-          value: shown,
-          onChange: (next) => {
-            window.location.hash = encodeURIComponent(next);
-          },
-        }}
+        // As the app shows a model's history: its versions in time along the
+        // canvas's bottom, in place of the Version control.
+        history={
+          family.length > 1
+            ? {
+                items: versionsOf(family),
+                value: shown,
+                onChange: (next) => {
+                  window.location.hash = encodeURIComponent(next);
+                },
+              }
+            : null
+        }
         sections={<span className="development-folder">{entry.title}</span>}
       />
     </ViewerErrorBoundary>

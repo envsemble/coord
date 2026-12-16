@@ -8,6 +8,7 @@ import { DiagramCanvas } from "../canvas/DiagramCanvas";
 import { isChanged } from "../canvas/UMLNode";
 import { ViewSwitcher } from "../ui/ViewSwitcher";
 import { CameraControls } from "./CameraControls";
+import { HistoryScrubber } from "./HistoryScrubber";
 import { Bar, BarSurface } from "../ui/Bar";
 import { ViewMenu } from "../ui/ViewMenu";
 import { createZoomStore } from "./zoomStore";
@@ -40,7 +41,9 @@ function Sections({ children }) {
 // off and see it plainly; the choice holds while the panel stays mounted.
 // `versions` lists the family's versions for the host to switch between
 // (`{ items: [{ key, label }], value, onChange }`), a capture's later
-// captures by date and its proposals after them.
+// captures by date and its proposals after them. `history`, in the same
+// shape, lists a model's versions across the host's work in time, for a
+// scrubber along the canvas's bottom (HistoryScrubber).
 export const DiagramPanel = memo(function DiagramPanel(props) {
   const { payload, review, plain } = reviewedPayload(props.payload);
   if (!payload.views.length) {
@@ -71,6 +74,11 @@ export const DiagramPanel = memo(function DiagramPanel(props) {
             title={payload.model.title}
             description="No entities in this model."
           />
+          {props.history?.items?.length > 1 && (
+            <div className="coord-overlay-history">
+              <HistoryScrubber history={props.history} />
+            </div>
+          )}
         </div>
       </Theme>
     );
@@ -166,6 +174,7 @@ function DiagramPanelContent({
   plain = null,
   identity,
   versions = null,
+  history = null,
 }) {
   const [changesShown, setChangesShown] = useState(true);
   const plainly = plain && !changesShown;
@@ -331,6 +340,11 @@ function DiagramPanelContent({
             </div>
           )}
         </div>
+        {history?.items?.length > 1 && (
+          <div className="coord-overlay-history">
+            <HistoryScrubber history={history} />
+          </div>
+        )}
         <CameraControls
           className="coord-overlay-zoom"
           zoomStore={zoomStore}

@@ -47,6 +47,18 @@ export const DiagramPanel: ComponentType<{
     value: string;
     onChange(key: string): void;
   } | null;
+  /**
+   * The model's history across the host's work: its versions in time (the
+   * captures of what it was drawn from, each followed by the proposals over
+   * it), shown as a slider along the canvas's bottom when there are two or
+   * more, to scrub through them; `onChange` is called with the key moved to,
+   * as often as the slider moves.
+   */
+  history?: {
+    items: { key: string; label: string }[];
+    value: string;
+    onChange(key: string): void;
+  } | null;
 }>;
 /** How many changes a proposal's payload lists, as the band's summary of them counts them; null for other payloads. */
 export function changeCount(

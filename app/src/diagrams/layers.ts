@@ -1,4 +1,5 @@
-import { shortDate, shortDateTime } from '../ui/format';
+import { shortDate, shortDateTime, workNumber } from '../ui/format';
+import type { DiagramHistoryEntry } from '../types';
 
 /** What a diagram's layers need of each file of its family. */
 export interface LayerEntry { path: string; title: string; role: string; family: string | null; capturedAt: string | null; valid: boolean }
@@ -71,4 +72,28 @@ export function stepLayer(layers: readonly Layer[], path: string, delta: number)
   if (!layers.length) return null;
   const at = Math.max(0, layers.findIndex(layer => layer.path === path));
   return layers[(at + delta + layers.length * Math.abs(delta)) % layers.length].path;
+}
+
+/** A version of a model's history, by its work item and path. */
+export const historyKey = (entry: Pick<DiagramHistoryEntry, 'workId' | 'path'>) => entry.workId + '\u0000' + entry.path;
+
+/**
+ * What the history's scrubber calls each version, with its work item's number: a capture by when it was
+ * taken (with the time where another was taken that day), a proposal by the words that tell its title
+ * from the others' over the same version, or as a proposal; one its work item built nothing from is
+ * marked as a branch left.
+ */
+export function historyLabels(entries: readonly DiagramHistoryEntry[]): { key: string; label: string }[] {
+  const days = entries.filter(entry => entry.role === 'capture').map(entry => shortDate(entry.capturedAt));
+  const dated = (value: string | null) => days.filter(day => day === shortDate(value)).length > 1 ? shortDateTime(value) : shortDate(value);
+  return entries.map(entry => {
+    let name: string;
+    if (entry.role === 'capture') name = dated(entry.capturedAt) || 'Captured';
+    else {
+      const siblings = entries.filter(other => other.role === 'proposal' && other.parent && entry.parent && historyKey(other.parent) === historyKey(entry.parent));
+      name = (siblings.length > 1 && apart(siblings.map(other => other.title))?.get(entry.title)) || entry.title || 'Proposal';
+      if (entry.leaf) name += ', not built';
+    }
+    return { key: historyKey(entry), label: name + ' · ' + workNumber(entry.workId) };
+  });
 }
