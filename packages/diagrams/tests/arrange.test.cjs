@@ -2,7 +2,11 @@ const assert = require("node:assert/strict");
 const { before, test } = require("node:test");
 const { layoutDiagram } = require("../lib/layout/layoutDiagram.cjs");
 const { prepareViews } = require("../lib/layout/prepareViews.cjs");
-const { arrangeScene, positionsOf } = require("../src/canvas/arrange.mjs");
+const {
+  arrangeScene,
+  positionsOf,
+  widerChannels,
+} = require("../src/canvas/arrange.mjs");
 const { loadRouter } = require("../src/canvas/router.mjs");
 
 const points = (d) => {
@@ -325,4 +329,19 @@ test("re-routing every relation of a 40-element diagram stays fast", () => {
       node(moved, edge.source),
       node(moved, edge.target),
     );
+});
+
+test("a channel its lines crowd is widened, everything past it moved on; a roomy one is left", () => {
+  const box = (id, x, y = 0) => ({ id, x, y, width: 100, height: 200 });
+  const upright = (id, x) => ({ id, paths: [`M${x} 20 L${x} 180`] });
+  // Three lines between two boxes 40 apart: they need (3 + 1) lanes of 16.
+  const scene = (gap) => ({
+    nodes: [box("left", 0), box("right", 100 + gap), box("far", 400 + gap)],
+    edges: [110, 120, 130].map((x, i) => upright(`e${i}`, x)),
+  });
+  const wider = widerChannels(scene(40));
+  assert.deepEqual(wider.left, [0, 0]);
+  assert.deepEqual(wider.right, [164, 0]);
+  assert.deepEqual(wider.far, [464, 0]);
+  assert.equal(widerChannels(scene(80)), null);
 });

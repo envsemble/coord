@@ -22,6 +22,9 @@ const LABELS_SCALE = 0.4;
 // screen.
 const LABEL_SIZE = 13;
 const LABEL_PX = 9.5;
+// The most a label grows by: labelRoom.mjs's LABEL_BOOST (this file loads
+// on its own, without imports).
+const LABEL_BOOST = 1.7;
 const NO_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
 // How far the grid layer extends past the canvas on each side (its stylesheet
 // inset), and how many raster sizes it has per doubling of the zoom.
@@ -84,15 +87,17 @@ export function createCamera({
       lod = level;
       if (world.dataset) world.dataset.lod = level;
     }
-    // Until far, where they hide, a line's name grows against the zoom so
-    // it stays about LABEL_PX on screen, as far as its room allows
-    // (labelRoom.mjs, which caps it); in steps, so a zoom does not restyle
-    // the labels every frame.
+    // Until far, where they hide, a line's labels grow against the zoom so
+    // they stay about LABEL_PX on screen, as far as each one's room allows
+    // (labelRoom.mjs); in steps, so a zoom does not restyle the labels
+    // every frame.
     const boost =
       level !== "far"
         ? Math.round(
-            Math.max(1, Math.min(2, LABEL_PX / (LABEL_SIZE * camera.scale))) *
-              20,
+            Math.max(
+              1,
+              Math.min(LABEL_BOOST, LABEL_PX / (LABEL_SIZE * camera.scale)),
+            ) * 20,
           ) / 20
         : 1;
     if (boost !== labelBoost) {

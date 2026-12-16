@@ -1222,7 +1222,9 @@ export function widerChannels(scene) {
     }
     const cuts = [];
     for (const c of channels.values()) {
-      const short = (c.lanes.size + 1) * LANE - (c.to - c.from);
+      // Only the lanes within its narrowest part, which sets its width.
+      const lanes = [...c.lanes].filter((x) => x > c.from && x < c.to).length;
+      const short = (lanes + 1) * LANE - (c.to - c.from);
       if (short > LANE_SLACK) cuts.push({ at: c.to, by: Math.ceil(short) });
     }
     // Where several channels end at one place, the widest need sets it.

@@ -209,6 +209,14 @@ export function UMLRelation({
   );
 }
 
+/** How far, and about which point, a label grows zoomed out (labelRoom.mjs). */
+function roomStyle(rooms, label) {
+  const room = rooms?.get(label.id);
+  return room
+    ? { "--label-room": room.scale, "--label-origin": room.origin }
+    : undefined;
+}
+
 function MultiplicityLabel({ label }) {
   return (
     <g
@@ -264,33 +272,32 @@ export function UMLRelationLabels({
           key={label.id}
           transform={`translate(${label.x} ${label.y})`}
         >
-          {label.kind !== "name" ? (
-            <MultiplicityLabel label={label} />
-          ) : (
-            <g
-              className="edge-label-body"
-              style={{ "--label-room": rooms?.get(label.id) ?? 1 }}
-            >
-              <rect
-                width={label.width}
-                height={label.height}
-                rx="3"
-                fill="var(--canvas,#ffffff)"
-              />
-              <text
-                x={label.width / 2}
-                textAnchor="middle"
-                fill="var(--diagram-label,#1f2328)"
-                fontSize="13"
-              >
-                {label.text.split("\n").map((line, i) => (
-                  <tspan key={i} x={label.width / 2} y={17 + i * 17}>
-                    {line}
-                  </tspan>
-                ))}
-              </text>
-            </g>
-          )}
+          <g className="edge-label-body" style={roomStyle(rooms, label)}>
+            {label.kind !== "name" ? (
+              <MultiplicityLabel label={label} />
+            ) : (
+              <>
+                <rect
+                  width={label.width}
+                  height={label.height}
+                  rx="3"
+                  fill="var(--canvas,#ffffff)"
+                />
+                <text
+                  x={label.width / 2}
+                  textAnchor="middle"
+                  fill="var(--diagram-label,#1f2328)"
+                  fontSize="13"
+                >
+                  {label.text.split("\n").map((line, i) => (
+                    <tspan key={i} x={label.width / 2} y={17 + i * 17}>
+                      {line}
+                    </tspan>
+                  ))}
+                </text>
+              </>
+            )}
+          </g>
         </g>
       ))}
     </g>

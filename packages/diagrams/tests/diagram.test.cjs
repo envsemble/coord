@@ -190,26 +190,42 @@ test("a route that crosses another jumps it, and one that only meets it does not
   assert(!jumps.get("edge:level")[0].includes("145 100 A"));
 });
 
-test("a line's name grows zoomed out only as far as the room round it", async () => {
+test("a line's label grows zoomed out only into the room round it, away from what is near", async () => {
   const { labelRooms, LABEL_BOOST } =
     await import("../src/canvas/labelRoom.mjs");
-  const name = (id, x) => ({
+  const name = (id, x, y) => ({
     id,
     kind: "name",
     x,
-    y: 90,
+    y,
     width: 60,
     height: 20,
+  });
+  const line = (id, d, label) => ({
+    id,
+    paths: [d],
+    labels: label ? [label] : [],
   });
   const scene = {
     nodes: [{ id: "box", x: 200, y: 60, width: 100, height: 80 }],
     edges: [
-      { id: "free", paths: ["M0 100 L100 100"], labels: [name("free", -500)] },
-      // Its right end 10 short of the box.
-      { id: "near", paths: ["M100 100 L190 100"], labels: [name("near", 130)] },
+      line("free", "M-600 0 L-400 0", name("free", -530, -10)),
+      // On the box's top edge: it stays as it is.
+      line("touching", "M140 0 L140 40", name("touching", 139, 40)),
+      // 5 short of the box: it grows away from it, over a line that only
+      // crosses it.
+      line("beside", "M100 100 L130 100", name("beside", 135, 90)),
+      line("across", "M165 70 L165 300"),
     ],
   };
   const rooms = labelRooms(scene);
-  assert.equal(rooms.get("free"), LABEL_BOOST);
-  assert(rooms.get("near") > 1 && rooms.get("near") < 1.3);
+  assert.deepEqual(rooms.get("free"), {
+    scale: LABEL_BOOST,
+    origin: "50% 50%",
+  });
+  assert.equal(rooms.get("touching").scale, 1);
+  assert.deepEqual(rooms.get("beside"), {
+    scale: LABEL_BOOST,
+    origin: "100% 50%",
+  });
 });

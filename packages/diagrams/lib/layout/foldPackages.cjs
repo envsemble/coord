@@ -60,11 +60,11 @@ function foldPackages(view, classes, relations, generalizations, clusters) {
   };
   for (const r of relations) join(r.sourceId, r.targetId, r.name || "", r);
   for (const g of generalizations)
-    join(g.specificId, g.generalId, "is a", null);
+    join(g.specificId, g.generalId, "is a", { generalization: g });
   // A line that stands for one relation is drawn as that relation is: its
   // direction, its ends; one for several, plainly.
   const kindOf = (r) =>
-    r
+    r && !r.generalization
       ? {
           type: r.type || "association",
           stereotype: r.stereotype || "",
@@ -76,21 +76,38 @@ function foldPackages(view, classes, relations, generalizations, clusters) {
           targetMultiplicity: r.targetMultiplicity || "",
         }
       : { type: "association", stereotype: "" };
-  const lines = [...pairs.values()].map((p, i) => ({
-    id: `folded-${i}`,
-    sourceId: p.source,
-    targetId: p.target,
-    ...kindOf(p.relations.length === 1 ? p.relations[0] : null),
-    name: p.names.length === 1 ? p.names[0] : `${p.names.length} relations`,
-    folded: p.names.length,
-  }));
+  const lines = [],
+    foldedGeneralizations = [];
+  [...pairs.values()].forEach((p, i) => {
+    const one = p.relations.length === 1 ? p.relations[0] : null;
+    // One generalization alone: the package of the specific is a kind of
+    // the other's, drawn so.
+    if (one?.generalization)
+      foldedGeneralizations.push({
+        id: `folded-${i}`,
+        specificId: p.source,
+        generalId: p.target,
+        ...(one.generalization.realization ? { realization: true } : {}),
+        folded: 1,
+      });
+    else
+      lines.push({
+        id: `folded-${i}`,
+        sourceId: p.source,
+        targetId: p.target,
+        ...kindOf(one),
+        name: p.names.length === 1 ? p.names[0] : `${p.names.length} relations`,
+        folded: p.names.length,
+      });
+  });
   const edges = [...kept, ...lines];
+  const allGeneralizations = [...keptGeneralizations, ...foldedGeneralizations];
   return {
     view: {
       ...view,
       names,
       nodeIds: names,
-      columns: naturalColumns(names, edges, keptGeneralizations),
+      columns: naturalColumns(names, edges, allGeneralizations),
       focusNames: names.slice(0, 3),
       captured: false,
       captions: undefined,
@@ -100,7 +117,7 @@ function foldPackages(view, classes, relations, generalizations, clusters) {
     },
     classes: all,
     relations: edges,
-    generalizations: keptGeneralizations,
+    generalizations: allGeneralizations,
   };
 }
 

@@ -154,12 +154,13 @@
   stroke-width: 1.5;
   fill: color-mix(in srgb, var(--env-color-fg-muted) 11%, transparent);
 }
-/* Zoomed out, a line's name grows against the zoom (the camera sets the
-   boost), so it stays readable, as far as its room allows (labelRoom.mjs). */
+/* Zoomed out, a line's labels grow against the zoom (the camera sets the
+   boost), so they stay readable, each as far as its room allows and about
+   the point that leaves it the most (labelRoom.mjs). */
 .edge-label-body {
   transform: scale(min(var(--label-boost, 1), var(--label-room, 1)));
   transform-box: fill-box;
-  transform-origin: center;
+  transform-origin: var(--label-origin, center);
 }
 #world[data-lod="far"] .edge-label,
 #world[data-lod="far"] .relation-label-layer,
