@@ -9,6 +9,73 @@ import { ViewerErrorBoundary } from "../src/viewer/ViewerErrorBoundary";
 // so a link or a screenshot script can open one.
 const hashPath = () => decodeURIComponent(window.location.hash.slice(1));
 
+/**
+ * A family's versions as the app lists them: its captures by date, then its
+ * proposals, each named in a word or two.
+ */
+function versionsOf(family) {
+  const captures = family
+    .filter((d) => d.role === "capture")
+    .sort((a, b) => (a.capturedAt ?? "").localeCompare(b.capturedAt ?? ""));
+  const proposals = family.filter((d) => d.role !== "capture");
+  const day = (d) =>
+    new Date(d.capturedAt).toLocaleDateString(undefined, {
+      month: "short",
+      day: "numeric",
+    });
+  // With its time when another capture has that date too.
+  const date = (d) =>
+    !d.capturedAt
+      ? "Captured"
+      : captures.filter((c) => c.capturedAt && day(c) === day(d)).length > 1
+        ? new Date(d.capturedAt).toLocaleString(undefined, {
+            month: "short",
+            day: "numeric",
+            hour: "numeric",
+            minute: "2-digit",
+          })
+        : day(d);
+  // Captures of one minute: each counted, in order.
+  const labels = captures.map(date);
+  const seen = new Map();
+  const counted = (label) => {
+    if (labels.filter((l) => l === label).length < 2) return label;
+    const count = (seen.get(label) || 0) + 1;
+    seen.set(label, count);
+    return `${label} · ${count}`;
+  };
+  const told = apart(proposals.map((d) => d.title || d.path));
+  return [
+    ...captures.map((d) => ({ key: d.path, label: counted(date(d)) })),
+    ...proposals.map((d, i) => ({
+      key: d.path,
+      label:
+        proposals.length > 1 ? (told?.[i] ?? `Proposal ${i + 1}`) : "Proposal",
+    })),
+  ];
+}
+
+// As the app tells proposals apart (app/src/diagrams/layers.ts): each title
+// less the words all begin and end with.
+function apart(titles) {
+  if (titles.length < 2) return null;
+  const words = titles.map((t) => t.trim().split(/\s+/));
+  const shortest = Math.min(...words.map((w) => w.length));
+  const same = (at) =>
+    words.every((w) => at(w).toLowerCase() === at(words[0]).toLowerCase());
+  let head = 0;
+  while (head < shortest && same((w) => w[head])) head++;
+  let tail = 0;
+  while (tail < shortest - head && same((w) => w[w.length - 1 - tail])) tail++;
+  const rest = words.map((w) => w.slice(head, w.length - tail).join(" "));
+  if (
+    rest.some((r) => !r || r.length > 24) ||
+    new Set(rest.map((r) => r.toLowerCase())).size < rest.length
+  )
+    return null;
+  return rest.map((r) => r[0].toUpperCase() + r.slice(1));
+}
+
 /** A work folder's diagrams, shown in the panel the app shows them in. */
 function FolderApp({ folder }) {
   const { theme } = useThemePreference();
@@ -34,17 +101,13 @@ function FolderApp({ folder }) {
       <DiagramPanel
         payload={folder.payloads[shown]}
         theme={theme}
-        layers={family.map((d) => ({
-          path: d.path,
-          title: d.title,
-          kind: d.role === "capture" ? "capture" : "proposal",
-          date: d.capturedAt,
-        }))}
-        layer={shown}
-        onLayer={(next) => {
-          window.location.hash = encodeURIComponent(next);
+        versions={{
+          items: versionsOf(family),
+          value: shown,
+          onChange: (next) => {
+            window.location.hash = encodeURIComponent(next);
+          },
         }}
-        layerPayload={(next) => folder.payloads[next]}
         sections={<span className="development-folder">{entry.title}</span>}
       />
     </ViewerErrorBoundary>

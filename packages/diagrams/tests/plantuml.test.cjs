@@ -1245,22 +1245,15 @@ test("a family's proposals and later captures compare with their baselines by na
       ["modified", "relation:Order:Line:lines"],
     ],
   );
-  // A compared member draws its baseline's classes where its change view
-  // does.
+  // A compared member's baseline is laid out as the baseline alone is.
   const places = (state) =>
     Object.fromEntries(
       state.views[0].diagram.nodes.map((n) => [n.id, [n.x, n.y]]),
     );
-  for (const member of [
-    "proposals/coupons.puml",
-    "captures/after.puml",
-    "captures/next.puml",
-  ]) {
-    const { baseline, changeView } = payload(member).comparison;
-    const changed = places(changeView);
-    for (const [id, place] of Object.entries(places(baseline)))
-      assert.deepEqual(place, changed[id], `${member} ${id}`);
-  }
+  assert.deepEqual(
+    places(payload("proposals/coupons.puml").comparison.baseline),
+    places(payload("captures/before.puml")),
+  );
   // Where each comes from.
   const { describeProvenance } = require("./loadComponents.cjs").loadComponents(
     "src/viewer/provenance.js",

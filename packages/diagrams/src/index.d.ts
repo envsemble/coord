@@ -38,18 +38,15 @@ export const DiagramPanel: ComponentType<{
    */
   sections?: ReactNode;
   /**
-   * How the reader arranged the diagram, kept by the host: each element's
-   * top-left corner by its id; null or absent for the automatic layout. An
-   * element without a place goes beside the elements it relates to.
+   * The versions of the diagram the host switches between (its captures by
+   * date, then its proposals), shown as a Version control on the band when
+   * there are two or more; `onChange` is called with the chosen one's key.
    */
-  arrangement?: Record<string, [number, number]> | null;
-  /**
-   * When provided, elements can be dragged, and this is called with the
-   * whole arrangement as shown when one is let go, or with null when the
-   * reader resets the layout; the host keeps it and gives it back as
-   * `arrangement`.
-   */
-  onArrange?(positions: Record<string, [number, number]> | null): void;
+  versions?: {
+    items: { key: string; label: string }[];
+    value: string;
+    onChange(key: string): void;
+  } | null;
 }>;
 /** How many changes a proposal's payload lists, as the band's summary of them counts them; null for other payloads. */
 export function changeCount(

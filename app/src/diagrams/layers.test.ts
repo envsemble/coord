@@ -16,8 +16,12 @@ test('a family is one diagram: its first capture, later captures by date, then p
   assert.deepEqual(layers.map(layer => layer.path), ['now.puml', 'later.puml', 'merge.puml', 'split.puml']);
   assert.deepEqual(layers.map(layer => layer.kind), ['capture', 'capture', 'proposal', 'proposal']);
   assert.equal(layers[0].label, 'Captured');
-  assert.deepEqual(layers.slice(2).map(layer => layer.label), ['Proposal 1', 'Proposal 2']);
+  assert.deepEqual(layers.slice(2).map(layer => layer.label), ['Merge', 'Split']);
   assert.deepEqual(familyLayers(diagrams, 'alone.puml'), []);
+  // Later captures of one day are told apart by their time, and of one minute by their order.
+  const sameDay = familyLayers([...diagrams, entry('evening.puml', 'capture', 'now.puml', '2026-11-12T18:00:00Z'), entry('again.puml', 'capture', 'now.puml', '2026-11-12T10:00:30Z')], 'now.puml');
+  const labels = sameDay.filter(layer => layer.kind === 'capture').slice(1).map(layer => layer.label);
+  assert.equal(new Set(labels).size, 3);
   assert.equal(stepLayer(layers, 'split.puml', 1), 'now.puml');
   assert.equal(stepLayer(layers, 'now.puml', -1), 'split.puml');
   assert.equal(stepLayer(layers, 'later.puml', 1), 'merge.puml');

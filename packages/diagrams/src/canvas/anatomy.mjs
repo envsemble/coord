@@ -45,6 +45,18 @@ function charWidth(c) {
   if (c === "_" || c === "<" || c === ">" || c === "=") return 0.56;
   return 0.53;
 }
+/**
+ * The tag a changed element wears above its top right corner, in a
+ * proposal: its word and where it stands, from the box's corner. Null for an
+ * element that is not changed.
+ */
+const CHANGE_TAGS = { added: "New", modified: "Changed", removed: "Removed" };
+export function changeTag(node) {
+  const text = CHANGE_TAGS[node.changeStatus];
+  if (!text) return null;
+  const width = text.length * 6.2 + 14;
+  return { text, x: node.width - width, y: -21, width, height: 18 };
+}
 /** Text's width in pixels at `size`, a little wider when `bold`. */
 export function textWidth(text, size, bold = false) {
   let em = 0;
@@ -96,7 +108,10 @@ export function kindOf(node) {
   return "class";
 }
 
-function attributeRow(member, table) {
+function attributeRow(member, table, references) {
+  // A key into a table every other one refers to names it in place of its
+  // type: its line is not drawn (see hubTables in layoutDiagram.cjs).
+  const refers = references?.[member.id];
   const key = !table
     ? null
     : member.primaryKeyOrder
@@ -110,10 +125,12 @@ function attributeRow(member, table) {
     name: member.slot ? member.name : member.name,
     type: member.slot
       ? `= ${member.type}`
-      : shortType(member.type) +
-        (!table && member.multiplicity && member.multiplicity !== "1"
-          ? ` [${member.multiplicity}]`
-          : ""),
+      : refers
+        ? `→ ${refers}`
+        : shortType(member.type) +
+          (!table && member.multiplicity && member.multiplicity !== "1"
+            ? ` [${member.multiplicity}]`
+            : ""),
     key,
     optional: table ? !!member.nullable : false,
     changeStatus: member.changeStatus,
@@ -121,7 +138,7 @@ function attributeRow(member, table) {
     full: member.slot
       ? `${member.name} = ${member.type}`
       : member.type
-        ? `${member.name} : ${member.type}${member.multiplicity ? ` [${member.multiplicity}]` : ""}`
+        ? `${member.name} : ${member.type}${member.multiplicity ? ` [${member.multiplicity}]` : ""}${refers ? ` → ${refers}` : ""}`
         : member.name,
   };
 }
@@ -143,13 +160,32 @@ function methodRow(member) {
  * `foldMethods` folds operations into one row (code captures);
  * `width` fits the rows to a width already decided.
  */
+/**
+ * What a box says above its name besides its kind: its package, in a captured
+ * model laid out without package regions; the base type it extends, when
+ * that type is one most of the diagram extends and is drawn without lines
+ * (`extends`); and, on that base type, how many extend it (`subtypes`).
+ */
+export function captionOf(node) {
+  return [
+    node.packageName,
+    node.extends?.length ? `extends ${node.extends.join(", ")}` : null,
+    node.subtypes ? `base of ${node.subtypes}` : null,
+    node.referencedBy ? `referenced by ${node.referencedBy}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
 export function nodeAnatomy(node, options = {}) {
   const table = node.stereotype === "table";
   const label = kindLabel(node);
+  const caption = captionOf(node);
   // Above the name, small: its kind when it is not a plain class, and its
-  // package in a captured model laid out without package regions.
-  const header = label || node.packageName ? HEADER_WITH_KIND : HEADER;
-  const attributes = (node.attributes || []).map((m) => attributeRow(m, table));
+  // caption (see captionOf).
+  const header = label || caption ? HEADER_WITH_KIND : HEADER;
+  const attributes = (node.attributes || []).map((m) =>
+    attributeRow(m, table, node.references),
+  );
   const methods = node.methods || [];
   let rows = [...attributes];
   // A table's keys stay in view: its primary key first, as declared, then the
@@ -201,11 +237,8 @@ export function nodeAnatomy(node, options = {}) {
   const natural = Math.max(
     MIN_WIDTH,
     textWidth(node.name, NAME_SIZE, true) + PAD_X * 2 + 8,
-    node.packageName
-      ? textWidth(
-          `${label ? `«${label}»  ` : ""}${node.packageName}`,
-          KIND_SIZE,
-        ) +
+    caption
+      ? textWidth(`${label ? `«${label}»  ` : ""}${caption}`, KIND_SIZE) +
           PAD_X * 2
       : 0,
     ...[...rows, ...methodRows].map(rowWidth),
@@ -242,9 +275,9 @@ export function nodeAnatomy(node, options = {}) {
     height,
     gutter,
     nameText: fitText(node.name, width - PAD_X * 2, NAME_SIZE, true),
-    packageText: node.packageName
+    packageText: caption
       ? fitText(
-          node.packageName,
+          caption,
           width -
             PAD_X * 2 -
             (label ? textWidth(`«${label}»  `, KIND_SIZE) : 0),
@@ -255,13 +288,10 @@ export function nodeAnatomy(node, options = {}) {
   };
 }
 
-/**
- * An element's name as a box shows it from far away: as large as the box
- * holds it, on one line or broken in two where words meet (`job_attachment`,
- * `RemoteSessionCall`), up to three times its usual size.
- */
-export function farLabel(name, width, height) {
-  const room = width - PAD_X * 2;
+/** The sizes, largest first, of every name in a diagram seen from far away. */
+const FAR_SIZES = [22, 20, 18, 16, 14];
+/** The places a name breaks in two: where words meet (`job_attachment`, `RemoteSessionCall`). */
+function nameBreaks(name) {
   const breaks = [];
   for (let i = 1; i < name.length; i++) {
     const a = name[i - 1],
@@ -269,22 +299,47 @@ export function farLabel(name, width, height) {
     if (a === "_" || a === "." || a === " " || a === "-") breaks.push(i);
     else if (a >= "a" && a <= "z" && b >= "A" && b <= "Z") breaks.push(i);
   }
-  for (const scale of [3, 2.6, 2.2, 1.9, 1.6, 1.35, 1.15, 1]) {
-    const size = NAME_SIZE * scale;
-    if (size * 1.25 > height - 6) continue;
-    if (textWidth(name, size, true) <= room) return { size, lines: [name] };
-    if (size * 2.5 > height - 6) continue;
-    let best = null;
-    for (const at of breaks) {
-      const lines = [name.slice(0, at), name.slice(at)];
-      const widest = Math.max(...lines.map((l) => textWidth(l, size, true)));
-      if (widest <= room && (!best || widest < best.widest))
-        best = { widest, lines };
-    }
-    if (best) return { size, lines: best.lines };
-  }
-  return { size: NAME_SIZE, lines: [fitText(name, room, NAME_SIZE, true)] };
+  return breaks;
 }
+/** A name on one line, or on two, in a box's width at `size`; null when it fits neither way. */
+function farLines(name, width, size) {
+  const room = width - PAD_X * 2;
+  if (textWidth(name, size, true) <= room) return [name];
+  let best = null;
+  for (const at of nameBreaks(name)) {
+    const lines = [name.slice(0, at), name.slice(at)];
+    const widest = Math.max(...lines.map((l) => textWidth(l, size, true)));
+    if (widest <= room && (!best || widest < best.widest))
+      best = { widest, lines };
+  }
+  return best?.lines || null;
+}
+/**
+ * The one size every name of a diagram's boxes takes from far away, so
+ * that they read alike: the largest at which each fits its box's width, on
+ * one line or two.
+ */
+export function farSize(nodes) {
+  for (const size of FAR_SIZES)
+    if (nodes.every((n) => farLines(n.name, n.width, size))) return size;
+  return FAR_SIZES.at(-1);
+}
+/**
+ * An element's name as a box shows it from far away, in its header at the
+ * diagram's far size: on one line, or broken in two where words meet, or
+ * cut short.
+ */
+export function farLabel(name, width, size) {
+  return {
+    size,
+    lines: farLines(name, width, size) || [
+      fitText(name, width - PAD_X * 2, size, true),
+    ],
+  };
+}
+/** The height of a box's header far away: room for its name's lines. */
+export const farHeader = (far, header, height) =>
+  Math.min(height, Math.max(header, far.lines.length * far.size * 1.2 + 14));
 
 /**
  * Where a member's row is in its box, from the box's top: the middle of its
@@ -311,8 +366,17 @@ export function rowOffset(node, memberId) {
  */
 export function relationRows(relation, source, target) {
   if (relation.stereotype === "foreign key") {
-    const column = relation.columns?.[0];
-    const key = relation.targetColumns?.[0];
+    // A composite key leads with what the tables share (a tenant's id):
+    // the column that tells the row apart is the one named after the other
+    // table, or else the last, as is the key column it refers to.
+    const columns = relation.columns || [];
+    const named = columns.findIndex((c) =>
+      c.toLowerCase().startsWith(target.name.toLowerCase().replace(/s$/, "")),
+    );
+    const at = named >= 0 ? named : columns.length - 1;
+    const column = columns[at];
+    const keys = relation.targetColumns || [];
+    const key = keys.length === columns.length ? keys[at] : keys.at(-1);
     return {
       sourceMember: column ? `${source.id}.${column}` : null,
       targetMember: key ? `${target.id}.${key}` : null,

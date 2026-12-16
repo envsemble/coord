@@ -18,18 +18,16 @@ export function slateAsks(work: Pick<Work, 'path' | 'slates'>, snapshot: Pick<Sn
 }
 
 /**
- * A diagram as its row says it: the file to open, its title, what the row shows of it (`name`), the
- * layer it is of its diagram (Captured, a date, Proposal 2, Scenario), if any, and whether it is a
- * later layer of the diagram on the row before (`nested`).
+ * A diagram as its card says it: the file to open, its title, what the card shows of it (`name`),
+ * what it says under the name (`layer`: a scenario, or how many versions it has), and, for a diagram
+ * of several versions, every file it stands for (`paths`) and each version's label, in order.
  */
-export interface DiagramRow { path: string; title: string; name: string; layer: string | null; nested: boolean }
+export interface DiagramRow { path: string; title: string; name: string; layer: string | null; paths: string[]; versions: string[] }
 /**
- * A work item's diagrams, one row per file as the host lists them, so the list is as long as the
- * work item's count of diagrams before it arrives; the layers of one diagram follow its first file
- * in their order (the first capture, later captures, proposals), each named by its layer. A later
- * layer is nested under the first, its name without the start the layers' titles share
- * ("Checkout · proposed payment methods" under "Checkout · captured TypeScript" says "Proposed payment
- * methods"), and the first is named by that start ("Checkout", its layer Captured).
+ * A work item's diagrams, one card per diagram: the versions of one (its first capture, later
+ * captures, proposals) are one card, named by the start their titles share ("Checkout" for
+ * "Checkout · captured" and "Checkout · proposed payment methods"), which opens its latest capture;
+ * the viewer steps through the rest. A file of a family that cannot be drawn is a card of its own.
  */
 export function diagramRows(entries: readonly DiagramEntry[]): DiagramRow[] {
   const rows: DiagramRow[] = [];
@@ -37,19 +35,19 @@ export function diagramRows(entries: readonly DiagramEntry[]): DiagramRow[] {
   for (const entry of entries) {
     if (placed.has(entry.path)) continue;
     const layers = entry.family ? familyLayers(entries, entry.family) : [];
-    const shared = sharedStart(layers.map(layer => layer.title));
-    layers.forEach((layer, index) => {
-      if (placed.has(layer.path)) return;
-      placed.add(layer.path);
-      const own = layer.title.slice(shared);
-      // The first is the diagram, named by the start its layers share where they share one: its layer says the rest.
-      const name = index ? own.charAt(0).toUpperCase() + own.slice(1) : shared ? layer.title.slice(0, shared - ' · '.length) : layer.title;
-      rows.push({ path: layer.path, title: layer.title, name, layer: layer.label, nested: index > 0 });
-    });
-    // A file of a family that cannot be drawn is no layer: it is a row as itself.
+    if (layers.some(layer => layer.path === entry.path)) {
+      for (const layer of layers) placed.add(layer.path);
+      const shared = sharedStart(layers.map(layer => layer.title));
+      const latest = layers.filter(layer => layer.kind === 'capture').at(-1) ?? layers[0];
+      rows.push({
+        path: latest.path, title: latest.title,
+        name: shared ? layers[0].title.slice(0, shared - ' · '.length) : layers[0].title,
+        layer: layers.length + ' versions', paths: layers.map(layer => layer.path), versions: layers.map(layer => layer.label),
+      });
+    }
     if (placed.has(entry.path)) continue;
     placed.add(entry.path);
-    rows.push({ path: entry.path, title: entry.title, name: entry.title, layer: entry.role === 'scenario' ? 'Scenario' : null, nested: false });
+    rows.push({ path: entry.path, title: entry.title, name: entry.title, layer: entry.role === 'scenario' ? 'Scenario' : null, paths: [entry.path], versions: [] });
   }
   return rows;
 }

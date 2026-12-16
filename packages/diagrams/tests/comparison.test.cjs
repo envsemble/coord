@@ -118,8 +118,6 @@ Student --|> Enrollment`;
       .replace('"0..*" Enrollment : enrolled', '"0..*" Course : enrolled')
       .replace("Student --|> Enrollment", "Student --|> Course"),
   );
-  const before = payload.comparison.baseline.views[0].diagram;
-  const after = payload.views[0].diagram;
   const scene = payload.comparison.changeView.views[0].diagram;
   assert.deepEqual(
     scene.edges.map((e) => [e.id, e.target, e.changeStatus]).sort(),
@@ -130,12 +128,10 @@ Student --|> Enrollment`;
       ["relation:Student:Enrollment:enrolled", "Enrollment", "removed"],
     ],
   );
-  for (const edge of scene.edges) {
-    const own = (edge.changeStatus === "removed" ? before : after).edges.find(
-      (e) => e.id === edge.id,
-    );
-    assert.deepEqual(edge.paths, own.paths);
-  }
+  // Each is drawn on a route of its own.
+  const routes = scene.edges.map((e) => e.paths.join());
+  assert(routes.every(Boolean));
+  assert.equal(new Set(routes).size, routes.length);
   validateDiagram(scene);
 });
 

@@ -1,7 +1,7 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { close, launch, launchProject, openPlan, projectHome, removeDirectory, searchPopup, showFiles, type Launched } from './app';
+import { close, launchProject, openPlan, projectHome, removeDirectory, searchPopup, showFiles, type Launched } from './app';
 
 let launched: Launched | undefined;
 let folder: string;
@@ -168,61 +168,6 @@ test('a proposal sums up its changes on the band; listed in a popover, a change 
   await expect(position).toContainText('15 of 15');
   // The position names the change it announces.
   await expect(position).toContainText('PaymentGateway');
-});
-
-test('an element dragged stays where it was put, in the arrangement beside the diagram and after reopening, and Reset layout lays the diagram out again', async () => {
-  try {
-    const sidecar = path.join(folder, 'active/0002-order-fulfilment-model/diagrams/fulfilment.layout.json');
-    launched = await launchProject({ dataDirectory, folder });
-    let { window, app } = launched;
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
-    await openPlan(window, 'Order fulfilment model');
-    await window.locator('.prose .diagram-link', { hasText: 'class diagram' }).click();
-    await expect(window.locator('.diagrams .diagram-title')).toHaveText('Fulfilment · conceptual model');
-    await cameraSettled(window);
-    // Where one element is drawn against another, which the camera does not change.
-    const apart = async () => {
-      const [a, b] = await Promise.all([node(window, 'Carrier').locator('.node-box').boundingBox(), node(window, 'Warehouse').locator('.node-box').boundingBox()]);
-      const scale = a!.width / Number(await node(window, 'Carrier').locator('.node-box').getAttribute('width'));
-      // Plus 0, so a distance that rounds to -0 equals one that rounds to 0.
-      return [Math.round((a!.x - b!.x) / scale) + 0, Math.round((a!.y - b!.y) / scale) + 0];
-    };
-    const automatic = await apart();
-    await expect(window.getByRole('button', { name: 'Reset layout' })).toHaveCount(0);
-    // Dragged by its box, the element follows; the canvas does not pan.
-    const box = (await node(window, 'Carrier').locator('.node-box').boundingBox())!;
-    const camera = await window.locator('.diagrams #world').getAttribute('style');
-    await window.mouse.move(box.x + box.width / 2, box.y + 12);
-    await window.mouse.down();
-    await window.mouse.move(box.x + box.width / 2 + 160, box.y + 12 + 90, { steps: 8 });
-    await window.mouse.up();
-    expect(await window.locator('.diagrams #world').getAttribute('style')).toBe(camera);
-    const moved = await apart();
-    expect(moved).not.toEqual(automatic);
-    // The drag is no click: nothing is selected.
-    await expect(node(window, 'Carrier')).toHaveAttribute('aria-pressed', 'false');
-    // The arrangement is saved beside the diagram, every element's place in it, and the Files tree does not list it.
-    await expect.poll(() => existsSync(sidecar)).toBe(true);
-    const saved = JSON.parse(readFileSync(sidecar, 'utf8')) as { positions: Record<string, [number, number]> };
-    expect(Object.keys(saved.positions)).toEqual(expect.arrayContaining(['Carrier', 'Warehouse', 'Order']));
-    await expect(window.locator('[role="treeitem"]', { hasText: 'fulfilment.layout.json' })).toHaveCount(0);
-    // Reopened, it is where it was put.
-    await close(launched);
-    launched = await launch({ dataDirectory });
-    ({ window, app } = launched);
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
-    await expect(window.locator('.diagrams .diagram-title')).toHaveText('Fulfilment · conceptual model');
-    await cameraSettled(window);
-    expect(await apart()).toEqual(moved);
-    // Reset layout returns to the automatic layout, and the arrangement goes.
-    await window.getByRole('button', { name: 'Reset layout' }).click();
-    await expect.poll(apart).toEqual(automatic);
-    await expect.poll(() => existsSync(sidecar)).toBe(false);
-    await expect(window.getByRole('button', { name: 'Reset layout' })).toHaveCount(0);
-  } finally {
-    await close(launched);
-    launched = undefined;
-  }
 });
 
 test('a class diagram opens from its link with its scenarios as its guide; a link naming an element opens it at that element, selected, and Back returns to the plan', async () => {

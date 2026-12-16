@@ -1,11 +1,11 @@
-import { shortDate } from '../ui/format';
+import { shortDate, shortDateTime } from '../ui/format';
 
 /** What a diagram's layers need of each file of its family. */
 export interface LayerEntry { path: string; title: string; role: string; family: string | null; capturedAt: string | null; valid: boolean }
 export interface Layer { path: string; title: string; kind: 'capture' | 'proposal'; label: string }
 
 /**
- * A diagram's layers: the files of its family, which are one diagram laid out once. The first capture
+ * A diagram's layers: the files of its family, which are one diagram, each laid out on its own. The first capture
  * comes first, then the later captures by date, then the proposals by title. A diagram alone, or the
  * only valid file of its family, has none.
  */
@@ -16,15 +16,51 @@ export function familyLayers(diagrams: readonly LayerEntry[], path: string): Lay
   const order = (diagram: LayerEntry) => diagram.path === family ? 0 : diagram.role === 'capture' ? 1 : 2;
   members.sort((a, b) => order(a) - order(b) || (a.capturedAt ?? '').localeCompare(b.capturedAt ?? '') || a.title.localeCompare(b.title, undefined, { numeric: true }));
   if (members.length < 2) return [];
-  const proposals = members.filter(member => member.role !== 'capture').length;
+  const proposals = members.filter(member => member.role !== 'capture');
+  const told = apart(proposals.map(member => member.title));
   let proposal = 0;
-  return members.map(member => {
+  // A capture's date, with its time when another capture of the family has that date too.
+  const days = members.filter(member => member.role === 'capture' && member.path !== family).map(member => shortDate(member.capturedAt));
+  const dated = (value: string | null) => days.filter(day => day === shortDate(value)).length > 1 ? shortDateTime(value) : shortDate(value);
+  const layers = members.map(member => {
     const capture = member.role === 'capture';
-    // A word or two each: a capture by when it was taken, a proposal by its place among them.
-    const label = capture ? (member.path === family ? 'Captured' : shortDate(member.capturedAt) || 'Captured')
-      : proposals === 1 ? 'Proposal' : 'Proposal ' + ++proposal;
-    return { path: member.path, title: member.title, kind: capture ? 'capture' : 'proposal', label };
+    // A word or two each: a capture by when it was taken, a proposal by the words that tell its title from
+    // the others', or else by its place among them.
+    const label = capture ? (member.path === family ? 'Captured' : dated(member.capturedAt) || 'Captured')
+      : proposals.length === 1 ? 'Proposal' : told?.get(member.title) ?? 'Proposal ' + ++proposal;
+    return { path: member.path, title: member.title, kind: capture ? 'capture' : 'proposal', label } as Layer;
   });
+  // Later captures of one minute: told apart by their titles where those differ, or else counted in order.
+  const later = (layer: Layer) => layer.kind === 'capture' && layer.path !== family;
+  const alike = (layer: Layer) => layers.filter(other => later(other) && other.label === layer.label);
+  const seen = new Map<string, number>();
+  return layers.map(layer => {
+    const twins = later(layer) ? alike(layer) : [];
+    if (twins.length < 2) return layer;
+    const titled = apart(twins.map(twin => twin.title))?.get(layer.title);
+    if (titled) return { ...layer, label: layer.label + ' · ' + titled };
+    const count = (seen.get(layer.label) ?? 0) + 1;
+    seen.set(layer.label, count);
+    return { ...layer, label: layer.label + ' · ' + count };
+  });
+}
+
+/**
+ * What tells titles apart: each less the words all of them begin and end with ("Running parts today", "Running
+ * parts after the merge": "Today", "After the merge"), or null when that leaves one empty, long or like another.
+ */
+function apart(titles: readonly string[]): Map<string, string> | null {
+  if (titles.length < 2) return null;
+  const words = titles.map(title => title.trim().split(/\s+/));
+  const shortest = Math.min(...words.map(w => w.length));
+  const same = (at: (w: string[]) => string) => words.every(w => at(w).toLowerCase() === at(words[0]).toLowerCase());
+  let head = 0;
+  while (head < shortest && same(w => w[head])) head++;
+  let tail = 0;
+  while (tail < shortest - head && same(w => w[w.length - 1 - tail])) tail++;
+  const rest = words.map(w => w.slice(head, w.length - tail).join(' '));
+  if (rest.some(r => !r || r.length > 24) || new Set(rest.map(r => r.toLowerCase())).size < rest.length) return null;
+  return new Map(titles.map((title, i) => [title, rest[i][0].toUpperCase() + rest[i].slice(1)]));
 }
 
 /** The layer `delta` steps from `path`, wrapping round at either end. */

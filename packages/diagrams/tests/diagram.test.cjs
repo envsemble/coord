@@ -173,3 +173,19 @@ test("a box says its kind by its header's colour and label, its body stays neutr
     diagram.nodes.length,
   );
 });
+test("a route that crosses another jumps it, and one that only meets it does not", async () => {
+  const { drawnRoutes } = await import("../src/canvas/jumps.mjs");
+  const route = (id, d) => ({ id, paths: [d] });
+  const scene = {
+    edges: [
+      route("level", "M0 100 L200 100"),
+      route("upright", "M100 0 L100 200"),
+      // Ends on the level line: a join, not a crossing.
+      route("meets", "M150 0 L150 100"),
+    ],
+  };
+  const jumps = drawnRoutes(scene);
+  assert.deepEqual([...jumps.keys()], ["edge:level"]);
+  assert.match(jumps.get("edge:level")[0], /L95 100 A5 5 0 0 0 105 100/);
+  assert(!jumps.get("edge:level")[0].includes("145 100 A"));
+});

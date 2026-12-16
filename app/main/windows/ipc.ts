@@ -11,7 +11,7 @@ import { resolveDocument } from '@envsemble/coord/planning';
 import { accessSettings, deviceText } from '@envsemble/coord/host/validate';
 import { agentNames, defaultUiState, fullPath, invokeChannels, limits, type AboutInfo, type AgentId, type AccessSettings, type InvokeChannel, type LoadedUi, type PairingGrant, type Project, type PairingLinkView, type ProjectChangeRequest, type SlateExportRequest, type ReferenceInput, type Result, type ThemePreference, type UiState, type UpdateChannel } from '../../shared/contract.ts';
 import type { SeenPatch } from '../../shared/seen.ts';
-import { agentId, argumentsOf, array, boolean, command, diagramPath, diagramPositions, fileContent, folderPath, slateExportRequest, slatePath, toolInput, toolName, integer, ipAddress, nullable, object, oneOf, optional, pairingCode, projectId, projectName, referenceInput, referenceInputs, relativePath, seenPatch, string, statisticsUnit, isoTime, themePreference, uiState, updateChannel, url, workId, type Validator } from '../../shared/validate.ts';
+import { agentId, argumentsOf, array, boolean, command, diagramPath, fileContent, folderPath, slateExportRequest, slatePath, toolInput, toolName, integer, ipAddress, nullable, object, oneOf, optional, pairingCode, projectId, projectName, referenceInput, referenceInputs, relativePath, seenPatch, string, statisticsUnit, isoTime, themePreference, uiState, updateChannel, url, workId, type Validator } from '../../shared/validate.ts';
 import { CoordError, toErrorValue } from '../errors.ts';
 import { exportSlate, SlateExportError } from '../slates/exportSlate.ts';
 import type { ProjectView } from '../computers/projectView.ts';
@@ -182,8 +182,6 @@ function channels(manager: WindowManager, actions: IpcActions): Record<InvokeCha
     'project:document': { args: [projectId, relativePath], handle: async (window, projectId: string, file: string) => (await window.readable(projectId)).request('project.document', { projectId, path: file }) },
     'project:diagrams': { args: [projectId, workId], handle: async (window, projectId: string, work: string) => (await window.readable(projectId)).request('project.diagrams', { projectId, work }) },
     'project:diagram': { args: [projectId, workId, diagramPath], handle: async (window, projectId: string, work: string, file: string) => (await window.readable(projectId)).request('project.diagram', { projectId, work, path: file }) },
-    'project:arrangement': { args: [projectId, workId, diagramPath], handle: async (window, projectId: string, work: string, file: string) => (await window.readable(projectId)).request('project.arrangement', { projectId, work, path: file }) },
-    'project:arrange': { args: [projectId, workId, diagramPath, nullable(diagramPositions)], handle: async (window, projectId: string, work: string, file: string, positions: Record<string, [number, number]> | null) => remoteErrors((await window.readable(projectId)).request('project.arrange', { projectId, work, path: file, positions })) },
     'project:references': { args: [projectId, nullable(workId), relativePath], handle: async (window, projectId: string, work: string | null, file: string) => (await window.readable(projectId)).request('project.references', { projectId, work, path: file }) },
     'project:diagramIndex': { args: [projectId], handle: async (window, projectId: string) => (await window.readable(projectId)).request('project.diagramIndex', { projectId }) },
     // A slate: its build, the files it writes and the Coord tools it calls, on the project's computer. The host

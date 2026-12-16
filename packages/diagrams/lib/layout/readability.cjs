@@ -106,13 +106,14 @@ function readability(graph, groups = []) {
           labelIntersections++;
     }
   const area = graph.width * graph.height;
-  // Minimize wire length first, with smaller penalties for bends and crossings.
-  // Ambiguous shared paths and obscured labels carry a stronger penalty.
+  // A turn costs as much as a long stretch of wire, and a crossing two: a
+  // line read at a glance runs straight. Ambiguous shared paths and obscured
+  // labels carry a stronger penalty still.
   const score =
     overlaps * 2400 +
     labelIntersections * 1600 +
-    crossings * 120 +
-    bends * 24 +
+    crossings * 240 +
+    bends * 120 +
     length +
     area / 4000;
   return {

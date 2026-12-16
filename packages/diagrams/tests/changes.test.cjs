@@ -173,7 +173,7 @@ test("the band sums up the changes, which list in a popover and step through; th
     renderToStaticMarkup(createElement(DiagramViewer, standalone)),
   ]) {
     // In brief on the band, each kind's glyph and count; the words for assistive technology.
-    assert(/aria-label="Changes: \d+ [a-z]/.test(html));
+    assert(/aria-label="Changes[^"]*: \d+ [a-z]/.test(html));
     assert(html.includes('class="change-count"'));
     // No docked panel: the list opens from the summary.
     assert(!html.includes('id="side-panel"'));
@@ -502,11 +502,11 @@ test("the View menu keeps its place for its options; an action alone is a button
     checked: true,
     onChange() {},
   };
-  const reset = { key: "reset", label: "Reset layout", onSelect() {} };
+  const download = { key: "source", label: "Download source", onSelect() {} };
   assert(render([check]).includes(">View<"));
-  assert(render([check, reset]).includes(">View<"));
-  const alone = render([null, reset]);
-  assert(alone.includes(">Reset layout<") && !alone.includes(">View<"));
+  assert(render([check, download]).includes(">View<"));
+  const alone = render([null, download]);
+  assert(alone.includes(">Download source<") && !alone.includes(">View<"));
   assert(!render([null, false]).includes("<button"));
 });
 

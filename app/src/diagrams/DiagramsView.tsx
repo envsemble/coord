@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { DiagramPanel, ViewerErrorBoundary } from '@envsemble/coord-diagrams/react';
 import type { ViewerPayload } from '@envsemble/coord-diagrams';
 import '@envsemble/coord-diagrams/embedded.css';
@@ -42,13 +42,12 @@ const typing = (target: EventTarget | null) => target instanceof HTMLElement && 
 /**
  * A work item's diagram, one of its `.puml` files, filling the window below its top rows. A capture,
  * the later captures compared with it and the proposals over it are one diagram with layers: they
- * arrive together, laid out once, so another layer shows at once in the same panel with nothing
- * moving. The Files tree lists a diagram's layers under its first file, and `[` and `]` step through them; each switch is a step Back returns from.
- * Another diagram opens from the Files tree, a plan's link or Search. Its elements can be dragged:
- * the arrangement, one for all the layers, is kept beside the family's first file.
+ * arrive together, so another layer shows at once in the same panel, each laid out for what it
+ * holds. The Files tree lists a diagram's layers under its first file; the viewer's Version control and `[` and `]` step through them; each switch is a step Back returns from.
+ * Another diagram opens from the Files tree, a plan's link or Search.
  */
 export function DiagramsView({ work, target }: { work: Work; target: DiagramTarget }) {
-  const { projectId, retarget, files, notify } = useWindow();
+  const { projectId, retarget, files } = useWindow();
   const { theme } = useThemePreference();
   const [diagrams, setDiagrams] = useState<DiagramEntry[] | null>(null);
   const [listError, setListError] = useState('');
@@ -90,42 +89,10 @@ export function DiagramsView({ work, target }: { work: Work; target: DiagramTarg
     return () => { current = false; };
   }, [projectId, selected, expected, work.id, diagrams, entry?.valid]);
 
-  // The arrangement the layers share, read again as the folder's files change. A scenario is not arranged.
-  const arranging = entry?.valid && entry.role !== 'scenario' ? entry.family ?? entry.path : '';
-  const [arrangement, setArrangement] = useState<{ root: string; positions: Record<string, [number, number]> | null } | null>(null);
-  // Saves under way, and how many were made: a read begun before the last save ended may predate it.
-  const writes = useRef({ pending: 0, made: 0 });
-  // A save that fails writes no file, so no change reads the arrangement again: this does.
-  const [reread, setReread] = useState(0);
-  useEffect(() => {
-    if (!arranging) return;
-    let current = true;
-    // A read that overlaps a save may hold the file from before it; the save's own change reads it again.
-    const made = writes.current.made, during = writes.current.pending > 0;
-    const fresh = () => current && !during && !writes.current.pending && writes.current.made === made;
-    api.arrangement(projectId, work.id, arranging).then(positions => {
-      if (!current) return;
-      // Only an arrangement shown for this diagram can be newer than the read.
-      setArrangement(previous => previous?.root === arranging && (!fresh() || JSON.stringify(previous.positions) === JSON.stringify(positions)) ? previous : { root: arranging, positions });
-    }).catch(() => { if (current) setArrangement(previous => previous?.root === arranging ? previous : { root: arranging, positions: null }); });
-    return () => { current = false; };
-  }, [projectId, work.id, arranging, files, reread]);
-  // The elements the family's layers draw: an element removed from them leaves the arrangement when it is next saved.
-  const elements = useMemo(() => new Set([...(loaded?.payloads.values() ?? [])].flatMap(item => [
-    ...item.model.classes, ...((item.comparison?.changeView?.model.classes as { id: string }[] | undefined) ?? []),
-  ].map(element => element.id))), [loaded]);
-  const arrange = useCallback((positions: Record<string, [number, number]> | null) => {
-    if (!arranging) return;
-    const kept = positions && Object.fromEntries(Object.entries(positions).filter(([id]) => elements.has(id)));
-    writes.current.pending++; writes.current.made++;
-    setArrangement({ root: arranging, positions: kept });
-    api.arrange(projectId, work.id, arranging, kept)
-      .then(() => true, error => { notify('The arrangement could not be saved: ' + (error as Error).message, 'warning'); return false; })
-      .then(saved => { writes.current.pending--; if (!saved) setReread(count => count + 1); });
-  }, [projectId, work.id, arranging, notify, elements]);
-
   const layers = useMemo(() => familyLayers(listed, selected), [listed, selected]);
   const select = useCallback((next: string) => retarget(diagramTarget(work.id, next)), [retarget, work.id]);
+  // The versions the viewer's toolbar switches between, as the Files tree names them.
+  const versions = useMemo(() => layers.length ? { items: layers.map(layer => ({ key: layer.path, label: layer.label })), value: selected, onChange: select } : null, [layers, selected, select]);
   // `[` and `]` step to the previous and next layer.
   useEffect(() => {
     if (!layers.length) return;
@@ -148,8 +115,6 @@ export function DiagramsView({ work, target }: { work: Work; target: DiagramTarg
   const notices = [listError, error].filter(Boolean);
   const payload = entry?.valid === false ? undefined : loaded?.payloads.get(selected);
   const focus = useMemo(() => payload && target.element ? { kind: 'node' as const, id: elementId(payload.model, target.element) } : null, [payload, target.element]);
-  // Drawn once the arrangement is read, so the automatic layout does not show first.
-  const positions = !arranging ? null : arrangement?.root === arranging ? arrangement.positions : undefined;
   const empty = diagrams && !listed.length && !selected;
   // The plan's breadcrumb, at the diagram's top left, as on the plan's other pages, ending at the diagram shown.
   const title = entry?.title;
@@ -159,8 +124,8 @@ export function DiagramsView({ work, target }: { work: Work; target: DiagramTarg
   return <section className="diagrams" aria-label="Work diagrams">
     {entry && <VisuallyHidden render={<h1 />} className="diagram-title">{entry.title}</VisuallyHidden>}
     <div className="diagrams-canvas">
-      {payload && positions !== undefined ? <ViewerErrorBoundary key={payload.family ?? selected} resetKey={payload.model.document?.revision.id}>
-        <DiagramPanel payload={payload} theme={theme} focus={focus} sections={trail} arrangement={positions} onArrange={arranging ? arrange : undefined} />
+      {payload ? <ViewerErrorBoundary key={payload.family ?? selected} resetKey={payload.model.document?.revision.id}>
+        <DiagramPanel payload={payload} theme={theme} focus={focus} sections={trail} versions={versions} />
       </ViewerErrorBoundary>
       : <>
         <div className="diagrams-trail">{trail}</div>

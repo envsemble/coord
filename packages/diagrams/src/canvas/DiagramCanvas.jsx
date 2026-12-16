@@ -25,7 +25,6 @@ export const DiagramCanvas = memo(
       onZoom,
       onHover,
       onClearHover,
-      elementDrag = null,
     },
     ref,
   ) {
@@ -47,11 +46,9 @@ export const DiagramCanvas = memo(
       onTap: (element) => onSelect(readTarget(element)),
       onMotion: clearTransient,
       insets: fitInsets,
-      elementDrag,
     });
     useImperativeHandle(ref, () => controls, [controls]);
-    // A selected element is kept in view as the view changes, though not
-    // while it is dragged about within one.
+    // A selected element is kept in view as the view changes.
     useLayoutEffect(() => {
       if (selected?.kind === "node") controls.revealNode(selected.id);
     }, [controls, diagram.key, diagram.initialFocus, selected]);
@@ -80,7 +77,6 @@ export const DiagramCanvas = memo(
       <main
         ref={canvasRef}
         id="canvas"
-        className={elementDrag ? "arrangeable" : undefined}
         aria-label="Interactive diagram"
         onPointerLeave={() => onHover(null)}
       >

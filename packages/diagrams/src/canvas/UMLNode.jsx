@@ -6,6 +6,8 @@ import {
   PAD_X,
   ROW,
   ROW_SIZE,
+  changeTag,
+  farHeader,
   farLabel,
   nodeAnatomy,
 } from "./anatomy.mjs";
@@ -17,7 +19,6 @@ export const CHANGE_COLORS = {
   modified: "var(--change-modified,#9a6700)",
   removed: "var(--change-removed,#cf222e)",
 };
-const CHANGE_TAGS = { added: "New", modified: "Changed", removed: "Removed" };
 const MEMBER_GLYPHS = { added: "+", modified: "~", removed: "−" };
 export const isChanged = (status) => !!CHANGE_COLORS[status];
 
@@ -115,20 +116,32 @@ function Row({ row, y, width, gutter }) {
   );
 }
 
-export function UMLNode({ node, focus, selected, handlers, idPrefix = "" }) {
+export function UMLNode({
+  node,
+  focus,
+  selected,
+  handlers,
+  idPrefix = "",
+  farSize = 18,
+}) {
   const target = { kind: "node", id: node.id };
   const box = nodeAnatomy(node, {
     foldMethods: node.foldMethods,
     width: node.width,
   });
   const change = isChanged(node.changeStatus) ? node.changeStatus : null;
-  const tag = change && CHANGE_TAGS[change];
-  const tagWidth = tag ? tag.length * 6.2 + 14 : 0;
+  const tag = change && changeTag(node);
   const headerFill = KIND_FILL[box.kind] || KIND_FILL.class;
   const header = Math.min(box.header, node.height);
   const radius = 6;
-  // Far away, a box shows only its name, larger, filling the box.
-  const far = farLabel(node.name, node.width, node.height);
+  // Far away, a box shows only its name, larger, in its header, as large as
+  // every other box's.
+  const far = farLabel(node.name, node.width, farSize);
+  const farTop = farHeader(far, header, node.height);
+  const headerShape = (h) =>
+    h >= node.height
+      ? `M0 ${radius} a${radius} ${radius} 0 0 1 ${radius} -${radius} H${node.width - radius} a${radius} ${radius} 0 0 1 ${radius} ${radius} V${node.height - radius} a${radius} ${radius} 0 0 1 -${radius} ${radius} H${radius} a${radius} ${radius} 0 0 1 -${radius} -${radius} Z`
+      : `M0 ${h} V${radius} a${radius} ${radius} 0 0 1 ${radius} -${radius} H${node.width - radius} a${radius} ${radius} 0 0 1 ${radius} ${radius} V${h} Z`;
   let y = header;
   return (
     <g
@@ -140,7 +153,7 @@ export function UMLNode({ node, focus, selected, handlers, idPrefix = "" }) {
       data-element-kind="node"
       data-element-id={node.id}
       data-change={node.changeStatus}
-      aria-label={tag ? `${node.name}, ${tag.toLowerCase()}` : node.name}
+      aria-label={tag ? `${node.name}, ${tag.text.toLowerCase()}` : node.name}
       aria-pressed={handlers ? sameTarget(target, selected) : undefined}
       transform={`translate(${node.x} ${node.y})`}
       {...interactionProps(target, handlers)}
@@ -167,13 +180,11 @@ export function UMLNode({ node, focus, selected, handlers, idPrefix = "" }) {
         rx={radius}
         fill="var(--surface,#ffffff)"
       />
+      <path className="node-header" d={headerShape(header)} fill={headerFill} />
       <path
-        className="node-header"
-        d={
-          header >= node.height
-            ? `M0 ${radius} a${radius} ${radius} 0 0 1 ${radius} -${radius} H${node.width - radius} a${radius} ${radius} 0 0 1 ${radius} ${radius} V${node.height - radius} a${radius} ${radius} 0 0 1 -${radius} ${radius} H${radius} a${radius} ${radius} 0 0 1 -${radius} -${radius} Z`
-            : `M0 ${header} V${radius} a${radius} ${radius} 0 0 1 ${radius} -${radius} H${node.width - radius} a${radius} ${radius} 0 0 1 ${radius} ${radius} V${header} Z`
-        }
+        className="node-header node-far"
+        display="none"
+        d={headerShape(farTop)}
         fill={headerFill}
       />
       <rect
@@ -254,7 +265,7 @@ export function UMLNode({ node, focus, selected, handlers, idPrefix = "" }) {
         display="none"
         x={node.width / 2}
         y={
-          node.height / 2 -
+          farTop / 2 -
           ((far.lines.length - 1) * far.size * 1.15) / 2 +
           far.size * 0.36
         }
@@ -270,20 +281,18 @@ export function UMLNode({ node, focus, selected, handlers, idPrefix = "" }) {
           </tspan>
         ))}
       </text>
+      {/* Above the box's corner, clear of its caption; hidden far away. */}
       {tag && (
-        <g
-          className="change-tag"
-          transform={`translate(${node.width - tagWidth - 8} -9)`}
-        >
+        <g className="change-tag" transform={`translate(${tag.x} ${tag.y})`}>
           <rect
-            width={tagWidth}
-            height="18"
+            width={tag.width}
+            height={tag.height}
             rx="9"
             fill="var(--canvas,#ffffff)"
           />
           <rect
-            width={tagWidth}
-            height="18"
+            width={tag.width}
+            height={tag.height}
             rx="9"
             fill={CHANGE_COLORS[change]}
             fillOpacity="0.18"
@@ -292,14 +301,14 @@ export function UMLNode({ node, focus, selected, handlers, idPrefix = "" }) {
             vectorEffect="non-scaling-stroke"
           />
           <text
-            x={tagWidth / 2}
+            x={tag.width / 2}
             y="12.5"
             textAnchor="middle"
             fill={CHANGE_COLORS[change]}
             fontSize="10.5"
             fontWeight="600"
           >
-            {tag}
+            {tag.text}
           </text>
         </g>
       )}

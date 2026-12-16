@@ -190,6 +190,8 @@ async function bundleClient() {
       "react-dom": packageDirectory("react-dom"),
     },
     loader: { ".woff2": "dataurl" },
+    // Lines come routed in the payload: the viewer never loads the router.
+    external: ["libavoid-js"],
     minify: true,
     charset: "utf8",
     legalComments: "inline",

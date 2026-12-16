@@ -1,20 +1,9 @@
 const assert = require("node:assert/strict");
-const path = require("node:path");
 const { before, test } = require("node:test");
-const { buildSync } = require("esbuild");
 const { layoutDiagram } = require("../lib/layout/layoutDiagram.cjs");
 const { prepareViews } = require("../lib/layout/prepareViews.cjs");
-
-const code = buildSync({
-  entryPoints: [path.join(__dirname, "../src/canvas/arrange.mjs")],
-  bundle: true,
-  format: "cjs",
-  platform: "node",
-  write: false,
-}).outputFiles[0].text;
-const loaded = { exports: {} };
-new Function("module", "exports", code)(loaded, loaded.exports);
-const { arrangeScene, positionsOf } = loaded.exports;
+const { arrangeScene, positionsOf } = require("../src/canvas/arrange.mjs");
+const { loadRouter } = require("../src/canvas/router.mjs");
 
 const points = (d) => {
   const n = d.match(/-?\d+(?:\.\d+)?/g).map(Number);
@@ -63,6 +52,7 @@ const node = (scene, id) => scene.nodes.find((n) => n.id === id);
 
 let scene;
 before(async () => {
+  await loadRouter();
   const ids = [
     "Customer",
     "Order",
@@ -116,25 +106,28 @@ before(async () => {
   ).diagram;
 });
 
-test("moving an element re-routes its relations around the others and leaves the rest alone", () => {
+test("keeping routes re-routes only a moved element's relations; otherwise every one is routed round the others", () => {
   const positions = positionsOf(scene);
   positions.Order = [scene.width + 40, Math.round(scene.height / 2)];
+  const kept = arrangeScene(scene, positions, { keep: true });
+  for (const edge of kept.edges) {
+    const before = scene.edges.find((e) => e.id === edge.id);
+    if (edge.source === "Order" || edge.target === "Order")
+      assert.notDeepEqual(edge.paths, before.paths);
+    else assert.deepEqual(edge.paths, before.paths);
+  }
   const moved = arrangeScene(scene, positions);
   assert.deepEqual(node(moved, "Order").x, scene.width + 40);
   assert.deepEqual(moved.offset, { x: 0, y: 0 });
   assert.ok(moved.width >= scene.width + 40 + node(scene, "Order").width);
-  for (const edge of moved.edges) {
-    const before = scene.edges.find((e) => e.id === edge.id);
-    if (edge.source === "Order" || edge.target === "Order") {
-      assert.notDeepEqual(edge.paths, before.paths);
+  for (const edge of moved.edges)
+    if (edge.source !== edge.target)
       assertRoute(
         moved,
         edge.paths[0],
         node(moved, edge.source),
         node(moved, edge.target),
       );
-    } else assert.deepEqual(edge.paths, before.paths);
-  }
   // Two ends on one side do not share a point.
   const ends = moved.edges
     .filter((e) => e.target === "Order" || e.source === "Order")
@@ -155,18 +148,18 @@ test("moving an element re-routes its relations around the others and leaves the
     }
 });
 
-test("moving a supertype rebuilds its generalization tree from a junction beside it", () => {
+test("moving a supertype rebuilds its generalization tree, its branches joined into one trunk", () => {
   const positions = positionsOf(scene);
   positions.Payment = [scene.width + 60, scene.height - 120];
   const moved = arrangeScene(scene, positions);
   const group = moved.generalizationGroups[0];
   const payment = node(moved, "Payment");
-  const [junction, port] = points(group.paths[0]);
+  // The trunk runs from where the branches meet into a side of the
+  // supertype, straight for its last stretch.
+  const trunk = points(group.paths[0]);
+  const [junction, port, before] = [trunk[0], trunk.at(-1), trunk.at(-2)];
   assert.ok(onSide(payment, port));
-  assert.equal(
-    Math.abs(junction.x - port.x) + Math.abs(junction.y - port.y),
-    28,
-  );
+  assert.ok(Math.abs(before.x - port.x) + Math.abs(before.y - port.y) >= 28);
   assertRoute(moved, group.paths[0], junction, payment);
   for (const id of group.memberIds) {
     const edge = moved.edges.find((e) => e.id === id);
@@ -197,45 +190,7 @@ test("a self-relation loops round a corner of its moved element", () => {
     );
 });
 
-test("place puts an element without a position beside its neighbour", () => {
-  const positions = positionsOf(scene);
-  delete positions.Address;
-  const placed = arrangeScene(scene, positions, { place: true });
-  const address = node(placed, "Address");
-  const customer = node(placed, "Customer");
-  for (const n of placed.nodes)
-    if (n !== address)
-      assert.ok(
-        !overlaps(
-          {
-            x: address.x - 40,
-            y: address.y - 40,
-            width: address.width + 80,
-            height: address.height + 80,
-          },
-          {
-            ...n,
-            x: n.x + 0.01,
-            y: n.y + 0.01,
-            width: n.width - 0.02,
-            height: n.height - 0.02,
-          },
-        ),
-        `Address keeps 40px from ${n.id}`,
-      );
-  const gap = Math.max(
-    address.x - (customer.x + customer.width),
-    customer.x - (address.x + address.width),
-    address.y - (customer.y + customer.height),
-    customer.y - (address.y + address.height),
-  );
-  assert.ok(gap < 120, `Address is ${gap}px from Customer`);
-  const edge = placed.edges.find((e) => e.target === "Address");
-  assertRoute(placed, edge.paths[0], customer, address);
-  assert.equal(arrangeScene(scene, {}, { place: true }), scene);
-});
-
-test("an element dragged past the top left shifts the whole scene back inside the padding", () => {
+test("an element moved past the top left shifts the whole scene back inside the padding", () => {
   const positions = positionsOf(scene);
   positions.Card = [-100, -50];
   const moved = arrangeScene(scene, positions);
@@ -360,8 +315,8 @@ test("re-routing every relation of a 40-element diagram stays fast", () => {
   const start = performance.now();
   const moved = arrangeScene(big, positions);
   const all = performance.now() - start;
-  // Laying every relation out again happens when a diagram opens, not on
-  // every move: it only has to stay well within a second.
+  // Routing every relation happens when a diagram is laid out: it only has
+  // to stay well within a second.
   assert.ok(all < 1000, `took ${all}ms`);
   for (const edge of moved.edges)
     assertRoute(
@@ -370,10 +325,4 @@ test("re-routing every relation of a 40-element diagram stays fast", () => {
       node(moved, edge.source),
       node(moved, edge.target),
     );
-  // A drag re-routes only the moved element's relations, quickly while it moves.
-  const dragged = positionsOf(moved);
-  dragged.N3 = [dragged.N3[0] + 30, dragged.N3[1] + 20];
-  const dragStart = performance.now();
-  arrangeScene(moved, dragged, { quick: true });
-  assert.ok(performance.now() - dragStart < all);
 });

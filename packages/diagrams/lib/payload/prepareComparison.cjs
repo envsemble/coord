@@ -11,7 +11,7 @@ const {
   generalizationGroups,
   groupLabel,
 } = require("../layout/generalizationGroups.cjs");
-const { nodeAnatomy } = require("../../src/canvas/anatomy.mjs");
+const { nodeAnatomy, rowOffset } = require("../../src/canvas/anatomy.mjs");
 const { arrangeScene } = require("../../src/canvas/arrange.mjs");
 const keyOf = (e) => {
   const { originalId, changeStatus, ...data } = e;
@@ -401,21 +401,9 @@ function mergeViews(lists, routes) {
     };
   });
 }
-// A state of a comparison drawn on the layout of both its versions: its boxes
-// sized for its own members, the packages that still hold one of its
-// elements, its inheritance joined into trees again, and every relation
-// routed afresh round only the boxes it shows, so no line detours round an
-// element that is not there.
-// Whether `edge` of a state can take `match`'s route from another state of
+// Whether `edge` of a state can take `match`'s route from another scene of
 // the same layout: it joins the same boxes, where they sit alike, at the same
 // rows, and its labels are as large.
-// `d` moved by (dx, dy).
-const shiftPath = (d, dx, dy) => {
-  let i = 0;
-  return d.replace(/-?\d+(?:\.\d+)?/g, (n) =>
-    String(Math.round((Number(n) + (i++ % 2 ? dy : dx)) * 100) / 100),
-  );
-};
 function sameRoute(edge, match, boxes, matchBoxes) {
   if (
     !match?.paths?.length ||
@@ -438,6 +426,15 @@ function sameRoute(edge, match, boxes, matchBoxes) {
     );
   };
   if (!alike(edge.source) || !alike(edge.target)) return false;
+  const row = (id, memberId) =>
+    !memberId ||
+    rowOffset(boxes.get(id), memberId) ===
+      rowOffset(matchBoxes.get(id), memberId);
+  if (
+    !row(edge.source, edge.sourceMember) ||
+    !row(edge.target, edge.targetMember)
+  )
+    return false;
   const own = edge.labels || [],
     theirs = match.labels || [];
   return (
@@ -450,40 +447,28 @@ function sameRoute(edge, match, boxes, matchBoxes) {
 }
 // A state's scene on the shared layout: its boxes sized to what it shows, its
 // generalization trees rebuilt for its own classes and its relations routed
-// among its own boxes alone. `frame` ties the states of one comparison
-// together: the first state settled (the change view, which holds every
-// box) records its scene and where it moved it; the others sit where it put
-// its boxes, and a relation they draw alike keeps its route, so moving
-// between the states moves only what changed.
-function settleState(template, foldMethods, frame) {
-  const reuse = frame?.scene;
-  const sx = frame?.offset?.x || 0,
-    sy = frame?.offset?.y || 0;
+// among its own boxes alone, keeping the shared layout's routes where they
+// fit.
+function settleState(template, foldMethods) {
   const nodes = template.nodes.map((n) => ({
     ...n,
-    x: n.x + sx,
-    y: n.y + sy,
     ...(foldMethods ? { foldMethods: true } : {}),
-    height: nodeAnatomy(n, { foldMethods, width: n.width }).height,
+    height: Math.max(
+      nodeAnatomy(n, { foldMethods, width: n.width }).height,
+      n.minHeight || 0,
+    ),
   }));
   const shown = new Set(nodes.map((n) => n.id));
   const byId = new Map(nodes.map((n) => [n.id, n]));
-  // The other scene may have been moved as a whole (to keep its margins):
-  // its boxes and routes are read back to this one's place.
-  const common = (reuse?.nodes || []).find((n) => byId.has(n.id));
-  const dx = common ? byId.get(common.id).x - common.x : 0,
-    dy = common ? byId.get(common.id).y - common.y : 0;
-  const reuseBoxes = new Map(
-    (reuse?.nodes || []).map((n) => [n.id, { ...n, x: n.x + dx, y: n.y + dy }]),
-  );
+  const reuseBoxes = new Map(template.nodes.map((n) => [n.id, n]));
   const reuseEdges = new Map(
-    (reuse?.edges || [])
+    (template.edges || [])
       .filter((e) => !e.branchPaths?.length)
       .map((e) => [e.id, e]),
   );
   const packages = (template.packages || [])
     .filter((p) => (p.members || []).some((id) => shown.has(id)))
-    .map((p) => ({ ...p, x: p.x + sx, y: p.y + sy }));
+    .map((p) => ({ ...p }));
   const inheritance = template.edges
     .filter((e) => e.type === "generalization")
     .map((e) => ({
@@ -503,6 +488,44 @@ function settleState(template, foldMethods, frame) {
   const member = new Map();
   for (const g of groups)
     for (const id of g.memberIds) member.set(id, (member.get(id) || 0) + 1);
+  // A tree drawn alike (the same members joined to the same supertype, every
+  // box where it was) keeps its route too.
+  const allEdges = new Map((template.edges || []).map((e) => [e.id, e]));
+  const treeOf = new Map();
+  const keptTrees = new Map();
+  for (const g of groups) {
+    const same = (template.generalizationGroups || []).find(
+      (t) =>
+        t.target === g.target &&
+        t.memberIds.length === g.memberIds.length &&
+        t.memberIds.every((id) => g.memberIds.includes(id)) &&
+        t.paths?.[0],
+    );
+    if (!same) continue;
+    const boxesAlike = [g.target, ...g.sourceIds].every((id) => {
+      const a = byId.get(id),
+        b = reuseBoxes.get(id);
+      return (
+        a &&
+        b &&
+        a.x === b.x &&
+        a.y === b.y &&
+        a.width === b.width &&
+        a.height === b.height
+      );
+    });
+    const edges = g.memberIds.map((id) => allEdges.get(id));
+    if (
+      !boxesAlike ||
+      edges.some(
+        (e) => !e || member.get(e.id) !== 1 || e.branchPaths?.length !== 1,
+      )
+    )
+      continue;
+    keptTrees.set(g.id, same);
+    for (const e of edges)
+      treeOf.set(e.id, { paths: e.paths, branchPaths: e.branchPaths });
+  }
   const scene = {
     ...template,
     nodes,
@@ -522,46 +545,55 @@ function settleState(template, foldMethods, frame) {
         totalMembers: g.totalMembers,
         sourceNames: g.sourceIds.map((id) => byId.get(id).name),
         targetName: byId.get(g.target).name,
-        paths: [],
-        labels: label
-          ? [
-              {
-                id: `${g.id}-name`,
-                text: label,
-                x: 0,
-                y: 0,
-                ...labelSize(label),
-                kind: "name",
-              },
-            ]
-          : [],
+        paths: keptTrees.has(g.id) ? keptTrees.get(g.id).paths : [],
+        labels: keptTrees.has(g.id)
+          ? (keptTrees.get(g.id).labels || []).map((l) => ({ ...l }))
+          : label
+            ? [
+                {
+                  id: `${g.id}-name`,
+                  text: label,
+                  x: 0,
+                  y: 0,
+                  ...labelSize(label),
+                  kind: "name",
+                },
+              ]
+            : [],
       };
     }),
     edges: template.edges.map((e) => {
-      if (member.has(e.id))
+      if (member.has(e.id) && !treeOf.has(e.id))
         return {
           ...e,
           paths: Array(member.get(e.id)).fill(""),
           branchPaths: Array(member.get(e.id)).fill(""),
           labels: [],
         };
+      const tree = treeOf.get(e.id);
+      if (tree)
+        return {
+          ...e,
+          paths: tree.paths,
+          branchPaths: tree.branchPaths,
+          labels: [],
+        };
       const match = reuseEdges.get(e.id);
       if (sameRoute(e, match, byId, reuseBoxes))
         return {
           ...e,
-          paths: match.paths.map((d) => shiftPath(d, dx, dy)),
+          paths: match.paths,
           labels: (e.labels || []).map((l, i) => ({
             ...l,
-            x: match.labels[i].x + dx,
-            y: match.labels[i].y + dy,
+            x: match.labels[i].x,
+            y: match.labels[i].y,
           })),
         };
       return { ...e, paths: [] };
     }),
   };
-  const routed = arrangeScene(scene, {}, reuse ? {} : { rerouteAll: true });
-  if (frame && !reuse)
-    Object.assign(frame, { scene: routed, offset: routed.offset });
+  // Lines the layout of all the states drew keep their places.
+  const routed = arrangeScene(scene, {}, { keep: true });
   delete routed.offset;
   return routed;
 }
@@ -589,11 +621,11 @@ function familyMembers(entries) {
   return { proposals, captures };
 }
 // A family's members are laid out each on its own: a capture as it is, a
-// proposal or a capture compared with an earlier one on the layout of both
-// its versions. Laid out together, every member would keep room for
-// elements only another has, and the larger the family the emptier each
-// member would be. The viewer moves the elements a member shares with the
-// last one shown into their new places.
+// proposal or a capture compared with an earlier one as itself, with its
+// change view on the layout of both its versions. Laid out together, every
+// member would keep room for elements only another has, and the larger the
+// family the emptier each member would be. The viewer glides the elements a
+// scene shares with the last one shown into their new places.
 async function layoutFamily({ entries, slug, includeArtifacts }) {
   familyMembers(entries);
   const members = [];
@@ -760,7 +792,11 @@ async function layoutTogether({ entries, slug, includeArtifacts }) {
   });
   // A member's state shows its own views of the shared layout, restricted to
   // its classes and routes; `statuses` marks a proposal's change view.
-  async function state(model, entry, views, statuses = null, frames = null) {
+  // `alone` lays the state out on its own, as a diagram of it alone is: a
+  // proposal or its baseline, which the shared layout would leave with gaps
+  // where the other version's elements stand and routes drawn round lines
+  // it does not show.
+  async function state(model, entry, views, statuses = null, alone = false) {
     const ownClasses = new Map(model.classes.map((c) => [c.id, c]));
     const ownRoutes = new Map(
       [...model.relations, ...model.generalizations].map((e) => [keyOf(e), e]),
@@ -822,15 +858,22 @@ async function layoutTogether({ entries, slug, includeArtifacts }) {
             labels: relabel({ ...match, id: key }, own),
           });
       }
-      template.edges = [
+      const kept = [
         ...template.edges.filter(
           (e) => ownRoutes.has(e.id) && drawn(e.id) && shows(e),
         ),
         ...inPlace,
-      ].map((e) => {
+      ];
+      // A relation drawn along another's line follows it by this state's
+      // name for it, while that one is drawn here too.
+      const renamed = new Map(kept.map((e) => [e.id, ownRoutes.get(e.id).id]));
+      template.edges = kept.map(({ follows, ...e }) => {
         const original = ownRoutes.get(e.id);
         return {
           ...e,
+          ...(renamed.has(follows?.id)
+            ? { follows: { ...follows, id: renamed.get(follows.id) } }
+            : {}),
           id: original.id,
           ...(original.originalId ? { originalId: original.originalId } : {}),
           sourceName: ownClasses.get(e.source).name,
@@ -847,12 +890,7 @@ async function layoutTogether({ entries, slug, includeArtifacts }) {
       });
       Object.assign(
         template,
-        settleState(
-          template,
-          model.document?.profile === "code",
-          frames &&
-            (frames.get(view.key) || frames.set(view.key, {}).get(view.key)),
-        ),
+        settleState(template, model.document?.profile === "code"),
       );
       const focus = view.focusNames.filter((id) => ownClasses.has(id));
       // The change view opens on what changed when the whole view is too
@@ -870,15 +908,29 @@ async function layoutTogether({ entries, slug, includeArtifacts }) {
       return { diagram: template, check: { valid: true, issues: [] } };
     };
     // Each state shows the shared views restricted to its own classes. Route
-    // filters and columns already shaped the shared layout used as template.
+    // filters and columns already shaped the shared layout used as template;
+    // a state laid out alone keeps them, for its own classes and relations.
     const stateSettings = views
       .map(({ edgeIds, columns, focusIds, ...view }) => {
         const nodeIds = view.nodeIds.filter((id) => ownClasses.has(id));
         const focus = focusIds?.filter((id) => ownClasses.has(id));
+        const ranked = alone
+          ? columns
+              ?.map((column) => column.filter((id) => ownClasses.has(id)))
+              .filter((column) => column.length)
+          : null;
         return {
           ...view,
           nodeIds,
           ...(focus?.length ? { focusIds: focus } : {}),
+          ...(ranked?.length ? { columns: ranked } : {}),
+          ...(alone && edgeIds
+            ? {
+                edgeIds: edgeIds
+                  .filter((key) => ownRoutes.has(key))
+                  .map((key) => ownRoutes.get(key).id),
+              }
+            : {}),
         };
       })
       .filter((view) => view.nodeIds.length);
@@ -889,7 +941,7 @@ async function layoutTogether({ entries, slug, includeArtifacts }) {
       source: entry.source,
       slug,
       includeArtifacts,
-      diagramProvider: provider,
+      ...(alone ? {} : { diagramProvider: provider }),
     });
   }
   for (const r of reviews) {
@@ -981,12 +1033,11 @@ async function layoutTogether({ entries, slug, includeArtifacts }) {
             changeStatus: "removed",
           });
         }
-    // The change view holds both versions; the proposal and its baseline
-    // take its routes wherever they draw a relation alike.
-    const frames = new Map();
-    const changes = await state(changedModel, entry, r.views, statuses, frames);
-    const proposed = await state(after, entry, r.views, null, frames),
-      base = await state(before, r.baseline, r.views, null, frames);
+    // The change view holds both versions on the shared layout; the
+    // proposal and its baseline are each laid out on their own.
+    const changes = await state(changedModel, entry, r.views, statuses);
+    const proposed = await state(after, entry, r.views, null, true),
+      base = await state(before, r.baseline, r.views, null, true);
     proposed.payload.comparison = {
       baseline: {
         model: base.model,
@@ -1030,9 +1081,8 @@ async function prepareComparison({ entry, slug, includeArtifacts }) {
   return members[0];
 }
 /**
- * Lays a family out once: models of one kind, each shown alone or compared
- * with its baseline. Each member's state comes from that one layout, so
- * classes and routes keep their places from one member to the next. Returns
+ * Lays a family out: models of one kind, each shown alone or compared with
+ * its baseline, each member on its own (see layoutFamily). Returns
  * each entry's prepared viewer in the order given, with `payload.family` set
  * to `key`.
  */

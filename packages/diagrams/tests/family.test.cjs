@@ -65,23 +65,6 @@ Checkout "1" -- "0..*" Vault : uses`,
 }
 // What each member shows: a proposal's change view, or the capture itself.
 const shown = (payload) => payload.comparison?.changeView || payload;
-// How many classes sit in the same place in each of `states`.
-function placements(states) {
-  const seen = new Map();
-  let compared = 0;
-  for (const state of states)
-    for (const view of state.views) {
-      for (const n of view.diagram.nodes) {
-        const box = [view.key, n.x, n.y].join();
-        const key = `${view.key}:${n.id}`;
-        if (seen.has(key)) {
-          compared++;
-          assert.equal(box, seen.get(key), `${n.id} moved in ${view.key}`);
-        } else seen.set(key, box);
-      }
-    }
-  return compared;
-}
 async function prepared(files, paths) {
   const { prepared } = await coord.prepareDiagrams({ files, paths });
   return (paths || files.map((f) => f.path)).map(
@@ -96,9 +79,11 @@ test("A capture and its proposals each lay out alone and keep their own review d
     payloads.map((p) => p.family),
     ["capture.puml", "capture.puml", "capture.puml"],
   );
-  // A proposal's baseline draws every class where its change view does.
+  // A proposal's baseline is laid out as the capture itself is.
+  const places = (state) =>
+    state.views[0].diagram.nodes.map((n) => [n.id, n.x, n.y]).sort();
   for (const { comparison } of payloads.slice(1))
-    assert(placements([comparison.baseline, comparison.changeView]) >= 4);
+    assert.deepEqual(places(comparison.baseline), places(payloads[0]));
   // The capture shows itself: its classes, unmarked, and no review.
   const capture = payloads[0];
   assert.equal(capture.comparison, undefined);
@@ -133,22 +118,24 @@ test("A capture and its proposals each lay out alone and keep their own review d
     for (const view of shown(payload).views) validateDiagram(view.diagram);
 });
 
-test("A relation changed in place is drawn on one route by a proposal's baseline and change view", async () => {
+test("A relation changed in place is drawn once in the change view, marked as changed", async () => {
   const payloads = await prepared(family());
   const { baseline, changeView } = payloads[1].comparison;
   const routes = [baseline, changeView].map((state) =>
-    state.views[0].diagram.edges.find(
+    state.views[0].diagram.edges.filter(
       (e) => e.id === "relation:Checkout:Payment:pays%20with",
     ),
   );
-  assert(routes.every(Boolean));
-  assert.deepEqual(routes[1].paths, routes[0].paths);
+  assert.deepEqual(
+    routes.map((r) => r.length),
+    [1, 1],
+  );
   // Each labels the route with its own counts.
   assert.deepEqual(
-    routes.map((r) => r.labels.find((l) => l.kind === "target")?.text),
+    routes.map(([r]) => r.labels.find((l) => l.kind === "target")?.text),
     ["0..*", "1..*"],
   );
-  assert.equal(routes[1].changeStatus, "modified");
+  assert.equal(routes[1][0].changeStatus, "modified");
   assert.equal(
     shown(payloads[2]).views[0].diagram.edges.find(
       (e) => e.id === "relation:Checkout:Payment:pays%20with",
@@ -157,7 +144,7 @@ test("A relation changed in place is drawn on one route by a proposal's baseline
   );
 });
 
-test("Members lay out alike in any order, and a removed class keeps its place in the change view that removes it", async () => {
+test("Members lay out alike in any order, and the change view keeps a class its proposal removes", async () => {
   const files = family();
   const first = await prepared(files);
   const reversed = await prepared([...files].reverse());
@@ -165,9 +152,9 @@ test("Members lay out alike in any order, and a removed class keeps its place in
   const removed = shown(first[2]).views[0].diagram.nodes.find(
     (n) => n.id === "Gateway",
   );
-  const kept = first[2].comparison.baseline.views[0].diagram.nodes.find(
-    (n) => n.id === "Gateway",
-  );
   assert.equal(removed.changeStatus, "removed");
-  assert.deepEqual([removed.x, removed.y], [kept.x, kept.y]);
+  assert(
+    !first[2].views[0].diagram.nodes.some((n) => n.id === "Gateway"),
+    "the proposal itself no longer shows it",
+  );
 });

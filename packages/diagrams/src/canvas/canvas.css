@@ -118,15 +118,7 @@
   will-change: transform;
 }
 /* stylelint-enable envui/no-px, envui/no-off-scale-values */
-/* An element that can be dragged shows it; one being dragged follows the
-   hand. */
-#canvas.arrangeable .node {
-  cursor: move;
-}
-#canvas.moving,
-#canvas.moving .node {
-  cursor: grabbing;
-}
+/* The canvas follows the hand while it is dragged. */
 #canvas.dragging {
   cursor: grabbing;
 }
@@ -141,16 +133,18 @@
 #world.moving {
   will-change: transform;
 }
-/* Far away a box shows its name alone, larger; members return as the
-   camera comes closer (camera.js sets the level). */
-#world[data-lod="far"] .node-near {
+/* Farther away a box shows its name alone, larger; farthest, the names of
+   lines and the change tags go too (the outline shows the change). Members
+   return as the camera comes closer (camera.js sets the level). */
+#world:is([data-lod="mid"], [data-lod="far"]) .node-near {
   display: none;
 }
-#world[data-lod="far"] .node-far {
+#world:is([data-lod="mid"], [data-lod="far"]) .node-far {
   display: inline;
 }
 #world[data-lod="far"] .edge-label,
-#world[data-lod="far"] .relation-label-layer {
+#world[data-lod="far"] .relation-label-layer,
+#world[data-lod="far"] .change-tag {
   display: none;
 }
 /* The canvas keeps the system typeface its layout measures names for; the controls around it use
@@ -327,4 +321,20 @@ svg.has-focus .diagram-element.highlighted {
 }
 .fade-unchanged .diagram-base [data-change="unchanged"] text {
   opacity: 0.72;
+}
+/* Zoomed out, the boxes show only their names:
+   the unchanged context stays readable enough to find one's way by. */
+.fade-unchanged
+  #world:is([data-lod="mid"], [data-lod="far"])
+  .diagram-base
+  [data-change="unchanged"]
+  :is(rect, path, line, polyline, polygon) {
+  opacity: 0.6;
+}
+.fade-unchanged
+  #world:is([data-lod="mid"], [data-lod="far"])
+  .diagram-base
+  [data-change="unchanged"]
+  text {
+  opacity: 0.88;
 }

@@ -163,6 +163,7 @@ export function UMLRelation({
   markerId,
   kind = "edge",
   accessibleName,
+  jumps,
 }) {
   const target = { kind, id: edge.id };
   const highlighted = focus?.[kind === "group" ? "groups" : "edges"]?.has(
@@ -206,7 +207,7 @@ export function UMLRelation({
           {change && (
             <path
               className="edge-halo"
-              d={d}
+              d={jumps?.[i] || d}
               fill="none"
               stroke="transparent"
               strokeWidth="7"
@@ -216,8 +217,9 @@ export function UMLRelation({
           )}
           <path
             className="edge-path"
-            d={d}
+            d={jumps?.[i] || d}
             fill="none"
+            strokeLinejoin="round"
             stroke={
               change
                 ? CHANGE_COLORS[change]

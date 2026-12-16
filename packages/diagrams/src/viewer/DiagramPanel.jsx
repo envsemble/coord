@@ -9,7 +9,6 @@ import { ViewSwitcher } from "../ui/ViewSwitcher";
 import { CameraControls } from "./CameraControls";
 import { Bar, BarSurface } from "../ui/Bar";
 import { ViewMenu } from "../ui/ViewMenu";
-import { useArrangement } from "./useArrangement";
 import { createZoomStore } from "./zoomStore";
 import { useViewerState } from "./useViewerState";
 import { SidePanel } from "./SidePanel";
@@ -38,6 +37,9 @@ function Sections({ children }) {
 // popups envUI portals out of it). Memoized, so a host re-rendering with the
 // same props leaves the viewer alone. A reader can turn a proposal's changes
 // off and see it plainly; the choice holds while the panel stays mounted.
+// `versions` lists the family's versions for the host to switch between
+// (`{ items: [{ key, label }], value, onChange }`), a capture's later
+// captures by date and its proposals after them.
 export const DiagramPanel = memo(function DiagramPanel(props) {
   const { payload, review, plain } = reviewedPayload(props.payload);
   if (!payload.views.length) {
@@ -91,8 +93,7 @@ function DiagramPanelContent({
   review: changeReview = null,
   plain = null,
   identity,
-  arrangement = null,
-  onArrange,
+  versions = null,
 }) {
   const [changesShown, setChangesShown] = useState(true);
   const plainly = plain && !changesShown;
@@ -114,7 +115,6 @@ function DiagramPanelContent({
     cameraRef: camera,
   });
   const { view, changes, panel } = state;
-  const arranged = useArrangement(view.diagram, arrangement, onArrange);
   // Within a family the toolbar keeps its density; another member's controls
   // are measured as they appear.
   const density = useToolbarDensity(
@@ -123,9 +123,9 @@ function DiagramPanelContent({
     `${views.map((v) => v.key).join()}:${!!plain}:${changesShown}`,
   );
   const showViews = views.length > 1;
-  const resettable = !!onArrange && arranged.arranged;
+  const showVersions = versions?.items?.length > 1;
   const hasTools =
-    !!leading || showViews || !!plain || resettable || !!scenarios;
+    !!leading || showViews || showVersions || !!plain || !!scenarios;
   return (
     <Theme theme={theme} className="coord-panel" data-theme={theme}>
       <div
@@ -140,6 +140,15 @@ function DiagramPanelContent({
             <div className="coord-overlay-end">
               <Bar label="Diagram tools" className="coord-bar-tools">
                 {leading && <div className="bar-leading">{leading}</div>}
+                {showVersions && (
+                  <ViewSwitcher
+                    label="Version"
+                    items={versions.items}
+                    compact={density > 0 || versions.items.length > 4}
+                    value={versions.value}
+                    onChange={versions.onChange}
+                  />
+                )}
                 {showViews && (
                   <ViewSwitcher
                     items={views}
@@ -177,11 +186,6 @@ function DiagramPanelContent({
                       checked: changes.fade,
                       onChange: changes.setFade,
                     },
-                    resettable && {
-                      key: "reset",
-                      label: "Reset layout",
-                      onSelect: arranged.reset,
-                    },
                   ]}
                 />
               </Bar>
@@ -197,8 +201,7 @@ function DiagramPanelContent({
         />
         <DiagramCanvas
           ref={camera}
-          diagram={arranged.diagram}
-          elementDrag={arranged.elementDrag}
+          diagram={view.diagram}
           selected={state.selected}
           hovered={state.hovered}
           focusRequest={state.focusRequest}
