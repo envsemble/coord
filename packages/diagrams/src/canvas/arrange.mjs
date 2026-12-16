@@ -11,10 +11,12 @@
 // it only re-routes what a move disturbs.
 
 // Clearance a route keeps from the boxes it passes.
+import { rowOffset } from "./anatomy.mjs";
+
 const MARGIN = 12;
-// The straight run out of a box before a route may turn, so arrowheads and
-// diamonds sit on a straight line.
-const STUB = 18;
+// The straight run out of a box before a route may turn, so arrowheads,
+// diamonds and crow's feet sit on a straight line.
+const STUB = 28;
 // Distance between the ends that share one side of a box, where it fits.
 const PORT_GAP = 20;
 // What a bend costs, in pixels of length.
@@ -1109,7 +1111,8 @@ export function positionsOf(scene) {
  * the relations they disturb re-routed. With `options.place`, elements
  * missing from `positions` are placed beside their neighbours. When anything
  * would sit above or left of the padding, the whole scene shifts, and
- * `offset` says by how much.
+ * `offset` says by how much. With `options.rerouteAll`, every relation is
+ * routed again, as when elements have left the scene.
  */
 export function arrangeScene(scene, positions = {}, options = {}) {
   positions = positions || {};
@@ -1158,7 +1161,9 @@ export function arrangeScene(scene, positions = {}, options = {}) {
     const points = edge.paths?.length ? parsePath(edge.paths[0]) : [];
     const reroute =
       ok &&
-      (moved.has(edge.source) ||
+      (options.rerouteAll ||
+        options.reroute?.(edge) ||
+        moved.has(edge.source) ||
         moved.has(edge.target) ||
         points.length < 2 ||
         hits(points, boxes, new Set([edge.source, edge.target])));
@@ -1177,7 +1182,8 @@ export function arrangeScene(scene, positions = {}, options = {}) {
       members.every((m) => m.edge && byId.has(m.edge.source));
     const reroute =
       ok &&
-      (moved.has(group.target) ||
+      (options.rerouteAll ||
+        moved.has(group.target) ||
         members.some((m) => moved.has(m.edge.source)) ||
         trunk.length < 2 ||
         hits(trunk, boxes, new Set([group.target])) ||
@@ -1257,13 +1263,29 @@ export function arrangeScene(scene, positions = {}, options = {}) {
     });
     return end;
   };
+  // An end that stands for a member, such as a foreign key's column, leaves
+  // its box at the member's row, on the side facing the other end.
+  const rowEnd = (box, memberId, other) => {
+    const offset = rowOffset(box, memberId);
+    if (offset === null) return null;
+    const c = centreOf(box),
+      o = centreOf(other);
+    const side =
+      o.x > box.x + box.width ? 0 : o.x < box.x ? 2 : o.x >= c.x ? 0 : 2;
+    const along = round(box.y + offset);
+    const end = { box, side, along };
+    addEnd(box, side, { pref: along });
+    return end;
+  };
   for (const r of plain)
     if (r.reroute && !r.route) {
       const s = byId.get(r.edge.source),
         t = byId.get(r.edge.target);
       r.ends = [
-        endOf(s, facing(s, t), t, r.edge.id),
-        endOf(t, facing(t, s), s, r.edge.id),
+        rowEnd(s, r.edge.sourceMember, t) ||
+          endOf(s, facing(s, t), t, r.edge.id),
+        rowEnd(t, r.edge.targetMember, s) ||
+          endOf(t, facing(t, s), s, r.edge.id),
       ];
     }
   for (const t of trees)

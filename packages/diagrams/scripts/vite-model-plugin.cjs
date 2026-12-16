@@ -28,8 +28,47 @@ function createPayloadCache(build) {
     },
   };
 }
+/**
+ * A folder's diagrams, each family laid out once as the app does: the list,
+ * and each diagram's payload by its path.
+ */
+async function folderPayload(root, folder) {
+  const fs = require("node:fs");
+  const coord = require(path.join(root, "lib/index.cjs"));
+  const files = fs
+    .readdirSync(folder, { recursive: true })
+    .map(String)
+    .filter((file) => file.endsWith(".puml"))
+    .map((file) => ({
+      path: file.replaceAll("\\", "/"),
+      text: fs.readFileSync(path.join(folder, file), "utf8"),
+    }));
+  const diagrams = coord.describeDiagrams(files);
+  const payloads = {};
+  for (const root of new Set(
+    diagrams.filter((d) => d.valid).map((d) => d.family || d.path),
+  )) {
+    const { prepared } = await coord.prepareDiagrams({ files, paths: [root] });
+    for (const [file, viewer] of prepared) payloads[file] = viewer.payload;
+  }
+  return {
+    folder: {
+      name: path.basename(folder),
+      diagrams: diagrams.map((d) => ({
+        path: d.path,
+        title: d.title,
+        role: d.role,
+        family: d.family,
+        capturedAt: d.capture?.capturedAt ?? null,
+        valid: d.valid,
+      })),
+      payloads,
+    },
+  };
+}
 function modelPlugin({ root, buildPayload } = {}) {
   root ||= path.resolve(__dirname, "..");
+  const folder = process.env.COORD_DIAGRAMS_FOLDER;
   const modelDirectories = ["examples", "lib", "scripts"].map((dir) =>
     path.join(root, dir),
   );
@@ -51,8 +90,15 @@ function modelPlugin({ root, buildPayload } = {}) {
         // Reload only project-owned CommonJS modules. Registry dependencies remain
         // cached, while the example diagrams and the layout stay fresh.
         for (const file of Object.keys(require.cache))
-          if (modelDirectories.some((dir) => inside(file, dir)))
+          if (
+            [...modelDirectories, renderingDirectory].some((dir) =>
+              inside(file, dir),
+            )
+          )
             delete require.cache[file];
+        // COORD_DIAGRAMS_FOLDER shows a work folder's diagrams instead, as
+        // the app lists and lays them out, for looking at real diagrams.
+        if (folder) return folderPayload(root, folder);
         const { prepareExample } = require(
           path.join(root, "scripts/build.cjs"),
         );

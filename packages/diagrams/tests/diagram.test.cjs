@@ -153,18 +153,23 @@ test("same-named entities have unique SVG identities, and abstract classes use U
   diagram.edges[0].sourceAggregation = "COMPOSITE";
   const svg = renderSVG(diagram);
   assert(svg.includes('id="node-A"') && svg.includes('id="node-B"'));
-  assert.equal((svg.match(/font-style="italic"/g) || []).length, 2);
+  assert.equal(
+    (svg.match(/<text class="node-name"[^>]*font-style="italic"/g) || [])
+      .length,
+    2,
+  );
   assert.match(svg, /marker-start="url\(#[^"]+-COMPOSITE\)"/);
 });
-test("every class has the one neutral look, and no stereotype is drawn", () => {
+test("a box says its kind by its header's colour and label, its body stays neutral", () => {
   const diagram = diagramFixture();
   diagram.nodes[0].stereotype = "type alias";
   diagram.nodes[1].stereotype = "interface";
   const svg = renderSVG(diagram);
-  assert(!svg.includes("«"));
+  assert(svg.includes("«interface»") && !svg.includes("«type alias»"));
+  assert.match(svg, /class="node-header"[^>]*fill="var\(--kind-interface,/);
+  assert.match(svg, /class="node-header"[^>]*fill="var\(--kind-class,/);
   assert.equal(
-    svg.match(/class="node-box"[^>]*fill="var\(--surface,#f6f8fa\)"/g).length,
+    svg.match(/class="node-box"[^>]*fill="var\(--surface,/g).length,
     diagram.nodes.length,
   );
-  assert(!/var\(--(?:node|type)-/.test(svg));
 });

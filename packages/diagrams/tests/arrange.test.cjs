@@ -118,7 +118,7 @@ before(async () => {
 
 test("moving an element re-routes its relations around the others and leaves the rest alone", () => {
   const positions = positionsOf(scene);
-  positions.Order = [scene.width + 40, 40];
+  positions.Order = [scene.width + 40, Math.round(scene.height / 2)];
   const moved = arrangeScene(scene, positions);
   assert.deepEqual(node(moved, "Order").x, scene.width + 40);
   assert.deepEqual(moved.offset, { x: 0, y: 0 });

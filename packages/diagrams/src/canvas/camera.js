@@ -13,6 +13,9 @@ const FIT_PADDING = 24;
 // larger, still unreadable scale shows neither the whole nor a part.
 const WHOLE_READABLE = 0.6;
 const FOCUS_READABLE = 0.5;
+// Below this zoom member rows are too small to read, and boxes show their
+// names alone.
+const FAR_SCALE = 0.42;
 const NO_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
 // How far the grid layer extends past the canvas on each side (its stylesheet
 // inset), and how many raster sizes it has per doubling of the zoom.
@@ -57,8 +60,21 @@ export function createCamera({
     destination = { ...camera };
   }
 
-  function paint() {
-    worldRef.current.style.transform = `translate(${camera.x}px,${camera.y}px) scale(${camera.scale})`;
+  // The world is promoted to a layer of its own only while it moves: a layer
+  // the compositor scales keeps the raster of the zoom it was drawn at, so
+  // once the camera settles it is drawn again, sharp at its new scale.
+  let lod = null;
+  function paint(moving = false) {
+    const world = worldRef.current;
+    world.style.transform = `translate(${camera.x}px,${camera.y}px) scale(${camera.scale})`;
+    if (moving) world.classList.add("moving");
+    else world.classList.remove("moving");
+    // How much a box shows: far away, its name alone.
+    const level = camera.scale < FAR_SCALE ? "far" : "near";
+    if (level !== lod) {
+      lod = level;
+      if (world.dataset) world.dataset.lod = level;
+    }
     if (grid) {
       // The dot pattern is rasterized at a zoom rounded down to one of eight
       // levels per doubling, and the grid layer is scaled the rest of the way
@@ -132,7 +148,7 @@ export function createCamera({
       scale,
       fitted: false,
     };
-    paint();
+    paint(true);
     motionFrame = requestAnimationFrame(animateMotion);
   }
 

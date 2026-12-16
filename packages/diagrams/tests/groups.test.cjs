@@ -143,7 +143,7 @@ Audit ..> Payment
   const { arrangeScene } = require("../src/canvas/arrange.mjs");
   const customer = nodes.get("Customer");
   const moved = arrangeScene(scene, {
-    Customer: [customer.x + 600, customer.y + 400],
+    Customer: [customer.x + sales.width + 200, customer.y + 400],
   });
   const region = moved.packages.find((p) => p.name === "Sales");
   assert(

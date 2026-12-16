@@ -1,4 +1,14 @@
 import { elementClass, interactionProps, sameTarget } from "./interaction";
+import {
+  BODY_PAD,
+  KIND_SIZE,
+  NAME_SIZE,
+  PAD_X,
+  ROW,
+  ROW_SIZE,
+  farLabel,
+  nodeAnatomy,
+} from "./anatomy.mjs";
 
 // A proposal's marks are drawn with presentation attributes, so they survive
 // static exports and the bitmap backdrop; the theme supplies the colours.
@@ -11,66 +21,122 @@ const CHANGE_TAGS = { added: "New", modified: "Changed", removed: "Removed" };
 const MEMBER_GLYPHS = { added: "+", modified: "~", removed: "−" };
 export const isChanged = (status) => !!CHANGE_COLORS[status];
 
+// Each kind's header colour (see canvas.css), with a fallback for exports
+// read without the stylesheet.
+const KIND_FILL = {
+  class: "var(--kind-class,#e3efe6)",
+  abstract: "var(--kind-abstract,#eef0e4)",
+  interface: "var(--kind-interface,#ece4f2)",
+  enum: "var(--kind-enum,#f6eccd)",
+  table: "var(--kind-table,#dcefee)",
+  object: "var(--kind-object,#f4e3e1)",
+};
+
 // A described element or member shows its description as its tooltip.
 const Tooltip = ({ text }) => (text ? <title>{text}</title> : null);
 
-/** A member row's text, marked when a proposal adds, changes or removes it. */
-function MemberText({ member, x, y, method }) {
-  const status = isChanged(member.changeStatus) ? member.changeStatus : null;
-  // An operation's signature, an object's slot value, an enum's literal, or
-  // an attribute with its type and count.
-  const text = method
-    ? member.type
-    : member.slot
-      ? `${member.name} = ${member.type}`
-      : !member.type
-        ? member.name
-        : `${member.name} : ${member.type}${member.multiplicity ? ` [${member.multiplicity}]` : ""}`;
-  if (!status)
+/** One member row: its key mark, its name and its type, marked when changed. */
+function Row({ row, y, width, gutter }) {
+  const status = isChanged(row.changeStatus) ? row.changeStatus : null;
+  const color = status ? CHANGE_COLORS[status] : undefined;
+  const baseline = y + 13;
+  // The full text shows on hover only where the row shortens it.
+  const shortened =
+    row.nameText !== row.name || (row.type && row.typeText !== row.type);
+  const tip = [shortened && row.full, row.description]
+    .filter(Boolean)
+    .join("\n");
+  if (row.kind === "more")
     return (
-      <text x={x} y={y}>
-        <Tooltip text={member.description} />
-        {text}
+      <text
+        className="row-more"
+        x={PAD_X + gutter}
+        y={baseline}
+        fontSize={ROW_SIZE - 1}
+        fontStyle="italic"
+        fill="var(--diagram-muted,#59636e)"
+      >
+        {row.nameText}
       </text>
     );
   return (
-    <g className="member-change" data-change={status}>
+    <g
+      className={`row${row.key ? ` row-key row-${row.key.toLowerCase()}` : ""}`}
+      data-change={status || undefined}
+    >
+      <Tooltip text={tip} />
+      {status && (
+        <text
+          x={4}
+          y={baseline}
+          fontSize={ROW_SIZE}
+          fontWeight="700"
+          fill={color}
+        >
+          {MEMBER_GLYPHS[status]}
+        </text>
+      )}
+      {row.key && (
+        <text
+          className="row-key-mark"
+          x={PAD_X - 1}
+          y={baseline - 1}
+          fontSize="8.5"
+          fontWeight="700"
+          letterSpacing="0.04em"
+          fill={color || "var(--diagram-key,#9a6700)"}
+        >
+          {row.key}
+        </text>
+      )}
       <text
-        x={x - 9}
-        y={y}
-        textAnchor="middle"
-        fill={CHANGE_COLORS[status]}
-        fontWeight="700"
-      >
-        {MEMBER_GLYPHS[status]}
-      </text>
-      <text
-        x={x}
-        y={y}
-        fill={CHANGE_COLORS[status]}
+        className="row-name"
+        x={PAD_X + gutter}
+        y={baseline}
+        fill={color || "var(--text,#1f2328)"}
+        fontWeight={row.key === "PK" ? "600" : undefined}
         textDecoration={status === "removed" ? "line-through" : undefined}
       >
-        <Tooltip text={member.description} />
-        {text}
+        {row.nameText}
       </text>
+      {row.typeText && (
+        <text
+          className="row-type"
+          x={width - PAD_X}
+          y={baseline}
+          textAnchor="end"
+          fill={color || "var(--diagram-attribute,#59636e)"}
+          fillOpacity={row.optional ? 0.72 : undefined}
+        >
+          {row.typeText}
+        </text>
+      )}
     </g>
   );
 }
 
 export function UMLNode({ node, focus, selected, handlers, idPrefix = "" }) {
   const target = { kind: "node", id: node.id };
-  const methods = node.methods || [];
-  // The header holds the name, below a proposal's change tag.
-  const header = node.attributes.length || methods.length ? 56 : node.height;
+  const box = nodeAnatomy(node, {
+    foldMethods: node.foldMethods,
+    width: node.width,
+  });
   const change = isChanged(node.changeStatus) ? node.changeStatus : null;
   const tag = change && CHANGE_TAGS[change];
-  const tagWidth = tag ? tag.length * 6.4 + 12 : 0;
+  const tagWidth = tag ? tag.length * 6.2 + 14 : 0;
+  const headerFill = KIND_FILL[box.kind] || KIND_FILL.class;
+  const header = Math.min(box.header, node.height);
+  const radius = 6;
+  // Far away, a box shows only its name, larger, filling the box.
+  const far = farLabel(node.name, node.width, node.height);
+  let y = header;
   return (
     <g
       id={`${idPrefix}node-${node.id}`}
       className={`${elementClass("node", node.id, focus, selected)}${change ? " changed" : ""}`}
       data-name={node.name}
       data-node-id={node.id}
+      data-kind={box.kind}
       data-element-kind="node"
       data-element-id={node.id}
       data-change={node.changeStatus}
@@ -87,7 +153,7 @@ export function UMLNode({ node, focus, selected, handlers, idPrefix = "" }) {
           y="-5"
           width={node.width + 10}
           height={node.height + 10}
-          rx="6"
+          rx={radius + 4}
           fill="none"
           stroke="transparent"
           strokeWidth="2.5"
@@ -98,23 +164,132 @@ export function UMLNode({ node, focus, selected, handlers, idPrefix = "" }) {
         className="node-box"
         width={node.width}
         height={node.height}
-        rx="3"
-        fill="var(--surface,#f6f8fa)"
+        rx={radius}
+        fill="var(--surface,#ffffff)"
+      />
+      <path
+        className="node-header"
+        d={
+          header >= node.height
+            ? `M0 ${radius} a${radius} ${radius} 0 0 1 ${radius} -${radius} H${node.width - radius} a${radius} ${radius} 0 0 1 ${radius} ${radius} V${node.height - radius} a${radius} ${radius} 0 0 1 -${radius} ${radius} H${radius} a${radius} ${radius} 0 0 1 -${radius} -${radius} Z`
+            : `M0 ${header} V${radius} a${radius} ${radius} 0 0 1 ${radius} -${radius} H${node.width - radius} a${radius} ${radius} 0 0 1 ${radius} ${radius} V${header} Z`
+        }
+        fill={headerFill}
+      />
+      <rect
+        className="node-outline"
+        width={node.width}
+        height={node.height}
+        rx={radius}
+        fill="none"
         stroke={
           change ? CHANGE_COLORS[change] : "var(--diagram-border,#818b98)"
         }
-        strokeWidth={change ? "2.25" : "1.25"}
+        strokeWidth={change ? "2.25" : "1"}
         strokeDasharray={change === "removed" ? "6 4" : undefined}
         vectorEffect="non-scaling-stroke"
       />
+      <g className="node-near">
+        {(box.label || box.packageText) && (
+          <text
+            className="node-kind"
+            x={node.width / 2}
+            y={16}
+            textAnchor="middle"
+            fontSize={KIND_SIZE}
+            fill="var(--diagram-muted,#59636e)"
+          >
+            {box.label && `«${box.label}»`}
+            {box.label && box.packageText && "\u2002"}
+            {box.packageText && (
+              <tspan className="node-package" fillOpacity="0.8">
+                {box.packageText}
+              </tspan>
+            )}
+          </text>
+        )}
+        <text
+          className="node-name"
+          x={node.width / 2}
+          y={header - 11}
+          textAnchor="middle"
+          fill="var(--text,#1f2328)"
+          fontSize={NAME_SIZE}
+          fontWeight="600"
+          fontStyle={node.isAbstract ? "italic" : undefined}
+          textDecoration={change === "removed" ? "line-through" : undefined}
+        >
+          {box.nameText}
+        </text>
+        {box.sections.map((rows, s) => {
+          const top = y;
+          y += BODY_PAD * 2 + rows.length * ROW;
+          return (
+            <g
+              key={s}
+              className={s ? "methods" : "attributes"}
+              fontSize={ROW_SIZE}
+            >
+              {s > 0 && (
+                <path
+                  d={`M0 ${top} H${node.width}`}
+                  stroke="var(--diagram-divider,#d1d9e0)"
+                />
+              )}
+              {rows.map((row, i) => (
+                <Row
+                  key={row.id || i}
+                  row={row}
+                  y={top + BODY_PAD + i * ROW}
+                  width={node.width}
+                  gutter={box.gutter}
+                />
+              ))}
+            </g>
+          );
+        })}
+      </g>
+      <text
+        className="node-far"
+        display="none"
+        x={node.width / 2}
+        y={
+          node.height / 2 -
+          ((far.lines.length - 1) * far.size * 1.15) / 2 +
+          far.size * 0.36
+        }
+        textAnchor="middle"
+        fill="var(--text,#1f2328)"
+        fontSize={far.size}
+        fontWeight="600"
+        fontStyle={node.isAbstract ? "italic" : undefined}
+      >
+        {far.lines.map((line, i) => (
+          <tspan key={i} x={node.width / 2} dy={i ? far.size * 1.15 : 0}>
+            {line}
+          </tspan>
+        ))}
+      </text>
       {tag && (
-        <g className="change-tag" transform="translate(7 7)">
+        <g
+          className="change-tag"
+          transform={`translate(${node.width - tagWidth - 8} -9)`}
+        >
           <rect
             width={tagWidth}
-            height="17"
-            rx="8.5"
+            height="18"
+            rx="9"
+            fill="var(--canvas,#ffffff)"
+          />
+          <rect
+            width={tagWidth}
+            height="18"
+            rx="9"
             fill={CHANGE_COLORS[change]}
-            fillOpacity="0.16"
+            fillOpacity="0.18"
+            stroke={CHANGE_COLORS[change]}
+            strokeOpacity="0.5"
+            vectorEffect="non-scaling-stroke"
           />
           <text
             x={tagWidth / 2}
@@ -127,68 +302,6 @@ export function UMLNode({ node, focus, selected, handlers, idPrefix = "" }) {
             {tag}
           </text>
         </g>
-      )}
-      <text
-        x={node.width / 2}
-        y={header / 2 + 8}
-        textAnchor="middle"
-        fill="var(--text,#1f2328)"
-        fontSize="15"
-        fontWeight="600"
-        fontStyle={node.isAbstract ? "italic" : undefined}
-        textDecoration={change === "removed" ? "line-through" : undefined}
-      >
-        {node.name}
-      </text>
-      {(node.attributes.length > 0 || methods.length > 0) && (
-        <>
-          <path
-            d={`M0 56 H${node.width}`}
-            stroke="var(--diagram-divider,#d1d9e0)"
-          />
-          <g
-            className="attributes"
-            fill="var(--diagram-attribute,#59636e)"
-            fontSize="12"
-          >
-            {node.attributes.map((attribute, i) => (
-              <MemberText
-                key={attribute.id || i}
-                member={attribute}
-                x={14}
-                y={75 + i * 20}
-              />
-            ))}
-          </g>
-          {methods.length > 0 && (
-            <>
-              <path
-                d={`M0 ${node.attributes.length ? 66 + node.attributes.length * 20 : 56} H${node.width}`}
-                stroke="var(--diagram-divider,#d1d9e0)"
-              />
-              <g
-                className="methods"
-                fill="var(--diagram-attribute,#59636e)"
-                fontSize="12"
-              >
-                {methods.map((method, i) => (
-                  <MemberText
-                    key={method.id || i}
-                    member={method}
-                    method
-                    x={14}
-                    y={
-                      (node.attributes.length
-                        ? 87 + node.attributes.length * 20
-                        : 75) +
-                      i * 20
-                    }
-                  />
-                ))}
-              </g>
-            </>
-          )}
-        </>
       )}
     </g>
   );

@@ -18,7 +18,8 @@ function relationName(edge) {
 // on colour alone): a point on its longest segments that no label covers,
 // tried from the middle out, since the layout centres the name label there.
 const MARK_GAP = 9;
-// Room kept at a segment's ends, for arrowheads, diamonds and bends.
+// Room kept at a route's ends, for arrowheads, diamonds and crow's feet; a
+// bend needs only the mark's own gap.
 const MARK_END = 18;
 const MARK_PLACES = [0.5, 0.35, 0.65, 0.2, 0.8];
 export function changeMarkPoint(paths, labels = []) {
@@ -30,6 +31,8 @@ export function changeMarkPoint(paths, labels = []) {
         from: [n[i - 2], n[i - 1]],
         to: [n[i], n[i + 1]],
         length: Math.abs(n[i] - n[i - 2]) + Math.abs(n[i + 1] - n[i - 1]),
+        before: i === 2 ? MARK_END : MARK_GAP,
+        after: i + 2 >= n.length ? MARK_END : MARK_GAP,
       });
   }
   const free = ({ x, y }) =>
@@ -40,11 +43,11 @@ export function changeMarkPoint(paths, labels = []) {
         y > l.y - MARK_GAP &&
         y < l.y + l.height + MARK_GAP,
     );
-  for (const { from, to, length } of segments.sort(
+  for (const { from, to, length, before, after } of segments.sort(
     (a, b) => b.length - a.length,
   ))
     for (const place of MARK_PLACES) {
-      if (Math.min(place, 1 - place) * length < MARK_END) continue;
+      if (place * length < before || (1 - place) * length < after) continue;
       const point = {
         x: from[0] + (to[0] - from[0]) * place,
         y: from[1] + (to[1] - from[1]) * place,
@@ -52,6 +55,83 @@ export function changeMarkPoint(paths, labels = []) {
       if (free(point)) return point;
     }
   return null;
+}
+
+// A foreign key's ends in crow's-foot notation, read from its counts: at
+// each end the most (a foot for many, a bar for one) beside the box, and the
+// fewest (a ring for none, a bar for one) further out.
+const pointsOf = (d) =>
+  [...d.matchAll(/(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g)].map((m) => [
+    Number(m[1]),
+    Number(m[2]),
+  ]);
+function crowEnd(count) {
+  const [min, max] = String(count || "")
+    .split("..")
+    .concat(String(count || "").includes("..") ? [] : [count]);
+  const many = max === "*" || Number(max) > 1;
+  const optional = min === "0";
+  return { many, optional };
+}
+function CrowFoot({ at, toward, count, stroke }) {
+  if (!count) return null;
+  const [x, y] = at;
+  const len = Math.hypot(toward[0] - x, toward[1] - y) || 1;
+  const dx = (toward[0] - x) / len,
+    dy = (toward[1] - y) / len;
+  const px = -dy,
+    py = dx;
+  const p = (along, across) =>
+    `${(x + dx * along + px * across).toFixed(1)} ${(y + dy * along + py * across).toFixed(1)}`;
+  const { many, optional } = crowEnd(count);
+  const parts = [];
+  if (many)
+    parts.push(
+      `M${p(0, -7)} L${p(12, 0)} L${p(0, 7)} M${p(0, 0)} L${p(12, 0)}`,
+    );
+  else parts.push(`M${p(7, -6)} L${p(7, 6)}`);
+  if (!optional) parts.push(`M${p(16, -6)} L${p(16, 6)}`);
+  return (
+    <g className="crow-foot" aria-hidden="true">
+      <path
+        d={parts.join(" ")}
+        fill="none"
+        stroke={stroke}
+        strokeWidth="1.4"
+        strokeLinecap="round"
+      />
+      {optional && (
+        <circle
+          cx={x + dx * 21}
+          cy={y + dy * 21}
+          r="4"
+          fill="var(--canvas,#ffffff)"
+          stroke={stroke}
+          strokeWidth="1.4"
+        />
+      )}
+    </g>
+  );
+}
+function CrowFeet({ edge, d, stroke }) {
+  const points = pointsOf(d);
+  if (points.length < 2) return null;
+  return (
+    <>
+      <CrowFoot
+        at={points[0]}
+        toward={points[1]}
+        count={edge.sourceMultiplicity}
+        stroke={stroke}
+      />
+      <CrowFoot
+        at={points.at(-1)}
+        toward={points.at(-2)}
+        count={edge.targetMultiplicity}
+        stroke={stroke}
+      />
+    </>
+  );
 }
 
 function ChangeMarkGlyph({ change, at }) {
@@ -166,6 +246,15 @@ export function UMLRelation({
                   : aggregationMarker(edge.targetAggregation)
             }
           />
+          {edge.stereotype === "foreign key" && (
+            <CrowFeet
+              edge={edge}
+              d={d}
+              stroke={
+                change ? CHANGE_COLORS[change] : "var(--diagram-edge,#59636e)"
+              }
+            />
+          )}
           {handlers && (
             <path
               className="edge-hit"
@@ -192,20 +281,20 @@ function MultiplicityLabel({ label }) {
       data-node-id={label.nodeId}
     >
       <rect
-        width={label.width}
-        height={label.height}
-        rx="4"
+        x={label.width / 2 - (label.text.length * 7 + 6) / 2}
+        y={label.height / 2 - 8}
+        width={label.text.length * 7 + 6}
+        height="16"
+        rx="3"
         fill="var(--canvas,#ffffff)"
-        stroke="var(--diagram-border,#818b98)"
-        strokeWidth="0.9"
       />
       <text
         x={label.width / 2}
-        y={label.height / 2 + 4.5}
+        y={label.height / 2 + 4}
         textAnchor="middle"
-        fill="var(--text,#1f2328)"
-        fontSize="13.5"
-        fontWeight="650"
+        fill="var(--diagram-label,#1f2328)"
+        fontSize="12"
+        fontWeight="600"
       >
         {label.text}
       </text>

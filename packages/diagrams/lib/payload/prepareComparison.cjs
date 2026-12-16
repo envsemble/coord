@@ -7,6 +7,12 @@ const { prepareModel } = require("./buildViewer.cjs");
 const { defaultNodeIds } = require("../layout/prepareViews.cjs");
 const { relationLabel, labelSize } = require("../layout/layoutDiagram.cjs");
 const { knownMultiplicity } = require("../layout/multiplicity.cjs");
+const {
+  generalizationGroups,
+  groupLabel,
+} = require("../layout/generalizationGroups.cjs");
+const { nodeAnatomy } = require("../../src/canvas/anatomy.mjs");
+const { arrangeScene } = require("../../src/canvas/arrange.mjs");
 const keyOf = (e) => {
   const { originalId, changeStatus, ...data } = e;
   const id = originalId || e.id;
@@ -395,6 +401,170 @@ function mergeViews(lists, routes) {
     };
   });
 }
+// A state of a comparison drawn on the layout of both its versions: its boxes
+// sized for its own members, the packages that still hold one of its
+// elements, its inheritance joined into trees again, and every relation
+// routed afresh round only the boxes it shows, so no line detours round an
+// element that is not there.
+// Whether `edge` of a state can take `match`'s route from another state of
+// the same layout: it joins the same boxes, where they sit alike, at the same
+// rows, and its labels are as large.
+// `d` moved by (dx, dy).
+const shiftPath = (d, dx, dy) => {
+  let i = 0;
+  return d.replace(/-?\d+(?:\.\d+)?/g, (n) =>
+    String(Math.round((Number(n) + (i++ % 2 ? dy : dx)) * 100) / 100),
+  );
+};
+function sameRoute(edge, match, boxes, matchBoxes) {
+  if (
+    !match?.paths?.length ||
+    match.source !== edge.source ||
+    match.target !== edge.target ||
+    match.sourceMember !== edge.sourceMember ||
+    match.targetMember !== edge.targetMember
+  )
+    return false;
+  const alike = (id) => {
+    const a = boxes.get(id),
+      b = matchBoxes.get(id);
+    return (
+      a &&
+      b &&
+      a.x === b.x &&
+      a.y === b.y &&
+      a.width === b.width &&
+      a.height === b.height
+    );
+  };
+  if (!alike(edge.source) || !alike(edge.target)) return false;
+  const own = edge.labels || [],
+    theirs = match.labels || [];
+  return (
+    own.length === theirs.length &&
+    own.every(
+      (l, i) =>
+        l.kind === theirs[i].kind && Math.abs(l.width - theirs[i].width) < 1,
+    )
+  );
+}
+// A state's scene on the shared layout: its boxes sized to what it shows, its
+// generalization trees rebuilt for its own classes and its relations routed
+// among its own boxes alone. `frame` ties the states of one comparison
+// together: the first state settled (the change view, which holds every
+// box) records its scene and where it moved it; the others sit where it put
+// its boxes, and a relation they draw alike keeps its route, so moving
+// between the states moves only what changed.
+function settleState(template, foldMethods, frame) {
+  const reuse = frame?.scene;
+  const sx = frame?.offset?.x || 0,
+    sy = frame?.offset?.y || 0;
+  const nodes = template.nodes.map((n) => ({
+    ...n,
+    x: n.x + sx,
+    y: n.y + sy,
+    ...(foldMethods ? { foldMethods: true } : {}),
+    height: nodeAnatomy(n, { foldMethods, width: n.width }).height,
+  }));
+  const shown = new Set(nodes.map((n) => n.id));
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  // The other scene may have been moved as a whole (to keep its margins):
+  // its boxes and routes are read back to this one's place.
+  const common = (reuse?.nodes || []).find((n) => byId.has(n.id));
+  const dx = common ? byId.get(common.id).x - common.x : 0,
+    dy = common ? byId.get(common.id).y - common.y : 0;
+  const reuseBoxes = new Map(
+    (reuse?.nodes || []).map((n) => [n.id, { ...n, x: n.x + dx, y: n.y + dy }]),
+  );
+  const reuseEdges = new Map(
+    (reuse?.edges || [])
+      .filter((e) => !e.branchPaths?.length)
+      .map((e) => [e.id, e]),
+  );
+  const packages = (template.packages || [])
+    .filter((p) => (p.members || []).some((id) => shown.has(id)))
+    .map((p) => ({ ...p, x: p.x + sx, y: p.y + sy }));
+  const inheritance = template.edges
+    .filter((e) => e.type === "generalization")
+    .map((e) => ({
+      id: e.id,
+      specificId: e.source,
+      generalId: e.target,
+      realization: e.realization,
+    }));
+  const groups = generalizationGroups(
+    {
+      names: [...shown],
+      edges: template.edges.filter((e) => e.type !== "generalization"),
+      mergeGeneralizations: true,
+    },
+    inheritance,
+  );
+  const member = new Map();
+  for (const g of groups)
+    for (const id of g.memberIds) member.set(id, (member.get(id) || 0) + 1);
+  const scene = {
+    ...template,
+    nodes,
+    ...(template.packages ? { packages } : {}),
+    generalizationGroups: groups.map((g) => {
+      const label = groupLabel(g);
+      return {
+        id: g.id,
+        type: g.type,
+        realization: g.realization,
+        name: g.name,
+        complete: g.complete,
+        disjoint: g.disjoint,
+        memberIds: g.memberIds,
+        sourceIds: g.sourceIds,
+        target: g.target,
+        totalMembers: g.totalMembers,
+        sourceNames: g.sourceIds.map((id) => byId.get(id).name),
+        targetName: byId.get(g.target).name,
+        paths: [],
+        labels: label
+          ? [
+              {
+                id: `${g.id}-name`,
+                text: label,
+                x: 0,
+                y: 0,
+                ...labelSize(label),
+                kind: "name",
+              },
+            ]
+          : [],
+      };
+    }),
+    edges: template.edges.map((e) => {
+      if (member.has(e.id))
+        return {
+          ...e,
+          paths: Array(member.get(e.id)).fill(""),
+          branchPaths: Array(member.get(e.id)).fill(""),
+          labels: [],
+        };
+      const match = reuseEdges.get(e.id);
+      if (sameRoute(e, match, byId, reuseBoxes))
+        return {
+          ...e,
+          paths: match.paths.map((d) => shiftPath(d, dx, dy)),
+          labels: (e.labels || []).map((l, i) => ({
+            ...l,
+            x: match.labels[i].x + dx,
+            y: match.labels[i].y + dy,
+          })),
+        };
+      return { ...e, paths: [] };
+    }),
+  };
+  const routed = arrangeScene(scene, {}, reuse ? {} : { rerouteAll: true });
+  if (frame && !reuse)
+    Object.assign(frame, { scene: routed, offset: routed.offset });
+  delete routed.offset;
+  return routed;
+}
 // A family: models laid out together, at least one of them compared with a
 // baseline. Its members are of one profile. They take part by key, so any
 // order lays the family out alike.
@@ -418,7 +588,34 @@ function familyMembers(entries) {
     );
   return { proposals, captures };
 }
+// A family's members are laid out each on its own: a capture as it is, a
+// proposal or a capture compared with an earlier one on the layout of both
+// its versions. Laid out together, every member would keep room for
+// elements only another has, and the larger the family the emptier each
+// member would be. The viewer moves the elements a member shares with the
+// last one shown into their new places.
 async function layoutFamily({ entries, slug, includeArtifacts }) {
+  familyMembers(entries);
+  const members = [];
+  for (const entry of entries)
+    members.push(
+      entry.baseline
+        ? (await layoutTogether({ entries: [entry], slug, includeArtifacts }))
+            .members[0]
+        : await prepareModel({
+            model: entry.model,
+            settings: entry.views.length ? entry.views : undefined,
+            scenarios: entry.scenarios,
+            source: entry.source,
+            slug,
+            includeArtifacts,
+          }),
+    );
+  return { members };
+}
+// One comparison laid out once over both its versions, so its baseline, its
+// own version and its changes keep their elements in the same places.
+async function layoutTogether({ entries, slug, includeArtifacts }) {
   const { proposals, captures } = familyMembers(entries);
   const profile = proposals[0].model.document?.profile;
   const reviews = proposals.map((entry) => {
@@ -563,7 +760,7 @@ async function layoutFamily({ entries, slug, includeArtifacts }) {
   });
   // A member's state shows its own views of the shared layout, restricted to
   // its classes and routes; `statuses` marks a proposal's change view.
-  async function state(model, entry, views, statuses = null) {
+  async function state(model, entry, views, statuses = null, frames = null) {
     const ownClasses = new Map(model.classes.map((c) => [c.id, c]));
     const ownRoutes = new Map(
       [...model.relations, ...model.generalizations].map((e) => [keyOf(e), e]),
@@ -648,7 +845,15 @@ async function layoutFamily({ entries, slug, includeArtifacts }) {
             : {}),
         };
       });
-      template.generalizationGroups = [];
+      Object.assign(
+        template,
+        settleState(
+          template,
+          model.document?.profile === "code",
+          frames &&
+            (frames.get(view.key) || frames.set(view.key, {}).get(view.key)),
+        ),
+      );
       const focus = view.focusNames.filter((id) => ownClasses.has(id));
       // The change view opens on what changed when the whole view is too
       // large to read at once.
@@ -689,8 +894,6 @@ async function layoutFamily({ entries, slug, includeArtifacts }) {
   }
   for (const r of reviews) {
     const { entry, before, after, diff, statuses } = r;
-    const proposed = await state(after, entry, r.views),
-      base = await state(before, r.baseline, r.views);
     const memberStatuses = new Map(
       diff.changes
         .filter((c) => c.elementId && c.ownerId)
@@ -778,7 +981,12 @@ async function layoutFamily({ entries, slug, includeArtifacts }) {
             changeStatus: "removed",
           });
         }
-    const changes = await state(changedModel, entry, r.views, statuses);
+    // The change view holds both versions; the proposal and its baseline
+    // take its routes wherever they draw a relation alike.
+    const frames = new Map();
+    const changes = await state(changedModel, entry, r.views, statuses, frames);
+    const proposed = await state(after, entry, r.views, null, frames),
+      base = await state(before, r.baseline, r.views, null, frames);
     proposed.payload.comparison = {
       baseline: {
         model: base.model,

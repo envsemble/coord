@@ -4,6 +4,7 @@
 // and the relations between groups routed around everything as the longer
 // lines. A package's group is drawn as a quiet region with its name.
 const ELK = require("elkjs");
+const { relationRows } = require("../../src/canvas/anatomy.mjs");
 const elk = new ELK();
 
 /** The room between two groups, on top of each one's own padding. */
@@ -258,6 +259,7 @@ function betweenGroups(data, classes, edgeLabels, generalization) {
     targetAggregation: data.targetAggregation,
     targetMultiplicity: data.targetMultiplicity,
     ...(data.navigable ? { navigable: true } : {}),
+    ...(generalization ? {} : relationRows(data, source, target)),
     paths: [],
     labels: generalization
       ? []

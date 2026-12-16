@@ -1,5 +1,7 @@
-// A family: a capture and the proposals of it, laid out once together so
-// every member draws its classes and routes where the others do.
+// A family: a capture and the proposals of it. Each member lays out on its
+// own, so none keeps room for classes only another has; within a proposal,
+// its baseline and its change view share one layout, so showing the changes
+// moves nothing.
 const { test } = require("node:test"),
   assert = require("node:assert/strict");
 const coord = require("../lib/index.cjs");
@@ -63,13 +65,14 @@ Checkout "1" -- "0..*" Vault : uses`,
 }
 // What each member shows: a proposal's change view, or the capture itself.
 const shown = (payload) => payload.comparison?.changeView || payload;
-function placements(payloads) {
+// How many classes sit in the same place in each of `states`.
+function placements(states) {
   const seen = new Map();
   let compared = 0;
-  for (const payload of payloads)
-    for (const view of shown(payload).views) {
+  for (const state of states)
+    for (const view of state.views) {
       for (const n of view.diagram.nodes) {
-        const box = [view.key, n.x, n.y, n.width, n.height].join();
+        const box = [view.key, n.x, n.y].join();
         const key = `${view.key}:${n.id}`;
         if (seen.has(key)) {
           compared++;
@@ -86,21 +89,16 @@ async function prepared(files, paths) {
   );
 }
 
-test("A capture and its proposals share one layout and keep their own review data", async () => {
+test("A capture and its proposals each lay out alone and keep their own review data", async () => {
   const files = family();
   const payloads = await prepared(files);
   assert.deepEqual(
     payloads.map((p) => p.family),
     ["capture.puml", "capture.puml", "capture.puml"],
   );
-  // Every class every member shows sits in one place, and every member's
-  // scene has the same size.
-  assert(placements(payloads) >= 8);
-  const sizes = payloads.map((p) =>
-    shown(p).views.map((v) => [v.key, v.diagram.width, v.diagram.height]),
-  );
-  assert.deepEqual(sizes[1], sizes[0]);
-  assert.deepEqual(sizes[2], sizes[0]);
+  // A proposal's baseline draws every class where its change view does.
+  for (const { comparison } of payloads.slice(1))
+    assert(placements([comparison.baseline, comparison.changeView]) >= 4);
   // The capture shows itself: its classes, unmarked, and no review.
   const capture = payloads[0];
   assert.equal(capture.comparison, undefined);
@@ -135,23 +133,28 @@ test("A capture and its proposals share one layout and keep their own review dat
     for (const view of shown(payload).views) validateDiagram(view.diagram);
 });
 
-test("A relation changed in place in one proposal is drawn on one route by every member", async () => {
+test("A relation changed in place is drawn on one route by a proposal's baseline and change view", async () => {
   const payloads = await prepared(family());
-  const routes = payloads.map((p) =>
-    shown(p).views[0].diagram.edges.find(
+  const { baseline, changeView } = payloads[1].comparison;
+  const routes = [baseline, changeView].map((state) =>
+    state.views[0].diagram.edges.find(
       (e) => e.id === "relation:Checkout:Payment:pays%20with",
     ),
   );
   assert(routes.every(Boolean));
-  for (const route of routes.slice(1))
-    assert.deepEqual(route.paths, routes[0].paths);
-  // Each member labels the route with its own counts.
+  assert.deepEqual(routes[1].paths, routes[0].paths);
+  // Each labels the route with its own counts.
   assert.deepEqual(
     routes.map((r) => r.labels.find((l) => l.kind === "target")?.text),
-    ["0..*", "1..*", "0..*"],
+    ["0..*", "1..*"],
   );
   assert.equal(routes[1].changeStatus, "modified");
-  assert.equal(routes[2].changeStatus, "unchanged");
+  assert.equal(
+    shown(payloads[2]).views[0].diagram.edges.find(
+      (e) => e.id === "relation:Checkout:Payment:pays%20with",
+    ).changeStatus,
+    "unchanged",
+  );
 });
 
 test("Members lay out alike in any order, and a removed class keeps its place in the change view that removes it", async () => {
@@ -162,7 +165,9 @@ test("Members lay out alike in any order, and a removed class keeps its place in
   const removed = shown(first[2]).views[0].diagram.nodes.find(
     (n) => n.id === "Gateway",
   );
-  const kept = first[0].views[0].diagram.nodes.find((n) => n.id === "Gateway");
+  const kept = first[2].comparison.baseline.views[0].diagram.nodes.find(
+    (n) => n.id === "Gateway",
+  );
   assert.equal(removed.changeStatus, "removed");
   assert.deepEqual([removed.x, removed.y], [kept.x, kept.y]);
 });

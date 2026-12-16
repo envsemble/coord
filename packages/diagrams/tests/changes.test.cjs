@@ -242,7 +242,7 @@ test("the canvas marks changes in its own geometry, so exports and the backdrop 
   );
   assert.match(svg, /<marker[^>]+-DEPENDENCY-removed"/);
   // Member rows: a removed member is struck through, an added one marked +.
-  assert.match(svg, /text-decoration="line-through"[^>]*>legacy : Legacy</);
+  assert.match(svg, /text-decoration="line-through"[^>]*>legacy</);
   assert(svg.includes(">+</text>"));
   // A diagram without changes draws no change markers.
   const plain = renderSVG(payload.comparison.baseline.views[0].diagram);
