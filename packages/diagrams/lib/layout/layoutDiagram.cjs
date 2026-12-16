@@ -913,9 +913,19 @@ async function layoutFlat(view, classes, relations, generalizations) {
 function routed(diagram) {
   if (!routerReady()) return diagram;
   const { arrangeScene } = require("../../src/canvas/arrange.mjs");
-  const scene = arrangeScene(diagram);
+  const scene = widened(arrangeScene, diagram);
   delete scene.offset;
   return scene;
+}
+/**
+ * `diagram` routed by `arrange`, and where its lines crowd a channel between
+ * two boxes, the channel widened and the lines routed again.
+ */
+function widened(arrange, diagram) {
+  const { widerChannels } = require("../../src/canvas/arrange.mjs");
+  const scene = arrange(diagram);
+  const wider = widerChannels(scene);
+  return wider ? arrange(diagram, wider) : scene;
 }
 /** A relation's labels as the flat layout sizes them: its name, and the counts at its ends. */
 function edgeLabels(edge) {
@@ -1081,7 +1091,11 @@ async function layoutDiagram(view, classes, relations, generalizations) {
     relations,
     generalizations,
     clusters,
-    { layoutFlat, route: arrangeScene, edgeLabels },
+    {
+      layoutFlat,
+      route: (scene) => widened(arrangeScene, scene),
+      edgeLabels,
+    },
   );
   // Its packages folded, for the overview the reader can switch to.
   const fold = foldPackages(

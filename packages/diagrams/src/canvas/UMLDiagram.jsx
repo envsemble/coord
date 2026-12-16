@@ -4,6 +4,7 @@ import { UMLRelation, UMLRelationLabels } from "./UMLRelation";
 import { focusedElements, interactionIndex } from "./interaction";
 import { UMLGeneralizationGroup } from "./UMLGeneralizationGroup";
 import { drawnRoutes } from "./jumps.mjs";
+import { labelRooms } from "./labelRoom.mjs";
 import { farSize as farSizeOf } from "./anatomy.mjs";
 import { createHighlightController } from "./highlight";
 
@@ -242,6 +243,7 @@ export const UMLDiagram = memo(function UMLDiagram({
   // Routes as drawn: corners rounded, and where two cross, the level one
   // jumps the upright one.
   const jumps = useMemo(() => drawnRoutes(diagram), [diagram]);
+  const rooms = useMemo(() => labelRooms(diagram), [diagram]);
   // Far away every name takes one size.
   const farSize = useMemo(() => farSizeOf(diagram.nodes), [diagram.nodes]);
   const geometry = useMemo(() => {
@@ -375,7 +377,7 @@ export const UMLDiagram = memo(function UMLDiagram({
           {diagram.edges.map((edge) => (
             <UMLRelationLabels
               key={edge.id}
-              {...{ edge, focus, selected, handlers }}
+              {...{ edge, focus, selected, handlers, rooms }}
             />
           ))}
         </g>
@@ -398,6 +400,7 @@ export const UMLDiagram = memo(function UMLDiagram({
     bitmap,
     states,
     jumps,
+    rooms,
     farSize,
   ]);
   const overlay = useMemo(() => {

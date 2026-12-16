@@ -243,6 +243,7 @@ export function UMLRelationLabels({
   focus,
   selected,
   handlers,
+  rooms,
   kind = "edge",
 }) {
   const target = { kind, id: edge.id };
@@ -266,7 +267,10 @@ export function UMLRelationLabels({
           {label.kind !== "name" ? (
             <MultiplicityLabel label={label} />
           ) : (
-            <g className="edge-label-body">
+            <g
+              className="edge-label-body"
+              style={{ "--label-room": rooms?.get(label.id) ?? 1 }}
+            >
               <rect
                 width={label.width}
                 height={label.height}

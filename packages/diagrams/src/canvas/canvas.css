@@ -150,14 +150,14 @@
 }
 /* The package just opened from the Overview, outlined until another choice. */
 .package-layer [data-opened] rect {
-  stroke: var(--diagram-muted);
-  stroke-width: 2;
+  stroke: color-mix(in srgb, var(--diagram-muted) 70%, transparent);
+  stroke-width: 1.5;
   fill: color-mix(in srgb, var(--env-color-fg-muted) 11%, transparent);
 }
-/* Between near and far, a line's name grows against the zoom (the camera
-   sets the boost), so it stays readable. */
-#world[data-lod="mid"] .edge-label-body {
-  transform: scale(var(--label-boost, 1));
+/* Zoomed out, a line's name grows against the zoom (the camera sets the
+   boost), so it stays readable, as far as its room allows (labelRoom.mjs). */
+.edge-label-body {
+  transform: scale(min(var(--label-boost, 1), var(--label-room, 1)));
   transform-box: fill-box;
   transform-origin: center;
 }

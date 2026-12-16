@@ -189,3 +189,27 @@ test("a route that crosses another jumps it, and one that only meets it does not
   assert.match(jumps.get("edge:level")[0], /L95 100 A5 5 0 0 0 105 100/);
   assert(!jumps.get("edge:level")[0].includes("145 100 A"));
 });
+
+test("a line's name grows zoomed out only as far as the room round it", async () => {
+  const { labelRooms, LABEL_BOOST } =
+    await import("../src/canvas/labelRoom.mjs");
+  const name = (id, x) => ({
+    id,
+    kind: "name",
+    x,
+    y: 90,
+    width: 60,
+    height: 20,
+  });
+  const scene = {
+    nodes: [{ id: "box", x: 200, y: 60, width: 100, height: 80 }],
+    edges: [
+      { id: "free", paths: ["M0 100 L100 100"], labels: [name("free", -500)] },
+      // Its right end 10 short of the box.
+      { id: "near", paths: ["M100 100 L190 100"], labels: [name("near", 130)] },
+    ],
+  };
+  const rooms = labelRooms(scene);
+  assert.equal(rooms.get("free"), LABEL_BOOST);
+  assert(rooms.get("near") > 1 && rooms.get("near") < 1.3);
+});

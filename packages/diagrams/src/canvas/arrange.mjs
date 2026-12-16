@@ -1160,6 +1160,87 @@ function placeLabels(tasks, boxes, fixedLabels, allSegments) {
     }
 }
 
+// The room a line takes in a channel between two boxes: its own lane, as
+// the router spaces parallel lines, and so the least a channel of n lines
+// needs is (n + 1) lanes.
+const LANE = 16;
+// Less short of its room than this, a channel is left as it is.
+const LANE_SLACK = 8;
+
+/**
+ * Where the elements of a routed `scene` go so that each channel between two
+ * boxes is wide enough for the lines that run along it, each in its own lane:
+ * a channel too narrow moves everything past it (right of an upright one,
+ * below a level one) further on, as a column or a row is let in. Null when
+ * every channel has room.
+ */
+export function widerChannels(scene) {
+  const boxes = scene.nodes;
+  const segments = [];
+  const add = (paths) => {
+    for (const d of paths || []) {
+      const p = parsePath(d);
+      for (let i = 1; i < p.length; i++) segments.push([p[i - 1], p[i]]);
+    }
+  };
+  for (const g of scene.generalizationGroups || []) add(g.paths);
+  for (const e of scene.edges) add(e.branchPaths || e.paths);
+  const shifts = [0, 1].map((axis) => {
+    // axis 0: upright segments in channels between boxes left and right;
+    // axis 1: level segments between boxes above and below.
+    const [u, v] = axis ? ["y", "x"] : ["x", "y"];
+    const [size, span] = axis ? ["height", "width"] : ["width", "height"];
+    const channels = new Map();
+    for (const [a, b] of segments) {
+      if (Math.abs(a[u] - b[u]) > 0.5 || Math.abs(a[v] - b[v]) < 1) continue;
+      const at = a[u],
+        lo = Math.min(a[v], b[v]),
+        hi = Math.max(a[v], b[v]);
+      let before = null,
+        after = null;
+      for (const n of boxes) {
+        if (n[v] >= hi || n[v] + n[span] <= lo) continue;
+        if (
+          n[u] + n[size] <= at &&
+          (!before || n[u] + n[size] > before[u] + before[size])
+        )
+          before = n;
+        if (n[u] >= at && (!after || n[u] < after[u])) after = n;
+      }
+      if (!before || !after) continue;
+      // The lines that run up to the boxes lined up at one place share one
+      // channel, as narrow as the nearest box before it leaves it.
+      const key = Math.round(after[u]);
+      const channel = channels.get(key) || {
+        from: -Infinity,
+        to: after[u],
+        lanes: new Set(),
+      };
+      channel.from = Math.max(channel.from, before[u] + before[size]);
+      channel.lanes.add(Math.round(at));
+      channels.set(key, channel);
+    }
+    const cuts = [];
+    for (const c of channels.values()) {
+      const short = (c.lanes.size + 1) * LANE - (c.to - c.from);
+      if (short > LANE_SLACK) cuts.push({ at: c.to, by: Math.ceil(short) });
+    }
+    // Where several channels end at one place, the widest need sets it.
+    const by = new Map();
+    for (const c of cuts) by.set(c.at, Math.max(by.get(c.at) || 0, c.by));
+    return [...by].sort((m, n) => m[0] - n[0]);
+  });
+  if (!shifts[0].length && !shifts[1].length) return null;
+  const moved = (at, cuts) =>
+    cuts.reduce((sum, [from, by]) => (at >= from - 0.5 ? sum + by : sum), 0);
+  return Object.fromEntries(
+    boxes.map((n) => [
+      n.id,
+      [n.x + moved(n.x, shifts[0]), n.y + moved(n.y, shifts[1])],
+    ]),
+  );
+}
+
 /** Every element's current top-left corner, keyed by its id. */
 export function positionsOf(scene) {
   return Object.fromEntries(scene.nodes.map((n) => [n.id, [n.x, n.y]]));

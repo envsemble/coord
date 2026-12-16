@@ -44,22 +44,43 @@ function foldPackages(view, classes, relations, generalizations, clusters) {
     loose(g.specificId, g.generalId),
   );
   const pairs = new Map();
-  const join = (a, b, name) => {
+  const join = (a, b, name, relation) => {
     const [x, y] = [endOf(a), endOf(b)];
     if (x === y || loose(a, b)) return;
     const key = x < y ? `${x}\u0000${y}` : `${y}\u0000${x}`;
-    const pair = pairs.get(key) || { source: x, target: y, names: [] };
+    const pair = pairs.get(key) || {
+      source: x,
+      target: y,
+      names: [],
+      relations: [],
+    };
     pair.names.push(name);
+    pair.relations.push(relation);
     pairs.set(key, pair);
   };
-  for (const r of relations) join(r.sourceId, r.targetId, r.name || "");
-  for (const g of generalizations) join(g.specificId, g.generalId, "is a");
+  for (const r of relations) join(r.sourceId, r.targetId, r.name || "", r);
+  for (const g of generalizations)
+    join(g.specificId, g.generalId, "is a", null);
+  // A line that stands for one relation is drawn as that relation is: its
+  // direction, its ends; one for several, plainly.
+  const kindOf = (r) =>
+    r
+      ? {
+          type: r.type || "association",
+          stereotype: r.stereotype || "",
+          ...(r.navigable ? { navigable: true } : {}),
+          ...(r.realization ? { realization: true } : {}),
+          sourceAggregation: r.sourceAggregation,
+          targetAggregation: r.targetAggregation,
+          sourceMultiplicity: r.sourceMultiplicity || "",
+          targetMultiplicity: r.targetMultiplicity || "",
+        }
+      : { type: "association", stereotype: "" };
   const lines = [...pairs.values()].map((p, i) => ({
     id: `folded-${i}`,
     sourceId: p.source,
     targetId: p.target,
-    type: "association",
-    stereotype: "",
+    ...kindOf(p.relations.length === 1 ? p.relations[0] : null),
     name: p.names.length === 1 ? p.names[0] : `${p.names.length} relations`,
     folded: p.names.length,
   }));

@@ -103,9 +103,19 @@ function overviewOf(own, changed) {
       status.set(n.id, n.changeStatus);
       within.add(endOf(n.id));
     }
-  const across = new Map();
+  // A package all of whose elements changed alike (all added, all removed)
+  // changed so; any other that holds a change is modified.
+  const alike = new Map();
+  for (const p of changed.packages || []) {
+    const all = p.members.map((id) => status.get(id));
+    if (all[0] && all.every((c) => c === all[0]))
+      alike.set(`package:${p.name}`, all[0]);
+  }
+  const across = new Map(),
+    edgeChange = new Map();
   for (const e of changed.edges) {
     if (!isChanged(e.changeStatus)) continue;
+    edgeChange.set(e.id, e.changeStatus);
     const [x, y] = [endOf(e.source), endOf(e.target)];
     if (x === y) within.add(x);
     else
@@ -115,11 +125,13 @@ function overviewOf(own, changed) {
       ]);
   }
   // A line between packages: as every relation it stands for changed, when
-  // they all changed alike, else modified.
+  // they all changed alike, else modified. A relation between two elements
+  // outside every package keeps its own change.
   const lineChange = (e) => {
+    if (!e.folded) return edgeChange.get(e.id) || e.changeStatus;
     const all = across.get(pair(e.source, e.target));
     if (!all) return e.changeStatus;
-    return all.every((c) => c === all[0]) && (e.folded || 1) === all.length
+    return all.every((c) => c === all[0]) && e.folded === all.length
       ? all[0]
       : "modified";
   };
@@ -131,7 +143,8 @@ function overviewOf(own, changed) {
       const change = status.get(a.id.slice(n.id.length + 1));
       return change ? { ...a, changeStatus: change } : a;
     });
-    return { ...n, changeStatus: "modified", attributes: rows };
+    const change = alike.get(n.id) || "modified";
+    return { ...n, changeStatus: change, attributes: rows };
   };
   return {
     ...own,
