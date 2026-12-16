@@ -905,11 +905,18 @@ async function layoutFlat(view, classes, relations, generalizations) {
   // ELK places the boxes; libavoid draws the lines round them where they
   // stand, as it does when someone moves one (see arrange.mjs), with fewer
   // bends and crossings than ELK's own routes and none on top of another.
-  if (!routerReady()) return { diagram, check };
+  // A group of a grouped layout keeps ELK's routes: it is routed with the
+  // rest once the groups are placed.
+  if (view.unrouted) return { diagram, check };
+  return { diagram: routed(diagram), check };
+}
+/** A scene with its lines routed by libavoid, when the router loaded. */
+function routed(diagram) {
+  if (!routerReady()) return diagram;
   const { arrangeScene } = require("../../src/canvas/arrange.mjs");
-  const routed = arrangeScene(diagram);
-  delete routed.offset;
-  return { diagram: routed, check };
+  const scene = arrangeScene(diagram);
+  delete scene.offset;
+  return scene;
 }
 /** A relation's labels as the flat layout sizes them: its name, and the counts at its ends. */
 function edgeLabels(edge) {

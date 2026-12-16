@@ -98,7 +98,7 @@ const GATHER_GAIN = 96;
 const PADDING = 28;
 // A package's region: the room round its elements, and above them for its
 // name (as the grouped layout draws it).
-const PACKAGE_MARGIN = 16;
+const PACKAGE_MARGIN = 28;
 const PACKAGE_HEADER = 22;
 // Where a package's name stands, from its corner, as the viewer draws it,
 // and how far past the corner lines keep from it.
@@ -627,6 +627,76 @@ function packageWalls(packages, names, jobs) {
     }
   });
   return walls;
+}
+
+/**
+ * Routes again the lines (of `jobs`, routed as `routes`) that went where a
+ * package's border should have kept them out: a line between two elements
+ * of one package that runs outside it, out through a door kept for other
+ * lines and back; and a line through a package neither of its ends is in.
+ * Each is routed on its own, the packages it may not enter closed.
+ */
+function keepToPackages(routes, jobs, packages, shapes) {
+  const regions = packages.filter((p) => p.members?.length && p.width > 0);
+  if (!regions.length) return;
+  const owner = new Map();
+  regions.forEach((p, i) => p.members.forEach((id) => owner.set(id, i)));
+  const within = (r, q) =>
+    q.x >= r.x - 1 &&
+    q.x <= r.x + r.width + 1 &&
+    q.y >= r.y - 1 &&
+    q.y <= r.y + r.height + 1;
+  // Whether a route runs into a region's inside, not along its border.
+  const enters = (points, r) =>
+    points.slice(1).some((b, n) => {
+      const a = points[n];
+      const [x0, x1] = [Math.min(a.x, b.x), Math.max(a.x, b.x)];
+      const [y0, y1] = [Math.min(a.y, b.y), Math.max(a.y, b.y)];
+      return (
+        x1 > r.x + 2 &&
+        x0 < r.x + r.width - 2 &&
+        y1 > r.y + 2 &&
+        y0 < r.y + r.height - 2
+      );
+    });
+  // A region closed a buffer outside its border: the room between a box
+  // and its package's border is less than the router keeps on both sides.
+  const THICK = 2;
+  const closedAround = (p) => {
+    const r = {
+      x: p.x - BUFFER,
+      y: p.y - BUFFER,
+      width: p.width + BUFFER * 2,
+      height: p.height + BUFFER * 2,
+    };
+    return [
+      { x: r.x, y: r.y - THICK, width: r.width, height: THICK },
+      { x: r.x, y: r.y + r.height, width: r.width, height: THICK },
+      { x: r.x - THICK, y: r.y, width: THICK, height: r.height },
+      { x: r.x + r.width, y: r.y, width: THICK, height: r.height },
+    ];
+  };
+  jobs.forEach((job, k) => {
+    const points = routes[k];
+    if (job.tree || !job.ends || !points) return;
+    const own = job.ends.map((e) => owner.get(e.id));
+    const foreign = regions.filter((_, i) => !own.includes(i));
+    let boxes, fits;
+    if (own[0] !== undefined && own[0] === own[1]) {
+      const r = regions[own[0]];
+      if (points.every((q) => within(r, q))) return;
+      boxes = [...shapes, ...closedAround(r)];
+      fits = (q) => q.every((point) => within(r, point));
+    } else {
+      if (!foreign.some((r) => enters(points, r))) return;
+      // Its own packages open, the others walled all round (walls, not one
+      // solid box: the router lets lines through a shape that holds others).
+      boxes = [...shapes, ...foreign.flatMap(closedAround)];
+      fits = (q) => !foreign.some((r) => enters(q, r));
+    }
+    const again = routeAll({ boxes, connectors: [job] })?.[0];
+    if (again && fits(again)) routes[k] = again;
+  });
 }
 
 /**
@@ -1827,6 +1897,9 @@ export function arrangeScene(scene, positions = {}, options = {}) {
       });
     }
   }
+  // A line that strayed out of its package and back, or through another
+  // package, by a door kept for other lines, is routed again.
+  if (routes) keepToPackages(routes, jobs, packages, shapes);
   if (routes) {
     const segments = routes.map((points) => (points ? segmentsOf(points) : []));
     // What a moved run may not pass: the boxes and the packages' names.

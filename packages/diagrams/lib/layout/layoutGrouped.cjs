@@ -13,7 +13,7 @@ const GROUP_GAP = 120;
 /** The room each relation beyond two between the same groups adds to the gap. */
 const PER_RELATION = 24;
 /** The room round a package's elements, and its name's above them (as arrange.mjs keeps it). */
-const PACKAGE_MARGIN = 16;
+const PACKAGE_MARGIN = 28;
 /** The room a package's name takes above its elements. */
 const PACKAGE_HEADER = 22;
 /** How wide than tall the packed groups aim to be. */
@@ -127,6 +127,8 @@ async function layoutGrouped(
       room: roomIn(cluster),
       across: acrossIn(cluster),
       compact: true,
+      // Routed with the rest, once the groups are placed.
+      unrouted: false,
       columns: view.columns
         .map((column) => column.filter((id) => members.has(id)))
         .filter((column) => column.length),
