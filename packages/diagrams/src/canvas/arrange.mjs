@@ -700,6 +700,74 @@ function keepToPackages(routes, jobs, packages, shapes) {
 }
 
 /**
+ * Routes again, held to the side of its box that faces the other, each line
+ * (of `jobs`, routed as `routes` round `obstacles`) that leaves a box from
+ * another side it was offered (a foreign key's row offers both, when
+ * something stands between the tables), and keeps the new route when it is
+ * not much longer and crosses at most one more line: a crossing reads
+ * better than a line wrapped round its own table.
+ */
+function nearerEnds(routes, jobs, obstacles) {
+  const lengthOf = (p) => {
+    let n = 0;
+    for (let i = 1; i < p.length; i++)
+      n += Math.abs(p[i].x - p[i - 1].x) + Math.abs(p[i].y - p[i - 1].y);
+    return n;
+  };
+  const segments = routes.map((p) => (p ? segmentsOf(p) : []));
+  // The side of `box` that faces `other`: for a row's end, left or right.
+  const nearSide = (box, other, sides) => {
+    if ([...sides].every((side) => side === 0 || side === 2)) {
+      if (other.x >= box.x + box.width) return 0;
+      if (other.x + other.width <= box.x) return 2;
+      return -1;
+    }
+    return facing(box, other);
+  };
+  jobs.forEach((job, k) => {
+    const points = routes[k];
+    if (job.tree || !job.ends || !points) return;
+    const ends = [job.from, job.to];
+    let changed = false;
+    [0, 1].forEach((i) => {
+      const end = ends[i];
+      if (!end?.pins) return;
+      const sides = new Set(end.pins.map((pin) => pin.side));
+      if (sides.size < 2) return;
+      const box = job.ends[i],
+        other = job.ends[1 - i];
+      const near = nearSide(box, other, sides);
+      if (near < 0 || !sides.has(near)) return;
+      const at = i ? points.at(-1) : points[0];
+      const used = end.pins.reduce((best, pin) =>
+        Math.hypot(pin.x - at.x, pin.y - at.y) <
+        Math.hypot(best.x - at.x, best.y - at.y)
+          ? pin
+          : best,
+      ).side;
+      if (used === near) return;
+      ends[i] = {
+        ...end,
+        key: end.key + "\u0000near",
+        pins: end.pins.filter((pin) => pin.side === near),
+      };
+      changed = true;
+    });
+    if (!changed) return;
+    const q = routeAll({
+      boxes: obstacles,
+      connectors: [{ ...job, from: ends[0], to: ends[1] }],
+    })?.[0];
+    if (!q || lengthOf(q) > lengthOf(points) * 1.3 + 40) return;
+    const others = segments.filter((_, j) => j !== k).flat();
+    if (crossingsOf(q, others) > crossingsOf(points, others) + 1) return;
+    if (segmentsOf(q).some(([a, b]) => alongOf(a, b, others))) return;
+    routes[k] = q;
+    segments[k] = segmentsOf(q);
+  });
+}
+
+/**
  * A gathered tree's branch reaching the gathering line and running along it
  * to the junction, rather than turning beside it: the router keeps lines
  * that touch end to end apart, which here would split the tree's bus.
@@ -1824,11 +1892,8 @@ export function arrangeScene(scene, positions = {}, options = {}) {
   // A package's border is a wall, with a door where its own lines cross
   // it: a line between packages runs through the gaps between them, never
   // through a third.
-  const routes = routeAll({
-    boxes: [...shapes, ...packageWalls(packages, names, jobs)],
-    connectors: jobs,
-    junctions,
-  });
+  const obstacles = [...shapes, ...packageWalls(packages, names, jobs)];
+  const routes = routeAll({ boxes: obstacles, connectors: jobs, junctions });
   // The lines that stay, and the packages' outlines, which are tracks too:
   // no line runs along a border.
   const kept = [
@@ -1900,6 +1965,9 @@ export function arrangeScene(scene, positions = {}, options = {}) {
   // A line that strayed out of its package and back, or through another
   // package, by a door kept for other lines, is routed again.
   if (routes) keepToPackages(routes, jobs, packages, shapes);
+  // A line that wrapped round its own box to leave from the far side
+  // leaves from the near one, where that is barely longer.
+  if (routes) nearerEnds(routes, jobs, obstacles);
   if (routes) {
     const segments = routes.map((points) => (points ? segmentsOf(points) : []));
     // What a moved run may not pass: the boxes and the packages' names.
