@@ -14,22 +14,28 @@ const hashPath = () => decodeURIComponent(window.location.hash.slice(1));
  * proposals, each named in a word or two.
  */
 function versionsOf(family) {
-  const captures = family
-    .filter((d) => d.role === "capture")
-    .sort((a, b) => (a.capturedAt ?? "").localeCompare(b.capturedAt ?? ""));
-  const proposals = family.filter((d) => d.role !== "capture");
+  // The family's root first, as the app lists it, then its captures by
+  // date, then its proposals.
+  const root = family.find((d) => d.path === d.family);
+  const order = (d) => (d === root ? 0 : d.role === "capture" ? 1 : 2);
+  family = [...family].sort(
+    (a, b) =>
+      order(a) - order(b) ||
+      (a.capturedAt ?? "").localeCompare(b.capturedAt ?? ""),
+  );
+  const captures = family.filter((d) => d.role === "capture");
+  const proposals = family.filter((d) => d.role !== "capture" && d !== root);
   const day = (d) =>
     new Date(d.capturedAt).toLocaleDateString(undefined, {
       month: "short",
       day: "numeric",
     });
-  // The first capture is "Captured"; a later one is dated, with its time
-  // when another later capture has that date too.
-  const later = captures.slice(1);
+  // Each capture dated, with its time when another capture has that date
+  // too.
   const date = (d) =>
-    d === captures[0] || !d.capturedAt
+    !d.capturedAt
       ? "Captured"
-      : later.filter((c) => c.capturedAt && day(c) === day(d)).length > 1
+      : captures.filter((c) => c.capturedAt && day(c) === day(d)).length > 1
         ? new Date(d.capturedAt).toLocaleString(undefined, {
             month: "short",
             day: "numeric",
@@ -37,29 +43,30 @@ function versionsOf(family) {
             minute: "2-digit",
           })
         : day(d);
-  // Later captures of one minute: told apart by their files' names, or else
+  // Captures of one minute: told apart by their files' names, or else
   // counted in order.
   const seen = new Map();
   const stem = (d) => d.path.replace(/^.*\//, "").replace(/\.[^.]*$/, "");
   const counted = (d) => {
     const label = date(d);
-    const twins = captures.filter(
-      (c) => c !== captures[0] && date(c) === label,
-    );
+    const twins = captures.filter((c) => date(c) === label);
     if (twins.length < 2) return label;
     const named = apart(twins.map(stem));
-    if (named) return `${label} · ${named[twins.indexOf(d)]}`;
+    if (named) return named[twins.indexOf(d)];
     const count = (seen.get(label) || 0) + 1;
     seen.set(label, count);
     return `${label} · ${count}`;
   };
-  const told = apart(proposals.map((d) => d.title || d.path));
+  // A root that is no capture (a diagram someone drew) is named as the
+  // proposals are, among them.
+  const named =
+    root && root.role !== "capture" ? [root, ...proposals] : proposals;
+  const told = apart(named.map((d) => d.title || d.path));
   return [
     ...captures.map((d) => ({ key: d.path, label: counted(d) })),
-    ...proposals.map((d, i) => ({
+    ...named.map((d, i) => ({
       key: d.path,
-      label:
-        proposals.length > 1 ? (told?.[i] ?? `Proposal ${i + 1}`) : "Proposal",
+      label: named.length > 1 ? (told?.[i] ?? `Proposal ${i + 1}`) : "Proposal",
     })),
   ];
 }

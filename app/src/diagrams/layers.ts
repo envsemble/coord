@@ -20,26 +20,25 @@ export function familyLayers(diagrams: readonly LayerEntry[], path: string): Lay
   const told = apart(proposals.map(member => member.title));
   let proposal = 0;
   // A capture's date, with its time when another capture of the family has that date too.
-  const days = members.filter(member => member.role === 'capture' && member.path !== family).map(member => shortDate(member.capturedAt));
+  const days = members.filter(member => member.role === 'capture').map(member => shortDate(member.capturedAt));
   const dated = (value: string | null) => days.filter(day => day === shortDate(value)).length > 1 ? shortDateTime(value) : shortDate(value);
   const layers = members.map(member => {
     const capture = member.role === 'capture';
     // A word or two each: a capture by when it was taken, a proposal by the words that tell its title from
     // the others', or else by its place among them.
-    const label = capture ? (member.path === family ? 'Captured' : dated(member.capturedAt) || 'Captured')
+    const label = capture ? dated(member.capturedAt) || 'Captured'
       : proposals.length === 1 ? 'Proposal' : told?.get(member.title) ?? 'Proposal ' + ++proposal;
     return { path: member.path, title: member.title, kind: capture ? 'capture' : 'proposal', label } as Layer;
   });
-  // Later captures of one minute: told apart by their titles where those differ, or their files' names, or else
+  // Captures of one minute: told apart by their titles where those differ, or their files' names, or else
   // counted in order.
-  const later = (layer: Layer) => layer.kind === 'capture' && layer.path !== family;
-  const alike = (layer: Layer) => layers.filter(other => later(other) && other.label === layer.label);
+  const alike = (layer: Layer) => layers.filter(other => other.kind === 'capture' && other.label === layer.label);
   const seen = new Map<string, number>();
   return layers.map(layer => {
-    const twins = later(layer) ? alike(layer) : [];
+    const twins = layer.kind === 'capture' ? alike(layer) : [];
     if (twins.length < 2) return layer;
     const titled = apart(twins.map(twin => twin.title))?.get(layer.title) ?? apart(twins.map(twin => stem(twin.path)))?.get(stem(layer.path));
-    if (titled) return { ...layer, label: layer.label + ' · ' + titled };
+    if (titled) return { ...layer, label: titled };
     const count = (seen.get(layer.label) ?? 0) + 1;
     seen.set(layer.label, count);
     return { ...layer, label: layer.label + ' · ' + count };

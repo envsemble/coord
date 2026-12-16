@@ -150,7 +150,7 @@
 }
 #world[data-lod="far"] .edge-label,
 #world[data-lod="far"] .relation-label-layer,
-#world[data-lod="far"] .change-tag {
+#world:is([data-lod="mid"], [data-lod="far"]) .change-tag {
   display: none;
 }
 /* The canvas keeps the system typeface its layout measures names for; the controls around it use
@@ -325,6 +325,11 @@ svg.has-focus .diagram-element.highlighted {
   :is(rect, path, line, polyline, polygon) {
   opacity: 0.4;
 }
+/* An unchanged line fades less than a box: it still shows how the changes
+   connect to the rest. */
+.fade-unchanged .diagram-base .relation-route[data-change="unchanged"] path {
+  opacity: 0.7;
+}
 .fade-unchanged .diagram-base [data-change="unchanged"] text {
   opacity: 0.72;
 }
@@ -336,6 +341,13 @@ svg.has-focus .diagram-element.highlighted {
   [data-change="unchanged"]
   :is(rect, path, line, polyline, polygon) {
   opacity: 0.6;
+}
+.fade-unchanged
+  #world:is([data-lod="mid"], [data-lod="far"])
+  .diagram-base
+  .relation-route[data-change="unchanged"]
+  path {
+  opacity: 0.85;
 }
 .fade-unchanged
   #world:is([data-lod="mid"], [data-lod="far"])

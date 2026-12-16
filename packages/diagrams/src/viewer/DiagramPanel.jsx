@@ -115,8 +115,9 @@ function DiagramPanelContent({
     cameraRef: camera,
   });
   const { view, changes, panel } = state;
-  // A grouped diagram can show its packages folded, each one box; choosing
-  // one opens the whole diagram on that package's elements.
+  // A grouped diagram can show its packages folded, each one box (its
+  // Overview, a toggle in the band); choosing one opens the whole diagram on
+  // that package's elements, and the toggle leads back.
   const [foldShown, setFoldShown] = useState(false);
   const folded = foldShown && !review ? view.diagram.folded : null;
   const diagram = folded || view.diagram;
@@ -181,15 +182,21 @@ function DiagramPanelContent({
                     }
                   />
                 )}
+                {view.diagram.folded && !review && (
+                  <Toolbar.Item
+                    render={
+                      <Button
+                        variant="ghost"
+                        aria-pressed={foldShown}
+                        onClick={() => setFoldShown((shown) => !shown)}
+                      >
+                        Overview
+                      </Button>
+                    }
+                  />
+                )}
                 <ViewMenu
                   items={[
-                    view.diagram.folded &&
-                      !review && {
-                        key: "fold",
-                        label: "Fold packages",
-                        checked: foldShown,
-                        onChange: setFoldShown,
-                      },
                     plain && {
                       key: "changes",
                       label: "Show changes",

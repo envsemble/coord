@@ -296,6 +296,8 @@ export function nodeAnatomy(node, options = {}) {
 
 /** The sizes, largest first, of every name in a diagram seen from far away. */
 const FAR_SIZES = [22, 20, 18, 16, 14];
+/** The share of names that must fit at the far size. */
+const FAR_FIT = 0.9;
 /** The places a name breaks in two: where words meet (`job_attachment`, `RemoteSessionCall`). */
 function nameBreaks(name) {
   const breaks = [];
@@ -328,13 +330,18 @@ function farLines(name, width, size, height = Infinity) {
 }
 /**
  * The one size every name of a diagram's boxes takes from far away, so
- * that they read alike: the largest at which each fits its box, on one line
- * or, where the box is tall enough, two.
+ * that they read alike: the largest at which nine names in ten fit their
+ * box, on one line or, where the box is tall enough, two. The few that do
+ * not are cut short (see farLabel), rather than every name made small for
+ * the longest.
  */
 export function farSize(nodes) {
-  for (const size of FAR_SIZES)
-    if (nodes.every((n) => farLines(n.name, n.width, size, n.height)))
-      return size;
+  for (const size of FAR_SIZES) {
+    const fit = nodes.filter((n) =>
+      farLines(n.name, n.width, size, n.height),
+    ).length;
+    if (fit >= nodes.length * FAR_FIT) return size;
+  }
   return FAR_SIZES.at(-1);
 }
 /**
