@@ -133,6 +133,19 @@
   min-width: 3.5rem;
   font-variant-numeric: tabular-nums;
 }
+/* A model's history, along the canvas's bottom in its middle, clear of the
+   zoom in the corner. */
+.coord-panel .coord-overlay-history {
+  position: absolute;
+  z-index: var(--env-z-sticky);
+  bottom: var(--coord-corner);
+  left: 50%;
+  width: min(26rem, calc(100% - 2 * var(--coord-corner) - 9rem));
+  transform: translateX(-50%);
+}
+.coord-panel .viewer.with-panel .coord-overlay-history {
+  left: calc((100% - var(--coord-panel-width)) / 2);
+}
 /* The zoom, alone in the canvas's bottom corner; beside the panel while it
    shows. */
 .coord-panel .coord-overlay-zoom {

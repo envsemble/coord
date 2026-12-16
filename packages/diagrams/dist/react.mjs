@@ -129,6 +129,7 @@ var TYPE_GAP = 14;
 var MIN_WIDTH = 150;
 var MAX_WIDTH = 300;
 var MAX_ROWS = 16;
+var BARE_HEIGHT = 52;
 var NAME_SIZE = 13.5;
 var KIND_SIZE = 10.5;
 var ROW_SIZE = 12;
@@ -141,6 +142,13 @@ function charWidth(c) {
   if (c >= "0" && c <= "9") return 0.56;
   if (c === "_" || c === "<" || c === ">" || c === "=") return 0.56;
   return 0.53;
+}
+var CHANGE_TAGS = { added: "New", modified: "Changed", removed: "Removed" };
+function changeTag(node) {
+  const text = CHANGE_TAGS[node.changeStatus];
+  if (!text) return null;
+  const width = text.length * 6.2 + 14;
+  return { text, x: node.width - width, y: -21, width, height: 18 };
 }
 function textWidth(text, size, bold = false) {
   let em = 0;
@@ -169,6 +177,7 @@ function shortType(type) {
 function kindLabel(node) {
   if (node.stereotype === "interface") return "interface";
   if (node.stereotype === "enum") return "enum";
+  if (node.stereotype === "package") return "package";
   if (node.stereotype === "object") return null;
   if (node.isAbstract) return "abstract";
   return null;
@@ -178,6 +187,7 @@ function kindOf(node) {
   if (node.stereotype === "interface") return "interface";
   if (node.stereotype === "enum") return "enum";
   if (node.stereotype === "object") return "object";
+  if (node.stereotype === "package") return "package";
   if (node.isAbstract) return "abstract";
   return "class";
 }
@@ -265,7 +275,7 @@ function nodeAnatomy(node, options = {}) {
   const width = options.width ?? Math.min(MAX_WIDTH, Math.ceil(natural));
   const sections = [rows, methodRows].filter((s) => s.length);
   const bodyRows = rows.length + methodRows.length;
-  const height = bodyRows ? header + bodyRows * ROW + sections.length * BODY_PAD * 2 : header;
+  const height = bodyRows ? header + bodyRows * ROW + sections.length * BODY_PAD * 2 : Math.max(header, BARE_HEIGHT);
   const inner = width - PAD_X * 2 - gutter;
   const fit = (r) => {
     if (r.kind === "more" || !r.type)
@@ -286,7 +296,7 @@ function nodeAnatomy(node, options = {}) {
   return {
     kind: kindOf(node),
     label,
-    header,
+    header: bodyRows ? header : height,
     width,
     height,
     gutter,
@@ -299,44 +309,49 @@ function nodeAnatomy(node, options = {}) {
     sections: sections.map((s) => s.map(fit))
   };
 }
-function farLabel(name, width, height) {
-  const room = width - PAD_X * 2;
+var FAR_SIZES = [22, 20, 18, 16, 14];
+var FAR_FIT = 0.9;
+function nameBreaks(name) {
   const breaks = [];
   for (let i = 1; i < name.length; i++) {
     const a = name[i - 1], b = name[i];
     if (a === "_" || a === "." || a === " " || a === "-") breaks.push(i);
     else if (a >= "a" && a <= "z" && b >= "A" && b <= "Z") breaks.push(i);
   }
-  for (const scale of [3, 2.6, 2.2, 1.9, 1.6, 1.35, 1.15, 1]) {
-    const size = NAME_SIZE * scale;
-    if (size * 1.25 > height - 6) continue;
-    if (textWidth(name, size, true) <= room) return { size, lines: [name] };
-    if (size * 2.5 > height - 6) continue;
-    let best = null;
-    for (const at of breaks) {
-      const lines = [name.slice(0, at), name.slice(at)];
-      const widest = Math.max(...lines.map((l) => textWidth(l, size, true)));
-      if (widest <= room && (!best || widest < best.widest))
-        best = { widest, lines };
-    }
-    if (best) return { size, lines: best.lines };
-  }
-  return { size: NAME_SIZE, lines: [fitText(name, room, NAME_SIZE, true)] };
+  return breaks;
 }
-function rowOffset(node, memberId) {
-  if (!memberId) return null;
-  const box = nodeAnatomy(node, {
-    foldMethods: node.foldMethods,
-    width: node.width
-  });
-  let y = box.header;
-  for (const rows of box.sections) {
-    const i = rows.findIndex((r) => r.id === memberId);
-    if (i >= 0) return y + BODY_PAD + i * ROW + ROW / 2;
-    y += BODY_PAD * 2 + rows.length * ROW;
+var farHeight = (count, size) => count * size * 1.2 + 8;
+function farLines(name, width, size, height = Infinity) {
+  const room = width - PAD_X * 2;
+  if (textWidth(name, size, true) <= room) return [name];
+  if (farHeight(2, size) > height) return null;
+  let best = null;
+  for (const at of nameBreaks(name)) {
+    const lines = [name.slice(0, at), name.slice(at)];
+    const widest = Math.max(...lines.map((l) => textWidth(l, size, true)));
+    if (widest <= room && (!best || widest < best.widest))
+      best = { widest, lines };
   }
-  return null;
+  return best?.lines || null;
 }
+function farSize(nodes) {
+  for (const size of FAR_SIZES) {
+    const fit = nodes.filter(
+      (n) => farLines(n.name, n.width, size, n.height)
+    ).length;
+    if (fit >= nodes.length * FAR_FIT) return size;
+  }
+  return FAR_SIZES.at(-1);
+}
+var FAR_LEAST = 12;
+function farLabel(name, width, size, height) {
+  for (let at = size; at >= Math.min(size, FAR_LEAST); at -= 1) {
+    const lines = farLines(name, width, at, height);
+    if (lines) return { size: at, lines };
+  }
+  return { size, lines: [fitText(name, width - PAD_X * 2, size, true)] };
+}
+var farHeader = (far, header, height) => Math.min(height, Math.max(header, farHeight(far.lines.length, far.size) + 6));
 
 // src/canvas/UMLNode.jsx
 import { jsx, jsxs } from "react/jsx-runtime";
@@ -345,7 +360,6 @@ var CHANGE_COLORS = {
   modified: "var(--change-modified,#9a6700)",
   removed: "var(--change-removed,#cf222e)"
 };
-var CHANGE_TAGS = { added: "New", modified: "Changed", removed: "Removed" };
 var MEMBER_GLYPHS = { added: "+", modified: "~", removed: "\u2212" };
 var isChanged = (status) => !!CHANGE_COLORS[status];
 var KIND_FILL = {
@@ -354,7 +368,8 @@ var KIND_FILL = {
   interface: "var(--kind-interface,#ece4f2)",
   enum: "var(--kind-enum,#f6eccd)",
   table: "var(--kind-table,#dcefee)",
-  object: "var(--kind-object,#f4e3e1)"
+  object: "var(--kind-object,#f4e3e1)",
+  package: "var(--kind-package,#eceef0)"
 };
 var Tooltip = ({ text }) => text ? /* @__PURE__ */ jsx("title", { children: text }) : null;
 function Row({ row, y, width, gutter }) {
@@ -435,19 +450,27 @@ function Row({ row, y, width, gutter }) {
     }
   );
 }
-function UMLNode({ node, focus, selected, handlers, idPrefix = "" }) {
+function UMLNode({
+  node,
+  focus,
+  selected,
+  handlers,
+  idPrefix = "",
+  farSize: farSize2 = 18
+}) {
   const target = { kind: "node", id: node.id };
   const box = nodeAnatomy(node, {
     foldMethods: node.foldMethods,
     width: node.width
   });
   const change = isChanged(node.changeStatus) ? node.changeStatus : null;
-  const tag = change && CHANGE_TAGS[change];
-  const tagWidth = tag ? tag.length * 6.2 + 14 : 0;
+  const tag = change && changeTag(node);
   const headerFill = KIND_FILL[box.kind] || KIND_FILL.class;
-  const header = Math.min(box.header, node.height);
+  const header = box.sections.length ? Math.min(box.header, node.height) : node.height;
   const radius = 6;
-  const far = farLabel(node.name, node.width, node.height);
+  const far = farLabel(node.name, node.width, farSize2, node.height);
+  const farTop = farHeader(far, header, node.height);
+  const headerShape = (h) => h >= node.height ? `M0 ${radius} a${radius} ${radius} 0 0 1 ${radius} -${radius} H${node.width - radius} a${radius} ${radius} 0 0 1 ${radius} ${radius} V${node.height - radius} a${radius} ${radius} 0 0 1 -${radius} ${radius} H${radius} a${radius} ${radius} 0 0 1 -${radius} -${radius} Z` : `M0 ${h} V${radius} a${radius} ${radius} 0 0 1 ${radius} -${radius} H${node.width - radius} a${radius} ${radius} 0 0 1 ${radius} ${radius} V${h} Z`;
   let y = header;
   return /* @__PURE__ */ jsxs(
     "g",
@@ -460,7 +483,7 @@ function UMLNode({ node, focus, selected, handlers, idPrefix = "" }) {
       "data-element-kind": "node",
       "data-element-id": node.id,
       "data-change": node.changeStatus,
-      "aria-label": tag ? `${node.name}, ${tag.toLowerCase()}` : node.name,
+      "aria-label": tag ? `${node.name}, ${tag.text.toLowerCase()}` : node.name,
       "aria-pressed": handlers ? sameTarget(target, selected) : void 0,
       transform: `translate(${node.x} ${node.y})`,
       ...interactionProps(target, handlers),
@@ -491,11 +514,13 @@ function UMLNode({ node, focus, selected, handlers, idPrefix = "" }) {
             fill: "var(--surface,#ffffff)"
           }
         ),
+        /* @__PURE__ */ jsx("path", { className: "node-header", d: headerShape(header), fill: headerFill }),
         /* @__PURE__ */ jsx(
           "path",
           {
-            className: "node-header",
-            d: header >= node.height ? `M0 ${radius} a${radius} ${radius} 0 0 1 ${radius} -${radius} H${node.width - radius} a${radius} ${radius} 0 0 1 ${radius} ${radius} V${node.height - radius} a${radius} ${radius} 0 0 1 -${radius} ${radius} H${radius} a${radius} ${radius} 0 0 1 -${radius} -${radius} Z` : `M0 ${header} V${radius} a${radius} ${radius} 0 0 1 ${radius} -${radius} H${node.width - radius} a${radius} ${radius} 0 0 1 ${radius} ${radius} V${header} Z`,
+            className: "node-header node-far",
+            display: "none",
+            d: headerShape(farTop),
             fill: headerFill
           }
         ),
@@ -509,7 +534,6 @@ function UMLNode({ node, focus, selected, handlers, idPrefix = "" }) {
             fill: "none",
             stroke: change ? CHANGE_COLORS[change] : "var(--diagram-border,#818b98)",
             strokeWidth: change ? "2.25" : "1",
-            strokeDasharray: change === "removed" ? "6 4" : void 0,
             vectorEffect: "non-scaling-stroke"
           }
         ),
@@ -535,7 +559,7 @@ function UMLNode({ node, focus, selected, handlers, idPrefix = "" }) {
             {
               className: "node-name",
               x: node.width / 2,
-              y: header - 11,
+              y: box.sections.length || box.label || box.packageText ? header - 11 : header / 2 + NAME_SIZE * 0.36,
               textAnchor: "middle",
               fill: "var(--text,#1f2328)",
               fontSize: NAME_SIZE,
@@ -577,13 +601,38 @@ function UMLNode({ node, focus, selected, handlers, idPrefix = "" }) {
             );
           })
         ] }),
+        /* @__PURE__ */ jsx("g", { className: "node-far node-rows", display: "none", "aria-hidden": "true", children: box.sections.flatMap((rows, s) => {
+          const top = box.header + box.sections.slice(0, s).reduce((h, r) => h + BODY_PAD * 2 + r.length * ROW, 0);
+          return rows.map((row, i) => {
+            const rowTop = top + BODY_PAD + i * ROW;
+            if (rowTop < farTop + 2) return null;
+            const text = textWidth(row.nameText ?? row.name, ROW_SIZE) + (row.typeText ? TYPE_GAP + textWidth(row.typeText, ROW_SIZE) : 0);
+            const status = isChanged(row.changeStatus) ? row.changeStatus : null;
+            return /* @__PURE__ */ jsx(
+              "rect",
+              {
+                x: PAD_X + box.gutter,
+                y: rowTop + 5,
+                width: Math.max(
+                  12,
+                  Math.min(node.width - PAD_X * 2 - box.gutter, text)
+                ),
+                height: 8,
+                rx: 4,
+                fill: status ? CHANGE_COLORS[status] : "var(--diagram-muted,#59636e)",
+                fillOpacity: status ? 0.55 : row.key ? 0.4 : 0.18
+              },
+              `${s}-${row.id || i}`
+            );
+          });
+        }) }),
         /* @__PURE__ */ jsx(
           "text",
           {
             className: "node-far",
             display: "none",
             x: node.width / 2,
-            y: node.height / 2 - (far.lines.length - 1) * far.size * 1.15 / 2 + far.size * 0.36,
+            y: farTop / 2 - (far.lines.length - 1) * far.size * 1.15 / 2 + far.size * 0.36,
             textAnchor: "middle",
             fill: "var(--text,#1f2328)",
             fontSize: far.size,
@@ -592,49 +641,42 @@ function UMLNode({ node, focus, selected, handlers, idPrefix = "" }) {
             children: far.lines.map((line, i) => /* @__PURE__ */ jsx("tspan", { x: node.width / 2, dy: i ? far.size * 1.15 : 0, children: line }, i))
           }
         ),
-        tag && /* @__PURE__ */ jsxs(
-          "g",
-          {
-            className: "change-tag",
-            transform: `translate(${node.width - tagWidth - 8} -9)`,
-            children: [
-              /* @__PURE__ */ jsx(
-                "rect",
-                {
-                  width: tagWidth,
-                  height: "18",
-                  rx: "9",
-                  fill: "var(--canvas,#ffffff)"
-                }
-              ),
-              /* @__PURE__ */ jsx(
-                "rect",
-                {
-                  width: tagWidth,
-                  height: "18",
-                  rx: "9",
-                  fill: CHANGE_COLORS[change],
-                  fillOpacity: "0.18",
-                  stroke: CHANGE_COLORS[change],
-                  strokeOpacity: "0.5",
-                  vectorEffect: "non-scaling-stroke"
-                }
-              ),
-              /* @__PURE__ */ jsx(
-                "text",
-                {
-                  x: tagWidth / 2,
-                  y: "12.5",
-                  textAnchor: "middle",
-                  fill: CHANGE_COLORS[change],
-                  fontSize: "10.5",
-                  fontWeight: "600",
-                  children: tag
-                }
-              )
-            ]
-          }
-        )
+        tag && /* @__PURE__ */ jsxs("g", { className: "change-tag", transform: `translate(${tag.x} ${tag.y})`, children: [
+          /* @__PURE__ */ jsx(
+            "rect",
+            {
+              width: tag.width,
+              height: tag.height,
+              rx: "9",
+              fill: "var(--canvas,#ffffff)"
+            }
+          ),
+          /* @__PURE__ */ jsx(
+            "rect",
+            {
+              width: tag.width,
+              height: tag.height,
+              rx: "9",
+              fill: CHANGE_COLORS[change],
+              fillOpacity: "0.18",
+              stroke: CHANGE_COLORS[change],
+              strokeOpacity: "0.5",
+              vectorEffect: "non-scaling-stroke"
+            }
+          ),
+          /* @__PURE__ */ jsx(
+            "text",
+            {
+              x: tag.width / 2,
+              y: "12.5",
+              textAnchor: "middle",
+              fill: CHANGE_COLORS[change],
+              fontSize: "10.5",
+              fontWeight: "600",
+              children: tag.text
+            }
+          )
+        ] })
       ]
     }
   );
@@ -1218,38 +1260,6 @@ function relationName(edge) {
   const end = (name, count) => knownMultiplicity(count) ? `${name} (${count})` : name;
   return `${own || edge.stereotype || "Association"}: ${end(edge.sourceName, edge.sourceMultiplicity)}, ${end(edge.targetName, edge.targetMultiplicity)}`;
 }
-var MARK_GAP = 9;
-var MARK_END = 18;
-var MARK_PLACES = [0.5, 0.35, 0.65, 0.2, 0.8];
-function changeMarkPoint(paths, labels = []) {
-  const segments = [];
-  for (const d of paths) {
-    const n = (d.match(/-?\d+(?:\.\d+)?/g) || []).map(Number);
-    for (let i = 2; i + 1 < n.length; i += 2)
-      segments.push({
-        from: [n[i - 2], n[i - 1]],
-        to: [n[i], n[i + 1]],
-        length: Math.abs(n[i] - n[i - 2]) + Math.abs(n[i + 1] - n[i - 1]),
-        before: i === 2 ? MARK_END : MARK_GAP,
-        after: i + 2 >= n.length ? MARK_END : MARK_GAP
-      });
-  }
-  const free = ({ x, y }) => !labels.some(
-    (l) => x > l.x - MARK_GAP && x < l.x + l.width + MARK_GAP && y > l.y - MARK_GAP && y < l.y + l.height + MARK_GAP
-  );
-  for (const { from, to, length, before, after } of segments.sort(
-    (a, b) => b.length - a.length
-  ))
-    for (const place of MARK_PLACES) {
-      if (place * length < before || (1 - place) * length < after) continue;
-      const point = {
-        x: from[0] + (to[0] - from[0]) * place,
-        y: from[1] + (to[1] - from[1]) * place
-      };
-      if (free(point)) return point;
-    }
-  return null;
-}
 var pointsOf = (d) => [...d.matchAll(/(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g)].map((m) => [
   Number(m[1]),
   Number(m[2])
@@ -1260,11 +1270,11 @@ function crowEnd(count) {
   const optional = min === "0";
   return { many, optional };
 }
-function CrowFoot({ at, toward, count, stroke }) {
+function CrowFoot({ at, toward: toward2, count, stroke }) {
   if (!count) return null;
   const [x, y] = at;
-  const len = Math.hypot(toward[0] - x, toward[1] - y) || 1;
-  const dx = (toward[0] - x) / len, dy = (toward[1] - y) / len;
+  const len = Math.hypot(toward2[0] - x, toward2[1] - y) || 1;
+  const dx = (toward2[0] - x) / len, dy = (toward2[1] - y) / len;
   const px = -dy, py = dx;
   const p = (along, across) => `${(x + dx * along + px * across).toFixed(1)} ${(y + dy * along + py * across).toFixed(1)}`;
   const { many, optional } = crowEnd(count);
@@ -1282,7 +1292,7 @@ function CrowFoot({ at, toward, count, stroke }) {
         d: parts.join(" "),
         fill: "none",
         stroke,
-        strokeWidth: "1.4",
+        strokeWidth: "1",
         strokeLinecap: "round"
       }
     ),
@@ -1294,7 +1304,7 @@ function CrowFoot({ at, toward, count, stroke }) {
         r: "4",
         fill: "var(--canvas,#ffffff)",
         stroke,
-        strokeWidth: "1.4"
+        strokeWidth: "1"
       }
     )
   ] });
@@ -1323,30 +1333,6 @@ function CrowFeet({ edge, d, stroke }) {
     )
   ] });
 }
-function ChangeMarkGlyph({ change, at }) {
-  return /* @__PURE__ */ jsxs2(
-    "g",
-    {
-      className: "edge-change-mark",
-      transform: `translate(${at.x} ${at.y})`,
-      "aria-hidden": "true",
-      children: [
-        /* @__PURE__ */ jsx2("circle", { r: "7.5", fill: CHANGE_COLORS[change] }),
-        /* @__PURE__ */ jsx2(
-          "text",
-          {
-            y: "4.5",
-            textAnchor: "middle",
-            fill: "var(--canvas,#ffffff)",
-            fontSize: "13",
-            fontWeight: "700",
-            children: changeGlyph(change)
-          }
-        )
-      ]
-    }
-  );
-}
 function UMLRelation({
   edge,
   focus,
@@ -1355,7 +1341,8 @@ function UMLRelation({
   markerId,
   kind = "edge",
   accessibleName,
-  jumps
+  jumps,
+  dependenciesPlain = false
 }) {
   const target = { kind, id: edge.id };
   const highlighted = focus?.[kind === "group" ? "groups" : "edges"]?.has(
@@ -1366,7 +1353,6 @@ function UMLRelation({
   const aggregationMarker = (kind2) => ["SHARED", "COMPOSITE"].includes(kind2) ? `url(#${markerId}-${kind2}${markerState})` : void 0;
   const name = accessibleName || `${relationName(edge)}${change ? `, ${change === "added" ? "new" : change === "removed" ? "removed" : "changed"}` : ""}`;
   const routes = edge.branchPaths || edge.paths;
-  const mark = change ? changeMarkPoint(routes, edge.labels) : null;
   return /* @__PURE__ */ jsxs2(
     "g",
     {
@@ -1387,7 +1373,7 @@ function UMLRelation({
             "path",
             {
               className: "edge-halo",
-              d,
+              d: jumps?.[i] || d,
               fill: "none",
               stroke: "transparent",
               strokeWidth: "7",
@@ -1401,9 +1387,10 @@ function UMLRelation({
               className: "edge-path",
               d: jumps?.[i] || d,
               fill: "none",
+              strokeLinejoin: "round",
               stroke: change ? CHANGE_COLORS[change] : edge.type === "generalization" ? "var(--diagram-inheritance,#59636e)" : "var(--diagram-edge,#59636e)",
-              strokeWidth: change ? "2" : "1.4",
-              strokeDasharray: change === "removed" ? "2 4" : edge.realization || edge.stereotype === "dependency" ? "6 4" : void 0,
+              strokeWidth: change ? "1.4" : "1",
+              strokeDasharray: edge.realization || edge.stereotype === "dependency" && !dependenciesPlain ? "6 4" : void 0,
               markerStart: edge.type === "association" ? aggregationMarker(edge.sourceAggregation) : void 0,
               markerEnd: edge.type === "generalization" && !edge.branchPaths ? `url(#${markerId}${markerState})` : edge.stereotype === "dependency" || edge.navigable ? `url(#${markerId}-DEPENDENCY${markerState})` : aggregationMarker(edge.targetAggregation)
             }
@@ -1428,11 +1415,14 @@ function UMLRelation({
               pointerEvents: "stroke"
             }
           )
-        ] }, i)),
-        mark && /* @__PURE__ */ jsx2(ChangeMarkGlyph, { change, at: mark })
+        ] }, i))
       ]
     }
   );
+}
+function roomStyle(rooms, label) {
+  const room = rooms?.get(label.id);
+  return room ? { "--label-room": room.scale, "--label-origin": room.origin } : void 0;
 }
 function MultiplicityLabel({ label }) {
   return /* @__PURE__ */ jsxs2(
@@ -1474,6 +1464,7 @@ function UMLRelationLabels({
   focus,
   selected,
   handlers,
+  rooms,
   kind = "edge"
 }) {
   const target = { kind, id: edge.id };
@@ -1493,7 +1484,7 @@ function UMLRelationLabels({
         {
           className: "edge-label",
           transform: `translate(${label.x} ${label.y})`,
-          children: label.kind !== "name" ? /* @__PURE__ */ jsx2(MultiplicityLabel, { label }) : /* @__PURE__ */ jsxs2(Fragment, { children: [
+          children: /* @__PURE__ */ jsx2("g", { className: "edge-label-body", style: roomStyle(rooms, label), children: label.kind !== "name" ? /* @__PURE__ */ jsx2(MultiplicityLabel, { label }) : /* @__PURE__ */ jsxs2(Fragment, { children: [
             /* @__PURE__ */ jsx2(
               "rect",
               {
@@ -1513,7 +1504,7 @@ function UMLRelationLabels({
                 children: label.text.split("\n").map((line, i) => /* @__PURE__ */ jsx2("tspan", { x: label.width / 2, y: 17 + i * 17, children: line }, i))
               }
             )
-          ] })
+          ] }) })
         },
         label.id
       ))
@@ -1542,7 +1533,9 @@ function UMLGeneralizationGroup({ group, labels = false, ...props }) {
 
 // src/canvas/jumps.mjs
 var JUMP = 5;
-var END_ROOM = 26;
+var CORNER = 8;
+var MARKER_ROOM = 24;
+var PLAIN_ROOM = JUMP * 2;
 var BEND_ROOM = JUMP + 2;
 var parse = (d) => {
   const n = (d.match(/-?\d+(?:\.\d+)?/g) || []).map(Number);
@@ -1552,12 +1545,43 @@ var parse = (d) => {
   return points;
 };
 var num = (v) => String(Math.round(v * 100) / 100);
-function lineJumps(scene) {
+function cornerRadii(p) {
+  const radii = new Array(p.length).fill(0);
+  for (let i = 1; i < p.length - 1; i++) {
+    const a = p[i - 1], b = p[i], c = p[i + 1];
+    const first = Math.abs(b.x - a.x) + Math.abs(b.y - a.y), second = Math.abs(c.x - b.x) + Math.abs(c.y - b.y);
+    const square = Math.abs(a.y - b.y) < 0.01 && Math.abs(b.x - c.x) < 0.01 || Math.abs(a.x - b.x) < 0.01 && Math.abs(b.y - c.y) < 0.01;
+    if (square) radii[i] = Math.min(CORNER, first / 2, second / 2);
+  }
+  return radii;
+}
+function markedEnds(e) {
+  const fk = e.stereotype === "foreign key";
+  const start = fk || e.type === "association" && Boolean(e.sourceAggregation);
+  const end = fk || e.type === "generalization" || e.stereotype === "dependency" || Boolean(e.navigable) || Boolean(e.targetAggregation);
+  return [start, end];
+}
+var roomOf = (marked) => marked ? MARKER_ROOM : PLAIN_ROOM;
+var toward = (from, to, by) => {
+  const length = Math.abs(to.x - from.x) + Math.abs(to.y - from.y) || 1;
+  return {
+    x: from.x + (to.x - from.x) / length * by,
+    y: from.y + (to.y - from.y) / length * by
+  };
+};
+function drawnRoutes(scene) {
   const routes = [];
   for (const g of scene.generalizationGroups || [])
-    routes.push({ key: `group:${g.id}`, paths: g.paths || [] });
-  for (const e of scene.edges || [])
-    routes.push({ key: `edge:${e.id}`, paths: e.branchPaths || e.paths || [] });
+    routes.push({
+      key: `group:${g.id}`,
+      paths: g.paths || [],
+      rooms: [MARKER_ROOM, MARKER_ROOM]
+    });
+  for (const e of scene.edges || []) {
+    const paths = e.branchPaths || e.paths || [];
+    const rooms = paths.length === 1 && !e.branchPaths ? markedEnds(e).map(roomOf) : [MARKER_ROOM, MARKER_ROOM];
+    routes.push({ key: `edge:${e.id}`, paths, rooms });
+  }
   const uprights = [];
   for (const r of routes)
     for (const d of r.paths) {
@@ -1568,10 +1592,15 @@ function lineJumps(scene) {
             key: r.key,
             x: p[i].x,
             y0: Math.min(p[i].y, p[i - 1].y),
-            y1: Math.max(p[i].y, p[i - 1].y)
+            y1: Math.max(p[i].y, p[i - 1].y),
+            // Where the route ends on this segment, with the room its
+            // marker there needs.
+            ends: [
+              ...i === 1 ? [{ y: p[0].y, room: r.rooms[0] }] : [],
+              ...i === p.length - 1 ? [{ y: p[i].y, room: r.rooms[1] }] : []
+            ]
           });
     }
-  if (!uprights.length) return /* @__PURE__ */ new Map();
   uprights.sort((a, b) => a.x - b.x);
   const firstAt = (x) => {
     let lo = 0, hi = uprights.length;
@@ -1582,12 +1611,13 @@ function lineJumps(scene) {
     }
     return lo;
   };
-  const jumped = /* @__PURE__ */ new Map();
+  const drawn2 = /* @__PURE__ */ new Map();
   for (const r of routes) {
     let any = false;
     const paths = r.paths.map((d) => {
       const p = parse(d);
       if (p.length < 2) return d;
+      const radii = cornerRadii(p);
       let out = `M${num(p[0].x)} ${num(p[0].y)}`;
       for (let i = 1; i < p.length; i++) {
         const a = p[i - 1], b = p[i];
@@ -1596,8 +1626,8 @@ function lineJumps(scene) {
         if (level) {
           const dir = b.x > a.x ? 1 : -1;
           const lo = Math.min(a.x, b.x), hi = Math.max(a.x, b.x);
-          const startRoom = i === 1 ? END_ROOM : BEND_ROOM;
-          const endRoom = i === p.length - 1 ? END_ROOM : BEND_ROOM;
+          const startRoom = i === 1 ? r.rooms[0] : BEND_ROOM + radii[i - 1];
+          const endRoom = i === p.length - 1 ? r.rooms[1] : BEND_ROOM + radii[i];
           for (let k = firstAt(lo); k < uprights.length; k++) {
             const u = uprights[k];
             if (u.x >= hi) break;
@@ -1606,6 +1636,8 @@ function lineJumps(scene) {
             const along = (u.x - a.x) * dir;
             const length = (b.x - a.x) * dir;
             if (along < startRoom || length - along < endRoom) continue;
+            if (u.ends.some((end) => Math.abs(end.y - a.y) < end.room))
+              continue;
             crossings.push(u.x);
           }
           crossings.sort((m, n) => (m - n) * dir);
@@ -1619,13 +1651,108 @@ function lineJumps(scene) {
             any = true;
           }
         }
-        out += ` L${num(b.x)} ${num(b.y)}`;
+        if (radii[i]) {
+          const before = toward(b, a, radii[i]), after = toward(b, p[i + 1], radii[i]);
+          out += ` L${num(before.x)} ${num(before.y)} Q${num(b.x)} ${num(b.y)} ${num(after.x)} ${num(after.y)}`;
+          any = true;
+        } else out += ` L${num(b.x)} ${num(b.y)}`;
       }
       return out;
     });
-    if (any) jumped.set(r.key, paths);
+    if (any) drawn2.set(r.key, paths);
   }
-  return jumped;
+  return drawn2;
+}
+
+// src/canvas/labelRoom.mjs
+var LABEL_BOOST = 1.7;
+var CLEAR = 2;
+var ORIGINS = [
+  [0.5, 0.5],
+  [0, 0.5],
+  [1, 0.5],
+  [0.5, 0],
+  [0.5, 1],
+  [0, 0],
+  [1, 0],
+  [0, 1],
+  [1, 1]
+];
+var STEP = 0.05;
+var numbers = (d) => (d.match(/-?\d+(?:\.\d+)?/g) || []).map(Number);
+var overlaps = (a, b, gap) => a.x0 < b.x1 + gap && b.x0 < a.x1 + gap && a.y0 < b.y1 + gap && b.y0 < a.y1 + gap;
+function grown(l, [fx, fy], s) {
+  const ox = l.x0 + (l.x1 - l.x0) * fx, oy = l.y0 + (l.y1 - l.y0) * fy;
+  return {
+    x0: ox + (l.x0 - ox) * s,
+    x1: ox + (l.x1 - ox) * s,
+    y0: oy + (l.y0 - oy) * s,
+    y1: oy + (l.y1 - oy) * s
+  };
+}
+function labelRooms(scene) {
+  const labels = [];
+  for (const e of scene.edges || [])
+    for (const l of e.labels || []) {
+      if (!l.width || !l.height) continue;
+      const [w, h] = l.kind === "name" ? [l.width, l.height] : [String(l.text).length * 7 + 6, 16];
+      const x = l.x + (l.width - w) / 2, y = l.y + (l.height - h) / 2;
+      labels.push({ id: l.id, edge: e.id, x0: x, y0: y, x1: x + w, y1: y + h });
+    }
+  const rooms = /* @__PURE__ */ new Map();
+  if (!labels.length) return rooms;
+  const boxes = (scene.nodes || []).map((n) => ({
+    x0: n.x,
+    y0: n.y,
+    x1: n.x + n.width,
+    y1: n.y + n.height
+  }));
+  const runs = [];
+  const addRuns = (key, paths) => {
+    for (const d of paths || []) {
+      const n = numbers(d);
+      for (let i = 2; i + 1 < n.length; i += 2) {
+        const [x0, y0, x1, y1] = [n[i - 2], n[i - 1], n[i], n[i + 1]];
+        runs.push({
+          key,
+          level: Math.abs(y1 - y0) < 0.5,
+          x0: Math.min(x0, x1),
+          x1: Math.max(x0, x1),
+          y0: Math.min(y0, y1),
+          y1: Math.max(y0, y1)
+        });
+      }
+    }
+  };
+  for (const g of scene.generalizationGroups || [])
+    addRuns(`group:${g.id}`, g.paths);
+  for (const e of scene.edges || []) addRuns(e.id, e.branchPaths || e.paths);
+  for (const a of labels) {
+    const reach = grown(a, [0.5, 0.5], LABEL_BOOST * 2 - 1);
+    const near = (o) => overlaps(o, reach, CLEAR);
+    const blocks = [
+      ...boxes.filter(near),
+      // A level line along the label (they read level), not its own: one
+      // that crosses it only passes under it, as a label may cross a line.
+      ...runs.filter((r) => r.key !== a.edge && r.level && near(r))
+    ];
+    const others = labels.filter((b) => b !== a && near(b));
+    const free = (rect, scale) => !blocks.some((o) => overlaps(rect, o, CLEAR)) && !others.some((b) => overlaps(rect, grown(b, [0.5, 0.5], scale), CLEAR));
+    let best = { scale: 1, origin: ORIGINS[0] };
+    if (free(a, 1))
+      for (const origin of ORIGINS) {
+        let scale = 1;
+        while (scale + STEP <= LABEL_BOOST + 1e-9 && free(grown(a, origin, scale + STEP), scale + STEP))
+          scale += STEP;
+        if (scale > best.scale + 1e-9) best = { scale, origin };
+        if (best.scale >= LABEL_BOOST - 1e-9) break;
+      }
+    rooms.set(a.id, {
+      scale: Math.round(best.scale * 100) / 100,
+      origin: `${best.origin[0] * 100}% ${best.origin[1] * 100}%`
+    });
+  }
+  return rooms;
 }
 
 // src/canvas/highlight.js
@@ -1728,39 +1855,50 @@ function createHighlightController(svg, diagram) {
 // src/canvas/UMLDiagram.jsx
 import { jsx as jsx4, jsxs as jsxs3 } from "react/jsx-runtime";
 var markerStates = ["", "-active", "-primary"];
+var GLIDE_MS = 320;
 var changeStates = Object.keys(CHANGE_COLORS).map((change) => `-${change}`);
 var markerColor = (state, normal) => state === "-primary" ? "var(--diagram-selection,#9a6700)" : state === "-active" ? "var(--accent,#0969da)" : CHANGE_COLORS[state.slice(1)] || normal;
-function UMLPackages({ packages }) {
+function UMLPackages({ packages, opened }) {
   if (!packages?.length) return null;
-  return /* @__PURE__ */ jsx4("g", { className: "package-layer", "aria-hidden": "true", children: packages.map((p) => /* @__PURE__ */ jsxs3("g", { transform: `translate(${p.x} ${p.y})`, children: [
-    /* @__PURE__ */ jsx4(
-      "rect",
-      {
-        width: p.width,
-        height: p.height,
-        rx: "10",
-        fill: "var(--diagram-package,rgba(130,140,155,0.07))",
-        stroke: "var(--diagram-package-border,rgba(130,140,155,0.3))",
-        vectorEffect: "non-scaling-stroke"
-      }
-    ),
-    /* @__PURE__ */ jsx4(
-      "text",
-      {
-        x: "14",
-        y: "21",
-        fill: "var(--diagram-muted,#59636e)",
-        fontSize: "12.5",
-        fontWeight: "600",
-        children: p.name
-      }
-    )
-  ] }, p.name)) });
+  return /* @__PURE__ */ jsx4("g", { className: "package-layer", "aria-hidden": "true", children: packages.map((p) => /* @__PURE__ */ jsxs3(
+    "g",
+    {
+      "data-package": p.name,
+      "data-opened": p.name === opened || void 0,
+      transform: `translate(${p.x} ${p.y})`,
+      children: [
+        /* @__PURE__ */ jsx4(
+          "rect",
+          {
+            width: p.width,
+            height: p.height,
+            rx: "10",
+            fill: "var(--diagram-package,rgba(130,140,155,0.07))",
+            stroke: "var(--diagram-package-border,rgba(130,140,155,0.3))",
+            vectorEffect: "non-scaling-stroke"
+          }
+        ),
+        /* @__PURE__ */ jsx4(
+          "text",
+          {
+            x: "14",
+            y: "21",
+            fill: "var(--diagram-muted,#59636e)",
+            fontSize: "12.5",
+            fontWeight: "600",
+            children: p.name
+          }
+        )
+      ]
+    },
+    p.name
+  )) });
 }
 var UMLDiagram = memo(function UMLDiagram2({
   diagram,
   active = null,
   selected = null,
+  opened = null,
   handlers,
   backgroundURL
 }) {
@@ -1774,7 +1912,8 @@ var UMLDiagram = memo(function UMLDiagram2({
   const latestHandlers = useRef(handlers);
   const interactive = !!handlers;
   const [loadedBackground, setLoadedBackground] = useState(null);
-  const bitmap = interactive && !!backgroundURL && loadedBackground === backgroundURL;
+  const [gliding, setGliding] = useState(false);
+  const bitmap = interactive && !!backgroundURL && loadedBackground === backgroundURL && !gliding;
   const focus = useMemo(
     () => focusedElements(diagram, active),
     [diagram, active]
@@ -1807,7 +1946,112 @@ var UMLDiagram = memo(function UMLDiagram2({
   useLayoutEffect(() => {
     highlight.current.update(interactive ? null : active, selected);
   }, [diagram, active, selected, initial, interactive, bitmap]);
-  const jumps = useMemo(() => lineJumps(diagram), [diagram]);
+  const places = useRef(null);
+  const glide = useRef(0);
+  const running = useRef([]);
+  useLayoutEffect(() => {
+    const before = places.current;
+    places.current = {
+      nodes: new Map(diagram.nodes.map((n) => [n.id, n])),
+      packages: new Map((diagram.packages || []).map((p) => [p.name, p]))
+    };
+    const svg = svgRef.current;
+    if (!before || !svg?.animate) return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const moved = diagram.nodes.filter((n) => {
+      const was = before.nodes.get(n.id);
+      return was && (was.x !== n.x || was.y !== n.y);
+    });
+    const sameElements = before.nodes.size === diagram.nodes.length && diagram.nodes.every((n) => before.nodes.has(n.id));
+    const delta = (n) => {
+      const was = before.nodes.get(n.id);
+      return `${n.x - was.x},${n.y - was.y}`;
+    };
+    if (!moved.length || sameElements && moved.length === diagram.nodes.length && moved.every((n) => delta(n) === delta(moved[0]))) {
+      if (moved.length && running.current.length) {
+        for (const a of running.current) a.cancel();
+        running.current = [];
+        glide.current += 1;
+        setGliding(false);
+      }
+      return;
+    }
+    const slide = (element, was, now) => {
+      if (!element) return null;
+      let from = was;
+      if (element.getAnimations().length) {
+        const m = new DOMMatrix(getComputedStyle(element).transform);
+        from = { x: m.e, y: m.f };
+        for (const a of element.getAnimations()) a.cancel();
+      }
+      return element.animate(
+        [
+          { transform: `translate(${from.x}px, ${from.y}px)` },
+          { transform: `translate(${now.x}px, ${now.y}px)` }
+        ],
+        { duration: GLIDE_MS, easing: "ease-in-out" }
+      );
+    };
+    const animations = [];
+    for (const n of moved)
+      animations.push(
+        slide(
+          svg.querySelector(
+            `.node-layer > [data-node-id="${CSS.escape(n.id)}"]`
+          ),
+          before.nodes.get(n.id),
+          n
+        )
+      );
+    for (const p of diagram.packages || []) {
+      const was = before.packages.get(p.name);
+      if (was && (was.x !== p.x || was.y !== p.y))
+        animations.push(
+          slide(
+            svg.querySelector(
+              `.package-layer > [data-package="${CSS.escape(p.name)}"]`
+            ),
+            was,
+            p
+          )
+        );
+    }
+    for (const layer of svg.querySelectorAll(
+      ":scope > .relation-routes, :scope > .relation-label-layer, :scope > .package-layer text"
+    ))
+      animations.push(
+        layer.animate(
+          [{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }],
+          { duration: GLIDE_MS * 1.6 }
+        )
+      );
+    for (const region of svg.querySelectorAll(":scope > .package-layer rect"))
+      animations.push(
+        region.animate(
+          [{ opacity: 0.3 }, { opacity: 0.3, offset: 0.6 }, { opacity: 1 }],
+          { duration: GLIDE_MS * 1.6 }
+        )
+      );
+    const token = ++glide.current;
+    running.current = animations.filter(Boolean);
+    setGliding(true);
+    Promise.all(animations.filter(Boolean).map((a) => a.finished)).then(
+      () => {
+        if (token !== glide.current) return;
+        running.current = [];
+        setGliding(false);
+      },
+      () => {
+      }
+    );
+  }, [diagram]);
+  const jumps = useMemo(() => drawnRoutes(diagram), [diagram]);
+  const rooms = useMemo(() => labelRooms(diagram), [diagram]);
+  const dependenciesPlain = useMemo(
+    () => diagram.edges.length > 0 && diagram.edges.every((e) => e.stereotype === "dependency"),
+    [diagram]
+  );
+  const farSize2 = useMemo(() => farSize(diagram.nodes), [diagram.nodes]);
   const geometry = useMemo(() => {
     const { focus: focus2, selected: selected2 } = initial;
     const handlers2 = stableHandlers;
@@ -1844,7 +2088,9 @@ var UMLDiagram = memo(function UMLDiagram2({
                     d: "M1 1 L10 6 L1 11",
                     fill: "none",
                     stroke: markerColor(state, "var(--diagram-edge,#59636e)"),
-                    strokeWidth: "1.4"
+                    strokeWidth: "1.1",
+                    strokeLinecap: "round",
+                    strokeLinejoin: "round"
                   }
                 )
               },
@@ -1867,7 +2113,8 @@ var UMLDiagram = memo(function UMLDiagram2({
                       d: "M1 6 L7 1 L13 6 L7 11 Z",
                       fill: aggregation === "COMPOSITE" ? markerColor(state, "var(--diagram-edge,#59636e)") : "var(--canvas,#ffffff)",
                       stroke: markerColor(state, "var(--diagram-edge,#59636e)"),
-                      strokeWidth: "1.4"
+                      strokeWidth: "1.1",
+                      strokeLinejoin: "round"
                     }
                   )
                 },
@@ -1893,14 +2140,15 @@ var UMLDiagram = memo(function UMLDiagram2({
                       state,
                       "var(--diagram-inheritance,#59636e)"
                     ),
-                    strokeWidth: "1.4"
+                    strokeWidth: "1.1",
+                    strokeLinejoin: "round"
                   }
                 )
               },
               state
             ))
           ] }),
-          /* @__PURE__ */ jsx4(UMLPackages, { packages: diagram.packages }),
+          /* @__PURE__ */ jsx4(UMLPackages, { packages: diagram.packages, opened }),
           /* @__PURE__ */ jsxs3("g", { className: "relation-routes", children: [
             (diagram.generalizationGroups || []).map((group) => /* @__PURE__ */ jsx4(
               UMLGeneralizationGroup,
@@ -1914,6 +2162,7 @@ var UMLDiagram = memo(function UMLDiagram2({
               UMLRelation,
               {
                 jumps: jumps.get(`edge:${edge.id}`),
+                dependenciesPlain,
                 ...{ edge, focus: focus2, selected: selected2, handlers: handlers2, markerId }
               },
               edge.id
@@ -1931,12 +2180,18 @@ var UMLDiagram = memo(function UMLDiagram2({
             diagram.edges.map((edge) => /* @__PURE__ */ jsx4(
               UMLRelationLabels,
               {
-                ...{ edge, focus: focus2, selected: selected2, handlers: handlers2 }
+                ...{ edge, focus: focus2, selected: selected2, handlers: handlers2, rooms }
               },
               edge.id
             ))
           ] }),
-          /* @__PURE__ */ jsx4("g", { className: "node-layer", children: diagram.nodes.map((node) => /* @__PURE__ */ jsx4(UMLNode, { ...{ node, focus: focus2, selected: selected2, handlers: handlers2 } }, node.id)) })
+          /* @__PURE__ */ jsx4("g", { className: "node-layer", children: diagram.nodes.map((node) => /* @__PURE__ */ jsx4(
+            UMLNode,
+            {
+              ...{ node, focus: focus2, selected: selected2, handlers: handlers2, farSize: farSize2 }
+            },
+            node.id
+          )) })
         ]
       }
     );
@@ -1948,7 +2203,10 @@ var UMLDiagram = memo(function UMLDiagram2({
     interactive,
     bitmap,
     states,
-    jumps
+    jumps,
+    rooms,
+    dependenciesPlain,
+    farSize2
   ]);
   const overlay = useMemo(() => {
     if (!interactive || !focus) return null;
@@ -1982,6 +2240,7 @@ var UMLDiagram = memo(function UMLDiagram2({
               UMLRelation,
               {
                 jumps: jumps.get(`edge:${edge.id}`),
+                dependenciesPlain,
                 ...{ edge, focus, selected, markerId }
               },
               edge.id
@@ -2002,7 +2261,7 @@ var UMLDiagram = memo(function UMLDiagram2({
             UMLNode,
             {
               idPrefix: `overlay-${markerId}-`,
-              ...{ node, focus, selected }
+              ...{ node, focus, selected, farSize: farSize2 }
             },
             node.id
           )) })
@@ -2010,7 +2269,16 @@ var UMLDiagram = memo(function UMLDiagram2({
       },
       `${focus.primary.kind}:${focus.primary.id}`
     );
-  }, [diagram, focus, selected, markerId, interactive, jumps]);
+  }, [
+    diagram,
+    focus,
+    selected,
+    markerId,
+    interactive,
+    jumps,
+    dependenciesPlain,
+    farSize2
+  ]);
   if (!interactive) return geometry;
   return /* @__PURE__ */ jsxs3(
     "div",
@@ -2053,6 +2321,10 @@ var FIT_PADDING = 24;
 var WHOLE_READABLE = 0.6;
 var FOCUS_READABLE = 0.5;
 var FAR_SCALE = 0.6;
+var LABELS_SCALE = 0.4;
+var LABEL_SIZE = 13;
+var LABEL_PX = 9.5;
+var LABEL_BOOST2 = 1.7;
 var NO_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
 var GRID_OVERHANG = 64;
 var GRID_LEVELS = 8;
@@ -2062,11 +2334,7 @@ function createCamera({
   onZoom,
   onTap,
   onMotion,
-  insets = () => NO_INSETS,
-  // A press on an element drags it, when this says it may: `start(target,
-  // point)` returns whether it takes the press; `move(point)` follows the
-  // pointer and `end(moved)` lets go. Points are in diagram coordinates.
-  elementDrag = null
+  insets = () => NO_INSETS
 }) {
   let camera = { x: 0, y: 0, scale: 1, fitted: true };
   let destination = { ...camera };
@@ -2088,16 +2356,26 @@ function createCamera({
     motionFrame = null;
     destination = { ...camera };
   }
-  let lod = null;
+  let lod = null, labelBoost = 1;
   function paint(moving = false) {
     const world = worldRef.current;
     world.style.transform = `translate(${camera.x}px,${camera.y}px) scale(${camera.scale})`;
     if (moving) world.classList.add("moving");
     else world.classList.remove("moving");
-    const level = camera.scale < FAR_SCALE ? "far" : "near";
+    const level = camera.scale < LABELS_SCALE ? "far" : camera.scale < FAR_SCALE ? "mid" : "near";
     if (level !== lod) {
       lod = level;
       if (world.dataset) world.dataset.lod = level;
+    }
+    const boost = level !== "far" ? Math.round(
+      Math.max(
+        1,
+        Math.min(LABEL_BOOST2, LABEL_PX / (LABEL_SIZE * camera.scale))
+      ) * 20
+    ) / 20 : 1;
+    if (boost !== labelBoost) {
+      labelBoost = boost;
+      world.style.setProperty?.("--label-boost", String(boost));
     }
     if (grid) {
       const level2 = 2 ** (Math.floor(Math.log2(camera.scale) * GRID_LEVELS) / GRID_LEVELS);
@@ -2278,15 +2556,11 @@ function createCamera({
     else snapTo(next);
   }
   function clearPointers(canvas = canvasRef.current) {
-    if (drag?.element) {
-      drag.element = false;
-      elementDrag?.end(false);
-    }
     for (const id of pointers.keys())
       if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
     pointers.clear();
     drag = null;
-    canvas.classList.remove("dragging", "moving");
+    canvas.classList.remove("dragging");
   }
   function restoreView(key, focusIds = []) {
     cancelMotion();
@@ -2317,7 +2591,7 @@ function createCamera({
       ZOOM_EASING_MS
     );
   }
-  function focusNodes(ids, rightInset = 0) {
+  function focusNodes(ids, rightInset = 0, fill = false) {
     const boxes = ids.map(
       (id) => worldRef.current.querySelector(`.node[data-node-id="${id}"]`)
     ).filter(Boolean).map((node) => {
@@ -2340,7 +2614,7 @@ function createCamera({
       (area.height - 2 * FIT_PADDING) / Math.max(1, bottom - top)
     );
     const scale = clampScale(
-      Math.min(Math.max(camera.scale, 0.85), Math.max(0.3, fits))
+      fill ? Math.min(1, Math.max(0.3, fits)) : Math.min(Math.max(camera.scale, 0.85), Math.max(0.3, fits))
     );
     moveTo(
       {
@@ -2403,15 +2677,6 @@ function createCamera({
       const rect = canvas.getBoundingClientRect();
       return { x: e.clientX - rect.left, y: e.clientY - rect.top };
     };
-    const inDiagram = (p) => ({
-      x: (p.x - camera.x) / camera.scale,
-      y: (p.y - camera.y) / camera.scale
-    });
-    const letGo = (moved2) => {
-      if (!drag?.element) return;
-      drag.element = false;
-      elementDrag?.end(moved2);
-    };
     const motionPreference = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
     reducedMotion = motionPreference?.matches || false;
     if (motionPreference)
@@ -2440,7 +2705,6 @@ function createCamera({
       const p = position(e);
       pointers.set(e.pointerId, p);
       canvas.setPointerCapture(e.pointerId);
-      if (pointers.size > 1) letGo(false);
       drag = {
         startX: p.x,
         startY: p.y,
@@ -2448,10 +2712,9 @@ function createCamera({
         lastY: p.y,
         moved: false,
         target: e.target,
-        gesture: gesture(),
-        element: pointers.size === 1 && !!elementDrag?.start(e.target, inDiagram(p))
+        gesture: gesture()
       };
-      canvas.classList.add(drag.element ? "moving" : "dragging");
+      canvas.classList.add("dragging");
     });
     listen(canvas, "pointermove", (e) => {
       if (!pointers.has(e.pointerId) || !drag) return;
@@ -2468,15 +2731,7 @@ function createCamera({
         moved = true;
         drag.gesture = g;
       } else if (g) drag.gesture = g;
-      else if (drag.element) {
-        if (Math.hypot(p.x - drag.startX, p.y - drag.startY) > 4)
-          drag.moved = true;
-        if (drag.moved && !moved) onMotion?.();
-        if (drag.moved) {
-          moved = true;
-          elementDrag.move(inDiagram(p));
-        }
-      } else {
+      else {
         const wasMoved = drag.moved;
         if (Math.hypot(p.x - drag.startX, p.y - drag.startY) > 4)
           drag.moved = true;
@@ -2497,11 +2752,10 @@ function createCamera({
       if (e.type === "pointercancel") moved = true;
       pointers.delete(e.pointerId);
       if (!pointers.size) {
-        letGo(e.type === "pointerup" && !!drag?.moved);
         if (e.type === "pointerup" && drag && !drag.moved && drag.target)
           onTap?.(drag.target);
         drag = null;
-        canvas.classList.remove("dragging", "moving");
+        canvas.classList.remove("dragging");
       } else {
         const p = [...pointers.values()][0];
         drag = {
@@ -2611,10 +2865,9 @@ function useDiagramCamera({
   onZoom,
   onTap,
   onMotion,
-  insets,
-  elementDrag = null
+  insets
 }) {
-  const callbacks = useRef2({ onZoom, onTap, onMotion, insets, elementDrag });
+  const callbacks = useRef2({ onZoom, onTap, onMotion, insets });
   const controls = useMemo2(
     () => createCamera({
       canvasRef,
@@ -2625,25 +2878,24 @@ function useDiagramCamera({
       insets: (canvas) => {
         const value = callbacks.current.insets;
         return typeof value === "function" ? value(canvas) : value;
-      },
-      elementDrag: {
-        start: (target, point) => !!callbacks.current.elementDrag?.start(target, point),
-        move: (point) => callbacks.current.elementDrag?.move(point),
-        end: (moved) => callbacks.current.elementDrag?.end(moved)
       }
     }),
     // A new camera implementation during Vite refresh needs a new controller.
     [createCamera]
   );
   useLayoutEffect2(() => {
-    callbacks.current = { onZoom, onTap, onMotion, insets, elementDrag };
-  }, [onZoom, onTap, onMotion, insets, elementDrag]);
+    callbacks.current = { onZoom, onTap, onMotion, insets };
+  }, [onZoom, onTap, onMotion, insets]);
   useLayoutEffect2(() => {
     controls.restoreView(diagram.key, diagram.initialFocus);
   }, [controls, diagram.key, diagram.initialFocus]);
   useLayoutEffect2(() => {
     if (focusRequest?.ids)
-      controls.focusNodes(focusRequest.ids, focusRequest.rightInset);
+      controls.focusNodes(
+        focusRequest.ids,
+        focusRequest.rightInset,
+        focusRequest.fill
+      );
     else if (focusRequest)
       controls.focusNode(focusRequest.id, focusRequest.rightInset);
   }, [controls, focusRequest]);
@@ -2657,6 +2909,7 @@ var DiagramCanvas = memo2(
   forwardRef(function DiagramCanvas2({
     diagram,
     selected,
+    opened = null,
     hovered,
     focusRequest,
     backgroundURL,
@@ -2664,8 +2917,7 @@ var DiagramCanvas = memo2(
     onSelect,
     onZoom,
     onHover,
-    onClearHover,
-    elementDrag = null
+    onClearHover
   }, ref) {
     const canvasRef = useRef3(null), worldRef = useRef3(null);
     const [focused, setFocused] = useState2(null);
@@ -2683,8 +2935,7 @@ var DiagramCanvas = memo2(
       // invokes this only for taps, so panning and zooming retain selection.
       onTap: (element) => onSelect(readTarget(element)),
       onMotion: clearTransient,
-      insets: fitInsets,
-      elementDrag
+      insets: fitInsets
     });
     useImperativeHandle(ref, () => controls, [controls]);
     useLayoutEffect3(() => {
@@ -2715,7 +2966,6 @@ var DiagramCanvas = memo2(
       {
         ref: canvasRef,
         id: "canvas",
-        className: elementDrag ? "arrangeable" : void 0,
         "aria-label": "Interactive diagram",
         onPointerLeave: () => onHover(null),
         children: [
@@ -2726,6 +2976,7 @@ var DiagramCanvas = memo2(
               diagram,
               active: hovered || focused || selected,
               selected,
+              opened,
               backgroundURL,
               handlers
             }
@@ -3451,9 +3702,10 @@ function useOverlayInsets(viewerRef) {
       const edge = (selector) => viewer.querySelector(selector)?.getBoundingClientRect();
       const top = edge(":scope > .coord-overlay-top");
       const inspector = edge(":scope > .side-panel.open");
+      const history = edge(":scope > .coord-overlay-history");
       return {
         top: top ? Math.max(0, top.bottom - box.top) : 0,
-        bottom: 0,
+        bottom: history ? Math.max(0, box.bottom - history.top) : 0,
         left: 0,
         // A full-width inspector on narrow panels covers the diagram anyway.
         right: inspector && inspector.width < box.width * 0.6 ? Math.max(0, box.right - inspector.left) : 0,
@@ -3621,7 +3873,7 @@ function useHover() {
 
 // src/review/useChangeReview.jsx
 import { useCallback as useCallback4, useMemo as useMemo4, useState as useState8 } from "react";
-import { Button as Button5, Popover, Text as Text6, Toolbar as Toolbar5 } from "@envsemble/envui";
+import { Button as Button5, Popover, Text as Text6, Toolbar as Toolbar5, Tooltip as Tooltip3 } from "@envsemble/envui";
 
 // src/review/ChangesOverview.jsx
 import { memo as memo3, useId as useId2, useState as useState7 } from "react";
@@ -3983,6 +4235,7 @@ function useChangeReview({
     controls: () => {
       if (!rollup.count) return null;
       const summary = summarize2(rollup);
+      const words = `Changes${baselineDate ? ` since the capture of ${baselineDate}` : ""}: ${summary.words}`;
       return /* @__PURE__ */ jsx19(
         Popover,
         {
@@ -3990,19 +4243,23 @@ function useChangeReview({
           side: "bottom",
           align: "end",
           width: "lg",
-          trigger: /* @__PURE__ */ jsx19(
-            Toolbar5.Item,
-            {
-              render: /* @__PURE__ */ jsx19(
-                Button5,
-                {
-                  variant: "ghost",
-                  className: "changes-summary",
-                  "aria-label": `Changes: ${summary.words}`,
-                  children: summary.marks
-                }
-              )
-            }
+          trigger: (
+            // The counts in words on hover, for those who do not read the
+            // glyphs, and what they are counted against.
+            /* @__PURE__ */ jsx19(Tooltip3, { content: words, children: /* @__PURE__ */ jsx19(
+              Toolbar5.Item,
+              {
+                render: /* @__PURE__ */ jsx19(
+                  Button5,
+                  {
+                    variant: "ghost",
+                    className: "changes-summary",
+                    "aria-label": words,
+                    children: summary.marks
+                  }
+                )
+              }
+            ) })
           ),
           children: /* @__PURE__ */ jsxs12("div", { className: "coord-portal changes-popover", children: [
             /* @__PURE__ */ jsxs12("div", { className: "changes-popover-head", children: [
@@ -4078,6 +4335,7 @@ function useViewerState({
     [panel]
   );
   const closePanel = useCallback5(() => setSide(null), []);
+  const frame = useCallback5((ids) => setFocusRequest({ ids, fill: true }), []);
   const changeView = useCallback5(
     (key) => {
       setViewKey(key);
@@ -4140,6 +4398,7 @@ function useViewerState({
     hover,
     clearHover,
     focusRequest,
+    frame,
     choose,
     changes,
     panel,
@@ -4579,1049 +4838,55 @@ function ViewerContent({ plain = null, ...changeView }) {
 }
 
 // src/viewer/DiagramPanel.jsx
-import { memo as memo4, useMemo as useMemo9, useRef as useRef8, useState as useState12 } from "react";
+import { memo as memo4, useCallback as useCallback6, useMemo as useMemo8, useRef as useRef7, useState as useState11 } from "react";
 import { Button as Button8, Theme, Toolbar as Toolbar6 } from "@envsemble/envui";
 
-// src/viewer/useArrangement.js
-import { useCallback as useCallback6, useEffect as useEffect5, useMemo as useMemo8, useRef as useRef7, useState as useState11 } from "react";
-
-// src/canvas/router.mjs
-var SEGMENT = 100;
-var CROSSING = 400;
-var SHARED = 100;
-var CAREFUL = 30;
-var BUFFER = 8;
-var SPACING = 12;
-var avoid = null;
-var loading = null;
-function loadRouter(wasm) {
-  if (avoid) return Promise.resolve(avoid);
-  loading ?? (loading = import("libavoid-js").then(async ({ AvoidLib }) => {
-    await AvoidLib.load(wasm);
-    avoid = AvoidLib.getInstance();
-    return avoid;
-  }).catch((error) => {
-    loading = null;
-    throw error;
-  }));
-  return loading;
-}
-var routerReady = () => avoid !== null;
-var directions = (A) => [
-  A.ConnDirFlag.ConnDirRight,
-  A.ConnDirFlag.ConnDirDown,
-  A.ConnDirFlag.ConnDirLeft,
-  A.ConnDirFlag.ConnDirUp
-];
-function routeAll({ boxes, connectors, junctions = [], quick = false }) {
-  if (!avoid || !connectors.length) return avoid ? [] : null;
-  const A = avoid;
-  const router = new A.Router(A.RouterFlag.OrthogonalRouting);
-  try {
-    const P = A.RoutingParameter, O = A.RoutingOption;
-    const careful = !quick && connectors.length <= CAREFUL;
-    router.setRoutingParameter(P.segmentPenalty, SEGMENT);
-    router.setRoutingParameter(P.crossingPenalty, careful ? CROSSING : 0);
-    router.setRoutingParameter(P.fixedSharedPathPenalty, careful ? SHARED : 0);
-    router.setRoutingParameter(P.shapeBufferDistance, BUFFER);
-    router.setRoutingParameter(P.idealNudgingDistance, SPACING);
-    router.setRoutingOption(O.nudgeOrthogonalSegmentsConnectedToShapes, false);
-    router.setRoutingOption(O.nudgeOrthogonalTouchingColinearSegments, true);
-    router.setRoutingOption(O.performUnifyingNudgingPreprocessingStep, false);
-    const shapes = boxes.map(
-      (b) => router.addShape({ x: b.x, y: b.y, width: b.width, height: b.height })
-    );
-    const joints = junctions.map((p) => {
-      const junction = router.addJunction({ x: p.x, y: p.y });
-      junction.setPositionFixed(true);
-      return junction;
-    });
-    const dir = directions(A);
-    const classes = /* @__PURE__ */ new Map();
-    const endOf = (end) => {
-      if (end.junction !== void 0) return { junction: joints[end.junction] };
-      let pin = classes.get(end.key);
-      if (!pin) {
-        pin = classes.size + 1;
-        classes.set(end.key, pin);
-        const b = boxes[end.box];
-        for (const place of end.pins)
-          shapes[end.box].addPin({
-            classId: pin,
-            x: place.x - b.x,
-            y: place.y - b.y,
-            proportional: false,
-            directions: dir[place.side]
-          });
-      }
-      return { shape: shapes[end.box], pin };
-    };
-    const lines = connectors.map(
-      (c) => router.addConnector(endOf(c.from), endOf(c.to))
-    );
-    router.processTransaction();
-    return lines.map((line) => {
-      const points = line.displayRoute().map((p) => ({ x: p.x, y: p.y }));
-      const upright = points.every(
-        (p, i) => i === 0 || Math.abs(p.x - points[i - 1].x) < 0.01 || Math.abs(p.y - points[i - 1].y) < 0.01
-      );
-      return upright && points.length >= 2 ? points : null;
-    });
-  } catch {
-    return null;
-  } finally {
-    router.delete();
-  }
-}
-
-// src/canvas/arrange.mjs
-var MARGIN = 12;
-var PAD = 12;
-var SLOT = 32;
-var END_GAP = 16;
-var ROW_REACH = [0, -END_GAP, END_GAP];
-var ROW_FAR = [-2 * END_GAP, 2 * END_GAP, -3 * END_GAP, 3 * END_GAP];
-var JUNCTION = 28;
-var PADDING = 28;
-var PLACE_GAP = 40;
-var PACKAGE_MARGIN = 16;
-var PACKAGE_HEADER = 22;
-var RANK = 0.1;
-var DX = [1, 0, -1, 0];
-var DY = [0, 1, 0, -1];
-var round = (n) => Number(n.toFixed(2));
-var clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-var centreOf = (b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
-var pointBox = (p) => ({ x: p.x, y: p.y, width: 0, height: 0 });
-function parsePath(d) {
-  const n = (d.match(/-?\d+(?:\.\d+)?(?:e[-+]?\d+)?/g) || []).map(Number);
-  const points = [];
-  for (let i = 0; i + 1 < n.length; i += 2)
-    points.push({ x: n[i], y: n[i + 1] });
-  return points;
-}
-var pathOf = (points) => points.map((p, i) => (i ? "L" : "M") + round(p.x) + " " + round(p.y)).join(" ");
-function simplify(points) {
-  const out = [];
-  const same2 = (a, b) => Math.abs(a - b) < 0.01;
-  for (const p of points) {
-    const last = out[out.length - 1];
-    if (last && same2(last.x, p.x) && same2(last.y, p.y)) continue;
-    const before = out[out.length - 2];
-    if (before && (same2(before.x, last.x) && same2(last.x, p.x) || same2(before.y, last.y) && same2(last.y, p.y))) {
-      out[out.length - 1] = p;
-      continue;
-    }
-    out.push(p);
-  }
-  return out;
-}
-function segmentsOf(points) {
-  const out = [];
-  for (let i = 1; i < points.length; i++) out.push([points[i - 1], points[i]]);
-  return out;
-}
-function crosses(a, b, box, inset) {
-  const left = box.x + inset, right = box.x + box.width - inset, top = box.y + inset, bottom = box.y + box.height - inset;
-  if (left >= right || top >= bottom) return false;
-  return Math.max(a.x, b.x) > left && Math.min(a.x, b.x) < right && Math.max(a.y, b.y) > top && Math.min(a.y, b.y) < bottom;
-}
-function hits(points, boxes, skip) {
-  for (let i = 1; i < points.length; i++)
-    for (const box of boxes)
-      if (!skip?.has(box.id) && crosses(points[i - 1], points[i], box, 1))
-        return true;
-  return false;
-}
-function overlapping(a, b, gap = 0) {
-  return a.x < b.x + b.width + gap && a.x + a.width + gap > b.x && a.y < b.y + b.height + gap && a.y + a.height + gap > b.y;
-}
-function rectTouchesSegment(r, a, b, gap) {
-  return Math.max(a.x, b.x) > r.x - gap && Math.min(a.x, b.x) < r.x + r.width + gap && Math.max(a.y, b.y) > r.y - gap && Math.min(a.y, b.y) < r.y + r.height + gap;
-}
-var alongY = (side) => side % 2 === 0;
-function sideRange(box, side) {
-  return alongY(side) ? [box.y, box.y + box.height] : [box.x, box.x + box.width];
-}
-function portPoint(box, side, t) {
-  if (side === 0) return { x: box.x + box.width, y: t };
-  if (side === 1) return { x: t, y: box.y + box.height };
-  if (side === 2) return { x: box.x, y: t };
-  return { x: t, y: box.y };
-}
-function facing(box, other) {
-  const gapX = Math.max(
-    other.x - (box.x + box.width),
-    box.x - (other.x + other.width)
+// src/viewer/HistoryScrubber.jsx
+import { Slider, Surface as Surface4 } from "@envsemble/envui";
+import { jsx as jsx25 } from "react/jsx-runtime";
+function HistoryScrubber({ history, className = "" }) {
+  const { items, value, onChange } = history;
+  const at = Math.max(
+    0,
+    items.findIndex((item) => item.key === value)
   );
-  const gapY = Math.max(
-    other.y - (box.y + box.height),
-    box.y - (other.y + other.height)
-  );
-  const a = centreOf(box), b = centreOf(other);
-  if (gapX >= gapY) return b.x >= a.x ? 0 : 2;
-  return b.y >= a.y ? 1 : 3;
-}
-function sideOf(box, p) {
-  for (let side = 0; side < 4; side++) {
-    const t = alongY(side) ? p.y : p.x;
-    const q = portPoint(box, side, t);
-    const [lo, hi] = sideRange(box, side);
-    if (Math.abs(q.x - p.x) < 1.5 && Math.abs(q.y - p.y) < 1.5 && t >= lo - 1 && t <= hi + 1)
-      return side;
-  }
-  return -1;
-}
-function sideSpan(box, side) {
-  const [lo, hi] = sideRange(box, side);
-  const inset = Math.min(16, (hi - lo) / 4);
-  return [lo + inset, hi - inset];
-}
-function padOf(box, side, boxes) {
-  let room = Infinity;
-  for (const o of boxes) {
-    if (o.id === box.id) continue;
-    if (alongY(side)) {
-      if (o.y >= box.y + box.height + MARGIN || o.y + o.height <= box.y - MARGIN)
-        continue;
-      const d = side === 0 ? o.x - (box.x + box.width) : box.x - (o.x + o.width);
-      if (d >= 0) room = Math.min(room, d);
-    } else {
-      if (o.x >= box.x + box.width + MARGIN || o.x + o.width <= box.x - MARGIN)
-        continue;
-      const d = side === 1 ? o.y - (box.y + box.height) : box.y - (o.y + o.height);
-      if (d >= 0) room = Math.min(room, d);
-    }
-  }
-  return round(clamp(room / 2 - BUFFER - 2, 0, PAD));
-}
-var JOG = 10;
-function straighten(points, boxes, others) {
-  const p = points.map((q) => ({ ...q }));
-  const clear = (a, b) => !boxes.some((box) => crosses(a, b, box, -2)) && !others.some(([c, d]) => alongside(a, b, c, d));
-  for (let i = 1; i + 2 < p.length; i++) {
-    const a = p[i], b = p[i + 1];
-    const upright = Math.abs(a.x - b.x) < 0.01;
-    const length = upright ? Math.abs(a.y - b.y) : Math.abs(a.x - b.x);
-    if (length < 0.01 || length >= JOG) continue;
-    const axis = upright ? "y" : "x";
-    for (const [from, to, at] of [
-      [i - 1, i, b[axis]],
-      [i + 1, i + 2, a[axis]]
-    ]) {
-      if (from < 1 || to > p.length - 2) continue;
-      const moved = [
-        p[from - 1],
-        { ...p[from], [axis]: at },
-        { ...p[to], [axis]: at },
-        p[to + 1]
-      ];
-      if (!moved.every((q, k) => k === 0 || clear(moved[k - 1], q))) continue;
-      p[from][axis] = at;
-      p[to][axis] = at;
-      return straighten(simplify(p), boxes, others);
-    }
-  }
-  return p;
-}
-function alongside(a, b, c, d) {
-  const flat = Math.abs(a.y - b.y) < 0.01, other = Math.abs(c.y - d.y) < 0.01;
-  if (flat !== other) return false;
-  const [u, v] = flat ? ["x", "y"] : ["y", "x"];
-  const overlap = Math.min(Math.max(a[u], b[u]), Math.max(c[u], d[u])) - Math.max(Math.min(a[u], b[u]), Math.min(c[u], d[u]));
-  return overlap > 4 && Math.abs(a[v] - c[v]) < 8;
-}
-function elbow(from, to) {
-  if (alongY(from.side ?? 0))
-    return simplify([
-      from,
-      { x: (from.x + to.x) / 2, y: from.y },
-      { x: (from.x + to.x) / 2, y: to.y },
-      to
-    ]);
-  return simplify([
-    from,
-    { x: from.x, y: (from.y + to.y) / 2 },
-    { x: to.x, y: (from.y + to.y) / 2 },
-    to
-  ]);
-}
-function regionAround(points, boxes, pad) {
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const b of [...points.map(pointBox), ...boxes]) {
-    x0 = Math.min(x0, b.x);
-    y0 = Math.min(y0, b.y);
-    x1 = Math.max(x1, b.x + b.width);
-    y1 = Math.max(y1, b.y + b.height);
-  }
-  return {
-    x0: round(x0 - pad),
-    y0: round(y0 - pad),
-    x1: round(x1 + pad),
-    y1: round(y1 + pad)
-  };
-}
-function selfLoop(box, k, boxes) {
-  const a = Math.min(16 + 12 * k, box.width / 2, box.height / 2);
-  const r = 20 + 10 * k;
-  const loopAt = (corner) => {
-    const sx = corner === 0 || corner === 1 ? 1 : -1;
-    const sy = corner === 1 || corner === 2 ? 1 : -1;
-    const kx = sx > 0 ? box.x + box.width : box.x;
-    const ky = sy > 0 ? box.y + box.height : box.y;
-    const points = [
-      { x: kx, y: ky - sy * a },
-      { x: kx + sx * r, y: ky - sy * a },
-      { x: kx + sx * r, y: ky + sy * r },
-      { x: kx - sx * a, y: ky + sy * r },
-      { x: kx - sx * a, y: ky }
-    ].map((p) => ({ x: round(p.x), y: round(p.y) }));
-    return { points, sides: [sx > 0 ? 0 : 2, sy > 0 ? 1 : 3] };
-  };
-  for (const corner of [0, 1, 3, 2]) {
-    const loop = loopAt(corner);
-    const area = regionAround(loop.points, [], MARGIN);
-    const clear = !boxes.some(
-      (o) => o.id !== box.id && overlapping(
+  return /* @__PURE__ */ jsx25(
+    Surface4,
+    {
+      radius: "sm",
+      padding: 1,
+      className: `coord-zoom coord-history${className ? ` ${className}` : ""}`,
+      children: /* @__PURE__ */ jsx25(
+        Slider,
         {
-          x: area.x0,
-          y: area.y0,
-          width: area.x1 - area.x0,
-          height: area.y1 - area.y0
-        },
-        o
+          label: "History",
+          min: 0,
+          max: items.length - 1,
+          step: 1,
+          largeStep: 1,
+          value: at,
+          onValueChange: (index2) => {
+            const item = items[index2];
+            if (item && item.key !== value) onChange(item.key);
+          },
+          formatValue: (index2) => items[index2]?.label ?? ""
+        }
       )
-    );
-    if (clear) return loop;
-  }
-  return loopAt(0);
-}
-function nameCandidates(label, routes) {
-  const segments = routes.flatMap(segmentsOf).map(([a, b]) => ({
-    a,
-    b,
-    length: Math.abs(b.x - a.x) + Math.abs(b.y - a.y)
-  })).filter((s) => s.length > 0).sort((s, t) => t.length - s.length);
-  const out = [];
-  for (const { a, b, length } of segments) {
-    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-    const ux = Math.sign(b.x - a.x), uy = Math.sign(b.y - a.y);
-    for (let n = 0; n < 41; n++) {
-      const offset = n === 0 ? 0 : (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 8;
-      if (Math.abs(offset) > length / 2) break;
-      const x = mid.x + ux * offset, y = mid.y + uy * offset;
-      if (uy === 0)
-        out.push(
-          { x: x - label.width / 2, y: y - label.height - 4 },
-          { x: x - label.width / 2, y: y + 4 }
-        );
-      else
-        out.push(
-          { x: x + 6, y: y - label.height / 2 },
-          { x: x - label.width - 6, y: y - label.height / 2 }
-        );
     }
-  }
-  return out;
-}
-function endCandidates(label, points) {
-  const endpoint = points[0];
-  const candidates = [];
-  for (const x of [endpoint.x + 4, endpoint.x - label.width - 4])
-    for (const y of [endpoint.y + 4, endpoint.y - label.height - 4])
-      candidates.push({ x, y, score: label.width / 2 + label.height / 2 + 24 });
-  let traveled = 0;
-  for (let i = 1; i < points.length && traveled < 260; i++) {
-    const a = points[i - 1], b = points[i], dx = Math.sign(b.x - a.x), dy = Math.sign(b.y - a.y), length = Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
-    for (let d = 10; d < Math.min(length, 260 - traveled); d += 8) {
-      const x = a.x + dx * d, y = a.y + dy * d;
-      if (dx) {
-        const left = dx > 0 ? x : x - label.width;
-        candidates.push(
-          { x: left, y: y - label.height - 3, score: traveled + d + 4 },
-          { x: left, y: y + 3, score: traveled + d + 6 }
-        );
-      } else
-        candidates.push(
-          { x: x + 4, y: y - label.height / 2, score: traveled + d + 12 },
-          {
-            x: x - label.width - 4,
-            y: y - label.height / 2,
-            score: traveled + d + 14
-          }
-        );
-    }
-    traveled += length;
-  }
-  return candidates.filter(
-    (c) => Math.abs(c.x + label.width / 2 - endpoint.x) + Math.abs(c.y + label.height / 2 - endpoint.y) <= 80
-  ).sort((a, b) => a.score - b.score);
-}
-function placeLabels(tasks, boxes, fixedLabels, allSegments) {
-  const occupied = [...boxes, ...fixedLabels];
-  for (const names of [true, false])
-    for (const task of tasks) {
-      const own = task.routes.flatMap(segmentsOf);
-      for (const label of task.labels) {
-        if (label.kind === "name" !== names) continue;
-        const candidates = names ? nameCandidates(label, task.nameRoutes) : endCandidates(
-          label,
-          label.kind === "target" ? task.routes[0].slice().reverse() : task.routes[0]
-        );
-        const fits = (c, tier) => {
-          const r = {
-            x: c.x,
-            y: c.y,
-            width: label.width,
-            height: label.height
-          };
-          const others = tier < 3 ? occupied : boxes;
-          if (others.some((o) => overlapping(r, o, 2))) return false;
-          if (tier < 2 && own.some(([a, b]) => rectTouchesSegment(r, a, b, 1)))
-            return false;
-          if (tier < 1 && allSegments.some(([a, b]) => rectTouchesSegment(r, a, b, 1)))
-            return false;
-          return true;
-        };
-        let chosen = null, lowest = Infinity;
-        for (let rank = 0; rank < candidates.length; rank++) {
-          if (rank * RANK >= lowest) break;
-          const c = candidates[rank];
-          const r = {
-            x: c.x,
-            y: c.y,
-            width: label.width,
-            height: label.height
-          };
-          if (boxes.some((o) => overlapping(r, o, 2))) continue;
-          let cost = rank * RANK;
-          for (const o of occupied) if (overlapping(r, o, 2)) cost += 400;
-          for (const [a, b] of allSegments)
-            if (rectTouchesSegment(r, a, b, 1)) cost += 120;
-          for (const [a, b] of own)
-            if (rectTouchesSegment(r, a, b, 1)) cost += 60;
-          if (cost < lowest) {
-            lowest = cost;
-            chosen = c;
-          }
-        }
-        if (!chosen)
-          for (let tier = 0; tier < 4 && !chosen; tier++)
-            chosen = candidates.find((c) => fits(c, tier)) || null;
-        chosen || (chosen = candidates[0] || { x: label.x, y: label.y });
-        label.x = round(chosen.x);
-        label.y = round(chosen.y);
-        occupied.push(label);
-      }
-    }
-}
-function placeMissing(scene, target) {
-  const byId = new Map(scene.nodes.map((n) => [n.id, n]));
-  const neighbours = new Map(scene.nodes.map((n) => [n.id, /* @__PURE__ */ new Set()]));
-  const link = (a, b) => {
-    if (a === b || !neighbours.has(a) || !neighbours.has(b)) return;
-    neighbours.get(a).add(b);
-    neighbours.get(b).add(a);
-  };
-  for (const e of scene.edges) link(e.source, e.target);
-  for (const g of scene.generalizationGroups || [])
-    for (const id of g.sourceIds) link(id, g.target);
-  const boxAt = (id, [x, y]) => ({
-    x,
-    y,
-    width: byId.get(id).width,
-    height: byId.get(id).height
-  });
-  const placed = [...target].map(([id, p]) => boxAt(id, p));
-  const free = (b) => !placed.some((o) => overlapping(b, o, PLACE_GAP - 0.01));
-  const right = Math.max(
-    PADDING - PLACE_GAP,
-    ...placed.map((b) => b.x + b.width)
   );
-  let columnY = placed.length ? Math.min(...placed.map((b) => b.y)) : PADDING;
-  const columnX = right + PLACE_GAP;
-  const pending = scene.nodes.filter((n) => !target.has(n.id));
-  while (pending.length) {
-    let progressed = false;
-    for (let i = 0; i < pending.length; i++) {
-      const node2 = pending[i];
-      const near = [...neighbours.get(node2.id)].filter((id) => target.has(id));
-      if (!near.length) continue;
-      const centres = near.map((id) => centreOf(boxAt(id, target.get(id))));
-      const cx = centres.reduce((s, c) => s + c.x, 0) / centres.length;
-      const cy = centres.reduce((s, c) => s + c.y, 0) / centres.length;
-      const want = { x: cx - node2.width / 2, y: cy - node2.height / 2 };
-      let spot = null;
-      for (let r = 0; r < 400 && !spot; r++) {
-        let best = Infinity;
-        const ring = r ? Array.from({ length: 2 * r + 1 }, (_, k) => k - r).flatMap((k) => [
-          [k, -r],
-          [k, r],
-          [-r, k],
-          [r, k]
-        ]) : [[0, 0]];
-        for (const [i2, j2] of ring) {
-          const b = {
-            x: want.x + i2 * 20,
-            y: want.y + j2 * 20,
-            width: node2.width,
-            height: node2.height
-          };
-          const d = Math.hypot(b.x - want.x, b.y - want.y);
-          if (d < best && free(b)) {
-            best = d;
-            spot = [round(b.x), round(b.y)];
-          }
-        }
-      }
-      target.set(node2.id, spot || [round(want.x), round(want.y)]);
-      placed.push(boxAt(node2.id, target.get(node2.id)));
-      pending.splice(i--, 1);
-      progressed = true;
-    }
-    if (progressed) continue;
-    const node = pending.shift();
-    let y = columnY;
-    while (!free({ x: columnX, y, width: node.width, height: node.height }))
-      y += 20;
-    target.set(node.id, [round(columnX), round(y)]);
-    placed.push(boxAt(node.id, target.get(node.id)));
-    columnY = y + node.height + PLACE_GAP;
-  }
-}
-function positionsOf(scene) {
-  return Object.fromEntries(scene.nodes.map((n) => [n.id, [n.x, n.y]]));
-}
-function arrangeScene(scene, positions = {}, options = {}) {
-  positions = positions || {};
-  if (options.place && !Object.keys(positions).length) return scene;
-  const target = /* @__PURE__ */ new Map();
-  for (const n of scene.nodes) {
-    const p = positions[n.id];
-    if (p) target.set(n.id, Array.isArray(p) ? p : [p.x, p.y]);
-    else if (!options.place) target.set(n.id, [n.x, n.y]);
-  }
-  if (options.place) placeMissing(scene, target);
-  const moved = /* @__PURE__ */ new Set();
-  const nodes = scene.nodes.map((n) => {
-    const [x, y] = target.get(n.id);
-    if (Math.abs(x - n.x) < 5e-3 && Math.abs(y - n.y) < 5e-3) return n;
-    moved.add(n.id);
-    return { ...n, x: round(x), y: round(y) };
-  });
-  const byId = new Map(nodes.map((n) => [n.id, n]));
-  const boxes = nodes;
-  const groups = scene.generalizationGroups || [];
-  const membership = /* @__PURE__ */ new Map();
-  for (const g of groups)
-    for (const id of g.memberIds) {
-      if (!membership.has(id)) membership.set(id, []);
-      membership.get(id).push({ group: g, index: membership.get(id).length });
-    }
-  const edgesById = new Map(scene.edges.map((e) => [e.id, e]));
-  const partial = options.quick || options.keep;
-  const plain = [];
-  const followers = [];
-  for (const edge of scene.edges) {
-    if (membership.has(edge.id)) continue;
-    if (edge.follows && edgesById.has(edge.follows.id)) {
-      followers.push(edge);
-      continue;
-    }
-    const ok = byId.has(edge.source) && byId.has(edge.target);
-    const points = edge.paths?.length ? parsePath(edge.paths[0]) : [];
-    const reroute = ok && (!partial || options.rerouteAll || options.reroute?.(edge) || moved.has(edge.source) || moved.has(edge.target) || points.length < 2 || hits(points, boxes, /* @__PURE__ */ new Set([edge.source, edge.target])));
-    plain.push({ edge, points, reroute });
-  }
-  const trees = groups.map((group) => {
-    const members = group.memberIds.map((id) => {
-      const edge = edgesById.get(id);
-      const index3 = membership.get(id).find((m) => m.group === group).index;
-      const d = edge?.branchPaths?.[index3];
-      return { id, edge, index: index3, points: d ? parsePath(d) : [] };
-    });
-    const trunk = group.paths?.length ? parsePath(group.paths[0]) : [];
-    const ok = byId.has(group.target) && members.every((m) => m.edge && byId.has(m.edge.source));
-    const reroute = ok && (!partial || options.rerouteAll || moved.has(group.target) || members.some((m) => moved.has(m.edge.source)) || trunk.length < 2 || hits(trunk, boxes, /* @__PURE__ */ new Set([group.target])) || members.some(
-      (m) => m.points.length < 2 || hits(m.points, boxes, /* @__PURE__ */ new Set([m.edge.source]))
-    ));
-    return { group, members, trunk, reroute };
-  });
-  const sides = /* @__PURE__ */ new Map();
-  const addEnd = (box, side, item) => {
-    const key = box.id + "\0" + side;
-    if (!sides.has(key)) sides.set(key, { box, side, items: [] });
-    sides.get(key).items.push(item);
-  };
-  const fixEnd = (id, p) => {
-    const box = byId.get(id);
-    if (!box || !p) return;
-    const side = sideOf(box, p);
-    if (side >= 0) addEnd(box, side, { pref: alongY(side) ? p.y : p.x });
-  };
-  for (const r of plain)
-    if (!r.reroute && r.points.length) {
-      fixEnd(r.edge.source, r.points[0]);
-      fixEnd(r.edge.target, r.points[r.points.length - 1]);
-    }
-  for (const t of trees)
-    if (!t.reroute) {
-      fixEnd(t.group.target, t.trunk[t.trunk.length - 1]);
-      for (const m of t.members) if (m.edge) fixEnd(m.edge.source, m.points[0]);
-    }
-  const loopCount = /* @__PURE__ */ new Map();
-  for (const r of plain)
-    if (r.reroute && r.edge.source === r.edge.target) {
-      const box = byId.get(r.edge.source);
-      const k = loopCount.get(box.id) || 0;
-      loopCount.set(box.id, k + 1);
-      const loop = selfLoop(box, k, boxes);
-      r.route = loop.points;
-      fixEnd(box.id, loop.points[0]);
-      fixEnd(box.id, loop.points[loop.points.length - 1]);
-    }
-  for (const t of trees)
-    if (t.reroute) {
-      const box = byId.get(t.group.target);
-      const sources = t.members.map((m) => centreOf(byId.get(m.edge.source)));
-      const centroid = {
-        x: sources.reduce((s, c) => s + c.x, 0) / sources.length,
-        y: sources.reduce((s, c) => s + c.y, 0) / sources.length
-      };
-      const side = facing(box, pointBox(centroid));
-      const [lo, hi] = sideRange(box, side);
-      const middle = (lo + hi) / 2;
-      const along = round(
-        clamp(
-          alongY(side) ? centroid.y : centroid.x,
-          middle - (hi - lo) / 6,
-          middle + (hi - lo) / 6
-        )
-      );
-      const port = portPoint(box, side, along);
-      const junction = {
-        x: round(port.x + DX[side] * JUNCTION),
-        y: round(port.y + DY[side] * JUNCTION)
-      };
-      t.trunk = [junction, port];
-      addEnd(box, side, { pref: along });
-    }
-  const index2 = new Map(boxes.map((b, i) => [b.id, i]));
-  const pads = boxes.map(
-    (b) => [0, 1, 2, 3].map((side) => padOf(b, side, boxes))
-  );
-  const shapes = boxes.map((b, i) => {
-    const [e, s, w, n] = pads[i];
-    return {
-      x: b.x - w,
-      y: b.y - n,
-      width: b.width + w + e,
-      height: b.height + n + s
-    };
-  });
-  const offers = /* @__PURE__ */ new Map();
-  const offer = (box, memberId) => {
-    const row = memberId ? rowOffset(box, memberId) : null;
-    const key = box.id + "\0" + (row === null ? "" : memberId);
-    if (!offers.has(key)) offers.set(key, { box, key, row, count: 0 });
-    const o = offers.get(key);
-    o.count += 1;
-    return o;
-  };
-  const offered = /* @__PURE__ */ new Map();
-  const near = (box, side, along) => [
-    ...sides.get(box.id + "\0" + side)?.items.map((item) => item.pref) || [],
-    ...offered.get(box.id + "\0" + side) || []
-  ].some((at) => Math.abs(at - along) < END_GAP - 1);
-  const placesOf = (o) => {
-    const { box } = o;
-    const places = [];
-    const add = (side, along, own = false) => {
-      const [lo, hi] = sideSpan(box, side);
-      along = round(own ? clamp(along, lo, hi) : along);
-      if (along < lo || along > hi || !own && near(box, side, along)) return;
-      if (places.some((p) => p.side === side && p.along === along)) return;
-      places.push({ side, along });
-    };
-    if (o.row !== null) {
-      const reach = o.count > 4 ? ROW_REACH.concat(ROW_FAR) : ROW_REACH;
-      for (const side of [0, 2])
-        for (const k of reach) add(side, box.y + o.row + k, k === 0);
-    } else
-      for (let slot = SLOT; places.length < o.count * 2 && slot >= 4; slot /= 2)
-        for (const side of [0, 1, 2, 3]) {
-          const [lo, hi] = sideSpan(box, side);
-          const n = Math.floor((hi - lo) / 2 / slot);
-          for (let k = 0; k <= n; k++) {
-            add(side, (lo + hi) / 2 + k * slot);
-            if (k) add(side, (lo + hi) / 2 - k * slot);
-          }
-        }
-    for (const p of places) {
-      const key = box.id + "\0" + p.side;
-      if (!offered.has(key)) offered.set(key, []);
-      offered.get(key).push(p.along);
-    }
-    const i = index2.get(box.id);
-    return places.map((p) => {
-      const port = portPoint(box, p.side, p.along);
-      const pad = pads[i][p.side];
-      return {
-        ...p,
-        port,
-        x: round(port.x + DX[p.side] * pad),
-        y: round(port.y + DY[p.side] * pad)
-      };
-    });
-  };
-  for (const r of plain)
-    if (r.reroute && !r.route)
-      r.ends = [
-        offer(byId.get(r.edge.source), r.edge.sourceMember),
-        offer(byId.get(r.edge.target), r.edge.targetMember)
-      ];
-  for (const t of trees)
-    if (t.reroute)
-      for (const m of t.members) m.end = offer(byId.get(m.edge.source), null);
-  const ordered = [...offers.values()].sort(
-    (a, b) => (a.row === null) - (b.row === null)
-  );
-  for (const o of ordered)
-    if (o.row !== null) {
-      for (const side of [0, 2]) {
-        const key = o.box.id + "\0" + side;
-        if (!offered.has(key)) offered.set(key, []);
-        offered.get(key).push(round(o.box.y + o.row));
-      }
-    }
-  for (const o of ordered) o.places = placesOf(o);
-  const endOf = (o) => ({
-    box: index2.get(o.box.id),
-    key: o.key,
-    pins: o.places
-  });
-  const portAt = (o, p) => o.places.find((q) => Math.abs(q.x - p.x) < 0.5 && Math.abs(q.y - p.y) < 0.5)?.port;
-  const facingPlace = (o, other) => {
-    const side = o.row === null ? facing(o.box, other) : centreOf(other).x >= centreOf(o.box).x ? 0 : 2;
-    return o.places.find((p) => p.side === side) || o.places[0] || {
-      side,
-      ...portPoint(
-        o.box,
-        side,
-        alongY(side) ? centreOf(o.box).y : centreOf(o.box).x
-      ),
-      port: portPoint(
-        o.box,
-        side,
-        alongY(side) ? centreOf(o.box).y : centreOf(o.box).x
-      )
-    };
-  };
-  const jobs = [];
-  for (const r of plain)
-    if (r.reroute && !r.route) {
-      const [a, b] = r.ends;
-      jobs.push({
-        from: endOf(a),
-        to: endOf(b),
-        done: (points) => {
-          const start = points && portAt(a, points[0]), end = points && portAt(b, points.at(-1));
-          if (start && end) r.route = simplify([start, ...points, end]);
-          else {
-            const p = facingPlace(a, b.box), q = facingPlace(b, a.box);
-            r.route = simplify([p.port, ...elbow(p, q), q.port]);
-          }
-        }
-      });
-    }
-  const junctions = [];
-  for (const t of trees)
-    if (t.reroute) {
-      const junction = junctions.push(t.trunk[0]) - 1;
-      for (const m of t.members) {
-        const a = m.end;
-        jobs.push({
-          from: endOf(a),
-          to: { junction },
-          done: (points) => {
-            const start = points && portAt(a, points[0]);
-            if (start) m.points = simplify([start, ...points]);
-            else {
-              const p = facingPlace(a, pointBox(t.trunk[0]));
-              m.points = simplify([p.port, ...elbow(p, t.trunk[0])]);
-            }
-          }
-        });
-      }
-    }
-  const routes = routeAll({
-    boxes: shapes,
-    connectors: jobs,
-    junctions,
-    quick: options.quick
-  });
-  if (routes) {
-    const segments = routes.map((points) => points ? segmentsOf(points) : []);
-    routes.forEach((points, k) => {
-      if (!points) return;
-      routes[k] = straighten(
-        points,
-        boxes,
-        segments.filter((_, j) => j !== k).flat()
-      );
-      segments[k] = segmentsOf(routes[k]);
-    });
-  }
-  jobs.forEach((job, k) => job.done(routes?.[k] ?? null));
-  const drawn2 = [
-    ...plain.map((r) => ({ points: r.route || r.points })),
-    ...trees.flatMap((t) => [
-      { points: t.trunk },
-      ...t.members.map((m) => ({ points: m.points }))
-    ])
-  ];
-  const tasks = [];
-  const fixedLabels = [];
-  const newLabels = /* @__PURE__ */ new Map();
-  const relabel = (owner, labels, routes2, nameRoutes) => {
-    const copies = labels.map((l) => ({ ...l }));
-    newLabels.set(owner, copies);
-    tasks.push({ labels: copies, routes: routes2, nameRoutes });
-  };
-  for (const r of plain) {
-    const labels = r.edge.labels || [];
-    if (!labels.length) continue;
-    const route = r.route || r.points;
-    if (r.route || route.length >= 2 && labels.some((l) => boxes.some((b) => overlapping(l, b, 0))))
-      relabel(r.edge, labels, [route], [route]);
-    else fixedLabels.push(...labels);
-  }
-  for (const t of trees) {
-    const labels = t.group.labels || [];
-    if (!labels.length) continue;
-    const routes2 = [t.trunk, ...t.members.map((m) => m.points)];
-    if (t.reroute || t.trunk.length >= 2 && labels.some((l) => boxes.some((b) => overlapping(l, b, 0))))
-      relabel(t.group, labels, [t.trunk], routes2);
-    else fixedLabels.push(...labels);
-  }
-  const allSegments = drawn2.flatMap((d) => segmentsOf(d.points));
-  placeLabels(tasks, boxes, fixedLabels, allSegments);
-  const changed = /* @__PURE__ */ new Map();
-  for (const r of plain)
-    if (r.route || newLabels.has(r.edge))
-      changed.set(r.edge.id, {
-        ...r.edge,
-        ...r.route ? { paths: [pathOf(r.route)] } : {},
-        labels: newLabels.get(r.edge) || r.edge.labels
-      });
-  const plainById = new Map(plain.map((r) => [r.edge.id, r]));
-  for (const edge of followers) {
-    const led = plainById.get(edge.follows.id);
-    const route = led && (led.route || led.points);
-    if (!route?.length) continue;
-    changed.set(edge.id, {
-      ...edge,
-      paths: [pathOf(edge.follows.reversed ? [...route].reverse() : route)]
-    });
-  }
-  const newGroups = trees.map((t) => {
-    if (!t.reroute && !newLabels.has(t.group)) return t.group;
-    if (t.reroute)
-      for (const m of t.members) {
-        const edge = changed.get(m.id) || m.edge;
-        const paths = [...edge.paths];
-        const branchPaths = [...edge.branchPaths || []];
-        paths[m.index] = pathOf([...m.points, ...t.trunk.slice(1)]);
-        branchPaths[m.index] = pathOf(m.points);
-        changed.set(m.id, { ...edge, paths, branchPaths });
-      }
-    return {
-      ...t.group,
-      ...t.reroute ? { paths: [pathOf(t.trunk)] } : {},
-      labels: newLabels.get(t.group) || t.group.labels
-    };
-  });
-  let edges = scene.edges.map((e) => changed.get(e.id) || e);
-  let outGroups = newGroups;
-  let outNodes = nodes;
-  const placedNodes = new Map(nodes.map((n) => [n.id, n]));
-  let packages = (scene.packages || []).map((p) => {
-    const own = (p.members || []).map((id) => placedNodes.get(id)).filter(Boolean);
-    if (!own.length) return p;
-    const px0 = Math.min(...own.map((n) => n.x)) - PACKAGE_MARGIN, py0 = Math.min(...own.map((n) => n.y)) - PACKAGE_MARGIN - PACKAGE_HEADER, px1 = Math.max(...own.map((n) => n.x + n.width)) + PACKAGE_MARGIN, py1 = Math.max(...own.map((n) => n.y + n.height)) + PACKAGE_MARGIN;
-    return {
-      ...p,
-      x: round(px0),
-      y: round(py0),
-      width: round(px1 - px0),
-      height: round(py1 - py0)
-    };
-  });
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  const take = (x, y, w = 0, h = 0) => {
-    x0 = Math.min(x0, x);
-    y0 = Math.min(y0, y);
-    x1 = Math.max(x1, x + w);
-    y1 = Math.max(y1, y + h);
-  };
-  for (const n of nodes) take(n.x, n.y, n.width, n.height);
-  for (const p of packages) take(p.x, p.y, p.width, p.height);
-  for (const item of [...edges, ...outGroups]) {
-    for (const d of item.paths || [])
-      for (const p of parsePath(d)) take(p.x, p.y);
-    for (const l of item.labels || []) take(l.x, l.y, l.width, l.height);
-  }
-  if (x0 === Infinity) x0 = y0 = x1 = y1 = PADDING;
-  const dx = x0 < PADDING ? round(PADDING - x0) : 0;
-  const dy = y0 < PADDING ? round(PADDING - y0) : 0;
-  if (dx || dy) {
-    const movePath = (d) => pathOf(parsePath(d).map((p) => ({ x: p.x + dx, y: p.y + dy })));
-    const moveLabel = (l) => ({ ...l, x: round(l.x + dx), y: round(l.y + dy) });
-    const moveItem = (item) => ({
-      ...item,
-      ...item.paths ? { paths: item.paths.map(movePath) } : {},
-      ...item.branchPaths ? { branchPaths: item.branchPaths.map(movePath) } : {},
-      ...item.labels ? { labels: item.labels.map(moveLabel) } : {}
-    });
-    outNodes = nodes.map((n) => ({
-      ...n,
-      x: round(n.x + dx),
-      y: round(n.y + dy)
-    }));
-    edges = edges.map(moveItem);
-    outGroups = outGroups.map(moveItem);
-    packages = packages.map((p) => ({
-      ...p,
-      x: round(p.x + dx),
-      y: round(p.y + dy)
-    }));
-  }
-  return {
-    ...scene,
-    nodes: outNodes,
-    edges,
-    ...scene.generalizationGroups ? { generalizationGroups: outGroups } : {},
-    ...scene.packages ? { packages } : {},
-    width: round(x1 + dx + PADDING),
-    height: round(y1 + dy + PADDING),
-    offset: { x: dx, y: dy }
-  };
-}
-
-// src/viewer/useArrangement.js
-var EDGE = 28;
-var PACKAGE_MARGIN2 = 16;
-var PACKAGE_HEADER2 = 22;
-var same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-var tenth = (n) => Math.round(n * 10) / 10;
-var rounded = (positions) => Object.fromEntries(
-  Object.entries(positions).map(([id, [x, y]]) => [id, [tenth(x), tenth(y)]])
-);
-function useArrangement(base, arrangement, onArrange) {
-  const [positions, setPositions] = useState11(arrangement ?? null);
-  const lastSaved = useRef7(arrangement ?? null);
-  useEffect5(() => {
-    if (same(lastSaved.current, arrangement ?? null)) return;
-    lastSaved.current = arrangement ?? null;
-    setPositions(arrangement ?? null);
-  }, [arrangement]);
-  const [ready, setReady] = useState11(routerReady);
-  const wanted = Boolean(onArrange || arrangement);
-  useEffect5(() => {
-    if (ready || !wanted) return;
-    let live = true;
-    loadRouter().then(
-      () => live && setReady(true),
-      () => {
-      }
-    );
-    return () => {
-      live = false;
-    };
-  }, [ready, wanted]);
-  const scene = useMemo8(
-    () => positions ? arrangeScene(base, positions, { place: true }) : base,
-    [base, positions, ready]
-  );
-  const dragging = useRef7(null);
-  const [drag, setDrag] = useState11(null);
-  const shown2 = useMemo8(
-    // While it moves, routes keep off each other by cost alone (quick);
-    // when it is let go they are routed in full.
-    () => drag?.at ? arrangeScene(scene, { [drag.id]: drag.at }, { quick: true }) : scene,
-    [scene, drag]
-  );
-  const latest = useRef7({ scene, positions });
-  latest.current = { scene, positions };
-  const save = useCallback6(
-    (next) => {
-      const value = next && rounded(next);
-      lastSaved.current = value;
-      setPositions(value);
-      onArrange?.(value);
-    },
-    [onArrange]
-  );
-  const elementDrag = useMemo8(
-    () => onArrange ? {
-      start(target, point) {
-        const id = target?.closest?.("[data-node-id]")?.dataset.nodeId;
-        const node = latest.current.scene.nodes.find((n) => n.id === id);
-        if (!node) return false;
-        const packaged = (latest.current.scene.packages || []).some(
-          (p) => p.members?.includes(id)
-        );
-        dragging.current = {
-          id,
-          grab: [point.x - node.x, point.y - node.y],
-          least: packaged ? [
-            EDGE + PACKAGE_MARGIN2,
-            EDGE + PACKAGE_MARGIN2 + PACKAGE_HEADER2
-          ] : [EDGE, EDGE],
-          at: null
-        };
-        setDrag(dragging.current);
-        return true;
-      },
-      move(point) {
-        const current = dragging.current;
-        if (!current) return;
-        dragging.current = {
-          ...current,
-          at: [
-            Math.max(current.least[0], point.x - current.grab[0]),
-            Math.max(current.least[1], point.y - current.grab[1])
-          ]
-        };
-        setDrag(dragging.current);
-      },
-      end(moved) {
-        const current = dragging.current;
-        dragging.current = null;
-        setDrag(null);
-        if (!moved || !current?.at) return;
-        const { scene: scene2, positions: positions2 } = latest.current;
-        const placed = arrangeScene(scene2, { [current.id]: current.at });
-        save({ ...positions2 || {}, ...positionsOf(placed) });
-      }
-    } : null,
-    [onArrange, save]
-  );
-  const reset = useCallback6(() => save(null), [save]);
-  return { diagram: shown2, elementDrag, arranged: !!positions, reset };
 }
 
 // src/viewer/DiagramPanel.jsx
-import { jsx as jsx25, jsxs as jsxs17 } from "react/jsx-runtime";
+import { jsx as jsx26, jsxs as jsxs17 } from "react/jsx-runtime";
 var overlayClass = "coord-overlay-top";
 function Sections({ children }) {
-  return /* @__PURE__ */ jsx25(BarSurface, { className: "coord-bar-sections coord-overlay-sections", children });
+  return /* @__PURE__ */ jsx26(BarSurface, { className: "coord-bar-sections coord-overlay-sections", children });
 }
 var DiagramPanel = memo4(function DiagramPanel2(props) {
   const { payload, review, plain } = reviewedPayload(props.payload);
   if (!payload.views.length) {
     const theme = props.theme || "dark";
-    return /* @__PURE__ */ jsx25(
+    return /* @__PURE__ */ jsx26(
       Theme,
       {
         theme,
@@ -5629,22 +4894,23 @@ var DiagramPanel = memo4(function DiagramPanel2(props) {
         "data-theme": theme,
         children: /* @__PURE__ */ jsxs17("div", { className: "viewer", children: [
           (props.leading || props.sections) && /* @__PURE__ */ jsxs17("div", { className: overlayClass, children: [
-            /* @__PURE__ */ jsx25("div", { className: "coord-overlay-start", children: props.sections && /* @__PURE__ */ jsx25(Sections, { children: props.sections }) }),
-            props.leading && /* @__PURE__ */ jsx25("div", { className: "coord-overlay-end", children: /* @__PURE__ */ jsx25(Bar, { label: "Diagram tools", className: "coord-bar-tools", children: /* @__PURE__ */ jsx25("div", { className: "bar-leading", children: props.leading }) }) })
+            /* @__PURE__ */ jsx26("div", { className: "coord-overlay-start", children: props.sections && /* @__PURE__ */ jsx26(Sections, { children: props.sections }) }),
+            props.leading && /* @__PURE__ */ jsx26("div", { className: "coord-overlay-end", children: /* @__PURE__ */ jsx26(Bar, { label: "Diagram tools", className: "coord-bar-tools", children: /* @__PURE__ */ jsx26("div", { className: "bar-leading", children: props.leading }) }) })
           ] }),
-          /* @__PURE__ */ jsx25(
+          /* @__PURE__ */ jsx26(
             EmptyState,
             {
               className: "coord-empty-message",
               title: payload.model.title,
               description: "No entities in this model."
             }
-          )
+          ),
+          props.history?.items?.length > 1 && /* @__PURE__ */ jsx26("div", { className: "coord-overlay-history", children: /* @__PURE__ */ jsx26(HistoryScrubber, { history: props.history }) })
         ] })
       }
     );
   }
-  return /* @__PURE__ */ jsx25(
+  return /* @__PURE__ */ jsx26(
     DiagramPanelContent,
     {
       ...props,
@@ -5655,6 +4921,64 @@ var DiagramPanel = memo4(function DiagramPanel2(props) {
     }
   );
 });
+function overviewOf(own, changed) {
+  if (!own || !changed) return own || null;
+  const owner = /* @__PURE__ */ new Map();
+  for (const p of changed.packages || [])
+    for (const id of p.members) owner.set(id, `package:${p.name}`);
+  const endOf = (id) => owner.get(id) || id;
+  const pair = (a, b) => [a, b].sort().join("\0");
+  const status = /* @__PURE__ */ new Map();
+  const within = /* @__PURE__ */ new Set();
+  for (const n of changed.nodes)
+    if (isChanged(n.changeStatus)) {
+      status.set(n.id, n.changeStatus);
+      within.add(endOf(n.id));
+    }
+  const alike = /* @__PURE__ */ new Map();
+  for (const p of changed.packages || []) {
+    const all = p.members.map((id) => status.get(id));
+    if (all[0] && all.every((c) => c === all[0]))
+      alike.set(`package:${p.name}`, all[0]);
+  }
+  const across = /* @__PURE__ */ new Map(), edgeChange = /* @__PURE__ */ new Map();
+  for (const e of changed.edges) {
+    if (!isChanged(e.changeStatus)) continue;
+    edgeChange.set(e.id, e.changeStatus);
+    const [x, y] = [endOf(e.source), endOf(e.target)];
+    if (x === y) within.add(x);
+    else
+      across.set(pair(x, y), [
+        ...across.get(pair(x, y)) || [],
+        e.changeStatus
+      ]);
+  }
+  const lineChange = (e) => {
+    if (!e.folded) return edgeChange.get(e.id) || e.changeStatus;
+    const all = across.get(pair(e.source, e.target));
+    if (!all) return e.changeStatus;
+    return all.every((c) => c === all[0]) && e.folded === all.length ? all[0] : "modified";
+  };
+  const node = (n) => {
+    if (!within.has(n.id)) return n;
+    if (!n.members)
+      return { ...n, changeStatus: status.get(n.id) || "modified" };
+    const rows = (n.attributes || []).map((a) => {
+      const change2 = status.get(a.id.slice(n.id.length + 1));
+      return change2 ? { ...a, changeStatus: change2 } : a;
+    });
+    const change = alike.get(n.id) || "modified";
+    return { ...n, changeStatus: change, attributes: rows };
+  };
+  return {
+    ...own,
+    nodes: own.nodes.map(node),
+    edges: own.edges.map((e) => {
+      const change = lineChange(e);
+      return change === e.changeStatus ? e : { ...e, changeStatus: change };
+    })
+  };
+}
 function DiagramPanelContent({
   payload: changeView,
   theme = "dark",
@@ -5664,17 +4988,16 @@ function DiagramPanelContent({
   review: changeReview = null,
   plain = null,
   identity,
-  arrangement = null,
-  onArrange,
-  versions = null
+  versions = null,
+  history = null
 }) {
-  const [changesShown, setChangesShown] = useState12(true);
+  const [changesShown, setChangesShown] = useState11(true);
   const plainly = plain && !changesShown;
   const payload = plainly ? plain : changeView;
   const review = plainly ? null : changeReview;
   const { model, views, scenarios = null } = payload;
-  const camera = useRef8(null), zoomStore = useMemo9(createZoomStore, []);
-  const viewerRef = useRef8(null), topRef = useRef8(null);
+  const camera = useRef7(null), zoomStore = useMemo8(createZoomStore, []);
+  const viewerRef = useRef7(null), topRef = useRef7(null);
   const fitInsets = useOverlayInsets(viewerRef);
   const state = useViewerState({
     model,
@@ -5686,37 +5009,59 @@ function DiagramPanelContent({
     cameraRef: camera
   });
   const { view, changes, panel } = state;
-  const arranged = useArrangement(view.diagram, arrangement, onArrange);
+  const [foldShown, setFoldShown] = useState11(false);
+  const [opened, setOpened] = useState11(null);
+  const [shownKey, setShownKey] = useState11(view.key);
+  if (shownKey !== view.key) {
+    setShownKey(view.key);
+    setFoldShown(false);
+    setOpened(null);
+  }
+  const overview = useMemo8(
+    () => overviewOf(
+      view.diagram.folded || plain?.views.find((v) => v.key === view.key)?.diagram.folded,
+      review && view.diagram
+    ),
+    [view, plain, review]
+  );
+  const folded = foldShown ? overview : null;
+  const diagram = folded || view.diagram;
+  const { select, frame } = state;
+  const onSelect = useCallback6(
+    (target) => {
+      const box = target?.kind === "node" && folded?.nodes.find((n) => n.id === target.id && n.members);
+      setOpened(null);
+      if (!box) {
+        if (folded && target) setFoldShown(false);
+        return select(target);
+      }
+      setFoldShown(false);
+      setOpened(box.name);
+      select(null);
+      frame(box.members);
+    },
+    [folded, select, frame]
+  );
   const density = useToolbarDensity(
     topRef,
     identity,
     `${views.map((v) => v.key).join()}:${!!plain}:${changesShown}`
   );
   const showViews = views.length > 1;
-  const resettable = !!onArrange && arranged.arranged;
   const showVersions = versions?.items?.length > 1;
-  const hasTools = !!leading || showViews || showVersions || !!plain || resettable || !!scenarios;
-  return /* @__PURE__ */ jsx25(Theme, { theme, className: "coord-panel", "data-theme": theme, children: /* @__PURE__ */ jsxs17(
+  const toolsBefore = !!leading || showViews || !!changes || !!plain || !!scenarios || !!overview;
+  const hasTools = !!leading || showViews || showVersions || !!plain || !!scenarios;
+  return /* @__PURE__ */ jsx26(Theme, { theme, className: "coord-panel", "data-theme": theme, children: /* @__PURE__ */ jsxs17(
     "div",
     {
       ref: viewerRef,
       className: `viewer${panel ? " with-panel" : ""}${changes?.fade ? " fade-unchanged" : ""}`,
       children: [
         /* @__PURE__ */ jsxs17("div", { className: overlayClass, ref: topRef, children: [
-          /* @__PURE__ */ jsx25("div", { className: "coord-overlay-start", children: sections && /* @__PURE__ */ jsx25(Sections, { children: sections }) }),
-          hasTools && /* @__PURE__ */ jsx25("div", { className: "coord-overlay-end", children: /* @__PURE__ */ jsxs17(Bar, { label: "Diagram tools", className: "coord-bar-tools", children: [
-            leading && /* @__PURE__ */ jsx25("div", { className: "bar-leading", children: leading }),
-            showVersions && /* @__PURE__ */ jsx25(
-              ViewSwitcher,
-              {
-                label: "Version",
-                items: versions.items,
-                compact: density > 0 || versions.items.length > 4,
-                value: versions.value,
-                onChange: versions.onChange
-              }
-            ),
-            showViews && /* @__PURE__ */ jsx25(
+          /* @__PURE__ */ jsx26("div", { className: "coord-overlay-start", children: sections && /* @__PURE__ */ jsx26(Sections, { children: sections }) }),
+          hasTools && /* @__PURE__ */ jsx26("div", { className: "coord-overlay-end", children: /* @__PURE__ */ jsxs17(Bar, { label: "Diagram tools", className: "coord-bar-tools", children: [
+            leading && /* @__PURE__ */ jsx26("div", { className: "bar-leading", children: leading }),
+            showViews && /* @__PURE__ */ jsx26(
               ViewSwitcher,
               {
                 items: views,
@@ -5726,10 +5071,10 @@ function DiagramPanelContent({
               }
             ),
             changes?.controls(),
-            scenarios && /* @__PURE__ */ jsx25(
+            scenarios && /* @__PURE__ */ jsx26(
               Toolbar6.Item,
               {
-                render: /* @__PURE__ */ jsx25(
+                render: /* @__PURE__ */ jsx26(
                   Button8,
                   {
                     variant: "ghost",
@@ -5741,7 +5086,21 @@ function DiagramPanelContent({
                 )
               }
             ),
-            /* @__PURE__ */ jsx25(
+            overview && /* @__PURE__ */ jsx26(
+              Toolbar6.Item,
+              {
+                render: /* @__PURE__ */ jsx26(
+                  Button8,
+                  {
+                    variant: "ghost",
+                    "aria-pressed": foldShown,
+                    onClick: () => setFoldShown((shown2) => !shown2),
+                    children: "Overview"
+                  }
+                )
+              }
+            ),
+            /* @__PURE__ */ jsx26(
               ViewMenu,
               {
                 items: [
@@ -5756,18 +5115,25 @@ function DiagramPanelContent({
                     label: "Fade what stays the same",
                     checked: changes.fade,
                     onChange: changes.setFade
-                  },
-                  resettable && {
-                    key: "reset",
-                    label: "Reset layout",
-                    onSelect: arranged.reset
                   }
                 ]
+              }
+            ),
+            showVersions && toolsBefore && /* @__PURE__ */ jsx26(Toolbar6.Separator, {}),
+            showVersions && /* @__PURE__ */ jsx26(
+              ViewSwitcher,
+              {
+                label: "Version",
+                items: versions.items,
+                compact: density > 0 || versions.items.length > 4,
+                value: versions.value,
+                onChange: versions.onChange
               }
             )
           ] }) })
         ] }),
-        /* @__PURE__ */ jsx25(
+        history?.items?.length > 1 && /* @__PURE__ */ jsx26("div", { className: "coord-overlay-history", children: /* @__PURE__ */ jsx26(HistoryScrubber, { history }) }),
+        /* @__PURE__ */ jsx26(
           CameraControls,
           {
             className: "coord-overlay-zoom",
@@ -5777,23 +5143,23 @@ function DiagramPanelContent({
             onFit: () => camera.current?.fit()
           }
         ),
-        /* @__PURE__ */ jsx25(
+        /* @__PURE__ */ jsx26(
           DiagramCanvas,
           {
             ref: camera,
-            diagram: arranged.diagram,
-            elementDrag: arranged.elementDrag,
-            selected: state.selected,
+            diagram,
+            selected: folded ? null : state.selected,
+            opened: folded ? null : opened,
             hovered: state.hovered,
             focusRequest: state.focusRequest,
             fitInsets,
-            onSelect: state.select,
+            onSelect,
             onZoom: zoomStore.set,
             onHover: state.hover,
             onClearHover: state.clearHover
           }
         ),
-        /* @__PURE__ */ jsx25(SidePanel, { state, model, scenarios })
+        /* @__PURE__ */ jsx26(SidePanel, { state, model, scenarios })
       ]
     }
   ) });
@@ -5802,7 +5168,7 @@ function DiagramPanelContent({
 // src/viewer/ViewerErrorBoundary.jsx
 import { Component } from "react";
 import { Alert as Alert2, Button as Button9 } from "@envsemble/envui";
-import { jsx as jsx26 } from "react/jsx-runtime";
+import { jsx as jsx27 } from "react/jsx-runtime";
 var ViewerErrorBoundary = class extends Component {
   constructor() {
     super(...arguments);
@@ -5817,13 +5183,13 @@ var ViewerErrorBoundary = class extends Component {
   }
   render() {
     if (this.state.failed)
-      return /* @__PURE__ */ jsx26("main", { className: "viewer-error", children: /* @__PURE__ */ jsx26(
+      return /* @__PURE__ */ jsx27("main", { className: "viewer-error", children: /* @__PURE__ */ jsx27(
         Alert2,
         {
           tone: "danger",
           announce: true,
           title: "The model could not be displayed",
-          actions: /* @__PURE__ */ jsx26(Button9, { variant: "secondary", onClick: () => location.reload(), children: "Reload" }),
+          actions: /* @__PURE__ */ jsx27(Button9, { variant: "secondary", onClick: () => location.reload(), children: "Reload" }),
           children: "Rebuild the viewer from the model and check its validation report."
         }
       ) });
