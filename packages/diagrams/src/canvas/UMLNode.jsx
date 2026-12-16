@@ -6,10 +6,12 @@ import {
   PAD_X,
   ROW,
   ROW_SIZE,
+  TYPE_GAP,
   changeTag,
   farHeader,
   farLabel,
   nodeAnatomy,
+  textWidth,
 } from "./anatomy.mjs";
 
 // A proposal's marks are drawn with presentation attributes, so they survive
@@ -263,6 +265,47 @@ export function UMLNode({
               ))}
             </g>
           );
+        })}
+      </g>
+      {/* Far away, each row a faint bar in its place, so a line that meets
+          a row (a foreign key's column) still meets something; keys
+          stronger, changed rows in their change's colour. */}
+      <g className="node-far node-rows" display="none" aria-hidden="true">
+        {box.sections.flatMap((rows, s) => {
+          const top =
+            box.header +
+            box.sections
+              .slice(0, s)
+              .reduce((h, r) => h + BODY_PAD * 2 + r.length * ROW, 0);
+          return rows.map((row, i) => {
+            const rowTop = top + BODY_PAD + i * ROW;
+            if (rowTop < farTop + 2) return null;
+            const text =
+              textWidth(row.nameText ?? row.name, ROW_SIZE) +
+              (row.typeText ? TYPE_GAP + textWidth(row.typeText, ROW_SIZE) : 0);
+            const status = isChanged(row.changeStatus)
+              ? row.changeStatus
+              : null;
+            return (
+              <rect
+                key={`${s}-${row.id || i}`}
+                x={PAD_X + box.gutter}
+                y={rowTop + 5}
+                width={Math.max(
+                  12,
+                  Math.min(node.width - PAD_X * 2 - box.gutter, text),
+                )}
+                height={8}
+                rx={4}
+                fill={
+                  status
+                    ? CHANGE_COLORS[status]
+                    : "var(--diagram-muted,#59636e)"
+                }
+                fillOpacity={status ? 0.55 : row.key ? 0.4 : 0.18}
+              />
+            );
+          });
         })}
       </g>
       <text
