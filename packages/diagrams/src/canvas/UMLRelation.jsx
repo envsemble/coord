@@ -54,7 +54,7 @@ function CrowFoot({ at, toward, count, stroke }) {
         d={parts.join(" ")}
         fill="none"
         stroke={stroke}
-        strokeWidth="1.4"
+        strokeWidth="1"
         strokeLinecap="round"
       />
       {optional && (
@@ -64,7 +64,7 @@ function CrowFoot({ at, toward, count, stroke }) {
           r="4"
           fill="var(--canvas,#ffffff)"
           stroke={stroke}
-          strokeWidth="1.4"
+          strokeWidth="1"
         />
       )}
     </g>
@@ -163,7 +163,7 @@ export function UMLRelation({
                   ? "var(--diagram-inheritance,#59636e)"
                   : "var(--diagram-edge,#59636e)"
             }
-            strokeWidth={change ? "2" : "1.4"}
+            strokeWidth={change ? "1.4" : "1"}
             // Dashed: a realization, or a dependency among other kinds of
             // line; where every line is a dependency, the dashes would set
             // nothing apart. A change shows in its colour alone.

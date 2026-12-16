@@ -301,7 +301,7 @@ export const UMLDiagram = memo(function UMLDiagram({
                 d="M1 1 L10 6 L1 11"
                 fill="none"
                 stroke={markerColor(state, "var(--diagram-edge,#59636e)")}
-                strokeWidth="1.4"
+                strokeWidth="1.1"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
@@ -327,7 +327,7 @@ export const UMLDiagram = memo(function UMLDiagram({
                       : "var(--canvas,#ffffff)"
                   }
                   stroke={markerColor(state, "var(--diagram-edge,#59636e)")}
-                  strokeWidth="1.4"
+                  strokeWidth="1.1"
                   strokeLinejoin="round"
                 />
               </marker>
@@ -351,7 +351,7 @@ export const UMLDiagram = memo(function UMLDiagram({
                   state,
                   "var(--diagram-inheritance,#59636e)",
                 )}
-                strokeWidth="1.4"
+                strokeWidth="1.1"
                 strokeLinejoin="round"
               />
             </marker>
