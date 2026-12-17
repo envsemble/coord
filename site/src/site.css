@@ -10,6 +10,9 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
 
 .site {
   display: flex;
+  /* The hero's field lies behind everything in it. */
+  position: relative;
+  isolation: isolate;
   flex-direction: column;
   min-block-size: 100svh;
   color: var(--env-color-fg-default);
@@ -54,15 +57,37 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
   padding-block: var(--env-space-8) var(--env-space-8);
 }
 
+/* The hero: the text and the downloads, centred as the page's column is, over a field of the logo's
+   cubes (heroField.ts). The field reaches from the page's top, behind the header, to a little under
+   the hero's last line (--hero-end, which the script measures), across the whole page, and fades out
+   towards the screenshot. It takes no events, and shows only once it has drawn. */
+.hero { display: flex; flex-direction: column; align-items: center; inline-size: 100%; padding-block: var(--env-space-8) var(--env-space-7); }
+.hero-field {
+  position: absolute;
+  z-index: calc(var(--env-z-base) - 1);
+  inset: 0 0 auto;
+  inline-size: 100%;
+  block-size: calc(var(--hero-end, 0px) + 11rem);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 900ms ease;
+  /* A mask shows where its colour is solid, whatever the colour. */
+  mask-image: linear-gradient(to bottom, var(--env-color-fg-default) calc(100% - 15rem), transparent);
+}
+.hero-field[data-live] { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .hero-field { transition: none; }
+}
+
 /* Everything above the downloads, centred: one box as wide as its longest line. */
 .intro { inline-size: fit-content; max-inline-size: 100%; text-align: center; }
 /* The heading is the loudest thing on the page. */
 .intro-heading {
   margin: 0;
-  font-size: clamp(2rem, 1.25rem + 3vw, 3rem);
+  font-size: clamp(2.125rem, 1.25rem + 3.75vw, 3.75rem);
   font-weight: var(--env-font-weight-semibold);
-  line-height: 1.12;
-  letter-spacing: -0.025em;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
   text-wrap: balance;
 }
 .intro-lead {
@@ -100,7 +125,7 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
   overflow: clip;
   /* The slight rounding of a Windows 11 window, as the app shows on the desktop. */
   border-radius: var(--env-radius-sm);
-  aspect-ratio: 2558 / 1600;
+  aspect-ratio: 16 / 10;
   background: var(--env-color-bg-page);
   box-shadow: var(--env-popup-shadow);
 }
@@ -212,6 +237,7 @@ body { margin: 0; background: color-mix(in oklab, var(--env-color-bg-page), var(
    and each screenshot cropped around its feature (App.tsx), large enough to read. */
 @media (width < 40rem) {
   .home { padding-block: var(--env-space-6) var(--env-space-7); }
+  .hero { padding-block: var(--env-space-9) var(--env-space-6); }
   .intro-heading br { display: none; }
   .intro-lead { font-size: 1rem; }
   .channels { margin-block-start: var(--env-space-6); }
