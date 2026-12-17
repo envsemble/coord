@@ -106,6 +106,7 @@ The **Coord home** is `~/.coord`, or `COORD_HOME` when set (`--home` for `serve`
 - `logs/`: the app's, the host's and the hooks' logs;
 - `session-state/`: a small stamp file per agent session, which lets most [hooks](agent-interface.md#hooks) finish without opening the database;
 - `cache/session-logs/`: how far each session log has been measured, so the next report reads only what was added.
+- `cache/diagrams/`: diagrams the host has laid out, kept for the diagram library's layout version and the files they were drawn from (the 200 last used), so a diagram opens at once after a restart; it is safe to delete.
 
 The hooks remove stamps and log cursors not used for a week.
 

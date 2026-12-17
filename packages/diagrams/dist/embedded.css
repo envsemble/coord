@@ -133,6 +133,19 @@
   min-width: 3.5rem;
   font-variant-numeric: tabular-nums;
 }
+/* A model's history, along the canvas's bottom in its middle, clear of the
+   zoom in the corner. */
+.coord-panel .coord-overlay-history {
+  position: absolute;
+  z-index: var(--env-z-sticky);
+  bottom: var(--coord-corner);
+  left: 50%;
+  width: min(26rem, calc(100% - 2 * var(--coord-corner) - 9rem));
+  transform: translateX(-50%);
+}
+.coord-panel .viewer.with-panel .coord-overlay-history {
+  left: calc((100% - var(--coord-panel-width)) / 2);
+}
 /* The zoom, alone in the canvas's bottom corner; beside the panel while it
    shows. */
 .coord-panel .coord-overlay-zoom {
@@ -544,10 +557,12 @@
       var(--env-color-bg-page)
     )
   );
-  --diagram-selection: var(--env-color-fg-on-selected);
+  /* Selection and what it relates to are drawn in the text colour, strong
+     and neutral: the accent blue is kept for links. */
+  --diagram-selection: var(--env-color-fg-default);
   --accent: color-mix(
     in srgb,
-    var(--env-color-fg-on-selected) 60%,
+    var(--env-color-fg-default) 70%,
     var(--env-color-bg-page)
   );
   --diagram-border: color-mix(
@@ -560,6 +575,8 @@
   --diagram-inheritance: var(--env-color-fg-muted);
   --diagram-label: var(--env-color-fg-default);
   --diagram-muted: var(--env-color-fg-muted);
+  /* "6 more members": a link that expands its box. */
+  --diagram-link: var(--env-color-fg-link);
   --diagram-attribute: var(--env-color-fg-muted);
   /* A package: a quiet region behind its elements. */
   --diagram-package: color-mix(
@@ -572,6 +589,47 @@
     var(--env-color-fg-muted) 28%,
     transparent
   );
+  /* Each kind of element heads its box in a hue of its own, from envUI's
+     avatar hues (pastels in light, deep shades in dark), softened into the
+     box's surface. Blue hues are left out: blue is for links. */
+  --kind-class: color-mix(
+    in srgb,
+    var(--env-color-bg-avatar-sage) 62%,
+    var(--surface)
+  );
+  --kind-abstract: color-mix(
+    in srgb,
+    var(--env-color-bg-avatar-oat) 70%,
+    var(--surface)
+  );
+  --kind-interface: color-mix(
+    in srgb,
+    var(--env-color-bg-avatar-orchid) 62%,
+    var(--surface)
+  );
+  --kind-enum: color-mix(
+    in srgb,
+    var(--env-color-bg-avatar-butter) 62%,
+    var(--surface)
+  );
+  --kind-table: color-mix(
+    in srgb,
+    var(--env-color-bg-avatar-seafoam) 58%,
+    var(--surface)
+  );
+  --kind-object: color-mix(
+    in srgb,
+    var(--env-color-bg-avatar-blush) 62%,
+    var(--surface)
+  );
+  /* A folded package heads its box in the regions' own grey. */
+  --kind-package: color-mix(
+    in srgb,
+    var(--env-color-fg-muted) 14%,
+    var(--surface)
+  );
+  /* A column's key mark. */
+  --diagram-key: var(--env-color-fg-muted);
   /* A proposal's changes: added, changed and removed elements. */
   --change-added: var(--env-color-fg-success);
   --change-modified: var(--env-color-fg-warning);
@@ -600,15 +658,7 @@
   will-change: transform;
 }
 /* stylelint-enable envui/no-px, envui/no-off-scale-values */
-/* An element that can be dragged shows it; one being dragged follows the
-   hand. */
-.coord-panel #canvas.arrangeable .node {
-  cursor: move;
-}
-.coord-panel #canvas.moving,.coord-panel
-#canvas.moving .node {
-  cursor: grabbing;
-}
+/* The canvas follows the hand while it is dragged. */
 .coord-panel #canvas.dragging {
   cursor: grabbing;
 }
@@ -617,7 +667,39 @@
   left: 0;
   top: 0;
   transform-origin: 0 0;
+}
+/* While the camera moves the world is one layer the compositor scales; once
+   it settles, it is drawn again at its scale, sharp (camera.js). */
+.coord-panel #world.moving {
   will-change: transform;
+}
+/* Farther away a box shows its name alone, larger; farthest, the names of
+   lines and the change tags go too (the outline shows the change). Members
+   return as the camera comes closer (camera.js sets the level). */
+.coord-panel #world:is([data-lod="mid"], [data-lod="far"]) .node-near {
+  display: none;
+}
+.coord-panel #world:is([data-lod="mid"], [data-lod="far"]) .node-far {
+  display: inline;
+}
+/* The package just opened from the Overview, outlined until another choice. */
+.coord-panel .package-layer [data-opened] rect {
+  stroke: color-mix(in srgb, var(--diagram-muted) 70%, transparent);
+  stroke-width: 1.5;
+  fill: color-mix(in srgb, var(--env-color-fg-muted) 11%, transparent);
+}
+/* Zoomed out, a line's labels grow against the zoom (the camera sets the
+   boost), so they stay readable, each as far as its room allows and about
+   the point that leaves it the most (labelRoom.mjs). */
+.coord-panel .edge-label-body {
+  transform: scale(min(var(--label-boost, 1), var(--label-room, 1)));
+  transform-box: fill-box;
+  transform-origin: var(--label-origin, center);
+}
+.coord-panel #world[data-lod="far"] .edge-label,.coord-panel
+#world[data-lod="far"] .relation-label-layer,.coord-panel
+#world:is([data-lod="mid"], [data-lod="far"]) .change-tag {
+  display: none;
 }
 /* The canvas keeps the system typeface its layout measures names for; the controls around it use
    envUI's Geist. */
@@ -631,9 +713,6 @@
 .coord-panel .uml-diagram {
   position: relative;
 }
-.coord-panel .diagram-base {
-  will-change: opacity;
-}
 .coord-panel .diagram-base,.coord-panel
 .diagram-background {
   transition: opacity 100ms ease-out;
@@ -643,7 +722,6 @@
   inset: 0;
   visibility: hidden;
   pointer-events: none;
-  will-change: opacity;
 }
 .coord-panel .diagram-background.ready {
   visibility: visible;
@@ -658,7 +736,6 @@
 .coord-panel .diagram-overlay {
   position: absolute;
   inset: 0;
-  will-change: transform;
   animation: highlight-enter 80ms ease-out;
 }
 @keyframes highlight-enter {
@@ -678,10 +755,19 @@
   cursor: pointer;
   outline: none;
 }
+/* An expanded box lies over the diagram, and takes the pointer there so what
+   it covers does not. */
+.coord-panel .diagram-overlay .node.expanded,.coord-panel
+.diagram-overlay .node.expanded * {
+  pointer-events: auto;
+}
+.coord-panel .node.expanded .node-box {
+  filter: drop-shadow(0 4px 12px var(--env-color-bg-backdrop-muted));
+}
 /* A changed node keeps its change border in every state; hover, focus and
    selection draw a ring around it instead. */
-.coord-panel .node:not(.changed):hover .node-box,.coord-panel
-.node:not(.changed):focus-visible .node-box {
+.coord-panel .node:not(.changed):hover .node-outline,.coord-panel
+.node:not(.changed):focus-visible .node-outline {
   stroke: var(--accent);
   stroke-width: 2;
 }
@@ -689,8 +775,8 @@
 .node.changed:focus-visible .node-ring {
   stroke: var(--accent);
 }
-.coord-panel .diagram-base .node:not(.changed):hover .node-box,.coord-panel
-.diagram-base .node:not(.changed):focus-visible .node-box {
+.coord-panel .diagram-base .node:not(.changed):hover .node-outline,.coord-panel
+.diagram-base .node:not(.changed):focus-visible .node-outline {
   stroke: var(--diagram-border);
   stroke-width: 1.25;
 }
@@ -708,15 +794,15 @@
 .edge.dimmed {
   opacity: 0.22;
 }
-.coord-panel .node:not(.changed).highlighted .node-box {
+.coord-panel .node:not(.changed).highlighted .node-outline {
   stroke: var(--accent);
   stroke-width: 2;
 }
-.coord-panel .node:not(.changed).primary .node-box {
+.coord-panel .node:not(.changed).primary .node-outline {
   stroke: var(--diagram-selection);
   stroke-width: 3;
 }
-.coord-panel .node:not(.changed).primary.selected .node-box {
+.coord-panel .node:not(.changed).primary.selected .node-outline {
   stroke-width: 3.5;
 }
 .coord-panel .node.changed.highlighted .node-ring {
@@ -733,11 +819,11 @@
 .coord-panel .edge:not(.changed).highlighted .edge-path,.coord-panel
 .edge:not(.changed):focus-visible .edge-path {
   stroke: var(--accent);
-  stroke-width: 2.5;
+  stroke-width: 1.75;
 }
 /* A changed relation keeps its colour; a halo behind it shows focus. */
 .coord-panel .edge.changed.highlighted .edge-path {
-  stroke-width: 2.75;
+  stroke-width: 2;
 }
 .coord-panel .edge.changed.highlighted .edge-halo {
   stroke: var(--accent);
@@ -753,7 +839,7 @@
 }
 .coord-panel .diagram-base .edge:not(.changed):focus-visible .edge-path {
   stroke: var(--diagram-edge);
-  stroke-width: 1.4;
+  stroke-width: 1;
 }
 .coord-panel .diagram-base .generalization:not(.changed):focus-visible .edge-path {
   stroke: var(--diagram-inheritance);
@@ -763,10 +849,10 @@
 }
 .coord-panel .edge:not(.changed).primary .edge-path {
   stroke: var(--diagram-selection);
-  stroke-width: 3;
+  stroke-width: 2.25;
 }
 .coord-panel .edge:not(.changed).primary.selected .edge-path {
-  stroke-width: 3.5;
+  stroke-width: 2.5;
 }
 .coord-panel .edge.primary .multiplicity rect {
   stroke: var(--diagram-selection);
@@ -796,8 +882,36 @@
   :is(rect, path, line, polyline, polygon) {
   opacity: 0.4;
 }
+/* An unchanged line fades less than a box: it still shows how the changes
+   connect to the rest. */
+.coord-panel .fade-unchanged .diagram-base .relation-route[data-change="unchanged"] path {
+  opacity: 0.7;
+}
 .coord-panel .fade-unchanged .diagram-base [data-change="unchanged"] text {
   opacity: 0.72;
+}
+/* Zoomed out, the boxes show only their names: the unchanged boxes stay
+   faded, their names at full strength, to find one's way by. */
+.coord-panel .fade-unchanged
+  #world:is([data-lod="mid"], [data-lod="far"])
+  .diagram-base
+  [data-change="unchanged"]
+  :is(rect, path, line, polyline, polygon) {
+  opacity: 0.6;
+}
+.coord-panel .fade-unchanged
+  #world:is([data-lod="mid"], [data-lod="far"])
+  .diagram-base
+  .relation-route[data-change="unchanged"]
+  path {
+  opacity: 0.85;
+}
+.coord-panel .fade-unchanged
+  #world:is([data-lod="mid"], [data-lod="far"])
+  .diagram-base
+  [data-change="unchanged"]
+  text {
+  opacity: 1;
 }
 
 .coord-panel {

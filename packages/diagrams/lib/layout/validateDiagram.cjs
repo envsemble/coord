@@ -180,6 +180,11 @@ function validateDiagram(diagram, model) {
       assert.equal(edge.targetMultiplicity, semantic.targetMultiplicity);
     }
     const ends = edge.labels.filter((label) => label.kind !== "name");
+    // A foreign key draws its counts as crow's feet at its ends.
+    if (edge.stereotype === "foreign key") {
+      assert.equal(ends.length, 0, `Foreign key with count labels: ${edge.id}`);
+      continue;
+    }
     // Unknown counts ("?", as captures record them) are not drawn.
     const counted = [
       ["source", source, edge.sourceMultiplicity, sourcePoint],

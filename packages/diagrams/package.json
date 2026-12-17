@@ -1,6 +1,6 @@
 {
   "name": "@envsemble/coord-diagrams",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "private": true,
   "description": "Internal Coord diagram package: Coord's PlantUML subset, captures from code and databases, layout, the React viewer and offline export",
   "repository": {
@@ -42,14 +42,15 @@
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "typescript": "7.0.2",
-    "vite": "8.3.3",
-    "wrangler": "4.148.0"
+    "vite": "8.3.7",
+    "wrangler": "4.170.0"
   },
   "dependencies": {
     "ajv": "8.20.0",
     "elkjs": "0.12.0",
     "esbuild": "0.28.2",
     "fflate": "0.8.3",
+    "libavoid-js": "0.5.0",
     "pg": "8.23.1",
     "typescript-compiler": "npm:typescript@6.0.3"
   },

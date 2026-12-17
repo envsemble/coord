@@ -1,5 +1,5 @@
 // What a work item has for the person to open, in a column of its own beside its plan's side column:
-// its slates and its diagrams, a card each with its icon, its name and a diagram's layer, which opens
+// its slates and its diagrams, a card each with its icon, its name and what versions a diagram has, which opens
 // it. A card is envUI's interactive Card, its name a link stretched over it, so it shows hover and
 // press by its fill alone. The slate the work item asks the person about breathes with envUI's Halo
 // while the ask stands, in the colour of Your turn; it holds still where motion is reduced. One not
@@ -104,22 +104,25 @@ function SlatesSection({ items, asks }: { items: ShelfWork[]; asks: SlateAsk[] }
   </ShelfSection>;
 }
 
+/** A diagram's mark, of all its versions: New while any is unopened, else Updated while any changed. */
+const rowMark = (marks: (SeenMarkKind | null)[]) => marks.includes('new') ? 'new' : marks.includes('updated') ? 'updated' : null;
+
 /**
- * The diagrams, a card per file, the layers of one diagram after its first file, named. Until the
- * host lists a work item's, as many empty cards as it has diagram files hold their place, unseen,
- * each as tall as a card with its layer (most diagrams are a capture or a proposal), so nothing
- * below moves when they come.
+ * The diagrams, a card per diagram, its versions on one card. Until the host lists a work item's,
+ * as many empty cards as it has diagram files hold their place, unseen, each as tall as a card with
+ * its layer line.
  */
 function DiagramsSection({ items }: { items: ShelfWork[] }) {
   const { open } = useWindowActions();
-  const count = items.reduce((total, item) => total + (item.listed ? item.listed.length : item.work.diagrams ?? 0), 0);
+  const count = items.reduce((total, item) => total + (item.listed ? diagramRows(item.listed).length : item.work.diagrams ?? 0), 0);
   if (!count) return null;
   return <ShelfSection title="Diagrams" count={count}>
     {items.flatMap(({ work, listed, part, mark }) => {
       if (!listed) return Array.from({ length: work.diagrams ?? 0 }, (_, index) => <li key={work.id + index} className="shelf-item" data-placeholder="" aria-hidden="true"><div className="shelf-card"><span className="shelf-card-head"><span className="shelf-card-icon"><DiagramIcon /></span></span><span className="shelf-card-name">{' '}</span><span className="shelf-card-layer">{' '}</span></div></li>);
       const revisions = new Map(listed.map(entry => [entry.path, entry.revision]));
-      return diagramRows(listed).map(row => <ShelfCard key={work.id + row.path} kind="diagram" name={row.name} layer={row.layer} mark={mark(row.path, revisions.get(row.path))}
-        hint={[(part ? part + ' · ' : '') + 'Open the diagram ' + row.title + (row.layer ? ' · ' + row.layer : '')]} onOpen={() => open(diagramTarget(work.id, row.path))} />);
+      return diagramRows(listed).map(row => <ShelfCard key={work.id + row.path} kind="diagram" name={row.name} layer={row.layer} mark={rowMark(row.paths.map(path => mark(path, revisions.get(path))))}
+        hint={[(part ? part + ' · ' : '') + 'Open the diagram ' + (row.versions.length ? row.name : row.title) + (row.layer ? ' · ' + row.layer : ''), ...row.versions.length ? [row.versions.join(' · ')] : []]}
+        onOpen={() => open(diagramTarget(work.id, row.path))} />);
     })}
   </ShelfSection>;
 }

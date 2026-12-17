@@ -13,7 +13,7 @@ test('the files show folders before files and real names, and a diagram file ope
   const rows = visibleRows(index, new Set([folderNodeId('active'), folderNodeId('active/0001-x')]));
   assert.deepEqual(rows.map(row => [row.id, row.depth]), [['d:active', 0], ['d:active/0001-x', 1], ['d:active/0001-x/docs', 2], ['f:active/0001-x/order.puml', 2], ['f:active/0001-x/plan.md', 2], ['d:empty', 0], ['f:README.md', 0]]);
   assert.equal(rows[1].kind, 'work');
-  // A diagram's arrangement beside it is not listed. The Files card lists a plan's own folder.
+  // An arrangement once saved beside a diagram is not listed. The Files card lists a plan's own folder.
   assert.deepEqual(visibleRows(index, new Set(), 'active/0001-x').map(row => [row.id, row.depth]), [['d:active/0001-x/docs', 0], ['f:active/0001-x/order.puml', 0], ['f:active/0001-x/plan.md', 0]]);
   assert.deepEqual(revealIds('active/0001-x/docs/adr.md'), ['d:active/0001-x/docs', 'd:active/0001-x', 'd:active']);
   assert.deepEqual(documentTarget(document('active/0001-x/order.puml', 'work-0001'), work, 'Order'), diagramTarget('work-0001', 'order.puml', 'Order'));

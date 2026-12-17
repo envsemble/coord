@@ -52,7 +52,17 @@ async function prepareModel({
     generalizations: model.generalizations.length,
   };
   report.diagrams = [];
+  // A code capture's operations fold into one row of each box: its fields
+  // and relations are what a reader looks for.
+  const foldMethods = model.document?.profile === "code";
+  // A captured model lays its packages out as it does the rest (see
+  // layoutDiagram.cjs).
+  const captured =
+    model.document?.captured ??
+    ["code", "database"].includes(model.document?.profile);
   for (const view of views) {
+    if (foldMethods) view.foldMethods = true;
+    if (captured) view.captured = true;
     const edges = view.edges;
     const generalizations = view.generalizations;
     // Each view is drawn once, with its elements' attributes and methods.
@@ -182,6 +192,8 @@ async function bundleClient() {
       "react-dom": packageDirectory("react-dom"),
     },
     loader: { ".woff2": "dataurl" },
+    // Lines come routed in the payload: the viewer never loads the router.
+    external: ["libavoid-js"],
     minify: true,
     charset: "utf8",
     legalComments: "inline",

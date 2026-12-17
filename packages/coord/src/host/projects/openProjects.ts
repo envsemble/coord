@@ -26,6 +26,8 @@ async function canonicalFolder(input: string) {
 }
 
 export interface OpenProjectsOptions {
+  /** Where laid-out diagrams are kept across restarts (the home's cache/diagrams). */
+  layoutFolder?: string | null;
   /** The host's project ID key (AccessStore.projectIdKey), read when an ID is needed. */
   key(): string;
   /** The home database, where document use is recorded. */
@@ -52,7 +54,7 @@ export class OpenProjects {
     this.known.set(projectId, root);
     let entry = this.entries.get(projectId);
     if (!entry) {
-      const project = new OpenProject(root, { projectId, database: this.options.database, log: this.options.log, watchDelay: this.options.watchDelay, onChange: state => this.options.onChange(state) });
+      const project = new OpenProject(root, { projectId, database: this.options.database, layoutFolder: this.options.layoutFolder, log: this.options.log, watchDelay: this.options.watchDelay, onChange: state => this.options.onChange(state) });
       const created: Entry = { project, users: 0, timer: null, started: Promise.resolve() };
       // The idle timer starts once the first read is done, so a slow start cannot close the folder under its first user.
       created.started = project.start().catch(error => this.options.log.error('Folder could not start', error)).then(() => this.scheduleClose(projectId, created));

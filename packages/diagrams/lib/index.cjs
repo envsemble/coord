@@ -19,6 +19,8 @@ module.exports = {
     require("./plantuml/prepare.cjs").prepareDiagrams(...args),
   resolveReference: (...args) =>
     require("./plantuml/prepare.cjs").resolveReference(...args),
+  // The layout's version, which changes with the code that lays diagrams out.
+  layoutVersion: () => require("./layoutVersion.cjs").layoutVersion(),
   buildViewer: (...args) =>
     require("./payload/buildViewer.cjs").buildViewer(...args),
   writeViewer: (...args) =>

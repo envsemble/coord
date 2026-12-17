@@ -51,7 +51,7 @@ test("the canvas shows an element's and its members' descriptions as tooltips", 
   );
   assert.match(
     svg,
-    /<text[^>]*><title>Greets them\.<\/title>greet\(\): String<\/text>/,
+    /<g class="row"><title>Greets them\.<\/title><text[^>]*>greet\(\): String<\/text>/,
   );
   assert.equal(svg.match(/<title>/g).length, 2);
   const plain = payload.views[0].diagram.nodes.find(

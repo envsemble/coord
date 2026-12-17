@@ -3,11 +3,11 @@
 // Only types, constants and pure functions live here, so every client can import it. Every method declares the
 // scope it requires; the host checks it before any handler runs.
 import type { DocumentContent, HandoffLink, PlanningIndex, ProjectState, ProjectSummary as PlanningProjectSummary, ProjectWork, ProjectWorkState, ProjectWorkStatistics, Work } from '../planning/index.ts';
-import type { DiagramEntry, DiagramIndexEntry, DiagramReference } from '../planning/reading/diagrams.ts';
+import type { DiagramEntry, DiagramHistoryEntry, DiagramIndexEntry, DiagramReference } from '../planning/reading/diagrams.ts';
 import type { SlateBuild, SlateProblem } from '../planning/slates/slates.ts';
 import { slatesInFiles } from '../planning/slates/listing.ts';
 
-export type { DiagramEntry, DiagramIndexEntry, DiagramReference, HandoffLink, SlateBuild, SlateProblem, ProjectState, ProjectWork, ProjectWorkState, ProjectWorkStatistics };
+export type { DiagramEntry, DiagramHistoryEntry, DiagramIndexEntry, DiagramReference, HandoffLink, SlateBuild, SlateProblem, ProjectState, ProjectWork, ProjectWorkState, ProjectWorkStatistics };
 /** A Coord tool's result for a slate: its value, or the refusal an agent would read. */
 export type ToolOutcome = { ok: true; value: unknown } | { ok: false; error: string };
 
@@ -177,12 +177,18 @@ export interface ProjectPeriodFigures { agentMs: number; activeMs: number; plans
  * local time (a week begins on Monday), as an ISO time. Time is put where it was worked, by the
  * reports' working intervals (split at the bucket's bounds); a report without intervals counts at
  * its report time. `agents`: agent time by model and reasoning effort (null where no log named one),
- * most first; `completed`: the plans completed in it.
+ * most first; `tokens`: the tokens reported in it, at their reports' times, `models`: those tokens by
+ * model, most first, and `work`: each work item's agent time and tokens in it, most tokens first, with
+ * its project's ID in all active projects' statistics (none of the three from a host before them);
+ * `completed`: the plans completed in it.
  */
 export interface ProjectStatisticsBucket {
   start: string;
   agents: { model: string | null; effort: string | null; agentMs: number }[];
   activeMs: number;
+  tokens?: number;
+  models?: { model: string | null; tokens: number }[];
+  work?: { id: string; project?: string; agentMs: number; tokens: number }[];
   completed: { id: string; title: string }[];
 }
 /**
@@ -282,14 +288,12 @@ export interface Methods {
   'project.diagrams': { params: { projectId: string; work: string }; result: DiagramEntry[] };
   /** A diagram's viewer payload, with the payloads of the rest of its family (`siblings`), laid out together. */
   'project.diagram': { params: { projectId: string; work: string; path: string }; result: unknown };
-  /** How a reader arranged a diagram (its family's, for a capture's later captures and proposals): each element's top-left corner by id; null when it is laid out automatically. */
-  'project.arrangement': { params: { projectId: string; work: string; path: string }; result: Record<string, [number, number]> | null };
-  /** Save a diagram's arrangement beside its family's first file (`name.layout.json`), or remove it (null) to lay it out automatically. */
-  'project.arrange': { params: { projectId: string; work: string; path: string; positions: Record<string, [number, number]> | null }; result: null };
   /** The diagrams a document links to, under the headings the links sit under. */
   'project.references': { params: { projectId: string; work: string | null; path: string }; result: DiagramReference[] };
   /** Every diagram of the project, for quick open. */
   'project.diagramIndex': { params: { projectId: string }; result: DiagramIndexEntry[] };
+  /** A diagram's model history across the project: the captures of what it was captured from, and the proposals over them. */
+  'project.diagramHistory': { params: { projectId: string; work: string; path: string }; result: DiagramHistoryEntry[] };
   /**
    * Build a slate (`path`: its folder, `<work>/slates/<name>`, or `<work>/pages/<name>` from before)
    * for a window to run: its code, or why it does not build. The method keeps the name it had before
@@ -329,10 +333,9 @@ export const methodScopes: { readonly [M in MethodName]: Scope } = {
   'project.document': 'computer',
   'project.diagrams': 'computer',
   'project.diagram': 'computer',
-  'project.arrangement': 'computer',
-  'project.arrange': 'computer',
   'project.references': 'computer',
   'project.diagramIndex': 'computer',
+  'project.diagramHistory': 'computer',
   'project.page': 'computer',
   'project.readText': 'computer',
   'project.write': 'computer',

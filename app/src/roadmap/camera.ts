@@ -1,5 +1,5 @@
 // The roadmap's camera, as numbers: how far it zooms, where the roadmap stands across the canvas, and
-// how it pans and zooms up and down. It moves up and down only: across, the roadmap stays centred, and
+// how it pans and zooms up and down. It moves up and down only: across, the roadmap stays at the canvas' left, beside the chart of its tokens, and
 // it never zooms in further than its width fits the canvas (nor past 100%), so it never needs panning
 // sideways. Out, it zooms until the whole roadmap fits the canvas' height. Pure, so it is unit-tested;
 // useRoadmapCamera moves the page with it.
@@ -20,9 +20,17 @@ export function zoomLimits(content: Size, view: Size): { min: number; max: numbe
   return { min: Math.max(leastScale, Math.min(max, fit)), max };
 }
 
-/** Where the roadmap's left edge stands at a zoom: centred across the canvas. */
-export function leftAt(scale: number, content: Size, view: Size): number {
-  return (view.width - content.width * scale) / 2;
+/**
+ * Where the roadmap's left edge stands at a zoom: at the canvas' left, its dates' room (`dates`, at
+ * 100%) kept whole as it zooms out, since the dates do not zoom.
+ */
+export function leftAt(scale: number, dates: number): number {
+  return dates * Math.max(0, 1 - scale);
+}
+
+/** How wide the canvas is at a zoom: as wide as the roadmap there, so what stands beside it stays against it. */
+export function widthAt(scale: number, content: Size, dates: number): number {
+  return leftAt(scale, dates) + content.width * scale + 2 * padding;
 }
 
 /**

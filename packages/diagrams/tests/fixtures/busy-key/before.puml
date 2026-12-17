@@ -1,0 +1,348 @@
+@startuml
+title t
+' coord capture {"capturedAt":"2026-12-14T08:31:46.383Z","adapter":{"id":"coord-postgresql","version":"1.0.0","configuration":{"schemas":["public"],"tables":null}},"source":{"kind":"postgresql","identity":"x","scope":["public"],"engineVersion":"170012","database":"x"},"coverage":{"status":"complete","diagnostics":[]},"consistency":{"kind":"repeatable-read-read-only","metadataOnly":true},"limitations":[]}
+' coord fingerprint 139761045981e438e7f64b252f9c04941b5271ef5a3f62006558cf97654143c6
+
+entity organization {
+  *id : uuid <<PK>>
+  --
+  *c0 : uuid
+  *c1 : uuid
+  *c2 : uuid
+  *c3 : uuid
+  *c4 : uuid
+  *c5 : uuid
+}
+entity t0 {
+  *id : uuid <<PK>>
+  --
+  *c0 : uuid
+  *c1 : uuid
+  *c2 : uuid
+  *c3 : uuid
+  *c4 : uuid
+  *c5 : uuid
+  *c6 : uuid
+  *c7 : uuid
+  *c8 : uuid
+  *c9 : uuid
+  *c10 : uuid
+  *c11 : uuid
+  *c12 : uuid
+  *c13 : uuid
+  *organization_id : uuid <<FK>>
+  *t10_ref0_id : uuid <<FK>>
+  *t6_ref1_id : uuid <<FK>>
+}
+entity t1 {
+  *id : uuid <<PK>>
+  --
+  *c0 : uuid
+  *c1 : uuid
+  *c2 : uuid
+  *c3 : uuid
+  *c4 : uuid
+  *c5 : uuid
+  *c6 : uuid
+  *c7 : uuid
+  *organization_id : uuid <<FK>>
+}
+entity t2 {
+  *id : uuid <<PK>>
+  --
+  *c0 : uuid
+  *c1 : uuid
+  *c2 : uuid
+  *c3 : uuid
+  *c4 : uuid
+  *organization_id : uuid <<FK>>
+}
+entity t3 {
+  *id : uuid <<PK>>
+  --
+  *c0 : uuid
+  *organization_id : uuid <<FK>>
+}
+entity t4 {
+  *id : uuid <<PK>>
+  --
+  *c0 : uuid
+  *c1 : uuid
+  *c2 : uuid
+  *c3 : uuid
+  *c4 : uuid
+  *organization_id : uuid <<FK>>
+  *t18_ref0_id : uuid <<FK>>
+  *t9_ref1_id : uuid <<FK>>
+}
+entity t5 {
+  *id : uuid <<PK>>
+  --
+  *c0 : uuid
+  *c1 : uuid
+  *c2 : uuid
+  *c3 : uuid
+  *c4 : uuid
+  *c5 : uuid
+  *c6 : uuid
+  *c7 : uuid
+  *c8 : uuid
+  *c9 : uuid
+  *c10 : uuid
+  *organization_ref0_id : uuid <<FK>>
+  *t15_ref1_id : uuid <<FK>>
+}
+entity t6 {
+  *id : uuid <<PK>>
+  --
+  *c0 : uuid
+  *c1 : uuid
+  *c2 : uuid
+  *c3 : uuid
+  *c4 : uuid
+  *c5 : uuid
+  *c6 : uuid
+  *c7 : uuid
+  *c8 : uuid
+  *c9 : uuid
+  *c10 : uuid
+  *c11 : uuid
+  *organization_id : uuid <<FK>>
+  *t5_ref0_id : uuid <<FK>>
+  *t13_ref1_id : uuid <<FK>>
+}
+entity t7 {
+  *id : uuid <<PK>>
+  --
+  *c0 : uuid
+  *c1 : uuid
+  *c2 : uuid
+  *c3 : uuid
+  *c4 : uuid
+  *c5 : uuid
+  *c6 : uuid
+  *c7 : uuid
+  *c8 : uuid
+  *c9 : uuid
+  *c10 : uuid
+  *c11 : uuid
+  *c12 : uuid
+  *t0_ref0_id : uuid <<FK>>
+}
+entity t8 {
+  *id : uuid <<PK>>
+  --
+  *c0 : uuid
+  *c1 : uuid
+  *c2 : uuid
+  *c3 : uuid
+  *c4 : uuid
+  *c5 : uuid
+  *c6 : uuid
+  *c7 : uuid
+  *c8 : uuid
+  *c9 : uuid
+  *c10 : uuid
+  *c11 : uuid
+  *c12 : uuid
+  *c13 : uuid
+  *c14 : uuid
+  *c15 : uuid
+  *c16 : uuid
+  *c17 : uuid
+  *organization_id : uuid <<FK>>
+}
+entity t9 {
+  *id : uuid <<PK>>
+  --
+  *c0 : uuid
+  *c1 : uuid
+  *c2 : uuid
+}
+entity t10 {
+  *id : uuid <<PK>>
+  --
+  *c0 : uuid
+  *c1 : uuid
+  *c2 : uuid
+  *c3 : uuid
+  *c4 : uuid
+  *c5 : uuid
+  *organization_id : uuid <<FK>>
+  *t1_ref0_id : uuid <<FK>>
+  *t7_ref1_id : uuid <<FK>>
+}
+entity t11 {
+  *id : uuid <<PK>>
+  --
+  *c0 : uuid
+  *c1 : uuid
+  *c2 : uuid
+  *c3 : uuid
+  *c4 : uuid
+  *c5 : uuid
+  *c6 : uuid
+  *c7 : uuid
+  *organization_id : uuid <<FK>>
+}
+entity t12 {
+  *id : uuid <<PK>>
+  --
+  *c0 : uuid
+  *c1 : uuid
+  *c2 : uuid
+  *c3 : uuid
+  *c4 : uuid
+  *c5 : uuid
+  *c6 : uuid
+  *c7 : uuid
+  *c8 : uuid
+  *c9 : uuid
+  *c10 : uuid
+  *c11 : uuid
+  *c12 : uuid
+  *c13 : uuid
+  *c14 : uuid
+  *organization_id : uuid <<FK>>
+  *organization_ref0_id : uuid <<FK>>
+}
+entity t13 {
+  *id : uuid <<PK>>
+  --
+  *c0 : uuid
+  *c1 : uuid
+  *c2 : uuid
+  *c3 : uuid
+  *c4 : uuid
+  *c5 : uuid
+  *c6 : uuid
+  *organization_id : uuid <<FK>>
+  *t15_ref0_id : uuid <<FK>>
+}
+entity t14 {
+  *id : uuid <<PK>>
+  --
+  *c0 : uuid
+  *c1 : uuid
+  *c2 : uuid
+  *c3 : uuid
+  *c4 : uuid
+  *c5 : uuid
+  *c6 : uuid
+  *c7 : uuid
+  *c8 : uuid
+  *c9 : uuid
+  *c10 : uuid
+  *c11 : uuid
+  *c12 : uuid
+  *c13 : uuid
+  *c14 : uuid
+  *c15 : uuid
+  *c16 : uuid
+  *c17 : uuid
+  *organization_id : uuid <<FK>>
+  *t3_ref0_id : uuid <<FK>>
+  *t0_ref1_id : uuid <<FK>>
+}
+entity t15 {
+  *id : uuid <<PK>>
+  --
+  *c0 : uuid
+  *c1 : uuid
+  *c2 : uuid
+  *c3 : uuid
+  *c4 : uuid
+  *c5 : uuid
+  *c6 : uuid
+  *c7 : uuid
+  *c8 : uuid
+  *c9 : uuid
+  *c10 : uuid
+  *c11 : uuid
+  *c12 : uuid
+  *c13 : uuid
+  *c14 : uuid
+  *t11_ref0_id : uuid <<FK>>
+  *t9_ref1_id : uuid <<FK>>
+}
+entity t16 {
+  *id : uuid <<PK>>
+  --
+  *c0 : uuid
+  *c1 : uuid
+  *c2 : uuid
+  *c3 : uuid
+  *c4 : uuid
+  *c5 : uuid
+  *c6 : uuid
+  *c7 : uuid
+  *organization_id : uuid <<FK>>
+  *t4_ref0_id : uuid <<FK>>
+}
+entity t17 {
+  *id : uuid <<PK>>
+  --
+  *c0 : uuid
+  *c1 : uuid
+  *organization_id : uuid <<FK>>
+  *t16_ref0_id : uuid <<FK>>
+  *t0_ref1_id : uuid <<FK>>
+}
+entity t18 {
+  *id : uuid <<PK>>
+  --
+  *c0 : uuid
+  *c1 : uuid
+  *c2 : uuid
+  *c3 : uuid
+  *c4 : uuid
+  *c5 : uuid
+  *c6 : uuid
+  *c7 : uuid
+  *c8 : uuid
+  *c9 : uuid
+  *c10 : uuid
+  *c11 : uuid
+  *c12 : uuid
+  *c13 : uuid
+  *c14 : uuid
+  *c15 : uuid
+  *c16 : uuid
+  *c17 : uuid
+}
+
+organization ||--o{ t0 : organization_id
+t10 ||--o{ t0 : t10_ref0_id
+t6 ||--o{ t0 : t6_ref1_id
+organization ||--o{ t1 : organization_id
+organization ||--o{ t2 : organization_id
+organization ||--o{ t3 : organization_id
+organization ||--o{ t4 : organization_id
+t18 ||--o{ t4 : t18_ref0_id
+t9 ||--o{ t4 : t9_ref1_id
+organization ||--o{ t5 : organization_ref0_id
+t15 ||--o{ t5 : t15_ref1_id
+organization ||--o{ t6 : organization_id
+t5 ||--o{ t6 : t5_ref0_id
+t13 ||--o{ t6 : t13_ref1_id
+t0 ||--o{ t7 : t0_ref0_id
+organization ||--o{ t8 : organization_id
+organization ||--o{ t10 : organization_id
+t1 ||--o{ t10 : t1_ref0_id
+t7 ||--o{ t10 : t7_ref1_id
+organization ||--o{ t11 : organization_id
+organization ||--o{ t12 : organization_id
+organization ||--o{ t12 : organization_ref0_id
+organization ||--o{ t13 : organization_id
+t15 ||--o{ t13 : t15_ref0_id
+organization ||--o{ t14 : organization_id
+t3 ||--o{ t14 : t3_ref0_id
+t0 ||--o{ t14 : t0_ref1_id
+t11 ||--o{ t15 : t11_ref0_id
+t9 ||--o{ t15 : t9_ref1_id
+organization ||--o{ t16 : organization_id
+t4 ||--o{ t16 : t4_ref0_id
+organization ||--o{ t17 : organization_id
+t16 ||--o{ t17 : t16_ref0_id
+t0 ||--o{ t17 : t0_ref1_id
+@enduml

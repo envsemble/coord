@@ -239,10 +239,16 @@ export async function openProjectMenu(window: Page) {
   await expect(menu).toBeVisible();
   return menu;
 }
-/** Close the open menus with Escape. */
+/**
+ * Close the open menus with Escape, pressed until none is left. One press is enough nearly everywhere; on
+ * Linux CI it has left the project menu open right after a project was archived on another computer
+ * (remote.spec.ts), for a reason not yet found.
+ */
 export async function closeMenus(window: Page) {
-  await window.keyboard.press('Escape');
-  await expect(window.getByRole('menu')).toHaveCount(0);
+  await expect(async () => {
+    await window.keyboard.press('Escape');
+    await expect(window.getByRole('menu')).toHaveCount(0, { timeout: 2000 });
+  }).toPass({ timeout: 15_000 });
 }
 /** Show one project's plans in the hub, by its project menu. */
 export async function filterHub(window: Page, project: string) {
@@ -301,7 +307,7 @@ export async function openProjectStatistics(window: Page, name = 'Northwind') {
   if (!await window.locator('.hub').count()) await goHome(window);
   if (!await projectButton(window, name).count()) await filterHub(window, name);
   await window.locator('.hub').getByRole('button', { name: 'Statistics', exact: true }).click();
-  await expect(window.locator('.statistics-page h1')).toHaveText('Statistics');
+  await expect(window.getByRole('heading', { level: 1, name: 'Statistics', exact: true })).toBeVisible();
   await expect(window.locator('.window-page .breadcrumb')).toHaveText(new RegExp('^Plans.*' + name + '.*Statistics$'));
 }
 

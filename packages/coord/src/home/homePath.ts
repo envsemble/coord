@@ -11,8 +11,8 @@ const expand = (value: string, home: string) => path.resolve(value.replace(tilde
 /**
  * The Coord home: `~/.coord`, or COORD_HOME; an explicit override (such as --home) takes precedence
  * over both. Its `planning/` folder holds the planning folders (the projects), and Coord keeps its
- * own state beside them: the home database (coord.db) and logs. Electron's own caches stay in
- * Electron's per-user folder.
+ * own state beside them: the home database (coord.db), logs and caches (cache/). Electron's own
+ * caches stay in Electron's per-user folder.
  */
 export function coordHome(override?: string, environment: NodeJS.ProcessEnv = process.env, home = homedir()) {
   const chosen = override || environment.COORD_HOME;

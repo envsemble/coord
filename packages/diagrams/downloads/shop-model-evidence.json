@@ -544,11 +544,64 @@
     "diagrams": [
       {
         "view": "comparison",
-        "valid": true,
-        "issues": [],
+        "nodes": 6,
+        "edges": 6,
+        "orthogonalSegments": 14,
+        "width": 945,
+        "height": 457,
+        "layout": {
+          "strategy": "NETWORK_SIMPLEX",
+          "compact": true,
+          "crossings": 0,
+          "overlaps": 0,
+          "labelIntersections": 0,
+          "bends": 8,
+          "length": 1899,
+          "area": 431865,
+          "score": 2966.97,
+          "candidates": [
+            {
+              "strategy": "NETWORK_SIMPLEX",
+              "compact": false,
+              "eligible": true,
+              "crossings": 0,
+              "overlaps": 0,
+              "labelIntersections": 0,
+              "bends": 8,
+              "length": 2345,
+              "area": 513086,
+              "score": 3433.27
+            },
+            {
+              "strategy": "NETWORK_SIMPLEX",
+              "compact": true,
+              "eligible": true,
+              "crossings": 0,
+              "overlaps": 0,
+              "labelIntersections": 0,
+              "bends": 8,
+              "length": 1899,
+              "area": 431865,
+              "score": 2966.97
+            },
+            {
+              "strategy": "BRANDES_KOEPF",
+              "compact": true,
+              "eligible": true,
+              "crossings": 0,
+              "overlaps": 0,
+              "labelIntersections": 0,
+              "bends": 12,
+              "length": 1563,
+              "area": 398961,
+              "score": 3102.74
+            }
+          ],
+          "rejected": []
+        },
+        "generalizationGroups": 0,
         "multiplicityLabels": 3,
-        "maxMultiplicityDistance": 47,
-        "generalizationGroups": 0
+        "maxMultiplicityDistance": 47
       }
     ]
   },
@@ -556,6 +609,7 @@
     "id": "diagrams/saved-methods.puml",
     "path": "diagrams/saved-methods.puml",
     "profile": "code",
+    "captured": true,
     "state": "proposal",
     "revision": {
       "id": "dc2c57c2f13a123d",

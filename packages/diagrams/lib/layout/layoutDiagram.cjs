@@ -1,4 +1,5 @@
 const ELK = require("elkjs");
+const { fitScale } = require("./fitScale.cjs");
 const elk = new ELK();
 const { readability } = require("./readability.cjs");
 const {
@@ -8,7 +9,16 @@ const {
 const { knownMultiplicity } = require("./multiplicity.cjs");
 const { layoutGroups } = require("./groups.cjs");
 const { layoutGrouped } = require("./layoutGrouped.cjs");
+const { foldPackages } = require("./foldPackages.cjs");
+const {
+  nodeAnatomy,
+  relationRows,
+  rowOffset,
+} = require("../../src/canvas/anatomy.mjs");
+const { loadRouter, routerReady } = require("../../src/canvas/router.mjs");
 const round = (n) => Number(n.toFixed(2));
+/** The room each relation's end takes along a box's side. */
+const PORT_SPACING = 28;
 // Names that only repeat what a relation is: every captured type-use
 // dependency has the first, and some relations are named only the second.
 // Repeated on each edge they say nothing the line does not.
@@ -127,11 +137,11 @@ function placeEndLabels(graph) {
               80 &&
             !occupied.some((o) => overlapping({ ...l, ...c }, o, -2)),
         );
-      if (!chosen)
-        throw Error(
-          "No readable cardinality placement: " + e.id + " / " + l.text,
-        );
-      Object.assign(l, { x: chosen.x, y: chosen.y });
+      // Where every place near its end is taken, the count takes the
+      // nearest one anyway: overlapping a little is better than no diagram.
+      const placed =
+        chosen || candidates.find((c) => c.x >= 0 && c.y >= 0) || candidates[0];
+      Object.assign(l, { x: placed.x, y: placed.y });
       occupied.push(l);
     }
 }
@@ -240,7 +250,76 @@ function alignInheritanceBars(graph, groups, routedEdges, direction) {
     for (const [id, sections] of originals) routes.get(id).sections = sections;
   }
 }
+// What a box shows above its name besides its kind (see captionOf in
+// anatomy.mjs), as the view decided it.
+function captions(view, id) {
+  return {
+    ...(view.captions?.has(id) ? { packageName: view.captions.get(id) } : {}),
+    ...(view.supertypes?.has(id)
+      ? {
+          extends: view.supertypes.get(id).map((b) => b.name),
+          // The base types it extends without a line, which pointing at
+          // either end shows (see focusedElements in interaction.js).
+          bases: view.supertypes.get(id).map((b) => b.id),
+        }
+      : {}),
+    ...(view.subtypes?.has(id) ? { subtypes: view.subtypes.get(id) } : {}),
+    ...(view.linked?.has(id) ? { linked: [...view.linked.get(id)] } : {}),
+  };
+}
+const captioned = (view, c) => ({ ...c, ...captions(view, c.id) });
+// A view's boxes but those a change removes: a change view laid out on the
+// shared layout of every version decides by what the version it shows has.
+const shownNames = (view, classes) =>
+  view.names.filter((id) => classes.get(id)?.changeStatus !== "removed");
+/**
+ * A captured model's abstract base types that most of it extends (an entity
+ * base class every entity inherits): drawn as trees, their lines would run
+ * across the whole diagram. Each subtype names the base type it extends
+ * instead, and the base type how many do. These are the only lines Coord
+ * leaves out: every relation, and the inheritance of a concrete type or of a
+ * model someone wrote, is drawn. A change view counts what the version it
+ * shows has, not what it removes, so it decides as that version does.
+ */
+const BASE_SUBTYPES = 6;
+function baseTypes(view, classes, generalizations) {
+  if (!view.captured || shownNames(view, classes).length < 12)
+    return { view, generalizations };
+  const count = new Map();
+  for (const g of generalizations)
+    if (g.changeStatus !== "removed")
+      count.set(g.generalId, (count.get(g.generalId) || 0) + 1);
+  const abstract = (id) =>
+    Boolean(classes.get(id)?.isAbstract ?? classes.get(id)?.abstract);
+  const bases = new Set(
+    [...count]
+      .filter(([id, n]) => n >= BASE_SUBTYPES && abstract(id))
+      .map(([id]) => id),
+  );
+  if (!bases.size) return { view, generalizations };
+  // A line a change adds, removes or alters is drawn, so the change shows.
+  const elided = (g) =>
+    bases.has(g.generalId) &&
+    (!g.changeStatus || g.changeStatus === "unchanged");
+  const supertypes = new Map();
+  for (const g of generalizations)
+    if (elided(g))
+      supertypes.set(g.specificId, [
+        ...(supertypes.get(g.specificId) || []),
+        { id: g.generalId, name: classes.get(g.generalId).name },
+      ]);
+  return {
+    view: {
+      ...view,
+      supertypes,
+      subtypes: new Map([...bases].map((id) => [id, count.get(id)])),
+    },
+    generalizations: generalizations.filter((g) => !elided(g)),
+  };
+}
 async function layoutFlat(view, classes, relations, generalizations) {
+  if (!view.direction || view.direction === "AUTO")
+    view = { ...view, direction: "RIGHT" };
   const allEdges = [
     ...generalizations.map((g) => ({
       ...g,
@@ -288,7 +367,57 @@ async function layoutFlat(view, classes, relations, generalizations) {
       groupLabel: groupLabel(group),
     });
   }
-  routedEdges.push(...allEdges.filter((e) => !memberRoutes.has(e.id)));
+  // Relations that join the same two rows are one line: the first is
+  // routed, the rest follow it. Two keys can (a column's own key and a
+  // tenant's composite one over it), and so can two classes that each hold
+  // the other (a job its customer, the customer its jobs): their line runs
+  // from row to row, an arrow at each end.
+  const rowsOf = new Map(
+    relations.map((e) => [
+      e.id,
+      relationRows(e, classes.get(e.sourceId), classes.get(e.targetId)),
+    ]),
+  );
+  const twinOf = new Map(),
+    joined = new Map(),
+    held = new Map();
+  for (const e of relations) {
+    const rows = rowsOf.get(e.id);
+    if (!rows.sourceMember || e.sourceId === e.targetId) continue;
+    if (e.stereotype === "foreign key") {
+      if (!rows.targetMember) continue;
+      const key = `${rows.sourceMember}>${rows.targetMember}`;
+      if (joined.has(key))
+        twinOf.set(e.id, { id: joined.get(key), reversed: false });
+      else joined.set(key, e.id);
+      continue;
+    }
+    const kind = `${e.type || ""}:${e.stereotype || ""}`;
+    const other = (held.get(`${e.targetId}>${e.sourceId}:${kind}`) || []).find(
+      (f) => {
+        const back = rowsOf.get(f.id);
+        return (
+          !twinOf.has(f.id) &&
+          (!back.targetMember || back.targetMember === rows.sourceMember) &&
+          (!rows.targetMember || rows.targetMember === back.sourceMember)
+        );
+      },
+    );
+    if (other && !edgeLabels(e).length) {
+      rowsOf.set(other.id, {
+        ...rowsOf.get(other.id),
+        targetMember: rows.sourceMember,
+      });
+      twinOf.set(e.id, { id: other.id, reversed: true });
+      continue;
+    }
+    const at = `${e.sourceId}>${e.targetId}:${kind}`;
+    held.set(at, [...(held.get(at) || []), e]);
+  }
+  routedEdges.push(
+    ...allEdges.filter((e) => !memberRoutes.has(e.id) && !twinOf.has(e.id)),
+  );
+
   for (const e of routedEdges) {
     if (
       e.sourceId !== e.targetId &&
@@ -312,20 +441,135 @@ async function layoutFlat(view, classes, relations, generalizations) {
     portCounts.get(edge.sourceId)[edge.reversed ? "left" : "right"]++;
     portCounts.get(edge.targetId)[edge.reversed ? "right" : "left"]++;
   }
+  // A relation that stands for a member (a foreign key's column, a field of
+  // the other class's type) leaves its box at that row, on the side facing
+  // the other box: left to right, ELK routes it from a port there.
+  const boxes = new Map(
+    view.names.map((name) => {
+      const c = classes.get(name);
+      const node = { ...captioned(view, c), foldMethods: view.foldMethods };
+      return [
+        name,
+        { node, box: nodeAnatomy(node, { foldMethods: view.foldMethods }) },
+      ];
+    }),
+  );
+  const rowPorts = new Map(view.names.map((name) => [name, new Map()]));
+  // Each relation leaves and arrives at a port of its own: lines into one
+  // row (a key many tables refer to) fan out across it rather than meet.
+  const portOf = (nodeId, memberId, side, edgeId) => {
+    if (!memberId || !boxes.has(nodeId)) return null;
+    const y = rowOffset(boxes.get(nodeId).node, memberId);
+    if (y === null) return null;
+    const key = `${side}:${memberId}:${edgeId}`;
+    const own = rowPorts.get(nodeId);
+    if (!own.has(key))
+      own.set(key, {
+        id: `${nodeId}|${key}`,
+        side,
+        y,
+      });
+    return own.get(key).id;
+  };
+  const ported = new Set();
+  const across = !view.direction || view.direction === "RIGHT";
+  const elkEnds = (e) => {
+    const from = e.reversed ? e.targetId : e.sourceId,
+      to = e.reversed ? e.sourceId : e.targetId;
+    if (!across || e.generalization || e.sourceId === e.targetId)
+      return { sources: [from], targets: [to] };
+    const rows = rowsOf.get(e.id);
+    const memberOf = (id) =>
+      id === e.sourceId ? rows.sourceMember : rows.targetMember;
+    const fromPort = portOf(from, memberOf(from), "EAST", e.id),
+      toPort = portOf(to, memberOf(to), "WEST", e.id);
+    if (fromPort || toPort) ported.add(e.id);
+    return { sources: [fromPort || from], targets: [toPort || to] };
+  };
+  const ends = new Map(routedEdges.map((e) => [e.id, elkEnds(e)]));
+  // A box whose rows hold ports takes every other end at a port too, beside
+  // its name on the side facing the other box: ELK would put a free end of
+  // such a box anywhere along it, and route round to get there.
+  const free = new Map();
+  for (const e of routedEdges)
+    for (const [key, side] of [
+      ["sources", "EAST"],
+      ["targets", "WEST"],
+    ]) {
+      const id = ends.get(e.id)[key][0];
+      if (!rowPorts.get(id)?.size || e.sourceId === e.targetId) continue;
+      const at = `${id}:${side}`;
+      if (!free.has(at)) free.set(at, []);
+      free.get(at).push({ edge: e.id, key });
+    }
+  for (const [at, list] of free) {
+    const [id, side] = at.split(":");
+    const { box } = boxes.get(id);
+    // A few beside the name, more spread down the side.
+    const [top, bottom] =
+      list.length <= 3 ? [8, box.header - 8] : [8, box.height - 8];
+    list.forEach(({ edge, key }, i) => {
+      const y =
+        list.length === 1
+          ? box.header / 2
+          : top + ((bottom - top) * i) / (list.length - 1);
+      const port = { id: `${id}|${side}:free:${edge}`, side, y };
+      rowPorts.get(id).set(port.id, port);
+      ends.get(edge)[key] = [port.id];
+      ported.add(edge);
+    });
+  }
+  // The ends on one side keep room between them, each as near its row as
+  // the others allow: relations into one key spread along the box rather
+  // than meet at it.
+  const { spreadEnds } = require("../../src/canvas/arrange.mjs");
+  for (const [name, own] of rowPorts) {
+    const { box } = boxes.get(name);
+    for (const side of ["EAST", "WEST"]) {
+      const list = [...own.values()].filter((p) => p.side === side);
+      const placed = spreadEnds(
+        list.map((p) => p.y),
+        8,
+        box.height - 8,
+      );
+      list.forEach((p, i) => (p.y = placed[i]));
+    }
+  }
+  // A ported end sits where its port is, so takes no room along the side:
+  // ELK's source end is on its box's right, its target end on the left.
+  for (const e of routedEdges) {
+    const { sources, targets } = ends.get(e.id);
+    const from = e.reversed ? e.targetId : e.sourceId,
+      to = e.reversed ? e.sourceId : e.targetId;
+    if (sources[0] !== from) portCounts.get(from).right--;
+    if (targets[0] !== to) portCounts.get(to).left--;
+  }
+  // A group's elements that lines from outside it reach stand further
+  // apart, for those lines to run between them (layoutGrouped.cjs): `room`
+  // between its layers, `across` between elements side by side.
+  const room = view.room || 0;
+  const apart = view.across ?? room;
   const graph = {
     id: "diagram",
     layoutOptions: {
       "elk.algorithm": "layered",
       "elk.direction": view.direction || "RIGHT",
       "elk.edgeRouting": "ORTHOGONAL",
+      // Parts no relation joins are packed in rows about twice as wide as
+      // tall, as the window is, rather than stacked down one column.
+      "elk.aspectRatio": "2",
       "elk.padding": "[top=28,left=28,bottom=28,right=28]",
-      "elk.spacing.nodeNode": "30",
-      "elk.spacing.edgeNode": "20",
+      // Room between the boxes, so a relation runs straight into each end
+      // and its arrowhead, diamond or crow's foot reads clearly.
+      "elk.spacing.nodeNode": String(40 + apart),
+      // Elements no relation joins are packed as apart as related ones.
+      "elk.spacing.componentComponent": String(40 + apart),
+      "elk.spacing.edgeNode": "24",
       "elk.spacing.edgeEdge": "16",
       "elk.layered.spacing.nodeNodeBetweenLayers": inheritanceOnly
         ? "28"
-        : "56",
-      "elk.layered.spacing.edgeNodeBetweenLayers": "20",
+        : String(100 + room),
+      "elk.layered.spacing.edgeNodeBetweenLayers": "28",
       "elk.layered.spacing.edgeEdgeBetweenLayers": "16",
       "elk.spacing.edgeLabel": "6",
       "elk.spacing.labelNode": "12",
@@ -337,54 +581,79 @@ async function layoutFlat(view, classes, relations, generalizations) {
         ? "false"
         : "true",
       "elk.layered.edgeLabels.sideSelection": "SMART_UP",
+      // A package's elements wrap round in rows when they would stand in one
+      // long line, so its region holds no long empty stretches.
+      ...(view.compact
+        ? {
+            "elk.layered.wrapping.strategy": "MULTI_EDGE",
+            "elk.aspectRatio": "1.6",
+          }
+        : {}),
       "elk.layered.thoroughness": "25",
       "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
       "elk.layered.cycleBreaking.strategy": "GREEDY",
       "elk.portAlignment.default": "DISTRIBUTED",
       "elk.layered.mergeEdges": "false",
+      // A column holds about as many boxes as there are columns, so a model
+      // where most things refer to a few (every table to its organization)
+      // spreads across the window rather than down one tall column.
+      ...(!inheritanceOnly && view.names.length >= 8
+        ? {
+            "elk.layered.layering.strategy": "COFFMAN_GRAHAM",
+            "elk.layered.layering.coffmanGraham.layerBound": String(
+              Math.ceil(Math.sqrt(view.names.length)),
+            ),
+          }
+        : {}),
     },
     children: [
       ...view.names.map((name) => {
         const c = classes.get(name);
         const ports = portCounts.get(name);
+        const box = nodeAnatomy(captioned(view, c), {
+          foldMethods: view.foldMethods,
+        });
+        const own = [...rowPorts.get(name).values()];
         return {
           id: name,
+          ...(own.length
+            ? {
+                layoutOptions: { "elk.portConstraints": "FIXED_POS" },
+                ports: own.map((p) => ({
+                  id: p.id,
+                  width: 0,
+                  height: 0,
+                  x: p.side === "EAST" ? box.width : 0,
+                  y: p.y,
+                  layoutOptions: { "elk.port.side": p.side },
+                })),
+              }
+            : {}),
           width: Math.max(
-            232,
-            c.name.length * 8 + 28,
+            box.width,
             view.direction === "DOWN"
-              ? (Math.max(ports.left, ports.right) + 1) * 28
+              ? (Math.max(ports.left, ports.right) + 1) * PORT_SPACING
               : 0,
-            ...[
-              ...c.attributes,
-              ...(c.methods || []),
-              ...(c.measureMembers || []),
-            ].map(
-              (a) =>
-                `${a.name} : ${a.type} [${a.multiplicity || ""}]`.length * 7.5 +
-                28,
-            ),
           ),
           height: Math.max(
-            c.attributes.length || c.methods?.length
-              ? 60 +
-                  (c.attributes.length + (c.methods?.length || 0)) * 20 +
-                  (c.attributes.length && c.methods?.length ? 12 : 0)
-              : 56,
+            box.height,
             view.direction === "DOWN"
               ? 0
-              : (Math.max(ports.left, ports.right) + 1) * 28,
+              : (Math.max(ports.left, ports.right) + 1) * PORT_SPACING,
           ),
         };
       }),
       ...groups.map((g) => ({ id: g.junctionId, width: 0, height: 0 })),
     ],
     edges: routedEdges.map((e) => {
+      // A foreign key shows its counts as crow's feet, and its column by the
+      // rows it joins: it has no labels.
+      if (e.stereotype === "foreign key")
+        return { id: e.id, ...ends.get(e.id), labels: [] };
       const name = e.generalization ? e.groupLabel : relationLabel(e);
       return {
         id: e.id,
-        sources: [e.reversed ? e.targetId : e.sourceId],
-        targets: [e.reversed ? e.sourceId : e.targetId],
+        ...ends.get(e.id),
         labels: [
           ...(name ? [label(e.id + "-name", name)] : []),
           ...(!e.generalization && knownMultiplicity(e.sourceMultiplicity)
@@ -416,13 +685,24 @@ async function layoutFlat(view, classes, relations, generalizations) {
     { strategy: baseline, compact: false },
     { strategy: "NETWORK_SIMPLEX", compact: true },
     { strategy: "BRANDES_KOEPF", compact: true },
+    // ELK fails inside its wrapping on some shapes (a table seven others
+    // refer to, laid out in columns of three): the rows unwrapped then,
+    // only when nothing else could be laid out.
+    { strategy: baseline, compact: false, unwrapped: true },
   ];
-  let result, check, best, referenceQuality;
+  let result, check, best, referenceQuality, fallback;
   const candidates = [],
     failures = [];
-  for (const { strategy, compact } of variants) {
+  for (const { strategy, compact, unwrapped } of variants) {
+    if (
+      unwrapped &&
+      (fallback || !graph.layoutOptions["elk.layered.wrapping.strategy"])
+    )
+      continue;
     try {
       const input = JSON.parse(JSON.stringify(graph));
+      if (unwrapped)
+        delete input.layoutOptions["elk.layered.wrapping.strategy"];
       input.layoutOptions["elk.layered.nodePlacement.strategy"] = strategy;
       input.layoutOptions["elk.randomSeed"] = "1";
       if (compact) {
@@ -430,10 +710,10 @@ async function layoutFlat(view, classes, relations, generalizations) {
           "elk.layered.compaction.postCompaction.strategy": "EDGE_LENGTH",
           "elk.layered.spacing.nodeNodeBetweenLayers": inheritanceOnly
             ? "28"
-            : "32",
-          "elk.layered.spacing.edgeNodeBetweenLayers": "16",
+            : String(84 + room),
+          "elk.layered.spacing.edgeNodeBetweenLayers": "24",
           "elk.layered.spacing.edgeEdgeBetweenLayers": "12",
-          "elk.spacing.nodeNode": "24",
+          "elk.spacing.nodeNode": String(36 + apart),
           "elk.spacing.edgeEdge": "12",
         });
       }
@@ -446,6 +726,9 @@ async function layoutFlat(view, classes, relations, generalizations) {
           view.direction || "RIGHT",
         );
       placeEndLabels(candidate);
+      // A candidate whose labels the checks reject is still kept, in case no
+      // other passes: a diagram with a crowded label beats none.
+      fallback ||= candidate;
       const verified = geometry(candidate);
       const quality = readability(candidate, groups);
       referenceQuality ||= quality;
@@ -461,6 +744,11 @@ async function layoutFlat(view, classes, relations, generalizations) {
     } catch (error) {
       failures.push({ strategy, compact, message: error.message });
     }
+  }
+  if (!result && fallback) {
+    result = fallback;
+    check = { width: fallback.width, height: fallback.height, crowded: true };
+    best = { strategy: "fallback", ...readability(fallback, groups) };
   }
   if (!result)
     throw Error(
@@ -502,6 +790,13 @@ async function layoutFlat(view, classes, relations, generalizations) {
           ? { nodeId: target.id }
           : {}),
     }));
+  // A relation's own route, or the one it follows.
+  const followed = (id) => {
+    const twin = twinOf.get(id);
+    if (!twin) return orientedPoints(id);
+    const p = orientedPoints(twin.id);
+    return twin.reversed ? [...p].reverse() : p;
+  };
   const diagram = {
     key: view.key,
     title: view.title,
@@ -518,12 +813,21 @@ async function layoutFlat(view, classes, relations, generalizations) {
           stereotype: c.stereotype,
           ...(c.description ? { description: c.description } : {}),
           isAbstract: c.isAbstract ?? c.abstract,
+          ...(view.foldMethods ? { foldMethods: true } : {}),
+          ...captions(view, c.id),
           x: round(n.x),
           y: round(n.y),
           width: round(n.width),
           height: round(n.height),
+          // Taller than its rows when its relations' ends needed the room:
+          // a version drawn on this layout keeps it, and so its routes.
+          ...(n.height > boxes.get(n.id).box.height + 0.5
+            ? { minHeight: round(n.height) }
+            : {}),
           attributes: c.attributes,
           methods: c.methods || [],
+          // A folded package's box: the elements it stands for.
+          ...(c.members ? { members: c.members } : {}),
         };
       }),
     generalizationGroups: groups.map((g) => ({
@@ -561,6 +865,10 @@ async function layoutFlat(view, classes, relations, generalizations) {
         targetAggregation: data.targetAggregation,
         targetMultiplicity: data.targetMultiplicity,
         ...(data.navigable ? { navigable: true } : {}),
+        // A line of a folded view: how many relations it stands for.
+        ...(data.folded ? { folded: data.folded } : {}),
+        ...(data.generalization ? {} : rowsOf.get(data.id)),
+        ...(twinOf.has(data.id) ? { follows: twinOf.get(data.id) } : {}),
         paths: members
           ? members.map(({ route, group }) =>
               pathOf([
@@ -568,7 +876,7 @@ async function layoutFlat(view, classes, relations, generalizations) {
                 ...orientedPoints(group.trunkId).slice(1),
               ]),
             )
-          : [pathOf(orientedPoints(data.id))],
+          : [pathOf(followed(data.id))],
         ...(members
           ? {
               branchPaths: members.map(({ route }) =>
@@ -576,14 +884,39 @@ async function layoutFlat(view, classes, relations, generalizations) {
               ),
             }
           : {}),
-        labels: members ? [] : labelsOf(byRoute.get(data.id), source, target),
+        labels:
+          members || twinOf.has(data.id)
+            ? []
+            : labelsOf(byRoute.get(data.id), source, target),
       };
     }),
   };
-  return { diagram, check };
+  // ELK places the boxes; libavoid draws the lines round them where they
+  // stand, as it does when someone moves one (see arrange.mjs), with fewer
+  // bends and crossings than ELK's own routes and none on top of another.
+  return { diagram: routed(diagram), check };
+}
+/** A scene with its lines routed by libavoid, when the router loaded. */
+function routed(diagram) {
+  if (!routerReady()) return diagram;
+  const { arrangeScene } = require("../../src/canvas/arrange.mjs");
+  const scene = widened(arrangeScene, diagram);
+  delete scene.offset;
+  return scene;
+}
+/**
+ * `diagram` routed by `arrange`, and where its lines crowd a channel between
+ * two boxes, the channel widened and the lines routed again.
+ */
+function widened(arrange, diagram) {
+  const { widerChannels } = require("../../src/canvas/arrange.mjs");
+  const scene = arrange(diagram);
+  const wider = widerChannels(scene);
+  return wider ? arrange(diagram, wider) : scene;
 }
 /** A relation's labels as the flat layout sizes them: its name, and the counts at its ends. */
 function edgeLabels(edge) {
+  if (edge.stereotype === "foreign key") return [];
   const name = relationLabel(edge);
   return [
     ...(name ? [label(edge.id + "-name", name)] : []),
@@ -595,21 +928,217 @@ function edgeLabels(edge) {
       : []),
   ];
 }
+/** How far a diagram's lines run, end to end, in all. */
+function lineLength(d) {
+  let length = 0;
+  for (const e of d.edges)
+    for (const path of e.paths || []) {
+      const points = [...path.matchAll(/(-?[\d.]+)[ ,](-?[\d.]+)/g)];
+      for (let i = 1; i < points.length; i++)
+        length +=
+          Math.abs(points[i][1] - points[i - 1][1]) +
+          Math.abs(points[i][2] - points[i - 1][2]);
+    }
+  return length;
+}
+/**
+ * A view laid out left to right and top to bottom, when it names no
+ * direction, keeping the one that reads larger in a window: a few columns
+ * of many elements stand better in rows. Relations that leave their boxes
+ * at a row run across, left to right, so a view with them turns only when
+ * its lines get much shorter too: a long row of boxes, its lines looping
+ * round it, reads better stacked.
+ */
+async function layoutEitherWay(view, classes, relations, generalizations) {
+  const chosen = await layoutOneWay(view, classes, relations, generalizations);
+  const { direction, ...laid } = await spreadOut(
+    chosen,
+    view,
+    classes,
+    relations,
+    generalizations,
+  );
+  return laid;
+}
+/**
+ * A layout narrower than the window it opens in, its height deciding the
+ * zoom, laid out again with more room between its elements side by side
+ * (the boxes of a layer going down, the layers going across), as much as
+ * keeps the zoom: the room is there, and lines run clearer for it.
+ */
+const SPREAD = [160, 80];
+async function spreadOut(laid, view, classes, relations, generalizations) {
+  const { width, height } = laid.diagram;
+  if (!width || !height || view.names.length < 4) return laid;
+  const fit = fitScale(laid.diagram);
+  if (width / height >= 1.2 || fit >= 1) return laid;
+  const down = (laid.direction || view.direction) === "DOWN";
+  for (const extra of SPREAD) {
+    const wider = await layoutFlat(
+      {
+        ...view,
+        direction: down ? "DOWN" : "RIGHT",
+        ...(down
+          ? { across: (view.across ?? view.room ?? 0) + extra }
+          : { room: (view.room ?? 0) + extra }),
+      },
+      classes,
+      relations,
+      generalizations,
+    ).catch(() => null);
+    if (wider && fitScale(wider.diagram) >= fit * 0.98)
+      return { ...wider, direction: laid.direction };
+  }
+  return laid;
+}
+async function layoutOneWay(view, classes, relations, generalizations) {
+  if (view.direction && view.direction !== "AUTO")
+    return layoutFlat(view, classes, relations, generalizations);
+  const across = await layoutFlat(
+    { ...view, direction: "RIGHT" },
+    classes,
+    relations,
+    generalizations,
+  );
+  if (fitScale(across.diagram) >= 0.6 || view.names.length < 4) return across;
+  const byRow = relations.some((r) => {
+    const rows = relationRows(
+      r,
+      classes.get(r.sourceId),
+      classes.get(r.targetId),
+    );
+    return rows.sourceMember || rows.targetMember;
+  });
+  const down = await layoutFlat(
+    { ...view, direction: "DOWN" },
+    classes,
+    relations,
+    generalizations,
+  ).catch(() => null);
+  if (!down) return across;
+  const larger = fitScale(down.diagram) / fitScale(across.diagram);
+  const shorter = lineLength(down.diagram) / lineLength(across.diagram);
+  const pick = byRow ? larger >= 1 && shorter < 0.75 : larger > 1.15;
+  return pick ? { ...down, direction: "DOWN" } : across;
+}
+/**
+ * Each packaged element's package as its box names it: the packages' names
+ * without the part they all begin with (`com.shop.billing` and
+ * `com.shop.sales` read `billing` and `sales`).
+ */
+function packageCaptions(view, classes) {
+  const byId = new Map(
+    view.names
+      .filter((id) => classes.get(id)?.namespace)
+      .map((id) => [id, classes.get(id).namespace]),
+  );
+  const shown = new Set(shownNames(view, classes));
+  const parts = [
+    ...new Set([...byId].filter(([id]) => shown.has(id)).map(([, n]) => n)),
+  ].map((n) => n.split("."));
+  let common = 0;
+  while (
+    parts.length &&
+    parts.every((p) => p.length > common + 1 && p[common] === parts[0][common])
+  )
+    common++;
+  // A removed class from a package outside the shown ones keeps its whole
+  // name.
+  const prefix = parts[0]?.slice(0, common) || [];
+  return new Map(
+    [...byId].map(([id, n]) => {
+      const segments = n.split(".");
+      return [
+        id,
+        prefix.every((p, i) => segments[i] === p) && segments.length > common
+          ? segments.slice(common).join(".")
+          : n,
+      ];
+    }),
+  );
+}
 /**
  * A view laid out: in one piece when it is small or its relations hold it
  * together, or else in its groups (packages, or the groups its relations
  * form), each group compact and the groups apart (see layoutGrouped.cjs).
+ *
+ * A captured model's packages follow its source folders: there are many,
+ * each of a few elements, and drawn as regions they pull related elements
+ * far apart. Its elements are laid out in one piece instead, each box naming
+ * its package. Packages someone wrote are drawn as regions.
  */
 async function layoutDiagram(view, classes, relations, generalizations) {
+  // Without the router (its WebAssembly failed to load), ELK's own routes
+  // stay.
+  await loadRouter().catch(() => {});
+  ({ view, generalizations } = baseTypes(view, classes, generalizations));
+  // The rows lines leave from and arrive at stay in a box past its row
+  // limit (see nodeAnatomy), so no line meets a row it hides, laid out in
+  // one piece or in packages.
+  const linked = new Map();
+  const link = (id, member) => {
+    if (!member) return;
+    if (!linked.has(id)) linked.set(id, new Set());
+    linked.get(id).add(member);
+  };
+  for (const e of relations) {
+    const rows = relationRows(
+      e,
+      classes.get(e.sourceId),
+      classes.get(e.targetId),
+    );
+    link(e.sourceId, rows.sourceMember);
+    link(e.targetId, rows.targetMember);
+  }
+  view = { ...view, linked };
   const clusters = layoutGroups(view, classes, relations, generalizations);
   if (!clusters.length)
-    return layoutFlat(view, classes, relations, generalizations);
-  // The router the viewer re-routes a dragged element's relations with.
+    return layoutEitherWay(view, classes, relations, generalizations);
+  if (view.captured && clusters.some((c) => c.name)) {
+    const captions = packageCaptions(view, classes);
+    const shown = shownNames(view, classes).filter((id) => captions.has(id));
+    return layoutEitherWay(
+      new Set(shown.map((id) => captions.get(id))).size > 1
+        ? { ...view, captions }
+        : view,
+      classes,
+      relations,
+      generalizations,
+    );
+  }
+  // The groups' relations are routed round them as any other's.
   const { arrangeScene } = require("../../src/canvas/arrange.mjs");
-  return layoutGrouped(view, classes, relations, generalizations, clusters, {
-    layoutFlat,
-    route: arrangeScene,
-    edgeLabels,
-  });
+  const grouped = await layoutGrouped(
+    view,
+    classes,
+    relations,
+    generalizations,
+    clusters,
+    {
+      layoutFlat,
+      route: (scene) => widened(arrangeScene, scene),
+      edgeLabels,
+    },
+  );
+  // Its packages folded, for the overview the reader can switch to.
+  const fold = foldPackages(
+    view,
+    classes,
+    relations,
+    generalizations,
+    clusters,
+  );
+  if (fold) {
+    const folded = await layoutEitherWay(
+      fold.view,
+      fold.classes,
+      fold.relations,
+      fold.generalizations,
+    ).catch(() => null);
+    // Its own key, so the camera keeps its own place in each.
+    if (folded)
+      grouped.diagram.folded = { ...folded.diagram, key: `${view.key}-folded` };
+  }
+  return grouped;
 }
 module.exports = { layoutDiagram, relationLabel, labelSize };

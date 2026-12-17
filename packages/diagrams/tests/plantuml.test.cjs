@@ -1189,7 +1189,7 @@ test("a work folder's diagrams are described with their roles, profiles, baselin
   );
 });
 
-test("a family lays out once: proposals and a later capture compare with their baselines by name", async () => {
+test("a family's proposals and later captures compare with their baselines by name", async () => {
   const { prepared } = await coord.prepareDiagrams({ files: workFolder() });
   assert.deepEqual([...prepared.keys()].sort(), [
     "captures/after.puml",
@@ -1245,19 +1245,15 @@ test("a family lays out once: proposals and a later capture compare with their b
       ["modified", "relation:Order:Line:lines"],
     ],
   );
-  // Every member draws its classes where the others do.
-  const places = (p) =>
+  // A compared member's baseline is laid out as the baseline alone is.
+  const places = (state) =>
     Object.fromEntries(
-      payload(p).views[0].diagram.nodes.map((n) => [n.id, [n.x, n.y]]),
+      state.views[0].diagram.nodes.map((n) => [n.id, [n.x, n.y]]),
     );
-  const base = places("captures/before.puml");
-  for (const member of [
-    "proposals/coupons.puml",
-    "captures/after.puml",
-    "captures/next.puml",
-  ])
-    for (const [id, place] of Object.entries(places(member)))
-      if (base[id]) assert.deepEqual(place, base[id], `${member} ${id}`);
+  assert.deepEqual(
+    places(payload("proposals/coupons.puml").comparison.baseline),
+    places(payload("captures/before.puml")),
+  );
   // Where each comes from.
   const { describeProvenance } = require("./loadComponents.cjs").loadComponents(
     "src/viewer/provenance.js",

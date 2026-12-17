@@ -480,6 +480,15 @@ test('one row at the top: the logo, back and forward, Plans and Settings, the co
   await expect.poll(zoomLevel).toBeGreaterThan(0);
   // (The application menu takes Ctrl+0, which keys sent to the page don't reach.)
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.setZoomLevel(0));
+  // Ctrl and the wheel zoom as in a browser, up in and down out. (The wheel goes in as the system's
+  // does: Playwright's own reaches the page alone.)
+  const ctrlWheel = (deltaY: number) => app.evaluate(({ BrowserWindow }, deltaY) => BrowserWindow.getAllWindows()[0].webContents.sendInputEvent({ type: 'mouseWheel', x: 200, y: 200, deltaY, wheelTicksY: Math.sign(deltaY), canScroll: true, modifiers: ['control'] }), deltaY);
+  await ctrlWheel(120);
+  await expect.poll(zoomLevel).toBeGreaterThan(0);
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.setZoomLevel(0));
+  await ctrlWheel(-120);
+  await expect.poll(zoomLevel).toBeLessThan(0);
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.setZoomLevel(0));
   await window.keyboard.press('Control+P');
   await expect(searchPopup(window)).toBeVisible();
   await window.keyboard.press('Escape');
@@ -499,7 +508,7 @@ test('one row at the top: the logo, back and forward, Plans and Settings, the co
   await window.keyboard.press('Escape');
   // Statistics and Plans come from the application menu too.
   await applicationMenu(app, '&View', 'S&tatistics');
-  await expect(window.locator('.statistics-page h1')).toHaveText('Statistics');
+  await expect(window.getByRole('heading', { level: 1, name: 'Statistics', exact: true })).toBeVisible();
   await applicationMenu(app, '&View', '&Plans');
   await expectHub(window);
 });

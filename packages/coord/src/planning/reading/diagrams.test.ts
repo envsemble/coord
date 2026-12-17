@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import path from 'node:path';
 import os from 'node:os';
 import coord from '@envsemble/coord-diagrams';
@@ -78,9 +79,10 @@ test('a work item\'s diagrams are its .puml files, with their roles, families, p
   ]);
 });
 
-test('a diagram is prepared with its family, laid out once, and an invalid one is refused', async t => {
+test('a diagram is prepared with its family, laid out once and kept across restarts, and an invalid one is refused', async t => {
   const { root, snapshot, write } = folder(t);
-  const catalog = new DiagramCatalog(root);
+  const layoutFolder = path.join(root, '.cache');
+  const catalog = new DiagramCatalog(root, { layoutFolder });
   const vault = await catalog.prepared(snapshot, 'work-1', 'proposals/vault.puml');
   assert.equal(vault.family, 'captures/checkout.puml');
   assert.deepEqual(vault.siblings!.map(item => item.path).sort(), ['captures/checkout.puml', 'proposals/customer.puml']);
@@ -88,6 +90,12 @@ test('a diagram is prepared with its family, laid out once, and an invalid one i
   assert.equal(vault.exports.bundle, '');
   const again = await catalog.prepared(snapshot, 'work-1', 'captures/checkout.puml');
   assert.equal(again.siblings!.find(item => item.path === 'proposals/vault.puml')!.payload.model, vault.model, 'one layout serves the family');
+  // A catalog opened later draws the family from what the first kept.
+  const [kept] = readdirSync(layoutFolder);
+  const stored = JSON.parse(gunzipSync(readFileSync(path.join(layoutFolder, kept))).toString()) as [string, { model: { title: string } }][];
+  stored.find(([file]) => file === 'proposals/vault.puml')![1].model.title = 'From disk';
+  writeFileSync(path.join(layoutFolder, kept), gzipSync(JSON.stringify(stored)));
+  assert.equal((await new DiagramCatalog(root, { layoutFolder }).prepared(snapshot, 'work-1', 'proposals/vault.puml')).model.title, 'From disk');
   const glossary = await catalog.prepared(snapshot, 'work-1', 'glossary.puml');
   assert.equal(glossary.siblings, undefined);
   assert.equal(glossary.model.document?.path, 'glossary.puml');
@@ -158,7 +166,6 @@ test('links count where they are used, not in code, comments or unused definitio
   assert.deepEqual(links('# Code\n\n    [indented](indented.puml)\n\n<!-- [hidden](hidden.puml) -->\n\n<a href="html.puml">html</a>'), []);
 });
 
-
 test('polling reuses a coalesced planning index and refreshes changed or failed scope', async () => {
   let calls = 0, signature = 'v1', fail = false;
   const get = createScopeCache(async () => { calls++; await new Promise(resolve => setTimeout(resolve, 5)); if (fail) throw new Error('Invalid scope'); return { version: signature }; }, async () => signature);
@@ -188,18 +195,31 @@ test('scope changes during a concurrent load cannot serve the previous work inde
 });
 
 
-test('a family keeps one arrangement, beside its first file: saved whole, read back, removed with null', async t => {
-  const { root, snapshot } = folder(t);
-  const catalog = new DiagramCatalog(root);
-  assert.equal(await catalog.arrangement(snapshot, 'work-1', 'proposals/vault.puml'), null);
-  await catalog.arrange(snapshot, 'work-1', 'proposals/vault.puml', { Checkout: [10, 20.04], Payment: [300, 20] });
-  const sidecar = path.join(root, 'active/1/captures/checkout.layout.json');
-  assert.deepEqual(JSON.parse(readFileSync(sidecar, 'utf8')), { positions: { Checkout: [10, 20], Payment: [300, 20] } });
-  // Every layer of the family reads the same arrangement.
-  assert.deepEqual(await catalog.arrangement(snapshot, 'work-1', 'captures/checkout.puml'), { Checkout: [10, 20], Payment: [300, 20] });
-  // An arrangement that cannot be read is none.
-  writeFileSync(sidecar, '{ not json');
-  assert.equal(await catalog.arrangement(snapshot, 'work-1', 'proposals/customer.puml'), null);
-  await catalog.arrange(snapshot, 'work-1', 'captures/checkout.puml', null);
-  assert.equal(existsSync(sidecar), false);
+test('a model\'s history runs through its captures in every work item, each followed by the proposals over it', async t => {
+  const { root, snapshot, write } = folder(t);
+  // Work 2 copies the first capture as its starting point, proposes a change, and captures the model again once built.
+  const later = (() => {
+    const { diagram } = coord.parseDiagram('@startuml\ntitle Checkout\nclass Checkout {\n  id : string\n  vault : string\n}\nclass Payment\nCheckout --> Payment : pays with\n@enduml\n');
+    diagram!.capture = { ...CAPTURE, capturedAt: '2026-10-02T10:00:00.000Z' };
+    return coord.formatDiagram(diagram!);
+  })();
+  const files: Record<string, string> = {
+    'active/2/before.puml': capture(),
+    'active/2/next.puml': proposal('Next', '  vault : string\n').replace("' coord proposal ../captures/checkout.puml", "' coord proposal before.puml"),
+    'active/2/after.puml': later,
+  };
+  for (const [name, text] of Object.entries(files)) write(name, text);
+  const documents = [...snapshot.documents, ...Object.keys(files).map(name => ({ path: name, workId: 'work-2', category: 'document' }))];
+  const histories = await new DiagramCatalog(root).histories({ ...snapshot, documents } as Snapshot);
+  assert.equal(histories.size, 1);
+  const [history] = histories.values();
+  assert.deepEqual(history.map(entry => [entry.workId + ':' + entry.path, entry.role, entry.parent && entry.parent.workId + ':' + entry.parent.path, entry.leaf]), [
+    ['work-1:captures/checkout.puml', 'capture', null, false],
+    ['work-1:proposals/customer.puml', 'proposal', 'work-1:captures/checkout.puml', true],
+    ['work-1:proposals/vault.puml', 'proposal', 'work-1:captures/checkout.puml', true],
+    // The copy in work 2 is the same version as the capture it copies.
+    ['work-2:next.puml', 'proposal', 'work-1:captures/checkout.puml', false],
+    ['work-2:after.puml', 'capture', 'work-1:captures/checkout.puml', false],
+  ]);
+  assert.deepEqual(history[0].copies, [{ workId: 'work-2', path: 'before.puml' }], 'the copy names the version it is');
 });

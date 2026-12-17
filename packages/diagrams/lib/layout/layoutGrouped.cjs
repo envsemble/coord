@@ -4,18 +4,24 @@
 // and the relations between groups routed around everything as the longer
 // lines. A package's group is drawn as a quiet region with its name.
 const ELK = require("elkjs");
+const { relationRows } = require("../../src/canvas/anatomy.mjs");
+const { fitScale } = require("./fitScale.cjs");
 const elk = new ELK();
 
 /** The room between two groups, on top of each one's own padding. */
-const GROUP_GAP = 96;
+const GROUP_GAP = 120;
 /** The room each relation beyond two between the same groups adds to the gap. */
-const PER_RELATION = 16;
+const PER_RELATION = 24;
 /** The room round a package's elements, and its name's above them (as arrange.mjs keeps it). */
-const PACKAGE_MARGIN = 16;
+const PACKAGE_MARGIN = 28;
 /** The room a package's name takes above its elements. */
 const PACKAGE_HEADER = 22;
 /** How wide than tall the packed groups aim to be. */
 const ASPECT = 1.6;
+/** The wider aims tried when the packing comes out narrow. */
+const WIDER = [2.6, 4];
+/** The room between a group's elements for each line from outside it that reaches one. */
+const ROOM = 12;
 
 const round = (n) => Number(n.toFixed(2));
 const shiftPath = (d, dx, dy) =>
@@ -86,6 +92,30 @@ async function layoutGrouped(
   }
   const within = (a, b) => clusterOf.get(a) === clusterOf.get(b);
   const ends = (g) => [g.specificId, g.generalId];
+  // Lines from outside a group run to its elements between the others: a
+  // group keeps room between its elements for the most that reach one.
+  const reaching = new Map();
+  for (const [a, b] of [
+    ...relations.map((r) => [r.sourceId, r.targetId]),
+    ...generalizations.map(ends),
+  ])
+    if (!within(a, b))
+      for (const id of [a, b]) reaching.set(id, (reaching.get(id) || 0) + 1);
+  const roomIn = (cluster) =>
+    ROOM *
+    Math.min(
+      4,
+      Math.max(0, ...cluster.members.map((id) => reaching.get(id) || 0)),
+    );
+  // Those lines pass between the elements side by side too, all of them
+  // through one gap at worst: room there for each line reaching the group,
+  // up to ten.
+  const acrossIn = (cluster) =>
+    ROOM *
+    Math.min(
+      10,
+      cluster.members.reduce((n, id) => n + (reaching.get(id) || 0), 0),
+    );
   // Each group as a small diagram of its own relations.
   const parts = [];
   for (const cluster of all) {
@@ -94,6 +124,9 @@ async function layoutGrouped(
       ...view,
       names: cluster.members,
       nodeIds: cluster.members,
+      room: roomIn(cluster),
+      across: acrossIn(cluster),
+      compact: true,
       columns: view.columns
         .map((column) => column.filter((id) => members.has(id)))
         .filter((column) => column.length),
@@ -129,24 +162,40 @@ async function layoutGrouped(
   const most = Math.max(0, ...[...ties.values()]);
   const gap = GROUP_GAP + PER_RELATION * Math.max(0, Math.ceil(most) - 2);
   const header = (part) => (part.cluster.name ? PACKAGE_HEADER : 0);
-  const packed = await elk.layout({
-    id: "groups",
-    layoutOptions: {
-      "elk.algorithm": "rectpacking",
-      "elk.aspectRatio": String(ASPECT),
-      "elk.spacing.nodeNode": String(gap),
-      "elk.padding": "[top=0,left=0,bottom=0,right=0]",
-      "elk.rectpacking.trybox": "false",
-    },
-    children: order.map((i) => ({
-      id: String(i),
-      width: parts[i].diagram.width,
-      height: parts[i].diagram.height + header(parts[i]),
+  const pack = (aspect) =>
+    elk.layout({
+      id: "groups",
       layoutOptions: {
-        "elk.priority": String(parts.length - order.indexOf(i)),
+        "elk.algorithm": "rectpacking",
+        "elk.aspectRatio": String(aspect),
+        "elk.spacing.nodeNode": String(gap),
+        "elk.padding": "[top=0,left=0,bottom=0,right=0]",
+        "elk.rectpacking.trybox": "false",
       },
-    })),
+      children: order.map((i) => ({
+        id: String(i),
+        width: parts[i].diagram.width,
+        height: parts[i].diagram.height + header(parts[i]),
+        layoutOptions: {
+          "elk.priority": String(parts.length - order.indexOf(i)),
+        },
+      })),
+    });
+  const extent = (p) => ({
+    width: Math.max(...p.children.map((c) => c.x + c.width)),
+    height: Math.max(...p.children.map((c) => c.y + c.height)),
   });
+  // Rectangle packing often comes out narrower than it aims for: groups
+  // stacked in a column, the window's sides empty. Packed wider, kept when
+  // it opens larger.
+  let packed = await pack(ASPECT);
+  for (const aspect of WIDER) {
+    const { width, height } = extent(packed);
+    if (width / height >= 1.2 || fitScale({ width, height }) >= 1) break;
+    const wider = await pack(aspect);
+    if (fitScale(extent(wider)) > fitScale({ width, height }) * 1.02)
+      packed = wider;
+  }
   const at = new Map(packed.children.map((c) => [Number(c.id), c]));
   // Each group's elements, relations and trees moved to its place.
   const nodes = [],
@@ -224,7 +273,7 @@ async function layoutGrouped(
     generalizationGroups: trees,
     edges,
   };
-  const diagram = route(composed, {});
+  const diagram = route(composed);
   // The router shifts the packages with everything else when it must.
   delete diagram.offset;
   const check = {
@@ -258,6 +307,7 @@ function betweenGroups(data, classes, edgeLabels, generalization) {
     targetAggregation: data.targetAggregation,
     targetMultiplicity: data.targetMultiplicity,
     ...(data.navigable ? { navigable: true } : {}),
+    ...(generalization ? {} : relationRows(data, source, target)),
     paths: [],
     labels: generalization
       ? []
