@@ -16,7 +16,7 @@ const rest = 0.3, uneven = 0.36;
 /** How fast a wave travels (its speed squared, in cells a step; under 0.5, or it tears), how hard a column is pulled back to rest, and what each step keeps of its speed. */
 const wave = 0.016, spring = 0.0006, kept = 0.995;
 /** The dune under the pointer: its height and its radius in cells, how hard it draws the columns up, and how much of their speed it takes, so it rises as a damped spring does. */
-export const hill = 1.7;
+export const dune = 1.7;
 const reach = 2.1, draw = 0.03, drag = 0.1;
 
 export interface Field {
@@ -32,7 +32,7 @@ export interface Field {
   inset: number;
   /** The swell's sines for this frame, a row and a column at a time. */
   swell: Float32Array;
-  /** What the shader reads, a pixel a column: its height in the first and last bytes (the last the finer), and in the second how lit it is. */
+  /** What the shader reads, a pixel a column: its height in the first and last bytes (the last the finer), and in the second how lit it is; the third is unused. */
   pixels: Uint8Array;
 }
 
@@ -86,7 +86,7 @@ function flow(height: Float32Array, speed: Float32Array, inset: number) {
 export function step(field: Field, pointer: { x: number; y: number } | null) {
   const { raised, raisedSpeed } = field;
   if (pointer) around(field, pointer.x, pointer.y, reach, (cell, near) => {
-    raisedSpeed[cell] = (raisedSpeed[cell]! + (hill * near - raised[cell]!) * draw * near) * (1 - drag * near);
+    raisedSpeed[cell] = (raisedSpeed[cell]! + (dune * near - raised[cell]!) * draw * near) * (1 - drag * near);
   });
   flow(field.ripple, field.rippleSpeed, field.inset);
   flow(raised, raisedSpeed, field.inset);

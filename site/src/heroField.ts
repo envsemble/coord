@@ -3,7 +3,7 @@
 // press or a tap brings colour: a ring in the app's green. It runs only while it can be seen, at the
 // screen's own pace, and leaves the page as it was where there is no WebGL or the visitor asked for less
 // motion (one still frame).
-import { createField, drop, fieldSize, hill, maxHeight, paint, step, stepsPerSecond } from './field.ts';
+import { createField, drop, fieldSize, dune, maxHeight, paint, step, stepsPerSecond } from './field.ts';
 
 const vertex = 'attribute vec2 corner; void main() { gl_Position = vec4(corner, 0.0, 1.0); }';
 
@@ -31,7 +31,7 @@ float stroke(float away, float over) {
 // The shadow a taller neighbour's wall lays on a top, by the distance from it.
 float shadow(float away, float under) { return clamp(under, 0.0, 1.0) * exp(-4.5 * away); }
 
-vec3 look(vec2 at, float hush) {
+vec3 look(vec2 at, float hush, float calm) {
   vec2 from = (at - 0.5 * size) / cell;
   vec2 place = vec2(from.y + from.x * 0.57735, from.y - from.x * 0.57735) + 0.5 * cells + top;
   vec2 here = floor(place), spot = place - here;
@@ -49,18 +49,17 @@ vec3 look(vec2 at, float hush) {
     else { here.y -= 1.0; spot = vec2(spot.x - next, 1.0); face = 2.0; }
   }
 
-  // Lit where a ring's crest lifts it; near the text only a ghost of that, which the text stays clear over.
+  // Lit where a ring's crest lifts it; near the text and the header only a ghost of that, which they stay clear over.
   float glow = found.g * found.g * (3.0 - 2.0 * found.g) * (1.0 - 0.9 * hush);
-  vec3 tint = work;
-  // A taller column catches more light, though hardly any near the text.
-  float lift = clamp(tall - 0.3, -0.2, 2.5) * (1.0 - 0.85 * hush);
+  // A taller column catches more light, though hardly any under the text.
+  float lift = clamp(tall - 0.3, -0.2, 2.5) * (1.0 - 0.8 * calm);
   vec3 plain, lit;
   float shade = 1.0, mark = 0.0;
   if (face < 0.5) {
     float left = level(column(here - vec2(1.0, 0.0))), right = level(column(here + vec2(1.0, 0.0)));
     float back = level(column(here - vec2(0.0, 1.0))), front = level(column(here + vec2(0.0, 1.0)));
     plain = mix(page, ink, 0.05 + 0.05 * lift);
-    lit = tint;
+    lit = work;
     shade -= 0.4 * max(max(shadow(spot.x, left - tall), shadow(1.0 - spot.x, right - tall)), max(shadow(spot.y, back - tall), shadow(1.0 - spot.y, front - tall)));
     mark = max(max(stroke(spot.x, tall - left), stroke(1.0 - spot.x, tall - right)), max(stroke(spot.y, tall - back), stroke(1.0 - spot.y, tall - front)));
   } else {
@@ -68,28 +67,29 @@ vec3 look(vec2 at, float hush) {
     // edge and the corner it shares with the column's other wall drawn.
     float along = face < 1.5 ? spot.y : spot.x;
     plain = face < 1.5 ? page * (0.74 + 0.03 * lift) : mix(page, ink, 0.02 + 0.03 * lift);
-    lit = face < 1.5 ? mix(page * 0.6, tint, 0.26) : tint * 0.68;
+    lit = face < 1.5 ? mix(page * 0.6, work, 0.26) : work * 0.68;
     shade -= 0.34 * exp(-2.6 * (z - before));
     mark = max(stroke(tall - z, tall - before), stroke(1.0 - along, 0.0));
   }
   // The lit colour is brightest on the tallest columns: a ring's crest.
   vec3 colour = mix(plain, lit * (0.84 + 0.16 * clamp(lift, 0.0, 1.0)), glow) * shade;
-  return mix(colour, mix(ink, mix(tint, ink, 0.45), glow), min(1.0, mark * (1.0 + 2.2 * glow)) * (1.0 - 0.5 * hush));
+  return mix(colour, mix(ink, mix(work, ink, 0.45), glow), min(1.0, mark * (1.0 + 2.2 * glow)) * (1.0 - 0.8 * hush));
 }
 
 void main() {
   vec2 at = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y);
-  // The text block is a calm clearing: the field under and near it is fainter and all but unlit.
+  // The field is the same grey everywhere. Only its brightest parts keep away from the text and from the
+  // header (which ends a little over halfway to the hero): its colour, and the lines along its edges.
   vec2 off = abs(at - quiet.xy) - quiet.zw;
-  // So is the header, which ends a little over halfway to the hero.
-  float hush = max(1.0 - smoothstep(0.0, feather, length(max(off, 0.0)) + min(max(off.x, off.y), 0.0)), 1.0 - smoothstep(0.6 * header, 0.95 * header, at.y));
+  float calm = 1.0 - smoothstep(0.0, feather, length(max(off, 0.0)) + min(max(off.x, off.y), 0.0));
+  float hush = max(calm, 1.0 - smoothstep(0.6 * header, 0.95 * header, at.y));
   vec3 colour = vec3(0.0);
   for (int i = 0; i < 4; i++) {
     if (float(i) >= rays) break;
-    colour += look(at + jitter[i], hush);
+    colour += look(at + jitter[i], hush, calm);
   }
-  // It comes out of the page under the header, and is never quite black or flat: a little grain stops the dark fades banding.
-  float there = (1.0 - 0.5 * hush) * mix(0.45, 1.0, smoothstep(0.0, 0.32 * size.y, at.y));
+  // It comes out of the page at the very top, and is never quite black or flat: a little grain stops the dark fades banding.
+  float there = (1.0 - 0.1 * calm) * mix(0.8, 1.0, smoothstep(0.0, 0.2 * size.y, at.y));
   float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
   gl_FragColor = vec4(mix(page, colour / rays, there) + grain / 255.0, 1.0);
 }`;
@@ -276,7 +276,7 @@ export function startHeroField(canvas: HTMLCanvasElement, hero: HTMLElement): ()
     last = now;
     const pageX = pointX + scrollLeft, pageY = pointY + scrollTop;
     // The dune's top is under the pointer, so its foot is that far in front of it.
-    const pointer = pointing && within(pageX, pageY) ? locate(pageX, pageY, 0.72 * hill, pointerAt) : null;
+    const pointer = pointing && within(pageX, pageY) ? locate(pageX, pageY, 0.72 * dune, pointerAt) : null;
     for (owed += elapsed * stepsPerSecond; owed >= 1; owed--) {
       step(field, pointer);
       clock += 1 / stepsPerSecond;
@@ -331,7 +331,7 @@ export function startHeroField(canvas: HTMLCanvasElement, hero: HTMLElement): ()
     pointY = event.clientY;
   }, hold);
   addEventListener('pointerdown', event => {
-    if (event.pointerType !== 'touch') { if (event.button === 0) ring(event.clientX, event.clientY, pointing ? 0.72 * hill : 0.3); return; }
+    if (event.pointerType !== 'touch') { if (event.button === 0) ring(event.clientX, event.clientY, pointing ? 0.72 * dune : 0.3); return; }
     tap = event.pointerId;
     tapX = event.clientX;
     tapY = event.clientY;
