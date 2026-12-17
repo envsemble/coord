@@ -263,9 +263,14 @@ function captions(view, id) {
     ...(view.references?.has(id)
       ? { references: view.references.get(id) }
       : {}),
+    ...(view.linked?.has(id) ? { linked: [...view.linked.get(id)] } : {}),
   };
 }
 const captioned = (view, c) => ({ ...c, ...captions(view, c.id) });
+// A view's boxes but those a change removes: a change view laid out on the
+// shared layout of every version decides by what the version it shows has.
+const shownNames = (view, classes) =>
+  view.names.filter((id) => classes.get(id)?.changeStatus !== "removed");
 /**
  * A captured model's base types that most of it extends (an entity base
  * class every entity inherits): drawn as trees, their lines would run across
@@ -276,7 +281,7 @@ const captioned = (view, c) => ({ ...c, ...captions(view, c.id) });
  */
 const BASE_SUBTYPES = 6;
 function baseTypes(view, classes, generalizations) {
-  if (!view.captured || view.names.length < 12)
+  if (!view.captured || shownNames(view, classes).length < 12)
     return { view, generalizations };
   const count = new Map();
   for (const g of generalizations)
@@ -311,7 +316,8 @@ function baseTypes(view, classes, generalizations) {
  */
 const HUB_REFERENCES = 6;
 function hubTables(view, classes, relations) {
-  if (!view.captured || view.names.length < 12) return { view, relations };
+  if (!view.captured || shownNames(view, classes).length < 12)
+    return { view, relations };
   const from = new Map();
   for (const r of relations)
     if (
@@ -450,6 +456,20 @@ async function layoutFlat(view, classes, relations, generalizations) {
   routedEdges.push(
     ...allEdges.filter((e) => !memberRoutes.has(e.id) && !twinOf.has(e.id)),
   );
+  // The rows lines leave from and arrive at stay in a box past its row
+  // limit (see nodeAnatomy), so no line meets a row it hides.
+  const linked = new Map();
+  const link = (id, member) => {
+    if (!member) return;
+    if (!linked.has(id)) linked.set(id, new Set());
+    linked.get(id).add(member);
+  };
+  for (const e of relations) {
+    const rows = rowsOf.get(e.id);
+    link(e.sourceId, rows.sourceMember);
+    link(e.targetId, rows.targetMember);
+  }
+  view = { ...view, linked };
   for (const e of routedEdges) {
     if (
       e.sourceId !== e.targetId &&
@@ -1058,13 +1078,16 @@ async function layoutOneWay(view, classes, relations, generalizations) {
  * without the part they all begin with (`com.shop.billing` and
  * `com.shop.sales` read `billing` and `sales`).
  */
-function packageCaptions(names, classes) {
+function packageCaptions(view, classes) {
   const byId = new Map(
-    names
+    view.names
       .filter((id) => classes.get(id)?.namespace)
       .map((id) => [id, classes.get(id).namespace]),
   );
-  const parts = [...new Set(byId.values())].map((n) => n.split("."));
+  const shown = new Set(shownNames(view, classes));
+  const parts = [
+    ...new Set([...byId].filter(([id]) => shown.has(id)).map(([, n]) => n)),
+  ].map((n) => n.split("."));
   let common = 0;
   while (
     parts.every((p) => p.length > common + 1 && p[common] === parts[0][common])
@@ -1094,9 +1117,12 @@ async function layoutDiagram(view, classes, relations, generalizations) {
   if (!clusters.length)
     return layoutEitherWay(view, classes, relations, generalizations);
   if (view.captured && clusters.some((c) => c.name)) {
-    const captions = packageCaptions(view.names, classes);
+    const captions = packageCaptions(view, classes);
+    const shown = shownNames(view, classes).filter((id) => captions.has(id));
     return layoutEitherWay(
-      new Set(captions.values()).size > 1 ? { ...view, captions } : view,
+      new Set(shown.map((id) => captions.get(id))).size > 1
+        ? { ...view, captions }
+        : view,
       classes,
       relations,
       generalizations,

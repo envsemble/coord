@@ -195,11 +195,15 @@ export function nodeAnatomy(node, options = {}) {
   const methods = node.methods || [];
   let rows = [...attributes];
   // A table's keys stay in view: its primary key first, as declared, then the
-  // columns that refer to other tables.
+  // columns that refer to other tables; and so do the rows lines meet
+  // (`linked`, see layoutDiagram.cjs) and the rows that changed.
   if (rows.length > MAX_ROWS) {
     const changed = (r) => r.changeStatus && r.changeStatus !== "unchanged";
+    const linked = new Set(node.linked || []);
     const keep = new Set(
-      rows.filter((r) => r.key || changed(r)).map((r) => r.id),
+      rows
+        .filter((r) => r.key || changed(r) || linked.has(r.id))
+        .map((r) => r.id),
     );
     for (const r of rows) {
       if (keep.size >= MAX_ROWS - 1) break;

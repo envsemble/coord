@@ -109,14 +109,22 @@ export function routeAll({ boxes, connectors, junctions = [], quick = false }) {
         pin = classes.size + 1;
         classes.set(end.key, pin);
         const b = boxes[end.box];
+        // libavoid refuses a pin even a rounding past its box's edge, and
+        // then the line has no end there: the pin stays on the box.
+        const within = (v, size) => Math.min(Math.max(v, 0), size - 0.01);
+        // A row several lines meet (a key many tables refer to) takes them
+        // all: a pin with directions otherwise takes one line only, and the
+        // rest find no end.
         for (const place of end.pins)
-          shapes[end.box].addPin({
-            classId: pin,
-            x: place.x - b.x,
-            y: place.y - b.y,
-            proportional: false,
-            directions: dir[place.side],
-          });
+          shapes[end.box]
+            .addPin({
+              classId: pin,
+              x: within(place.x - b.x, b.width),
+              y: within(place.y - b.y, b.height),
+              proportional: false,
+              directions: dir[place.side],
+            })
+            .setExclusive(false);
       }
       return { shape: shapes[end.box], pin };
     };

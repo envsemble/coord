@@ -205,11 +205,13 @@ export function DiagramsView({ work, target }: { work: Work; target: DiagramTarg
   const error = elsewhere ? (elsewhereError?.key === shownKey ? elsewhereError.message : '') : diagramError?.path === selected ? diagramError.message : '';
   const notices = [listError, error].filter(Boolean);
   const own = entry?.valid === false ? undefined : loaded?.payloads.get(selected);
-  // Another work item's version, once it arrives; until then the version shown before stays.
+  // Another work item's version, once it arrives; until then the version shown before stays, marked
+  // as loading, and if it cannot be read, its error alone.
   // The panel is mounted again only once another work item's version arrives, not while it loads.
   const shownBefore = useRef<{ payload: ViewerPayload | undefined; from: string | null }>({ payload: undefined, from: null });
   const arrived = elsewhere && elsewhereLoaded?.key === shownKey ? elsewhereLoaded.payload : undefined;
-  const onScreen = elsewhere ? (arrived ? { payload: arrived, from: elsewhere.workId } : shownBefore.current) : { payload: own, from: null };
+  const loading = Boolean(elsewhere && !arrived && !error);
+  const onScreen = elsewhere ? (arrived ? { payload: arrived, from: elsewhere.workId } : error ? { payload: undefined, from: null } : shownBefore.current) : { payload: own, from: null };
   if (onScreen.payload) shownBefore.current = onScreen;
   const payload = onScreen.payload;
   const focus = useMemo(() => !elsewhere && payload && target.element ? { kind: 'node' as const, id: elementId(payload.model, target.element) } : null, [elsewhere, payload, target.element]);
@@ -236,7 +238,10 @@ export function DiagramsView({ work, target }: { work: Work; target: DiagramTarg
           : entry && !entry.valid ? <div className="diagrams-state"><Problems diagram={entry} /></div>
           : <div className="diagrams-state">{error ? null : <Spinner label="Loading the diagram" />}</div>}
       </>}
-      {notices.length > 0 && <div className="diagrams-notices" role="status">{notices.map((message, index) => <Alert tone="warning" key={index}>{message}</Alert>)}</div>}
+      {(notices.length > 0 || (loading && payload)) && <div className="diagrams-notices" role="status">
+        {loading && payload && <div className="diagrams-loading"><Spinner label="Loading this version" /></div>}
+        {notices.map((message, index) => <Alert tone="warning" key={index}>{message}</Alert>)}
+      </div>}
     </div>
   </section>;
 }

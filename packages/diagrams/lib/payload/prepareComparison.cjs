@@ -699,10 +699,11 @@ async function layoutTogether({ entries, slug, includeArtifacts }) {
   ])
     if (laidKey(e) === keyOf(e)) routes.set(keyOf(e), e);
   const versions = [...befores, ...afters];
-  // A route no proposal or later capture keeps is one the change views show
-  // removed: the layout counts it so, so a table or base type is drawn
-  // without lines (see hubTables and baseTypes in layoutDiagram.cjs) only
-  // where the version shown would be.
+  // A route or class no proposal or later capture keeps is one the change
+  // views show removed: the layout counts it so, so a table or base type is
+  // drawn without lines, and boxes name their packages (see hubTables,
+  // baseTypes and packageCaptions in layoutDiagram.cjs), only where the
+  // version shown would be.
   const kept = new Set(
     afters.flatMap((after) =>
       [...after.relations, ...after.generalizations].map(laidKey),
@@ -718,6 +719,10 @@ async function layoutTogether({ entries, slug, includeArtifacts }) {
         .filter(Boolean);
       return {
         ...c,
+        ...(afters.length &&
+        !afters.some((after) => after.classes.some((n) => n.id === c.id))
+          ? { changeStatus: "removed" }
+          : {}),
         // The longest name sizes the box, so every version's fits.
         name: own.reduce(
           (name, v) => (v.name.length >= name.length ? v.name : name),

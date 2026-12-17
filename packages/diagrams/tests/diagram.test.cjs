@@ -200,6 +200,10 @@ test("a box folds the rows it has no room for behind a link that expands it to s
   assert.match(folded, /data-expand=""[^>]*>5 more members</);
   assert.match(folded, /data-expand=""[^>]*>3 methods</);
   assert(!folded.includes(">field19<"));
+  // A row a line meets stays in view.
+  node.linked = ["Big.field19"];
+  assert(svg(false).includes(">field19<"));
+  delete node.linked;
   const whole = svg(true);
   for (let i = 0; i < 20; i++) assert(whole.includes(`>field${i}<`));
   assert(whole.includes(">size(): int<") && !whole.includes("data-expand"));

@@ -84,6 +84,16 @@ export const DiagramCanvas = memo(
       onFocus: (value) =>
         setFocused((old) => (sameTarget(old, value) ? old : value)),
       onActivate: (value, e) => {
+        // From the keyboard, a box already selected opens its hidden rows,
+        // as its "more" link does under the pointer.
+        if (
+          e.type === "keydown" &&
+          value?.kind === "node" &&
+          selected?.kind === "node" &&
+          selected.id === value.id &&
+          e.target?.querySelector?.("[data-expand]")
+        )
+          setExpanded(value.id);
         if (e.type === "keydown" || !controls.hasDragged()) {
           expandFrom(e.target, value);
           onSelect(value);

@@ -712,6 +712,7 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .diagrams-state > * { max-inline-size: 30rem; }
 .diagram-problems { margin: var(--env-space-3) 0 0; padding-inline-start: 1.25rem; text-align: start; }
 .diagrams-notices { position: absolute; inset-block-end: 3.5rem; inset-inline-start: 50%; z-index: calc(var(--env-z-raised) + 1); display: grid; gap: var(--env-space-2); inline-size: min(35rem, calc(100% - 2rem)); transform: translateX(-50%); }
+.diagrams-loading { justify-self: center; }
 
 /* A file page: the file name beside its title, quietly, its path on hover. */
 .file-page .file-name { color: var(--env-color-fg-muted); font-size: var(--env-font-size-body-sm); font-weight: var(--env-font-weight-regular); }
