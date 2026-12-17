@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { Button, Popover, Text, Toolbar } from "@envsemble/envui";
+import { Button, Popover, Text, Toolbar, Tooltip } from "@envsemble/envui";
 import { ChangeNavigation, ChangesOverview } from "./ChangesOverview";
 import { CHANGE_LABELS, cachedRollup, changeGlyph, rowFor } from "./changes";
 
@@ -124,6 +124,7 @@ export function useChangeReview({
       // A proposal with no changes has nothing to sum up: no summary.
       if (!rollup.count) return null;
       const summary = summarize(rollup);
+      const words = `Changes${baselineDate ? ` since the capture of ${baselineDate}` : ""}: ${summary.words}`;
       return (
         <Popover
           aria-label="Changes in this proposal"
@@ -131,17 +132,21 @@ export function useChangeReview({
           align="end"
           width="lg"
           trigger={
-            <Toolbar.Item
-              render={
-                <Button
-                  variant="ghost"
-                  className="changes-summary"
-                  aria-label={`Changes: ${summary.words}`}
-                >
-                  {summary.marks}
-                </Button>
-              }
-            />
+            // The counts in words on hover, for those who do not read the
+            // glyphs, and what they are counted against.
+            <Tooltip content={words}>
+              <Toolbar.Item
+                render={
+                  <Button
+                    variant="ghost"
+                    className="changes-summary"
+                    aria-label={words}
+                  >
+                    {summary.marks}
+                  </Button>
+                }
+              />
+            </Tooltip>
           }
         >
           <div className="coord-portal changes-popover">

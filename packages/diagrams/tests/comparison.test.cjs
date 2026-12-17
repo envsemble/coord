@@ -118,8 +118,6 @@ Student --|> Enrollment`;
       .replace('"0..*" Enrollment : enrolled', '"0..*" Course : enrolled')
       .replace("Student --|> Enrollment", "Student --|> Course"),
   );
-  const before = payload.comparison.baseline.views[0].diagram;
-  const after = payload.views[0].diagram;
   const scene = payload.comparison.changeView.views[0].diagram;
   assert.deepEqual(
     scene.edges.map((e) => [e.id, e.target, e.changeStatus]).sort(),
@@ -130,12 +128,10 @@ Student --|> Enrollment`;
       ["relation:Student:Enrollment:enrolled", "Enrollment", "removed"],
     ],
   );
-  for (const edge of scene.edges) {
-    const own = (edge.changeStatus === "removed" ? before : after).edges.find(
-      (e) => e.id === edge.id,
-    );
-    assert.deepEqual(edge.paths, own.paths);
-  }
+  // Each is drawn on a route of its own.
+  const routes = scene.edges.map((e) => e.paths.join());
+  assert(routes.every(Boolean));
+  assert.equal(new Set(routes).size, routes.length);
   validateDiagram(scene);
 });
 
@@ -156,4 +152,69 @@ test("An association that becomes inheritance draws both routes", async () => {
     ],
   );
   validateDiagram(scene);
+});
+
+test("Only an abstract base type most of a capture extends goes without lines, decided in a change view as in the version it shows", async () => {
+  // Base has seven subtypes before and five after: drawn without its lines
+  // only in the baseline. Hub, referred to by seven, keeps its lines.
+  const capture = (types, compares) => {
+    const { diagram } = coord.parseDiagram(
+      `@startuml\nabstract class Base\nclass Hub\n${types.map((t) => `class ${t}`).join("\n")}\n${types
+        .filter((t) => /^[AR]\d/.test(t))
+        .map((t) => `Base <|-- ${t}\n${t} --> Hub`)
+        .join("\n")}\n@enduml\n`,
+    );
+    diagram.capture = {
+      capturedAt: "2026-10-01T10:00:00.000Z",
+      adapter: { id: "coord-typescript", version: "1.0.0" },
+      source: { kind: "typescript", identity: "shop", scope: ["src"] },
+      coverage: { status: "complete", diagnostics: [] },
+      limitations: [],
+    };
+    diagram.compares = compares;
+    return coord.formatDiagram(diagram);
+  };
+  const kept = ["A1", "A2", "A3", "A4", "A5", "F1", "F2", "F3", "F4"];
+  const { prepared } = await coord.prepareDiagrams({
+    files: [
+      { path: "before.puml", text: capture([...kept, "R1", "R2"], null) },
+      {
+        path: "after.puml",
+        text: capture([...kept, "N1", "N2"], "before.puml"),
+      },
+    ],
+  });
+  const { payload } = prepared.get("after.puml");
+  const diagramOf = (views) => views[0].diagram;
+  const base = (views) =>
+    diagramOf(views).nodes.find((n) => n.name === "Base").subtypes;
+  const into = (views, name) =>
+    diagramOf(views).edges.filter((e) => [e.source, e.target].includes(name))
+      .length;
+  assert.equal(base(payload.comparison.baseline.views), 7);
+  assert.equal(into(payload.comparison.baseline.views, "Hub"), 7);
+  assert.equal(base(payload.views), undefined);
+  assert.equal(base(payload.comparison.changeView.views), undefined);
+  assert.equal(into(payload.comparison.changeView.views, "Hub"), 7);
+});
+
+test("A key's line meets its column in the change view when columns are added above it", async () => {
+  const tables = (columns) =>
+    `entity U {\n  *id : uuid <<PK>>\n}\nentity T {\n  *id : uuid <<PK>>\n  --\n${columns}  u_id : uuid <<FK>>\n}\nU ||--o{ T : u_id`;
+  const { payload } = await proposal(
+    tables("  a : text\n"),
+    tables("  new1 : text\n  new2 : text\n  a : text\n"),
+  );
+  const { rowOffset } = await import("../src/canvas/anatomy.mjs");
+  for (const views of [payload.views, payload.comparison.changeView.views]) {
+    const d = views[0].diagram;
+    const t = d.nodes.find((n) => n.id === "T");
+    const edge = d.edges.find((e) => e.sourceMember === "T.u_id");
+    const ys = edge.paths
+      .join(" ")
+      .match(/-?\d+(\.\d+)?/g)
+      .map(Number)
+      .filter((_, i) => i % 2);
+    assert(ys.some((y) => Math.abs(y - (t.y + rowOffset(t, "T.u_id"))) < 6));
+  }
 });

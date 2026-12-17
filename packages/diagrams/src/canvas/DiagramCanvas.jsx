@@ -17,6 +17,7 @@ export const DiagramCanvas = memo(
     {
       diagram,
       selected,
+      opened = null,
       hovered,
       focusRequest,
       backgroundURL,
@@ -25,13 +26,19 @@ export const DiagramCanvas = memo(
       onZoom,
       onHover,
       onClearHover,
-      elementDrag = null,
     },
     ref,
   ) {
     const canvasRef = useRef(null),
       worldRef = useRef(null);
     const [focused, setFocused] = useState(null);
+    // The box expanded by its "6 more members", shown whole over the diagram
+    // while it stays selected.
+    const [expanded, setExpanded] = useState(null);
+    const expandFrom = (element, target) => {
+      if (target?.kind === "node" && element?.closest?.("[data-expand]"))
+        setExpanded(target.id);
+    };
     const clearTransient = useCallback(() => {
       onClearHover();
       setFocused(null);
@@ -44,14 +51,15 @@ export const DiagramCanvas = memo(
       onZoom,
       // A background tap has no model target and clears selection. The camera
       // invokes this only for taps, so panning and zooming retain selection.
-      onTap: (element) => onSelect(readTarget(element)),
+      onTap: (element) => {
+        expandFrom(element, readTarget(element));
+        onSelect(readTarget(element));
+      },
       onMotion: clearTransient,
       insets: fitInsets,
-      elementDrag,
     });
     useImperativeHandle(ref, () => controls, [controls]);
-    // A selected element is kept in view as the view changes, though not
-    // while it is dragged about within one.
+    // A selected element is kept in view as the view changes.
     useLayoutEffect(() => {
       if (selected?.kind === "node") controls.revealNode(selected.id);
     }, [controls, diagram.key, diagram.initialFocus, selected]);
@@ -61,6 +69,9 @@ export const DiagramCanvas = memo(
       diagram.initialFocus,
     ]);
     useLayoutEffect(clearTransient, [clearTransient, selected]);
+    // Deselected, or another element chosen, it folds again.
+    if (expanded && (selected?.kind !== "node" || selected.id !== expanded))
+      setExpanded(null);
     useEffect(() => {
       const escape = (e) => {
         if (e.key === "Escape") clearTransient();
@@ -73,14 +84,26 @@ export const DiagramCanvas = memo(
       onFocus: (value) =>
         setFocused((old) => (sameTarget(old, value) ? old : value)),
       onActivate: (value, e) => {
-        if (e.type === "keydown" || !controls.hasDragged()) onSelect(value);
+        // From the keyboard, a box already selected opens its hidden rows,
+        // as its "more" link does under the pointer.
+        if (
+          e.type === "keydown" &&
+          value?.kind === "node" &&
+          selected?.kind === "node" &&
+          selected.id === value.id &&
+          e.target?.querySelector?.("[data-expand]")
+        )
+          setExpanded(value.id);
+        if (e.type === "keydown" || !controls.hasDragged()) {
+          expandFrom(e.target, value);
+          onSelect(value);
+        }
       },
     };
     return (
       <main
         ref={canvasRef}
         id="canvas"
-        className={elementDrag ? "arrangeable" : undefined}
         aria-label="Interactive diagram"
         onPointerLeave={() => onHover(null)}
       >
@@ -90,6 +113,8 @@ export const DiagramCanvas = memo(
             diagram={diagram}
             active={hovered || focused || selected}
             selected={selected}
+            opened={opened}
+            expanded={expanded}
             backgroundURL={backgroundURL}
             handlers={handlers}
           />

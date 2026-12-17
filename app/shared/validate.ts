@@ -6,7 +6,7 @@ import { array, diagramPath, fileContent, integer, nullable, object, oneOf, opti
 import { seenLimits, type SeenPatch, type SeenWork } from './seen.ts';
 
 export {
-  ValidationError, argumentsOf, array, boolean, diagramPath, diagramPositions, fileContent, integer, ipAddress, nullable, object, oneOf, optional, slatePath, pairingCode,
+  ValidationError, argumentsOf, array, boolean, diagramPath, fileContent, integer, ipAddress, nullable, object, oneOf, optional, slatePath, pairingCode,
   port, projectId, projectName, relativePath, string, toolInput, toolName, workId, type Validator,
 } from '@envsemble/coord/host/validate';
 

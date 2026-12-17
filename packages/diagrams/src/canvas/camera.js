@@ -13,6 +13,18 @@ const FIT_PADDING = 24;
 // larger, still unreadable scale shows neither the whole nor a part.
 const WHOLE_READABLE = 0.6;
 const FOCUS_READABLE = 0.5;
+// Below this zoom member rows are too small to read, and boxes show their
+// names alone (the level "mid"); below LABELS_SCALE the names of lines and
+// the change tags go too (the level "far").
+const FAR_SCALE = 0.6;
+const LABELS_SCALE = 0.4;
+// A line's name: its size in the world, and the least it shows at on
+// screen.
+const LABEL_SIZE = 13;
+const LABEL_PX = 9.5;
+// The most a label grows by: labelRoom.mjs's LABEL_BOOST (this file loads
+// on its own, without imports).
+const LABEL_BOOST = 1.7;
 const NO_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
 // How far the grid layer extends past the canvas on each side (its stylesheet
 // inset), and how many raster sizes it has per doubling of the zoom.
@@ -30,10 +42,6 @@ export function createCamera({
   onTap,
   onMotion,
   insets = () => NO_INSETS,
-  // A press on an element drags it, when this says it may: `start(target,
-  // point)` returns whether it takes the press; `move(point)` follows the
-  // pointer and `end(moved)` lets go. Points are in diagram coordinates.
-  elementDrag = null,
 }) {
   let camera = { x: 0, y: 0, scale: 1, fitted: true };
   let destination = { ...camera };
@@ -57,8 +65,45 @@ export function createCamera({
     destination = { ...camera };
   }
 
-  function paint() {
-    worldRef.current.style.transform = `translate(${camera.x}px,${camera.y}px) scale(${camera.scale})`;
+  // The world is promoted to a layer of its own only while it moves: a layer
+  // the compositor scales keeps the raster of the zoom it was drawn at, so
+  // once the camera settles it is drawn again, sharp at its new scale.
+  let lod = null,
+    labelBoost = 1;
+  function paint(moving = false) {
+    const world = worldRef.current;
+    world.style.transform = `translate(${camera.x}px,${camera.y}px) scale(${camera.scale})`;
+    if (moving) world.classList.add("moving");
+    else world.classList.remove("moving");
+    // How much a box shows: farther away, its name alone; farthest, without
+    // the names of its lines.
+    const level =
+      camera.scale < LABELS_SCALE
+        ? "far"
+        : camera.scale < FAR_SCALE
+          ? "mid"
+          : "near";
+    if (level !== lod) {
+      lod = level;
+      if (world.dataset) world.dataset.lod = level;
+    }
+    // Until far, where they hide, a line's labels grow against the zoom so
+    // they stay about LABEL_PX on screen, as far as each one's room allows
+    // (labelRoom.mjs); in steps, so a zoom does not restyle the labels
+    // every frame.
+    const boost =
+      level !== "far"
+        ? Math.round(
+            Math.max(
+              1,
+              Math.min(LABEL_BOOST, LABEL_PX / (LABEL_SIZE * camera.scale)),
+            ) * 20,
+          ) / 20
+        : 1;
+    if (boost !== labelBoost) {
+      labelBoost = boost;
+      world.style.setProperty?.("--label-boost", String(boost));
+    }
     if (grid) {
       // The dot pattern is rasterized at a zoom rounded down to one of eight
       // levels per doubling, and the grid layer is scaled the rest of the way
@@ -132,7 +177,7 @@ export function createCamera({
       scale,
       fitted: false,
     };
-    paint();
+    paint(true);
     motionFrame = requestAnimationFrame(animateMotion);
   }
 
@@ -301,15 +346,11 @@ export function createCamera({
   }
 
   function clearPointers(canvas = canvasRef.current) {
-    if (drag?.element) {
-      drag.element = false;
-      elementDrag?.end(false);
-    }
     for (const id of pointers.keys())
       if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
     pointers.clear();
     drag = null;
-    canvas.classList.remove("dragging", "moving");
+    canvas.classList.remove("dragging");
   }
 
   function restoreView(key, focusIds = []) {
@@ -351,7 +392,9 @@ export function createCamera({
 
   // Centres several nodes together, such as the two ends of a relation,
   // zooming out only as far as they need to fit beside each other.
-  function focusNodes(ids, rightInset = 0) {
+  // `fill`: the nodes framed as large as fits, up to their natural size,
+  // rather than kept near the reader's zoom (a folded package opened).
+  function focusNodes(ids, rightInset = 0, fill = false) {
     const boxes = ids
       .map((id) =>
         worldRef.current.querySelector(`.node[data-node-id="${id}"]`),
@@ -380,7 +423,9 @@ export function createCamera({
       (area.height - 2 * FIT_PADDING) / Math.max(1, bottom - top),
     );
     const scale = clampScale(
-      Math.min(Math.max(camera.scale, 0.85), Math.max(0.3, fits)),
+      fill
+        ? Math.min(1, Math.max(0.3, fits))
+        : Math.min(Math.max(camera.scale, 0.85), Math.max(0.3, fits)),
     );
     moveTo(
       {
@@ -462,16 +507,6 @@ export function createCamera({
       const rect = canvas.getBoundingClientRect();
       return { x: e.clientX - rect.left, y: e.clientY - rect.top };
     };
-    // A canvas point in the diagram's own coordinates, as the camera shows it.
-    const inDiagram = (p) => ({
-      x: (p.x - camera.x) / camera.scale,
-      y: (p.y - camera.y) / camera.scale,
-    });
-    const letGo = (moved) => {
-      if (!drag?.element) return;
-      drag.element = false;
-      elementDrag?.end(moved);
-    };
     const motionPreference =
       typeof matchMedia === "function"
         ? matchMedia("(prefers-reduced-motion: reduce)")
@@ -504,8 +539,6 @@ export function createCamera({
       const p = position(e);
       pointers.set(e.pointerId, p);
       canvas.setPointerCapture(e.pointerId);
-      // A second finger turns an element's drag into a pinch.
-      if (pointers.size > 1) letGo(false);
       drag = {
         startX: p.x,
         startY: p.y,
@@ -514,10 +547,8 @@ export function createCamera({
         moved: false,
         target: e.target,
         gesture: gesture(),
-        element:
-          pointers.size === 1 && !!elementDrag?.start(e.target, inDiagram(p)),
       };
-      canvas.classList.add(drag.element ? "moving" : "dragging");
+      canvas.classList.add("dragging");
     });
     listen(canvas, "pointermove", (e) => {
       if (!pointers.has(e.pointerId) || !drag) return;
@@ -534,15 +565,7 @@ export function createCamera({
         moved = true;
         drag.gesture = g;
       } else if (g) drag.gesture = g;
-      else if (drag.element) {
-        if (Math.hypot(p.x - drag.startX, p.y - drag.startY) > 4)
-          drag.moved = true;
-        if (drag.moved && !moved) onMotion?.();
-        if (drag.moved) {
-          moved = true;
-          elementDrag.move(inDiagram(p));
-        }
-      } else {
+      else {
         const wasMoved = drag.moved;
         if (Math.hypot(p.x - drag.startX, p.y - drag.startY) > 4)
           drag.moved = true;
@@ -563,11 +586,10 @@ export function createCamera({
       if (e.type === "pointercancel") moved = true;
       pointers.delete(e.pointerId);
       if (!pointers.size) {
-        letGo(e.type === "pointerup" && !!drag?.moved);
         if (e.type === "pointerup" && drag && !drag.moved && drag.target)
           onTap?.(drag.target);
         drag = null;
-        canvas.classList.remove("dragging", "moving");
+        canvas.classList.remove("dragging");
       } else {
         const p = [...pointers.values()][0];
         drag = {

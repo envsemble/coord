@@ -3,9 +3,14 @@ import { CHANGE_COLORS, UMLNode, isChanged } from "./UMLNode";
 import { UMLRelation, UMLRelationLabels } from "./UMLRelation";
 import { focusedElements, interactionIndex } from "./interaction";
 import { UMLGeneralizationGroup } from "./UMLGeneralizationGroup";
+import { drawnRoutes } from "./jumps.mjs";
+import { labelRooms } from "./labelRoom.mjs";
+import { farSize as farSizeOf } from "./anatomy.mjs";
 import { createHighlightController } from "./highlight";
 
 const markerStates = ["", "-active", "-primary"];
+/** How long a box takes to glide to its place in another scene. */
+const GLIDE_MS = 320;
 const changeStates = Object.keys(CHANGE_COLORS).map((change) => `-${change}`);
 const markerColor = (state, normal) =>
   state === "-primary"
@@ -20,12 +25,18 @@ const markerColor = (state, normal) =>
  * A diagram’s packages: quiet regions behind their elements, each named in
  * its top left corner, so a group reads as one without boxing it in.
  */
-function UMLPackages({ packages }) {
+/** The packages' regions, the one just `opened` from the Overview outlined. */
+function UMLPackages({ packages, opened }) {
   if (!packages?.length) return null;
   return (
     <g className="package-layer" aria-hidden="true">
       {packages.map((p) => (
-        <g key={p.name} transform={`translate(${p.x} ${p.y})`}>
+        <g
+          key={p.name}
+          data-package={p.name}
+          data-opened={p.name === opened || undefined}
+          transform={`translate(${p.x} ${p.y})`}
+        >
           <rect
             width={p.width}
             height={p.height}
@@ -53,6 +64,8 @@ export const UMLDiagram = memo(function UMLDiagram({
   diagram,
   active = null,
   selected = null,
+  opened = null,
+  expanded = null,
   handlers,
   backgroundURL,
 }) {
@@ -70,8 +83,12 @@ export const UMLDiagram = memo(function UMLDiagram({
   const latestHandlers = useRef(handlers);
   const interactive = !!handlers;
   const [loadedBackground, setLoadedBackground] = useState(null);
+  const [gliding, setGliding] = useState(false);
   const bitmap =
-    interactive && !!backgroundURL && loadedBackground === backgroundURL;
+    interactive &&
+    !!backgroundURL &&
+    loadedBackground === backgroundURL &&
+    !gliding;
   const focus = useMemo(
     () => focusedElements(diagram, active),
     [diagram, active],
@@ -109,6 +126,135 @@ export const UMLDiagram = memo(function UMLDiagram({
   useLayoutEffect(() => {
     highlight.current.update(interactive ? null : active, selected);
   }, [diagram, active, selected, initial, interactive, bitmap]);
+  // Another scene of the same elements (a proposal with its changes turned
+  // off, another version): the boxes and packages both show glide from where
+  // they stand, and the lines and package names, drawn for the new places,
+  // fade in once they arrive, the regions from faint. The live drawing shows
+  // meanwhile, not the bitmap of the new scene. A scene moved as a whole
+  // does not glide, and ends a glide under way.
+  const places = useRef(null);
+  const glide = useRef(0);
+  const running = useRef([]);
+  useLayoutEffect(() => {
+    const before = places.current;
+    places.current = {
+      nodes: new Map(diagram.nodes.map((n) => [n.id, n])),
+      packages: new Map((diagram.packages || []).map((p) => [p.name, p])),
+    };
+    const svg = svgRef.current;
+    if (!before || !svg?.animate) return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const moved = diagram.nodes.filter((n) => {
+      const was = before.nodes.get(n.id);
+      return was && (was.x !== n.x || was.y !== n.y);
+    });
+    const sameElements =
+      before.nodes.size === diagram.nodes.length &&
+      diagram.nodes.every((n) => before.nodes.has(n.id));
+    const delta = (n) => {
+      const was = before.nodes.get(n.id);
+      return `${n.x - was.x},${n.y - was.y}`;
+    };
+    if (
+      !moved.length ||
+      (sameElements &&
+        moved.length === diagram.nodes.length &&
+        moved.every((n) => delta(n) === delta(moved[0])))
+    ) {
+      if (moved.length && running.current.length) {
+        for (const a of running.current) a.cancel();
+        running.current = [];
+        glide.current += 1;
+        setGliding(false);
+      }
+      return;
+    }
+    // From where each stands on screen: a glide still under way goes on from
+    // where it has got to.
+    const slide = (element, was, now) => {
+      if (!element) return null;
+      let from = was;
+      if (element.getAnimations().length) {
+        const m = new DOMMatrix(getComputedStyle(element).transform);
+        from = { x: m.e, y: m.f };
+        for (const a of element.getAnimations()) a.cancel();
+      }
+      return element.animate(
+        [
+          { transform: `translate(${from.x}px, ${from.y}px)` },
+          { transform: `translate(${now.x}px, ${now.y}px)` },
+        ],
+        { duration: GLIDE_MS, easing: "ease-in-out" },
+      );
+    };
+    const animations = [];
+    for (const n of moved)
+      animations.push(
+        slide(
+          svg.querySelector(
+            `.node-layer > [data-node-id="${CSS.escape(n.id)}"]`,
+          ),
+          before.nodes.get(n.id),
+          n,
+        ),
+      );
+    for (const p of diagram.packages || []) {
+      const was = before.packages.get(p.name);
+      if (was && (was.x !== p.x || was.y !== p.y))
+        animations.push(
+          slide(
+            svg.querySelector(
+              `.package-layer > [data-package="${CSS.escape(p.name)}"]`,
+            ),
+            was,
+            p,
+          ),
+        );
+    }
+    for (const layer of svg.querySelectorAll(
+      ":scope > .relation-routes, :scope > .relation-label-layer, :scope > .package-layer text",
+    ))
+      animations.push(
+        layer.animate(
+          [{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }],
+          { duration: GLIDE_MS * 1.6 },
+        ),
+      );
+    // Regions, which take their new size at once, show faintly until the
+    // boxes arrive, so two passing each other do not stack.
+    for (const region of svg.querySelectorAll(":scope > .package-layer rect"))
+      animations.push(
+        region.animate(
+          [{ opacity: 0.3 }, { opacity: 0.3, offset: 0.6 }, { opacity: 1 }],
+          { duration: GLIDE_MS * 1.6 },
+        ),
+      );
+    const token = ++glide.current;
+    running.current = animations.filter(Boolean);
+    setGliding(true);
+    Promise.all(animations.filter(Boolean).map((a) => a.finished)).then(
+      () => {
+        if (token !== glide.current) return;
+        running.current = [];
+        setGliding(false);
+      },
+      () => {},
+    );
+  }, [diagram]);
+  // Routes as drawn: corners rounded, and where two cross, the level one
+  // jumps the upright one.
+  const jumps = useMemo(() => drawnRoutes(diagram), [diagram]);
+  const rooms = useMemo(() => labelRooms(diagram), [diagram]);
+  // A diagram all of whose lines are dependencies (one part using another)
+  // draws them solid.
+  const dependenciesPlain = useMemo(
+    () =>
+      diagram.edges.length > 0 &&
+      diagram.edges.every((e) => e.stereotype === "dependency"),
+    [diagram],
+  );
+  // Far away every name takes one size.
+  const farSize = useMemo(() => farSizeOf(diagram.nodes), [diagram.nodes]);
   const geometry = useMemo(() => {
     const { focus, selected } = initial;
     const handlers = stableHandlers;
@@ -156,7 +302,9 @@ export const UMLDiagram = memo(function UMLDiagram({
                 d="M1 1 L10 6 L1 11"
                 fill="none"
                 stroke={markerColor(state, "var(--diagram-edge,#59636e)")}
-                strokeWidth="1.4"
+                strokeWidth="1.1"
+                strokeLinecap="round"
+                strokeLinejoin="round"
               />
             </marker>
           ))}
@@ -180,7 +328,8 @@ export const UMLDiagram = memo(function UMLDiagram({
                       : "var(--canvas,#ffffff)"
                   }
                   stroke={markerColor(state, "var(--diagram-edge,#59636e)")}
-                  strokeWidth="1.4"
+                  strokeWidth="1.1"
+                  strokeLinejoin="round"
                 />
               </marker>
             )),
@@ -203,22 +352,26 @@ export const UMLDiagram = memo(function UMLDiagram({
                   state,
                   "var(--diagram-inheritance,#59636e)",
                 )}
-                strokeWidth="1.4"
+                strokeWidth="1.1"
+                strokeLinejoin="round"
               />
             </marker>
           ))}
         </defs>
-        <UMLPackages packages={diagram.packages} />
+        <UMLPackages packages={diagram.packages} opened={opened} />
         <g className="relation-routes">
           {(diagram.generalizationGroups || []).map((group) => (
             <UMLGeneralizationGroup
               key={group.id}
+              jumps={jumps.get(`group:${group.id}`)}
               {...{ group, focus, selected, handlers, markerId }}
             />
           ))}
           {diagram.edges.map((edge) => (
             <UMLRelation
               key={edge.id}
+              jumps={jumps.get(`edge:${edge.id}`)}
+              dependenciesPlain={dependenciesPlain}
               {...{ edge, focus, selected, handlers, markerId }}
             />
           ))}
@@ -234,21 +387,38 @@ export const UMLDiagram = memo(function UMLDiagram({
           {diagram.edges.map((edge) => (
             <UMLRelationLabels
               key={edge.id}
-              {...{ edge, focus, selected, handlers }}
+              {...{ edge, focus, selected, handlers, rooms }}
             />
           ))}
         </g>
         <g className="node-layer">
           {diagram.nodes.map((node) => (
-            <UMLNode key={node.id} {...{ node, focus, selected, handlers }} />
+            <UMLNode
+              key={node.id}
+              {...{ node, focus, selected, handlers, farSize }}
+            />
           ))}
         </g>
       </svg>
     );
-  }, [diagram, initial, stableHandlers, markerId, interactive, bitmap, states]);
+  }, [
+    diagram,
+    initial,
+    stableHandlers,
+    markerId,
+    interactive,
+    bitmap,
+    states,
+    jumps,
+    rooms,
+    dependenciesPlain,
+    farSize,
+  ]);
   const overlay = useMemo(() => {
     if (!interactive || !focus) return null;
     const index = interactionIndex(diagram);
+    // The expanded box, every row shown, over everything else.
+    const grown = expanded && index.nodes.get(expanded);
     const groups = [...focus.groups].map((id) => index.groups.get(id));
     const edges = [...focus.edges].map((id) => index.edges.get(id));
     const nodes = [...focus.nodes]
@@ -258,6 +428,7 @@ export const UMLDiagram = memo(function UMLDiagram({
       <svg
         key={`${focus.primary.kind}:${focus.primary.id}`}
         className="diagram-overlay"
+        overflow="visible"
         width={diagram.width}
         height={diagram.height}
         viewBox={`0 0 ${diagram.width} ${diagram.height}`}
@@ -272,12 +443,15 @@ export const UMLDiagram = memo(function UMLDiagram({
           {groups.map((group) => (
             <UMLGeneralizationGroup
               key={group.id}
+              jumps={jumps.get(`group:${group.id}`)}
               {...{ group, focus, selected, markerId }}
             />
           ))}
           {edges.map((edge) => (
             <UMLRelation
               key={edge.id}
+              jumps={jumps.get(`edge:${edge.id}`)}
+              dependenciesPlain={dependenciesPlain}
               {...{ edge, focus, selected, markerId }}
             />
           ))}
@@ -295,17 +469,41 @@ export const UMLDiagram = memo(function UMLDiagram({
           ))}
         </g>
         <g className="node-layer">
-          {nodes.map((node) => (
+          {nodes
+            .filter((node) => node !== grown)
+            .map((node) => (
+              <UMLNode
+                key={node.id}
+                idPrefix={`overlay-${markerId}-`}
+                {...{ node, focus, selected, farSize }}
+              />
+            ))}
+          {grown && (
             <UMLNode
-              key={node.id}
+              key={grown.id}
               idPrefix={`overlay-${markerId}-`}
-              {...{ node, focus, selected }}
+              node={grown}
+              handlers={stableHandlers}
+              focusable={false}
+              expanded
+              {...{ focus, selected, farSize }}
             />
-          ))}
+          )}
         </g>
       </svg>
     );
-  }, [diagram, focus, selected, markerId, interactive]);
+  }, [
+    diagram,
+    focus,
+    selected,
+    expanded,
+    stableHandlers,
+    markerId,
+    interactive,
+    jumps,
+    dependenciesPlain,
+    farSize,
+  ]);
   if (!interactive) return geometry;
   return (
     <div

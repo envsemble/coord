@@ -200,10 +200,19 @@ async function prepareDiagrams({
     const own = snapshotOf(summary);
     const compared = baselineSummary && snapshotOf(baselineSummary);
     model.validation = reportOf(summary.problems);
+    let root = summary;
+    const seen = new Set();
+    while (baselineOf(root) && !seen.has(root.path)) {
+      seen.add(root.path);
+      root = baselineOf(root);
+    }
     model.document = {
       id: summary.path,
       path: summary.path,
       profile: summary.profile,
+      // Drawn as a capture is (see buildViewer.cjs): a capture, or a
+      // proposal over one.
+      captured: Boolean(root.capture),
       state: summary.capture
         ? "snapshot"
         : summary.role === "proposal"

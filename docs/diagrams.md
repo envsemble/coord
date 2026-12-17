@@ -230,7 +230,7 @@ Names become PlantUML names the same way every time, so the same source captured
 
 A proposal shows an intended change. Copy the capture (or any diagram) to a new file, replace its `' coord capture` and `' coord fingerprint` lines with `' coord proposal <path of the capture>`, and edit it like any diagram. Coord compares the proposal with its baseline by name: an element is its name, a member `Element.name` (an operation also by its parameters), a relation its kind, ends and label. Renaming an element is therefore removing one and adding another. A proposal never names itself, or a diagram whose own baselines lead back to it; `coord check` reports such a cycle. The evidence lines copied from the capture can stay; a new class can say where it is meant to go with an `' coord evidence {"file": "src/vault.ts"}` line above it.
 
-Several proposals of one capture are alternatives, for when the agent is not sure which design fits. A capture, its proposals and later captures compared with it form a family: one diagram whose files are its layers, laid out once, so switching layers keeps every class in its place. A proposal opens in its change view: the proposal with what it removes kept in place, every change marked, and the changes summed up on the band (+11 ~4 −2), which lists them when pressed.
+Several proposals of one capture are alternatives, for when the agent is not sure which design fits. A capture, its proposals and later captures compared with it form a family: one diagram whose files are its layers, each laid out on its own, so none keeps room for another's elements; switching layers glides the classes they share to their new places. A proposal opens in its change view: the proposal with what it removes kept in place, laid out with both versions, every change marked, and the changes summed up on the band (+11 ~4 −2), which lists them when pressed.
 
 ## Before and after
 
@@ -252,4 +252,4 @@ The assessment counts an object as an instance of its classes, of everything the
 
 ## In the viewer
 
-The viewer draws a diagram's elements and relations with its own orthogonal layout, in groups (its packages, or the groups its relations form), lets the reader drag elements into an arrangement it keeps beside the diagram, and offers SVG, PlantUML and ZIP downloads. [Viewer](viewer.md) describes its behaviour, and [embedding](embedding.md) the Node library and React panel the app uses.
+The viewer draws a diagram's elements and relations with its own orthogonal layout, in groups (its packages, or the groups its relations form), and offers SVG, PlantUML and ZIP downloads. [Viewer](viewer.md) describes its behaviour, and [embedding](embedding.md) the Node library and React panel the app uses.

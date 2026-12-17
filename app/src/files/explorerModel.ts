@@ -1,6 +1,6 @@
 // The explorer mirrors the planning folder on disk, or one folder of it (a plan's work folder): real
-// folder and file names, dot folders hidden. Diagram files (.puml) open as diagrams; the arrangement
-// a reader gave a diagram (name.layout.json beside it) is the diagram’s, and not listed. A work
+// folder and file names, dot folders hidden. Diagram files (.puml) open as diagrams; an arrangement
+// saved beside one when diagrams could be dragged (name.layout.json) is not listed. A work
 // item's slate (a folder of its `slates/` folder, or of its `pages/` folder from before slates)
 // opens as the slate, its files under it. Only
 // expanded branches are flattened into rows, so very large folders stay cheap: the tree renders

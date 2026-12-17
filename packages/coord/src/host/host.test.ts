@@ -64,6 +64,9 @@ test('the owner reads any folder it opens; a request with the wrong shape or sco
   const references = await connection.request('project.references', { projectId: opened.id, work: 'work-0001', path: 'active/0001-saved-payment-methods/plan.md' });
   assert.deepEqual(references.find(reference => reference.element === 'CardSession'), { workId: 'work-0001', path: 'diagrams/checkout-capture.puml', title: 'Checkout · captured TypeScript', provenance: diagrams[1].provenance, section: 'current-checkout', element: 'CardSession' });
   assert.equal((await connection.request('project.diagramIndex', { projectId: opened.id })).length, 8);
+  // Its model's history: the capture, then the proposals over it.
+  const history = await connection.request('project.diagramHistory', { projectId: opened.id, work: 'work-0001', path: 'diagrams/checkout-proposal.puml' });
+  assert.deepEqual(history.map(entry => entry.role), ['capture', 'proposal', 'proposal']);
   for (const path of ['../planning.json', 'plan.md', '/etc/x.puml'])
     await assert.rejects(connection.request('project.diagram', { projectId: opened.id, work: 'work-0001', path }), (error: HostRequestError) => error.code === 'invalid-argument', path);
   await assert.rejects(connection.request('project.snapshot', { projectId: 'f-' + 'a'.repeat(32) }), (error: HostRequestError) => error.code === 'forbidden');

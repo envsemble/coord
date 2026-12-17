@@ -2,17 +2,18 @@
 // planning index lists them), described with their roles, families and problems, and prepared for
 // the viewer. A diagram is identified by its path in the work folder. Plans link diagrams with
 // ordinary Markdown links (see diagramLinks.ts).
-import { createHash, randomUUID } from 'node:crypto';
-import { readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdir, readdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { promisify } from 'node:util';
+import { gunzip, gzip } from 'node:zlib';
 import coord, { type DiagramFile, type DiagramProblem, type DiagramSummary, type ViewerPayload } from '@envsemble/coord-diagrams';
 import { PlanningError, readDocument, resolveDocument } from './planningIndex.ts';
 import { describeProvenance, type CaptureSource, type Provenance } from './provenance.ts';
-import { diagramPositions } from '../../host/validate.ts';
 import { samePath, workRelative } from '../../platform/paths.ts';
 import type { Document, PlanningIndex as LoadedIndex } from '../types.ts';
 
-type IndexedWork = { id: string; path?: string };
+type IndexedWork = { id: string; path?: string; title?: string };
 type PlanningIndex = { work: IndexedWork[]; documents: Pick<Document, 'path' | 'workId' | 'category'>[] } & Partial<Pick<LoadedIndex, 'caseSensitivePaths' | 'normalizationInsensitivePaths'>>;
 
 export interface DiagramEntry {
@@ -30,6 +31,12 @@ export interface DiagramEntry {
   scenarioOf: string | null;
   capturedAt: string | null;
   coverage: string | null;
+  /**
+   * What it was captured from, the same for every capture of one model and the proposals over them:
+   * its profile, and the capture's kind and identity (`database postgres envsemble`). Null where no
+   * capture with an identity leads to it.
+   */
+  source: string | null;
   provenance: Provenance;
   /** Its problems, each at a line and column. A diagram with errors cannot be drawn. */
   problems: DiagramProblem[];
@@ -42,6 +49,25 @@ export type PreparedDiagram = ViewerPayload & { siblings?: { path: string; paylo
 /** A diagram a document links to, under its `section` heading, with the element its link names. */
 export interface DiagramReference { workId: string; path: string; title: string; provenance: Provenance; section: string | null; element: string | null }
 export interface DiagramIndexEntry { workId: string; path: string; title: string; provenance: Provenance }
+/**
+ * One version of a model in its history across the project: a capture, or a proposal over one. The
+ * captures follow each other in time; a proposal branches off the diagram it starts from.
+ */
+export interface DiagramHistoryEntry {
+  workId: string;
+  workTitle: string;
+  path: string;
+  title: string;
+  role: 'capture' | 'proposal';
+  /** When a capture was taken; a proposal's, when the capture it starts from was. */
+  capturedAt: string | null;
+  /** The version it follows: a capture the one before it, a proposal the diagram it starts from. */
+  parent: { workId: string; path: string } | null;
+  /** A proposal its work item captured nothing after: a branch not built, or not yet. */
+  leaf: boolean;
+  /** A capture's copies in other work items (or under other names), which are this version too. */
+  copies: { workId: string; path: string }[];
+}
 
 /** Diagram files larger than this are listed with a problem and not read. */
 const fileLimit = 4 * 1024 * 1024;
@@ -58,6 +84,12 @@ function captureOf(summary: DiagramSummary, byPath: Map<string, DiagramSummary>)
   return null;
 }
 
+/** What a diagram was captured from (see DiagramEntry.source), or null. */
+function sourceOf(summary: DiagramSummary, capture: CaptureSource | null): string | null {
+  const identity = capture?.source?.identity;
+  return identity ? [summary.profile ?? '', capture.source?.kind ?? '', identity].join(' ') : null;
+}
+
 /** Describes a work folder's diagram files for the catalog. */
 function describeFiles(files: DiagramFile[], oversized: string[] = []): DiagramEntry[] {
   const summaries = coord.describeDiagrams(files);
@@ -67,29 +99,74 @@ function describeFiles(files: DiagramFile[], oversized: string[] = []): DiagramE
     path: summary.path, title: summary.title, kind: summary.kind, role: summary.role, profile: summary.profile,
     baseline: summary.baseline, family: summary.family, scenarioOf: summary.scenario?.of ?? null,
     capturedAt: summary.capture?.capturedAt ?? null, coverage: summary.capture?.coverage.status ?? null,
+    source: sourceOf(summary, captureOf(summary, byPath)),
     provenance: describeProvenance({ role: summary.role, profile: summary.profile, capture: captureOf(summary, byPath) }),
     problems: summary.problems, valid: summary.valid, revision: digest(texts.get(summary.path) ?? ''),
   }));
   for (const file of oversized) {
     entries.push({
       path: file, title: file.replace(/^.*\//, '').replace(/\.[^.]*$/, ''), kind: null, role: 'diagram', profile: null, baseline: null, family: null, scenarioOf: null,
-      capturedAt: null, coverage: null, provenance: describeProvenance(null), valid: false, revision: '',
+      capturedAt: null, coverage: null, source: null, provenance: describeProvenance(null), valid: false, revision: '',
       problems: [{ line: 1, column: 1, code: 'TOO_LARGE', message: `This file is larger than ${fileLimit / 1048576} MB, too large to be a diagram.`, severity: 'error', path: file }],
     });
   }
   return entries.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 }
 
-interface Read { files: DiagramFile[]; oversized: string[]; key: string }
+interface Read { files: DiagramFile[]; oversized: string[]; key: string; content: string }
+
+/** Laid-out families kept on disk, at most; the least recently used go first. */
+const keptLayouts = 200;
+const packed = promisify(gzip), unpacked = promisify(gunzip);
+
+/**
+ * Laid-out families on disk, so a diagram opens at once after a restart: each in a file named for the
+ * layout's version and the contents it was laid out from, read whichever work item holds them.
+ */
+class LayoutStore {
+  private writes = 0;
+  private readonly folder: string;
+  constructor(folder: string) { this.folder = folder; }
+  private file(key: string) { return path.join(this.folder, createHash('sha256').update(coord.layoutVersion() + '\0' + key).digest('hex').slice(0, 40) + '.json.gz'); }
+  async read(key: string): Promise<Map<string, ViewerPayload> | null> {
+    try {
+      const file = this.file(key);
+      const entries = JSON.parse((await unpacked(await readFile(file))).toString('utf8')) as [string, ViewerPayload][];
+      const now = new Date();
+      void utimes(file, now, now).catch(() => undefined);
+      return new Map(entries);
+    } catch { return null; }
+  }
+  async write(key: string, payloads: Map<string, ViewerPayload>) {
+    const file = this.file(key), temporary = file + '.' + process.pid + '.tmp';
+    try {
+      await mkdir(this.folder, { recursive: true });
+      await writeFile(temporary, await packed(JSON.stringify([...payloads])));
+      await rename(temporary, file);
+      if (++this.writes % 16 === 1) await this.prune();
+    } catch { await rm(temporary, { force: true }).catch(() => undefined); }
+  }
+  /** Leaves the most recently used families. */
+  private async prune() {
+    const names = (await readdir(this.folder)).filter(name => name.endsWith('.json.gz'));
+    if (names.length <= keptLayouts) return;
+    const dated = await Promise.all(names.map(async name => ({ name, used: (await stat(path.join(this.folder, name)).catch(() => null))?.mtimeMs ?? 0 })));
+    dated.sort((first, second) => second.used - first.used);
+    await Promise.all(dated.slice(keptLayouts).map(item => rm(path.join(this.folder, item.name), { force: true })));
+  }
+}
 
 /** The diagrams of a planning folder's work items. Descriptions and layouts are kept per content, so a change to any file is seen at once. */
 export class DiagramCatalog {
   private described = new Map<string, DiagramEntry[]>();
   private layouts = new Map<string, Promise<Map<string, ViewerPayload>>>();
-  /** The arrangement saves under way, by work item. */
-  private saving = new Map<string, Promise<void>>();
+  private store: LayoutStore | null;
   readonly planningRoot: string;
-  constructor(planningRoot: string) { this.planningRoot = planningRoot; }
+  /** `layoutFolder`: where laid-out families are kept across restarts; without it, only while open. */
+  constructor(planningRoot: string, options: { layoutFolder?: string | null } = {}) {
+    this.planningRoot = planningRoot;
+    this.store = options.layoutFolder ? new LayoutStore(options.layoutFolder) : null;
+  }
 
   private work(snapshot: PlanningIndex, id: string) {
     const work = snapshot.work.find(item => item.id === id);
@@ -111,8 +188,8 @@ export class DiagramCatalog {
         files.push({ path: relative, text: await readFile(filename, 'utf8') });
       } catch { /* A file removed since the index was read is no longer listed. */ }
     }
-    const key = work.id + '\0' + [...files.map(file => file.path + ':' + digest(file.text)), ...oversized].join('\0');
-    return { files, oversized, key };
+    const content = [...files.map(file => file.path + ':' + digest(file.text)), ...oversized].join('\0');
+    return { files, oversized, key: work.id + '\0' + content, content };
   }
   private describe(read: Read) {
     let entries = this.described.get(read.key);
@@ -142,8 +219,15 @@ export class DiagramCatalog {
     const key = read.key + '\0' + root;
     let pending = this.layouts.get(key);
     if (!pending) {
-      pending = coord.prepareDiagrams({ files: read.files, paths: [root] })
-        .then(({ prepared }) => new Map([...prepared].map(([path, viewer]) => [path, viewer.payload])));
+      const store = this.store, stored = read.content + '\0' + root;
+      pending = (async () => {
+        const kept = await store?.read(stored);
+        if (kept) return kept;
+        const { prepared } = await coord.prepareDiagrams({ files: read.files, paths: [root] });
+        const payloads = new Map([...prepared].map(([file, viewer]) => [file, viewer.payload]));
+        await store?.write(stored, payloads);
+        return payloads;
+      })();
       this.layouts.set(key, pending);
       if (this.layouts.size > 8) this.layouts.delete(this.layouts.keys().next().value!);
       pending.catch(() => this.layouts.delete(key));
@@ -155,51 +239,6 @@ export class DiagramCatalog {
     if (!own) throw new PlanningError('This diagram cannot be drawn.', 409);
     const siblings = [...payloads].filter(([path]) => path !== diagram).map(([path, payload]) => ({ path, payload }));
     return siblings.length ? { ...own, siblings } : own;
-  }
-
-  /**
-   * Where a diagram's arrangement is kept: beside its family's first file (the diagram itself when
-   * it is alone), `orders.puml` → `orders.layout.json`. The file is found through the index, so it
-   * is inside the planning folder.
-   */
-  private async sidecar(snapshot: PlanningIndex, workId: string, diagram: string) {
-    const work = this.work(snapshot, workId);
-    const entry = this.describe(await this.read(snapshot, work)).find(item => item.path === diagram);
-    if (!entry) throw new PlanningError('This diagram is not in the work folder.', 404);
-    if (!work.path) throw new PlanningError("This work item has no folder.", 404);
-    const root = entry.family ?? entry.path;
-    const filename = await resolveDocument(this.planningRoot, work.path.replace(/\/+$/, '') + '/' + root);
-    return path.join(path.dirname(filename), path.basename(filename).replace(/\.puml$/i, '') + '.layout.json');
-  }
-  /** How a reader arranged a diagram: each element's top-left corner by id, or null when it has no arrangement (or one that cannot be read). */
-  async arrangement(snapshot: PlanningIndex, workId: string, diagram: string): Promise<Record<string, [number, number]> | null> {
-    const file = await this.sidecar(snapshot, workId, diagram);
-    let text: string;
-    try {
-      if ((await stat(file)).size > fileLimit) return null;
-      text = await readFile(file, 'utf8');
-    } catch { return null; }
-    try { return diagramPositions((JSON.parse(text) as { positions?: unknown }).positions, 'positions'); }
-    catch { return null; }
-  }
-  /**
-   * Saves a diagram's arrangement (written whole, then moved into place), or removes it with null.
-   * A work item's saves go one after another, in the order asked for, so the last one asked for is
-   * the one kept.
-   */
-  async arrange(snapshot: PlanningIndex, workId: string, diagram: string, positions: Record<string, [number, number]> | null): Promise<void> {
-    const write = async () => {
-      const file = await this.sidecar(snapshot, workId, diagram);
-      if (positions === null) { await rm(file, { force: true }); return; }
-      const temporary = file + '.' + randomUUID() + '.tmp';
-      try {
-        await writeFile(temporary, JSON.stringify({ positions: diagramPositions(positions, 'positions') }, null, 1) + '\n', 'utf8');
-        await rename(temporary, file);
-      } finally { await rm(temporary, { force: true }); }
-    };
-    const next = (this.saving.get(workId) ?? Promise.resolve()).catch(() => undefined).then(write);
-    this.saving.set(workId, next);
-    try { await next; } finally { if (this.saving.get(workId) === next) this.saving.delete(workId); }
   }
 
   /** The diagrams a document links to, each under the heading its link sits under. */
@@ -236,6 +275,78 @@ export class DiagramCatalog {
       catch { /* A work item whose diagrams cannot be read offers none. */ }
     }
     return entries;
+  }
+
+  /**
+   * Every model's history across the planning folder, by its source (DiagramEntry.source): its
+   * captures in time, each followed by the proposals over it. A capture copied into another work item
+   * (the same file, taken at the same time) is one version, where it first appears.
+   */
+  async histories(snapshot: PlanningIndex): Promise<Map<string, DiagramHistoryEntry[]>> {
+    const counts = this.counts(snapshot);
+    const found: { work: IndexedWork; entry: DiagramEntry }[] = [];
+    for (const work of snapshot.work) {
+      if (!counts[work.id]) continue;
+      try {
+        for (const entry of await this.list(snapshot, work.id))
+          if (entry.valid && entry.source && (entry.role === 'capture' || entry.role === 'proposal')) found.push({ work, entry });
+      } catch { /* A work item whose diagrams cannot be read adds none. */ }
+    }
+    const histories = new Map<string, DiagramHistoryEntry[]>();
+    for (const source of new Set(found.map(item => item.entry.source!))) {
+      const members = found.filter(item => item.entry.source === source);
+      // Each file by work item and path, and the version a copied capture is one with.
+      const at = (workId: string, path: string) => workId + '\0' + path;
+      const same = new Map<string, string>();
+      const first = new Map<string, string>();
+      for (const { work, entry } of members.filter(item => item.entry.role === 'capture')) {
+        const copy = entry.capturedAt + '\0' + entry.revision;
+        if (!first.has(copy)) first.set(copy, at(work.id, entry.path));
+        same.set(at(work.id, entry.path), first.get(copy)!);
+      }
+      const byFile = new Map(members.map(item => [at(item.work.id, item.entry.path), item]));
+      const captures = members
+        .filter(item => item.entry.role === 'capture' && same.get(at(item.work.id, item.entry.path)) === at(item.work.id, item.entry.path))
+        .sort((a, b) => (a.entry.capturedAt ?? '').localeCompare(b.entry.capturedAt ?? '') || a.work.id.localeCompare(b.work.id));
+      const proposals = members.filter(item => item.entry.role === 'proposal');
+      // The capture a proposal starts from, through its baselines and the copies they are one with.
+      const captureFor = (workId: string, path: string | null): string | null => {
+        const seen = new Set<string>();
+        for (let file = path; file && !seen.has(file); ) {
+          seen.add(file);
+          const key = at(workId, file);
+          if (same.has(key)) return same.get(key)!;
+          file = byFile.get(key)?.entry.baseline ?? null;
+        }
+        return null;
+      };
+      const entries: DiagramHistoryEntry[] = [];
+      const add = ({ work, entry }: { work: IndexedWork; entry: DiagramEntry }, parent: string | null, capturedAt: string | null, leaf: boolean) => {
+        const [parentWork, parentPath] = parent ? parent.split('\0') : [];
+        const key = at(work.id, entry.path);
+        const copies = [...same].filter(([copy, version]) => version === key && copy !== key).map(([copy]) => ({ workId: copy.split('\0')[0], path: copy.split('\0')[1] }));
+        entries.push({
+          workId: work.id, workTitle: work.title ?? work.id, path: entry.path, title: entry.title, role: entry.role as 'capture' | 'proposal',
+          capturedAt, parent: parent ? { workId: parentWork, path: parentPath } : null, leaf, copies,
+        });
+      };
+      let previous: string | null = null;
+      for (const capture of captures) {
+        const key = at(capture.work.id, capture.entry.path);
+        add(capture, previous, capture.entry.capturedAt, false);
+        previous = key;
+        // Its proposals, in their work items' order: each branches off the diagram it starts from.
+        for (const proposal of proposals.filter(item => captureFor(item.work.id, item.entry.baseline) === key).sort((a, b) => a.work.id.localeCompare(b.work.id) || a.entry.title.localeCompare(b.entry.title))) {
+          const base = proposal.entry.baseline ? at(proposal.work.id, proposal.entry.baseline) : key;
+          const parent = same.get(base) ?? (byFile.has(base) ? base : key);
+          // Built where its work item captured the model again after the capture it starts from.
+          const built = members.some(item => item.work.id === proposal.work.id && item.entry.role === 'capture' && (item.entry.capturedAt ?? '') > (capture.entry.capturedAt ?? ''));
+          add(proposal, parent, capture.entry.capturedAt, !built);
+        }
+      }
+      histories.set(source, entries);
+    }
+    return histories;
   }
 
   /** Diagram files per work item, for list indicators. */

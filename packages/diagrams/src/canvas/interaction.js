@@ -27,11 +27,19 @@ export function interactionIndex(diagram) {
     append(incident, edge.source, edge);
     append(incident, edge.target, edge);
   }
+  // A subtype of a base type drawn without its lines (see baseTypes in
+  // layoutDiagram.cjs) and that base type show each other as a line would.
+  const unlined = new Map();
+  for (const node of diagram.nodes)
+    for (const base of node.bases || []) {
+      append(unlined, node.id, base);
+      append(unlined, base, node.id);
+    }
   for (const group of diagram.generalizationGroups || []) {
     groups.set(group.id, group);
     for (const id of group.memberIds) append(groupsByEdge, id, group.id);
   }
-  const index = { nodes, edges, incident, groups, groupsByEdge };
+  const index = { nodes, edges, incident, unlined, groups, groupsByEdge };
   indexes.set(diagram, index);
   return index;
 }
@@ -52,6 +60,8 @@ export function focusedElements(diagram, target) {
       nodes.add(edge.source);
       nodes.add(edge.target);
     }
+    for (const id of index.unlined.get(target.id) || [])
+      if (index.nodes.has(id)) nodes.add(id);
   } else if (target.kind === "group") {
     const group = index.groups.get(target.id);
     if (!group) return null;

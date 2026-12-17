@@ -155,7 +155,7 @@ export class Host {
     this.options = options;
     this.database = HomeDatabase.open(options.home);
     this.access = new AccessStore(this.database, options.log, options.owner);
-    this.openProjects = new OpenProjects({ key: () => this.access.projectIdKey, database: this.database, log: options.log, watchDelay: options.watchDelay, idleClose: options.idleClose, onChange: state => this.projectChanged(state) });
+    this.openProjects = new OpenProjects({ key: () => this.access.projectIdKey, database: this.database, layoutFolder: path.join(options.home, 'cache', 'diagrams'), log: options.log, watchDelay: options.watchDelay, idleClose: options.idleClose, onChange: state => this.projectChanged(state) });
   }
 
   get descriptor(): HostDescriptor { return { protocol: protocolVersion, hostId: this.access.hostId, name: this.access.name, version: this.options.version }; }
@@ -809,10 +809,9 @@ export class Host {
       case 'project.document': { const { projectId, path: file } = p as { projectId: string; path: string }; return this.subscribed(connection, projectId).document(file) as never; }
       case 'project.diagrams': { const { projectId, work } = p as { projectId: string; work: string }; return this.subscribed(connection, projectId).diagrams(work) as never; }
       case 'project.diagram': { const { projectId, work, path: file } = p as { projectId: string; work: string; path: string }; return this.subscribed(connection, projectId).diagram(work, file) as never; }
-      case 'project.arrangement': { const { projectId, work, path: file } = p as { projectId: string; work: string; path: string }; return this.subscribed(connection, projectId).arrangement(work, file) as never; }
-      case 'project.arrange': { const { projectId, work, path: file, positions } = p as { projectId: string; work: string; path: string; positions: Record<string, [number, number]> | null }; return this.subscribed(connection, projectId).arrange(work, file, positions).then(() => null) as never; }
       case 'project.references': { const { projectId, work, path: file } = p as { projectId: string; work: string | null; path: string }; return this.subscribed(connection, projectId).references(work, file) as never; }
       case 'project.diagramIndex': return this.subscribed(connection, (p as { projectId: string }).projectId).diagramIndex() as never;
+      case 'project.diagramHistory': { const { projectId, work, path: file } = p as { projectId: string; work: string; path: string }; return this.subscribed(connection, projectId).diagramHistory(work, file) as never; }
       case 'project.page': { const { projectId, path: folder } = p as { projectId: string; path: string }; return this.subscribed(connection, projectId).slate(folder) as never; }
       case 'project.readText': { const { projectId, path: file } = p as { projectId: string; path: string }; return this.subscribed(connection, projectId).readText(file) as never; }
       case 'project.write': { const { projectId, path: file, content } = p as { projectId: string; path: string; content: string }; return this.subscribed(connection, projectId).write(file, content).then(() => null) as never; }

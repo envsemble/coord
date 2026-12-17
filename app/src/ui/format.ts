@@ -17,6 +17,12 @@ export function shortDate(value: string | null | undefined) {
   const sameYear = date.getFullYear() === new Date().getFullYear();
   return new Intl.DateTimeFormat(undefined, sameYear ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' }).format(date);
 }
+/** A short date with its time of day, to tell apart two things of one day. */
+export function shortDateTime(value: string | null | undefined) {
+  const day = shortDate(value);
+  if (!day || !value || value.length === 10) return day;
+  return day + ', ' + new Intl.DateTimeFormat(undefined, { timeStyle: 'short' }).format(parse(value));
+}
 const relativeFormat = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
 export function relativeDate(value: string | null | undefined, now = Date.now()) {
   if (!value) return '';

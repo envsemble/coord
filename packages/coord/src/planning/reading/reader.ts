@@ -21,8 +21,9 @@ export class PlanningReader {
     this.database = values.database; this.projectRowId = values.projectRowId;
   }
 
-  static async open(root: string, options: { database?: HomeDatabase | null } = {}) {
-    const diagrams = new DiagramCatalog(root);
+  /** `layoutFolder`: where laid-out diagrams are kept across restarts. */
+  static async open(root: string, options: { database?: HomeDatabase | null; layoutFolder?: string | null } = {}) {
+    const diagrams = new DiagramCatalog(root, { layoutFolder: options.layoutFolder });
     const database = options.database ?? null;
     const index = createScopeCache(() => loadPlanning(root, { database }), async () => {
       const file = await stat(path.join(root, 'planning.json'));

@@ -173,7 +173,7 @@ test("the band sums up the changes, which list in a popover and step through; th
     renderToStaticMarkup(createElement(DiagramViewer, standalone)),
   ]) {
     // In brief on the band, each kind's glyph and count; the words for assistive technology.
-    assert(/aria-label="Changes: \d+ [a-z]/.test(html));
+    assert(/aria-label="Changes[^"]*: \d+ [a-z]/.test(html));
     assert(html.includes('class="change-count"'));
     // No docked panel: the list opens from the summary.
     assert(!html.includes('id="side-panel"'));
@@ -230,19 +230,15 @@ test("the canvas marks changes in its own geometry, so exports and the backdrop 
       svg.includes(">Removed<"),
   );
   assert(svg.includes('stroke="var(--change-added,#1a7f37)"'));
-  assert(
-    svg.includes('stroke-dasharray="2 4"'),
-    "removed relations are dotted",
-  );
+  // A removed relation is drawn in its colour, not dotted besides.
+  assert(svg.includes('stroke="var(--change-removed'));
+  assert(!svg.includes('stroke-dasharray="2 4"'));
   assert.match(svg, /marker-end="url\(#[^"]+-DEPENDENCY-added\)"/);
-  // Beyond colour, a changed relation carries its +, ~ or − on the line.
-  assert.match(
-    svg,
-    /<g class="edge-change-mark"[^>]*><circle r="7.5" fill="var\(--change-added,#1a7f37\)"><\/circle><text[^>]*>\+<\/text>/,
-  );
+  // Its colour says how a relation changed: no mark on the line.
+  assert(!svg.includes("edge-change-mark"));
   assert.match(svg, /<marker[^>]+-DEPENDENCY-removed"/);
   // Member rows: a removed member is struck through, an added one marked +.
-  assert.match(svg, /text-decoration="line-through"[^>]*>legacy : Legacy</);
+  assert.match(svg, /text-decoration="line-through"[^>]*>legacy</);
   assert(svg.includes(">+</text>"));
   // A diagram without changes draws no change markers.
   const plain = renderSVG(payload.comparison.baseline.views[0].diagram);
@@ -429,39 +425,6 @@ test("a relation changed in place is laid out once, also on one class, and the b
   assert.equal(row.summary.text, "knows · targetMultiplicity: 0..* → 0..1");
 });
 
-test("a changed relation's mark avoids its labels", async () => {
-  const { changeMarkPoint } = loadComponents("src/canvas/UMLRelation.jsx");
-  // The middle is under the name label; the mark moves along the segment.
-  const point = changeMarkPoint(
-    ["M0 0 L200 0"],
-    [{ x: 80, y: -10, width: 40, height: 20 }],
-  );
-  assert(point && (point.x < 71 || point.x > 129), JSON.stringify(point));
-  assert.equal(changeMarkPoint(["M0 0 L30 0"], []), null, "too short");
-  // A relation whose count changed carries its mark, on a route long enough
-  // to leave room beside its labels.
-  const order = [
-    "class Order",
-    "class Line",
-    "class Product",
-    'Order "1" -- "0..*" Line',
-    'Line "0..*" -- "1" Product',
-    'Order "0..*" -- "0..*" Product',
-  ].join("\n");
-  const { view } = await diagramProposal(
-    order,
-    order.replace('"0..*" -- "0..*" Product', '"0..*" -- "1..*" Product'),
-  );
-  const id = "relation:Order:Product";
-  const svg = renderSVG(
-    view.views.find((v) => v.diagram.edges.some((e) => e.id === id)).diagram,
-  );
-  const start = svg.indexOf(`data-edge="${id}"`);
-  assert(start > 0);
-  const end = svg.indexOf("data-edge=", start + 1);
-  assert(svg.slice(start, end).includes('class="edge-change-mark"'));
-});
-
 test("a class moved to another package says so", async () => {
   const { rollup } = await diagramProposal(
     ENROLLMENT,
@@ -502,11 +465,11 @@ test("the View menu keeps its place for its options; an action alone is a button
     checked: true,
     onChange() {},
   };
-  const reset = { key: "reset", label: "Reset layout", onSelect() {} };
+  const download = { key: "source", label: "Download source", onSelect() {} };
   assert(render([check]).includes(">View<"));
-  assert(render([check, reset]).includes(">View<"));
-  const alone = render([null, reset]);
-  assert(alone.includes(">Reset layout<") && !alone.includes(">View<"));
+  assert(render([check, download]).includes(">View<"));
+  const alone = render([null, download]);
+  assert(alone.includes(">Download source<") && !alone.includes(">View<"));
   assert(!render([null, false]).includes("<button"));
 });
 

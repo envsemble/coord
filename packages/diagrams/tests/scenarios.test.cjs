@@ -182,11 +182,10 @@ test("A class diagram's payload carries the scenarios that exemplify it, assesse
   );
   const { UMLNode } = load();
   const node = objects.views[0].diagram.nodes.find((n) => n.id === "ada");
-  assert(
-    renderToStaticMarkup(
-      createElement("svg", null, createElement(UMLNode, { node })),
-    ).includes("name = &quot;Ada&quot;"),
+  const drawn = renderToStaticMarkup(
+    createElement("svg", null, createElement(UMLNode, { node })),
   );
+  assert(drawn.includes(">name<") && drawn.includes(">= &quot;Ada&quot;<"));
 });
 
 test("Abstract classes require a concrete subtype, not an unrelated concrete membership", () => {

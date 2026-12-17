@@ -12,8 +12,8 @@ const reviews = new WeakMap();
  * has one `review`, however its payload arrives (as one object, or spread
  * into a viewer's props), so what the viewer derives from it is kept.
  * `plain` is the proposal as itself, without its changes, for a reader who
- * turns them off (null for other payloads); a family shares one layout, so
- * nothing moves between the two.
+ * turns them off (null for other payloads), laid out on its own: the
+ * elements both show glide to their places in it.
  */
 export function reviewedPayload(payload) {
   const comparison = payload.comparison;

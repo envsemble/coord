@@ -5,7 +5,7 @@
 // planning data is the Coord host's (packages/coord/src/host/contract.ts): main forwards the window's
 // requests about a project to the host of its computer, naming the project by its ID (`projectId`).
 import type {
-  AccessSettings, AccessState, DiagramEntry, DiagramIndexEntry, DiagramReference, ErrorCode, HostErrorValue, PairedDevice, PairingGrant, PairingLink, Project,
+  AccessSettings, AccessState, DiagramEntry, DiagramHistoryEntry, DiagramIndexEntry, DiagramReference, ErrorCode, HostErrorValue, PairedDevice, PairingGrant, PairingLink, Project,
   ProjectState, ProjectStatistics, ProjectStatus, ProjectSummary, ProjectWork, ProjectWorkState, ReferenceInput, ResolvedReference, SearchKind, SearchResult, SessionActivity, Snapshot,
   SnapshotValue, SnapshotWork, WorkActivity, WorkCommit, WorkSession, WorkTimeline, SlateBuild, SlateProblem, ToolOutcome,
 } from '@envsemble/coord/host/contract';
@@ -13,7 +13,7 @@ import type { DocumentContent } from '@envsemble/coord/planning/types';
 import type { SeenPatch, SeenRecord } from './seen.ts';
 
 export type {
-  AccessSettings, AccessState, DiagramEntry, DiagramIndexEntry, DiagramReference, DocumentContent, ErrorCode, PairedDevice, PairingGrant, Project,
+  AccessSettings, AccessState, DiagramEntry, DiagramHistoryEntry, DiagramIndexEntry, DiagramReference, DocumentContent, ErrorCode, PairedDevice, PairingGrant, Project,
   ProjectState, ProjectStatistics, ProjectStatus, ProjectSummary, ProjectWork, ProjectWorkState, ReferenceInput, ResolvedReference, SearchKind, SearchResult, SessionActivity, Snapshot,
   SnapshotValue, SnapshotWork, WorkActivity, WorkCommit, WorkSession, WorkTimeline, SlateBuild, SlateProblem, ToolOutcome, SeenPatch, SeenRecord,
 };
@@ -21,7 +21,7 @@ export type {
 export const invokeChannels = [
   'window:info',
   'projects:list', 'projects:create', 'search:query', 'projects:chooseFolder', 'projects:update', 'project:open', 'project:close',
-  'project:snapshot', 'project:work', 'project:document', 'project:diagrams', 'project:diagram', 'project:arrangement', 'project:arrange', 'project:references', 'project:diagramIndex', 'project:slate', 'project:exportSlate', 'project:readText', 'project:write', 'project:tool',
+  'project:snapshot', 'project:work', 'project:document', 'project:diagrams', 'project:diagram', 'project:references', 'project:diagramIndex', 'project:diagramHistory', 'project:slate', 'project:exportSlate', 'project:readText', 'project:write', 'project:tool',
   'project:statistics', 'projects:statistics', 'ui:load', 'ui:save',
   'references:resolve', 'work:sessions', 'work:timeline',
   'shell:reveal', 'shell:revealSaved', 'shell:openExternal', 'shell:openReference', 'shell:copy',
@@ -267,14 +267,12 @@ export interface CoordBridge {
   diagrams(projectId: string, work: string): Promise<Result<DiagramEntry[]>>;
   /** A diagram's viewer payload, by its path in the work folder, with its family's. */
   diagram(projectId: string, work: string, path: string): Promise<Result<unknown>>;
-  /** How a reader arranged a diagram (shared by its family's layers): each element's top-left corner by id; null when laid out automatically. */
-  arrangement(projectId: string, work: string, path: string): Promise<Result<Record<string, [number, number]> | null>>;
-  /** Save a diagram's arrangement, or remove it (null) to lay it out automatically again. */
-  arrange(projectId: string, work: string, path: string, positions: Record<string, [number, number]> | null): Promise<Result<null>>;
   /** The diagrams a document links to. */
   references(projectId: string, work: string | null, path: string): Promise<Result<DiagramReference[]>>;
   /** Every diagram of a project, for quick open. */
   diagramIndex(projectId: string): Promise<Result<DiagramIndexEntry[]>>;
+  /** A diagram's model history across the project: the captures of what it was captured from and the proposals over them. */
+  diagramHistory(projectId: string, work: string, path: string): Promise<Result<DiagramHistoryEntry[]>>;
   /** Build a slate, by its folder in the planning folder (`<work>/slates/<name>`, or `<work>/pages/<name>` from before), for its frame to run. */
   slate(projectId: string, path: string): Promise<Result<SlateBuild>>;
   /** A slate (by its folder) as one HTML file that opens offline in a browser, from its build and what it read as it ran. */

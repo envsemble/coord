@@ -1,7 +1,7 @@
 import { elementClass, interactionProps, sameTarget } from "./interaction";
 import { CHANGE_COLORS, isChanged } from "./UMLNode";
 import { knownMultiplicity } from "../model/multiplicity";
-import { changeGlyph, informativeName } from "../review/changes";
+import { informativeName } from "../review/changes";
 
 function relationName(edge) {
   if (edge.type === "generalization")
@@ -14,64 +14,80 @@ function relationName(edge) {
   return `${own || edge.stereotype || "Association"}: ${end(edge.sourceName, edge.sourceMultiplicity)}, ${end(edge.targetName, edge.targetMultiplicity)}`;
 }
 
-// Where a changed relation shows its +, ~ or − (so the change does not rest
-// on colour alone): a point on its longest segments that no label covers,
-// tried from the middle out, since the layout centres the name label there.
-const MARK_GAP = 9;
-// Room kept at a segment's ends, for arrowheads, diamonds and bends.
-const MARK_END = 18;
-const MARK_PLACES = [0.5, 0.35, 0.65, 0.2, 0.8];
-export function changeMarkPoint(paths, labels = []) {
-  const segments = [];
-  for (const d of paths) {
-    const n = (d.match(/-?\d+(?:\.\d+)?/g) || []).map(Number);
-    for (let i = 2; i + 1 < n.length; i += 2)
-      segments.push({
-        from: [n[i - 2], n[i - 1]],
-        to: [n[i], n[i + 1]],
-        length: Math.abs(n[i] - n[i - 2]) + Math.abs(n[i + 1] - n[i - 1]),
-      });
-  }
-  const free = ({ x, y }) =>
-    !labels.some(
-      (l) =>
-        x > l.x - MARK_GAP &&
-        x < l.x + l.width + MARK_GAP &&
-        y > l.y - MARK_GAP &&
-        y < l.y + l.height + MARK_GAP,
-    );
-  for (const { from, to, length } of segments.sort(
-    (a, b) => b.length - a.length,
-  ))
-    for (const place of MARK_PLACES) {
-      if (Math.min(place, 1 - place) * length < MARK_END) continue;
-      const point = {
-        x: from[0] + (to[0] - from[0]) * place,
-        y: from[1] + (to[1] - from[1]) * place,
-      };
-      if (free(point)) return point;
-    }
-  return null;
+// A foreign key's ends in crow's-foot notation, read from its counts: at
+// each end the most (a foot for many, a bar for one) beside the box, and the
+// fewest (a ring for none, a bar for one) further out.
+const pointsOf = (d) =>
+  [...d.matchAll(/(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g)].map((m) => [
+    Number(m[1]),
+    Number(m[2]),
+  ]);
+function crowEnd(count) {
+  const [min, max] = String(count || "")
+    .split("..")
+    .concat(String(count || "").includes("..") ? [] : [count]);
+  const many = max === "*" || Number(max) > 1;
+  const optional = min === "0";
+  return { many, optional };
 }
-
-function ChangeMarkGlyph({ change, at }) {
+function CrowFoot({ at, toward, count, stroke }) {
+  if (!count) return null;
+  const [x, y] = at;
+  const len = Math.hypot(toward[0] - x, toward[1] - y) || 1;
+  const dx = (toward[0] - x) / len,
+    dy = (toward[1] - y) / len;
+  const px = -dy,
+    py = dx;
+  const p = (along, across) =>
+    `${(x + dx * along + px * across).toFixed(1)} ${(y + dy * along + py * across).toFixed(1)}`;
+  const { many, optional } = crowEnd(count);
+  const parts = [];
+  if (many)
+    parts.push(
+      `M${p(0, -7)} L${p(12, 0)} L${p(0, 7)} M${p(0, 0)} L${p(12, 0)}`,
+    );
+  else parts.push(`M${p(7, -6)} L${p(7, 6)}`);
+  if (!optional) parts.push(`M${p(16, -6)} L${p(16, 6)}`);
   return (
-    <g
-      className="edge-change-mark"
-      transform={`translate(${at.x} ${at.y})`}
-      aria-hidden="true"
-    >
-      <circle r="7.5" fill={CHANGE_COLORS[change]} />
-      <text
-        y="4.5"
-        textAnchor="middle"
-        fill="var(--canvas,#ffffff)"
-        fontSize="13"
-        fontWeight="700"
-      >
-        {changeGlyph(change)}
-      </text>
+    <g className="crow-foot" aria-hidden="true">
+      <path
+        d={parts.join(" ")}
+        fill="none"
+        stroke={stroke}
+        strokeWidth="1"
+        strokeLinecap="round"
+      />
+      {optional && (
+        <circle
+          cx={x + dx * 21}
+          cy={y + dy * 21}
+          r="4"
+          fill="var(--canvas,#ffffff)"
+          stroke={stroke}
+          strokeWidth="1"
+        />
+      )}
     </g>
+  );
+}
+function CrowFeet({ edge, d, stroke }) {
+  const points = pointsOf(d);
+  if (points.length < 2) return null;
+  return (
+    <>
+      <CrowFoot
+        at={points[0]}
+        toward={points[1]}
+        count={edge.sourceMultiplicity}
+        stroke={stroke}
+      />
+      <CrowFoot
+        at={points.at(-1)}
+        toward={points.at(-2)}
+        count={edge.targetMultiplicity}
+        stroke={stroke}
+      />
+    </>
   );
 }
 
@@ -83,6 +99,8 @@ export function UMLRelation({
   markerId,
   kind = "edge",
   accessibleName,
+  jumps,
+  dependenciesPlain = false,
 }) {
   const target = { kind, id: edge.id };
   const highlighted = focus?.[kind === "group" ? "groups" : "edges"]?.has(
@@ -106,7 +124,6 @@ export function UMLRelation({
     accessibleName ||
     `${relationName(edge)}${change ? `, ${change === "added" ? "new" : change === "removed" ? "removed" : "changed"}` : ""}`;
   const routes = edge.branchPaths || edge.paths;
-  const mark = change ? changeMarkPoint(routes, edge.labels) : null;
   return (
     <g
       className={`${elementClass(kind, edge.id, focus, selected)} relation-route${edge.type === "generalization" ? " generalization" : ""}${change ? " changed" : ""}`}
@@ -126,7 +143,7 @@ export function UMLRelation({
           {change && (
             <path
               className="edge-halo"
-              d={d}
+              d={jumps?.[i] || d}
               fill="none"
               stroke="transparent"
               strokeWidth="7"
@@ -136,8 +153,9 @@ export function UMLRelation({
           )}
           <path
             className="edge-path"
-            d={d}
+            d={jumps?.[i] || d}
             fill="none"
+            strokeLinejoin="round"
             stroke={
               change
                 ? CHANGE_COLORS[change]
@@ -145,13 +163,15 @@ export function UMLRelation({
                   ? "var(--diagram-inheritance,#59636e)"
                   : "var(--diagram-edge,#59636e)"
             }
-            strokeWidth={change ? "2" : "1.4"}
+            strokeWidth={change ? "1.4" : "1"}
+            // Dashed: a realization, or a dependency among other kinds of
+            // line; where every line is a dependency, the dashes would set
+            // nothing apart. A change shows in its colour alone.
             strokeDasharray={
-              change === "removed"
-                ? "2 4"
-                : edge.realization || edge.stereotype === "dependency"
-                  ? "6 4"
-                  : undefined
+              edge.realization ||
+              (edge.stereotype === "dependency" && !dependenciesPlain)
+                ? "6 4"
+                : undefined
             }
             markerStart={
               edge.type === "association"
@@ -166,6 +186,15 @@ export function UMLRelation({
                   : aggregationMarker(edge.targetAggregation)
             }
           />
+          {edge.stereotype === "foreign key" && (
+            <CrowFeet
+              edge={edge}
+              d={d}
+              stroke={
+                change ? CHANGE_COLORS[change] : "var(--diagram-edge,#59636e)"
+              }
+            />
+          )}
           {handlers && (
             <path
               className="edge-hit"
@@ -179,9 +208,16 @@ export function UMLRelation({
           )}
         </g>
       ))}
-      {mark && <ChangeMarkGlyph change={change} at={mark} />}
     </g>
   );
+}
+
+/** How far, and about which point, a label grows zoomed out (labelRoom.mjs). */
+function roomStyle(rooms, label) {
+  const room = rooms?.get(label.id);
+  return room
+    ? { "--label-room": room.scale, "--label-origin": room.origin }
+    : undefined;
 }
 
 function MultiplicityLabel({ label }) {
@@ -192,20 +228,20 @@ function MultiplicityLabel({ label }) {
       data-node-id={label.nodeId}
     >
       <rect
-        width={label.width}
-        height={label.height}
-        rx="4"
+        x={label.width / 2 - (label.text.length * 7 + 6) / 2}
+        y={label.height / 2 - 8}
+        width={label.text.length * 7 + 6}
+        height="16"
+        rx="3"
         fill="var(--canvas,#ffffff)"
-        stroke="var(--diagram-border,#818b98)"
-        strokeWidth="0.9"
       />
       <text
         x={label.width / 2}
-        y={label.height / 2 + 4.5}
+        y={label.height / 2 + 4}
         textAnchor="middle"
-        fill="var(--text,#1f2328)"
-        fontSize="13.5"
-        fontWeight="650"
+        fill="var(--diagram-label,#1f2328)"
+        fontSize="12"
+        fontWeight="600"
       >
         {label.text}
       </text>
@@ -218,6 +254,7 @@ export function UMLRelationLabels({
   focus,
   selected,
   handlers,
+  rooms,
   kind = "edge",
 }) {
   const target = { kind, id: edge.id };
@@ -238,30 +275,32 @@ export function UMLRelationLabels({
           key={label.id}
           transform={`translate(${label.x} ${label.y})`}
         >
-          {label.kind !== "name" ? (
-            <MultiplicityLabel label={label} />
-          ) : (
-            <>
-              <rect
-                width={label.width}
-                height={label.height}
-                rx="3"
-                fill="var(--canvas,#ffffff)"
-              />
-              <text
-                x={label.width / 2}
-                textAnchor="middle"
-                fill="var(--diagram-label,#1f2328)"
-                fontSize="13"
-              >
-                {label.text.split("\n").map((line, i) => (
-                  <tspan key={i} x={label.width / 2} y={17 + i * 17}>
-                    {line}
-                  </tspan>
-                ))}
-              </text>
-            </>
-          )}
+          <g className="edge-label-body" style={roomStyle(rooms, label)}>
+            {label.kind !== "name" ? (
+              <MultiplicityLabel label={label} />
+            ) : (
+              <>
+                <rect
+                  width={label.width}
+                  height={label.height}
+                  rx="3"
+                  fill="var(--canvas,#ffffff)"
+                />
+                <text
+                  x={label.width / 2}
+                  textAnchor="middle"
+                  fill="var(--diagram-label,#1f2328)"
+                  fontSize="13"
+                >
+                  {label.text.split("\n").map((line, i) => (
+                    <tspan key={i} x={label.width / 2} y={17 + i * 17}>
+                      {line}
+                    </tspan>
+                  ))}
+                </text>
+              </>
+            )}
+          </g>
         </g>
       ))}
     </g>

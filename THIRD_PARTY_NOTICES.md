@@ -16,6 +16,8 @@ The AI providers' marks beside model names in the app's statistics (Claude's spa
 
 Vite 8.3.3 and its React plugin 6.1.2 provide the development server and Fast Refresh under their upstream MIT licenses, distributed with the npm dependencies. They are not bundled into offline HTML or required by the library at runtime.
 
+Diagram relations are routed with [libavoid-js](https://github.com/Aksem/libavoid-js) 0.5.0, a WebAssembly build of [libavoid](https://www.adaptagrams.org/documentation/libavoid.html) (Michael Wybrow, Monash University), under the GNU Lesser General Public License 2.1 or later. Its license text is in packages/diagrams/licenses/libavoid-js-LICENSE, and the source of the version used is at [v0.5.0](https://github.com/Aksem/libavoid-js/tree/v0.5.0). Coord uses it unmodified through its public API. It loads as a module and a WebAssembly file of its own, which can be replaced with another build of the same version. The offline HTML does not include it.
+
 fflate 0.8.3 supplies the compressed export archive and offline decompression. Its MIT license is in packages/diagrams/licenses/fflate-LICENSE and retained in bundled code notices.
 
 PostgreSQL capture uses node-postgres (`pg`) under its MIT license, retained in its npm distribution. Local D1 fixtures use Wrangler (MIT/Apache 2.0) and workerd (Apache 2.0); these development tools are not bundled in exported HTML.

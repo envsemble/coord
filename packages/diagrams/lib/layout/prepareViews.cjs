@@ -3,6 +3,76 @@ const defaultNodeIds = (model) =>
   model.classes
     .filter((c) => !["datatype", "enumeration"].includes(c.stereotype))
     .map((c) => c.id);
+// The columns a view's elements are laid out in when it names none: each
+// relation runs the way it reads, from a table to the table its key refers
+// to, from a part's whole to the part, from a superclass to its subclasses,
+// and an element stands one column past the furthest element that leads to
+// it. A relation that would close a cycle runs back. Elements joined only
+// within a column are never in one column together with their neighbour:
+// each relation crosses at least one column.
+function naturalColumns(names, edges, generalizations) {
+  const order = new Map(names.map((id, i) => [id, i]));
+  const out = new Map(names.map((id) => [id, []]));
+  const directed = [
+    ...edges.map((e) =>
+      e.sourceAggregation === "COMPOSITE" || e.sourceAggregation === "SHARED"
+        ? [e.sourceId, e.targetId]
+        : e.targetAggregation === "COMPOSITE" ||
+            e.targetAggregation === "SHARED"
+          ? [e.targetId, e.sourceId]
+          : [e.sourceId, e.targetId],
+    ),
+    // A subtype stands in the column past its supertype, so that a
+    // hierarchy's lines are short, whatever else leads to the supertype.
+    ...generalizations.map((g) => [g.generalId, g.specificId]),
+  ].filter(([a, b]) => a !== b);
+  for (const [a, b] of directed) out.get(a).push(b);
+  // Depth-first, in the view's order, to find the relations that close a
+  // cycle; the rest form an acyclic graph.
+  const state = new Map();
+  const back = new Set();
+  const visit = (id) => {
+    state.set(id, 1);
+    for (const next of out.get(id)) {
+      const s = state.get(next);
+      if (s === 1) back.add(`${id}\u0000${next}`);
+      else if (!s) visit(next);
+    }
+    state.set(id, 2);
+  };
+  for (const id of names) if (!state.has(id)) visit(id);
+  const forward = directed.filter(([a, b]) => !back.has(`${a}\u0000${b}`));
+  const rank = new Map(names.map((id) => [id, 0]));
+  // Longest path: relax in topological order.
+  const indegree = new Map(names.map((id) => [id, 0]));
+  for (const [, b] of forward) indegree.set(b, indegree.get(b) + 1);
+  const queue = names.filter((id) => !indegree.get(id));
+  const succ = new Map(names.map((id) => [id, []]));
+  for (const [a, b] of forward) succ.get(a).push(b);
+  while (queue.length) {
+    const id = queue.shift();
+    for (const next of succ.get(id)) {
+      rank.set(next, Math.max(rank.get(next), rank.get(id) + 1));
+      indegree.set(next, indegree.get(next) - 1);
+      if (!indegree.get(next)) queue.push(next);
+    }
+  }
+  // A relation that runs back must still cross a column.
+  for (let changed = true, pass = 0; changed && pass < names.length; pass++) {
+    changed = false;
+    for (const [a, b] of directed)
+      if (rank.get(a) === rank.get(b)) {
+        rank.set(b, rank.get(b) + 1);
+        changed = true;
+      }
+  }
+  const levels = [...new Set(rank.values())].sort((a, b) => a - b);
+  return levels.map((level) =>
+    names
+      .filter((id) => rank.get(id) === level)
+      .sort((a, b) => order.get(a) - order.get(b)),
+  );
+}
 // Views contain presentation preferences only. Model IDs, never display names,
 // identify their members, so two projects may each contain a class called User.
 function prepareViews(model, settings) {
@@ -62,31 +132,7 @@ function prepareViews(model, settings) {
         `View ${view.key} contains missing edges or hidden endpoints`,
       );
     let columns = view.columns;
-    if (!columns) {
-      // Deterministic greedy coloring gives connected ends distinct layout ranks.
-      // ELK subsequently computes positions and orthogonal routes.
-      const colors = new Map();
-      const allEdges = [
-        ...edges.map((e) => [e.sourceId, e.targetId]),
-        ...generalizations.map((g) => [g.specificId, g.generalId]),
-      ];
-      const neighbors = new Map(names.map((id) => [id, new Set()]));
-      for (const [a, b] of allEdges) {
-        neighbors.get(a).add(b);
-        neighbors.get(b).add(a);
-      }
-      for (const id of names) {
-        const adjacent = new Set(
-          [...neighbors.get(id)].map((neighbor) => colors.get(neighbor)),
-        );
-        let color = 0;
-        while (adjacent.has(color)) color++;
-        colors.set(id, color);
-      }
-      columns = [...new Set(colors.values())]
-        .sort((a, b) => a - b)
-        .map((n) => names.filter((id) => colors.get(id) === n));
-    }
+    if (!columns) columns = naturalColumns(names, edges, generalizations);
     const ordered = columns.flat();
     if (
       ordered.length !== names.length ||
@@ -111,8 +157,8 @@ function prepareViews(model, settings) {
       generalizations,
       generalizationSets: model.partitions || [],
       mergeGeneralizations: view.mergeGeneralizations !== false,
-      direction: view.direction || "RIGHT",
+      direction: view.direction || "AUTO",
     };
   });
 }
-module.exports = { prepareViews, defaultNodeIds };
+module.exports = { prepareViews, defaultNodeIds, naturalColumns };

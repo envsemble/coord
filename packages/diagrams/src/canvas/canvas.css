@@ -25,10 +25,12 @@
       var(--env-color-bg-page)
     )
   );
-  --diagram-selection: var(--env-color-fg-on-selected);
+  /* Selection and what it relates to are drawn in the text colour, strong
+     and neutral: the accent blue is kept for links. */
+  --diagram-selection: var(--env-color-fg-default);
   --accent: color-mix(
     in srgb,
-    var(--env-color-fg-on-selected) 60%,
+    var(--env-color-fg-default) 70%,
     var(--env-color-bg-page)
   );
   --diagram-border: color-mix(
@@ -41,6 +43,8 @@
   --diagram-inheritance: var(--env-color-fg-muted);
   --diagram-label: var(--env-color-fg-default);
   --diagram-muted: var(--env-color-fg-muted);
+  /* "6 more members": a link that expands its box. */
+  --diagram-link: var(--env-color-fg-link);
   --diagram-attribute: var(--env-color-fg-muted);
   /* A package: a quiet region behind its elements. */
   --diagram-package: color-mix(
@@ -53,6 +57,47 @@
     var(--env-color-fg-muted) 28%,
     transparent
   );
+  /* Each kind of element heads its box in a hue of its own, from envUI's
+     avatar hues (pastels in light, deep shades in dark), softened into the
+     box's surface. Blue hues are left out: blue is for links. */
+  --kind-class: color-mix(
+    in srgb,
+    var(--env-color-bg-avatar-sage) 62%,
+    var(--surface)
+  );
+  --kind-abstract: color-mix(
+    in srgb,
+    var(--env-color-bg-avatar-oat) 70%,
+    var(--surface)
+  );
+  --kind-interface: color-mix(
+    in srgb,
+    var(--env-color-bg-avatar-orchid) 62%,
+    var(--surface)
+  );
+  --kind-enum: color-mix(
+    in srgb,
+    var(--env-color-bg-avatar-butter) 62%,
+    var(--surface)
+  );
+  --kind-table: color-mix(
+    in srgb,
+    var(--env-color-bg-avatar-seafoam) 58%,
+    var(--surface)
+  );
+  --kind-object: color-mix(
+    in srgb,
+    var(--env-color-bg-avatar-blush) 62%,
+    var(--surface)
+  );
+  /* A folded package heads its box in the regions' own grey. */
+  --kind-package: color-mix(
+    in srgb,
+    var(--env-color-fg-muted) 14%,
+    var(--surface)
+  );
+  /* A column's key mark. */
+  --diagram-key: var(--env-color-fg-muted);
   /* A proposal's changes: added, changed and removed elements. */
   --change-added: var(--env-color-fg-success);
   --change-modified: var(--env-color-fg-warning);
@@ -81,15 +126,7 @@
   will-change: transform;
 }
 /* stylelint-enable envui/no-px, envui/no-off-scale-values */
-/* An element that can be dragged shows it; one being dragged follows the
-   hand. */
-#canvas.arrangeable .node {
-  cursor: move;
-}
-#canvas.moving,
-#canvas.moving .node {
-  cursor: grabbing;
-}
+/* The canvas follows the hand while it is dragged. */
 #canvas.dragging {
   cursor: grabbing;
 }
@@ -98,7 +135,39 @@
   left: 0;
   top: 0;
   transform-origin: 0 0;
+}
+/* While the camera moves the world is one layer the compositor scales; once
+   it settles, it is drawn again at its scale, sharp (camera.js). */
+#world.moving {
   will-change: transform;
+}
+/* Farther away a box shows its name alone, larger; farthest, the names of
+   lines and the change tags go too (the outline shows the change). Members
+   return as the camera comes closer (camera.js sets the level). */
+#world:is([data-lod="mid"], [data-lod="far"]) .node-near {
+  display: none;
+}
+#world:is([data-lod="mid"], [data-lod="far"]) .node-far {
+  display: inline;
+}
+/* The package just opened from the Overview, outlined until another choice. */
+.package-layer [data-opened] rect {
+  stroke: color-mix(in srgb, var(--diagram-muted) 70%, transparent);
+  stroke-width: 1.5;
+  fill: color-mix(in srgb, var(--env-color-fg-muted) 11%, transparent);
+}
+/* Zoomed out, a line's labels grow against the zoom (the camera sets the
+   boost), so they stay readable, each as far as its room allows and about
+   the point that leaves it the most (labelRoom.mjs). */
+.edge-label-body {
+  transform: scale(min(var(--label-boost, 1), var(--label-room, 1)));
+  transform-box: fill-box;
+  transform-origin: var(--label-origin, center);
+}
+#world[data-lod="far"] .edge-label,
+#world[data-lod="far"] .relation-label-layer,
+#world:is([data-lod="mid"], [data-lod="far"]) .change-tag {
+  display: none;
 }
 /* The canvas keeps the system typeface its layout measures names for; the controls around it use
    envUI's Geist. */
@@ -112,9 +181,6 @@
 .uml-diagram {
   position: relative;
 }
-.diagram-base {
-  will-change: opacity;
-}
 .diagram-base,
 .diagram-background {
   transition: opacity 100ms ease-out;
@@ -124,7 +190,6 @@
   inset: 0;
   visibility: hidden;
   pointer-events: none;
-  will-change: opacity;
 }
 .diagram-background.ready {
   visibility: visible;
@@ -139,7 +204,6 @@
 .diagram-overlay {
   position: absolute;
   inset: 0;
-  will-change: transform;
   animation: highlight-enter 80ms ease-out;
 }
 @keyframes highlight-enter {
@@ -159,10 +223,19 @@
   cursor: pointer;
   outline: none;
 }
+/* An expanded box lies over the diagram, and takes the pointer there so what
+   it covers does not. */
+.diagram-overlay .node.expanded,
+.diagram-overlay .node.expanded * {
+  pointer-events: auto;
+}
+.node.expanded .node-box {
+  filter: drop-shadow(0 4px 12px var(--env-color-bg-backdrop-muted));
+}
 /* A changed node keeps its change border in every state; hover, focus and
    selection draw a ring around it instead. */
-.node:not(.changed):hover .node-box,
-.node:not(.changed):focus-visible .node-box {
+.node:not(.changed):hover .node-outline,
+.node:not(.changed):focus-visible .node-outline {
   stroke: var(--accent);
   stroke-width: 2;
 }
@@ -170,8 +243,8 @@
 .node.changed:focus-visible .node-ring {
   stroke: var(--accent);
 }
-.diagram-base .node:not(.changed):hover .node-box,
-.diagram-base .node:not(.changed):focus-visible .node-box {
+.diagram-base .node:not(.changed):hover .node-outline,
+.diagram-base .node:not(.changed):focus-visible .node-outline {
   stroke: var(--diagram-border);
   stroke-width: 1.25;
 }
@@ -189,15 +262,15 @@ svg.has-focus .diagram-element.highlighted {
 .edge.dimmed {
   opacity: 0.22;
 }
-.node:not(.changed).highlighted .node-box {
+.node:not(.changed).highlighted .node-outline {
   stroke: var(--accent);
   stroke-width: 2;
 }
-.node:not(.changed).primary .node-box {
+.node:not(.changed).primary .node-outline {
   stroke: var(--diagram-selection);
   stroke-width: 3;
 }
-.node:not(.changed).primary.selected .node-box {
+.node:not(.changed).primary.selected .node-outline {
   stroke-width: 3.5;
 }
 .node.changed.highlighted .node-ring {
@@ -214,11 +287,11 @@ svg.has-focus .diagram-element.highlighted {
 .edge:not(.changed).highlighted .edge-path,
 .edge:not(.changed):focus-visible .edge-path {
   stroke: var(--accent);
-  stroke-width: 2.5;
+  stroke-width: 1.75;
 }
 /* A changed relation keeps its colour; a halo behind it shows focus. */
 .edge.changed.highlighted .edge-path {
-  stroke-width: 2.75;
+  stroke-width: 2;
 }
 .edge.changed.highlighted .edge-halo {
   stroke: var(--accent);
@@ -234,7 +307,7 @@ svg.has-focus .diagram-element.highlighted {
 }
 .diagram-base .edge:not(.changed):focus-visible .edge-path {
   stroke: var(--diagram-edge);
-  stroke-width: 1.4;
+  stroke-width: 1;
 }
 .diagram-base .generalization:not(.changed):focus-visible .edge-path {
   stroke: var(--diagram-inheritance);
@@ -244,10 +317,10 @@ svg.has-focus .diagram-element.highlighted {
 }
 .edge:not(.changed).primary .edge-path {
   stroke: var(--diagram-selection);
-  stroke-width: 3;
+  stroke-width: 2.25;
 }
 .edge:not(.changed).primary.selected .edge-path {
-  stroke-width: 3.5;
+  stroke-width: 2.5;
 }
 .edge.primary .multiplicity rect {
   stroke: var(--diagram-selection);
@@ -277,6 +350,34 @@ svg.has-focus .diagram-element.highlighted {
   :is(rect, path, line, polyline, polygon) {
   opacity: 0.4;
 }
+/* An unchanged line fades less than a box: it still shows how the changes
+   connect to the rest. */
+.fade-unchanged .diagram-base .relation-route[data-change="unchanged"] path {
+  opacity: 0.7;
+}
 .fade-unchanged .diagram-base [data-change="unchanged"] text {
   opacity: 0.72;
+}
+/* Zoomed out, the boxes show only their names: the unchanged boxes stay
+   faded, their names at full strength, to find one's way by. */
+.fade-unchanged
+  #world:is([data-lod="mid"], [data-lod="far"])
+  .diagram-base
+  [data-change="unchanged"]
+  :is(rect, path, line, polyline, polygon) {
+  opacity: 0.6;
+}
+.fade-unchanged
+  #world:is([data-lod="mid"], [data-lod="far"])
+  .diagram-base
+  .relation-route[data-change="unchanged"]
+  path {
+  opacity: 0.85;
+}
+.fade-unchanged
+  #world:is([data-lod="mid"], [data-lod="far"])
+  .diagram-base
+  [data-change="unchanged"]
+  text {
+  opacity: 1;
 }
