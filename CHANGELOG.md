@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.0 — Parts, slates, a roadmap and diagrams you can follow — 2026-12-17
 
 **The hub**
 
@@ -16,7 +16,7 @@
 
 - **A work item can be in several projects**, and each of its parts in projects of its own: its plan lists them (`projects`, by their planning folders' names), set with `work_create` and `work_update` (`coord work create --project`, `coord work update --project`). The hub's Project column shows every project a plan is in, a project's hub lists the plans that are in it, and the plan page names them.
 - **A group and its parts are one entry on the hub:** the group's row has its parts under it, in their order, set in and numbered, each with its state, what it is for, its steps and its agents, as a list of tiles of their own, so groups that follow each other stay apart. A click on the group's row folds its parts away (its number opens its plan, a part's row the part), and a folded group says how many parts it has and how many are your turn. Work of one part is listed like any other work. The group sits where its most pressing part does.
-- **A work item keeps one number, and its parts are numbered under it:** #0032-1, #0032-2, in place of a number of its own for every part. Every plan shows its work item's number and its part's, a work item of one part too. On the hub a work item of several parts is a row for the whole (#0032: its parts' steps, agents and time added up, and whose turn it is as its most pressing part says) with every part under it; a part's page names its work item in its breadcrumb and lists the parts beside it; the search finds a part by `#0032-2` and all of a work item by `#0032`. New parts are made with `work_create` and `partOf` (`coord work create --part-of`), and work that exists joins a work item with `work_update` and `partOf` (`coord work update --part-of`), which replaces the list of parts in a plan.
+- **A work item keeps one number, and its parts are numbered under it:** #0032-1, #0032-2, in place of a number of its own for every part. Every plan shows its work item's number and its part's, a work item of one part too. On the hub a work item of several parts is a row for the whole (#0032: its parts' steps, agents and time added up, and whose turn it is as its most pressing part says) with every part under it; a part's page names its work item in its breadcrumb; the search finds a part by `#0032-2` and all of a work item by `#0032`. New parts are made with `work_create` and `partOf` (`coord work create --part-of`), and work that exists joins a work item with `work_update` and `partOf` (`coord work update --part-of`), which replaces the list of parts in a plan.
 - **Nothing written before breaks:** in files and tools a first part is still written with the number alone (`work-0032`), and work that had a number of its own before it became a part keeps it as a former ID, which every tool, link and reference follows. Coord moves each planning folder to the new registry (version 3) by itself the first time it reads it, with the statistics recorded for the renumbered parts, and commits the move in the folder's Git when what it changes had nothing uncommitted. An older Coord says the folder is of a version it does not read: update the app, and the `coord` command with it.
 - **A session sees the work that is in its project** though another project keeps it: `where` and the session start list it, named with that project (`envui:work-0048`), and the tools and `coord work` commands take that name to change it there.
 
@@ -43,11 +43,53 @@
 - **Compact, quiet boxes:** qualified types are shortened, long boxes are capped and a code capture's methods folded, behind a link (**6 more members**, **4 methods**) that expands the box in place, over what lies below it, until it is deselected, and a box's kind (table, interface, enumeration, object) colours its header alone. Lines are thinner; a captured type use is solid where every line of a diagram is one.
 - **Readable at every zoom:** far away names stay one size, fit their boxes (shrinking before they are cut) and rows show as faint bars; labels and counts grow towards a readable size as you zoom out, into the free room around them only.
 - **Overview:** a diagram in packages folds each package into one box, the lines between them standing for the relations they carry; pressing a package opens the whole diagram on it. In a change view it marks every package that holds a change.
-- **Each layer its own layout:** a capture's later captures and proposals are each laid out for what they hold, the classes they share gliding to their places on a switch, and a proposal's change view shows what is new, changed and removed by colour alone, without dotted lines or + and − marks.
+- **Each layer its own layout:** a capture's later captures and proposals are each laid out for what they hold, the classes they share gliding to their places on a switch, and in a proposal's change view the lines show what is new, changed and removed by colour alone, without dots or + and − marks on them.
 - **One card for one diagram:** a work item's panel shows a diagram's versions as one widget, not one per file.
 - **A model's history:** a captured model's versions across the project (every capture of the same code or database, in any work item, each followed by the proposals over it, and those never built marked) are a slider along the diagram's bottom: scrub it, or press `[` and `]`, to see each in turn in place.
 - **Opens at once:** laid-out diagrams are kept in the Coord home's `cache/diagrams/`, so a diagram that took seconds to lay out opens in a few dozen milliseconds after a restart.
 - **No dragging:** the layout is always Coord's own, so a diagram reads the same each time; arrangements saved beside diagrams (`*.layout.json`) are no longer read, and **Reset layout** is gone.
+- **A proposal's changes stay out of the way:** they are marked on the diagram, counted on its top row (**+11 ~4 −2**) and listed in a popover when the count is pressed; no panel opens with a proposal. The diagram's tools are one row along its top, and the zoom is a menu in its bottom corner.
+
+**A work item's page**
+
+- **One page for a work item's parts:** the parts rail is gone. A work item of several parts is one page, titled as the whole, whichever part you open: one **Progress** with every part's ledger, folding; the plans of the parts whose ledgers are unfolded; one **Sessions**; and every part's tags, projects, slates and diagrams. The part you open comes into view, and the breadcrumb names the work item, then the part.
+- **Slates and diagrams beside the plan:** they have a column of their own at the right of the plan, as square cards, and sit over the plan where the page is narrower. A hub row counts its work's slates.
+- **Statistics at the end of the page:** a work item's statistics follow its plan, in place of a page of their own: the timeline beside the figures (agent time, tokens, sessions) and the time and tokens by model and effort. A work item of several parts has a lane for each part, and a click on a lane chooses that part for the figures.
+- **The timeline folds idle time:** gaps of over three hours become a break that says how long it was, and the folded chart ends with the last work, with no line for now. **As it passed** shows the time as it went.
+
+**Statistics and the roadmap**
+
+- **A roadmap of a project's work:** all of a project's work in the order it was worked on, from top to bottom on a canvas the wheel zooms, with handoffs and parts as lines between the work. A click opens the work, and the arrow keys move along it.
+- **Statistics beside the roadmap:** a project's **Statistics** is one screen, in a window wide enough for both; a narrower one keeps Statistics as it was, without the roadmap. On its left are the figures for the part of the roadmap in view (its days, tokens, agent time and plans completed, the work that used the most tokens, and the models), which change as you move and zoom. Between them, the tokens used each day run down the roadmap's time, in bands by model.
+- **Every project together:** Statistics for all projects is the same screen, with every active project's work on one roadmap, each marked with its project's avatar.
+- **Smooth with much work:** zooming and dragging stay smooth with a thousand work items.
+
+**What is new to you**
+
+- **New and Updated marks:** Coord remembers what you have opened, on this computer and never in the planning folder. It marks hub rows that are new or became your turn, slates and diagrams you have not opened, unopened parts, and the roadmap's work since your last visit. A plan's sections changed and steps finished since you last read it have a quiet bar, with **Mark as read**, and **Mark all as seen**, with Undo, is in the hub's filter menu. Nothing is marked on a first run.
+
+**Settings**
+
+- **Settings is a dialog** over the window, with its pages in a side panel and a search that finds a setting on any page: **Appearance** (a tile for each theme), **Agents** (a card for each agent, with Connect or Disconnect), **Remote access** (Computers before) and **About & updates**.
+- **Pairing leads with Copy link**, and keeps the code and the QR code under **Other ways to pair**.
+- **No Help menu:** About Coord and Open logs are in Settings, and the title bar's search runs them. The search also finds each setting, switches the theme, checks for updates and pairs a device.
+
+**The window**
+
+- **The edition after Coord's name:** the title bar is the same in every edition, and a muted word says which one runs: **Coord Nightly**, **Coord Dev**, or **Coord** alone for a stable release.
+- **Ctrl and the mouse wheel zoom the window**, as in a browser, by the same step and within the same limits as Ctrl+Plus and Ctrl+Minus.
+- **A calmer start:** the window appears in one step with its title bar and content drawn, in place of a grey window and two spinners. A wait shows nothing for 0.6 s, then a small spinner in the middle of the window that says what it waits for.
+- **One colour per meaning:** Your turn is amber everywhere, done is purple, and work under way is the primary colour.
+
+**Updates**
+
+- **What an update brings:** pointing at the title bar's update button opens a card with the new version, when it was released and the pull requests merged since the build you run, with a link to the full comparison on GitHub. Settings has the same link.
+- **Updates install about three times faster on Windows:** restarting to update took about a minute and takes about a third of that, because the app is under 2,000 files in place of about 9,500. The first update into this version still removes the old files; the ones after it are fast.
+
+**Website**
+
+- **A new hero:** "Hand off the work, not the decisions", over a field of the logo's cube in the page's grey that moves as water does. The cubes under the pointer rise, and a click on the page sends a ring out.
+- **Screenshots of today's app,** each under a prompt to try: the hub, a work item of four parts, a proposal on a diagram, Statistics beside the roadmap and a slate. A phone swipes through them.
 
 ## 0.10.0 — Coord on envUI 3 — 2026-11-21
 

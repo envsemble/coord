@@ -60,9 +60,9 @@ test('a slate opens in place from its plan link, Files and search, saves a choic
   const plan = path.join(folder, 'active/0001-saved-payment-methods/plan.md');
   writeFileSync(plan, readFileSync(plan, 'utf8').replace(/^state: your_turn$/m, 'state: working').replace(/^state_slate: card-picker$/m, 'state_slate: null'));
   await expect(row.locator('.attention-dot')).toHaveCount(0);
-  // Its card stops breathing, and opens the slate.
+  // Its card stops breathing, and opens the slate. (The shelf has the slate's card and one for the diagram, whatever its versions.)
   await window.locator('.plan-files [role="treeitem"]', { hasText: 'plan.md' }).click();
-  await expect(window.locator('.plan-shelf .shelf-card')).toHaveCount(4);
+  await expect(window.locator('.plan-shelf .shelf-card')).toHaveCount(2);
   await expect(window.locator('.plan-shelf .shelf-halo')).toHaveCount(0);
   await window.locator('.plan-shelf').getByRole('link', { name: 'Choosing a saved card', exact: true }).click();
   await expect(window.locator('.slate-view .breadcrumb')).toContainText('#0001-1');
