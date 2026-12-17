@@ -111,12 +111,17 @@ export function startHeroField(canvas: HTMLCanvasElement, hero: HTMLElement): ()
   const swatch = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
   // The shader needs more precision than a GPU without highp floats has.
   if (!context || !swatch || !context.getShaderPrecisionFormat(context.FRAGMENT_SHADER, context.HIGH_FLOAT)?.precision) return () => {};
+  // A browser that hides a canvas's pixels from the page (against fingerprinting) hands back other colours
+  // than the page's, and the field would be drawn in those. A shade or two off is such a browser's noise, and harmless.
+  swatch.fillStyle = 'rgb(40 120 200)';
+  swatch.fillRect(0, 0, 1, 1);
+  if (swatch.getImageData(0, 0, 1, 1).data.slice(0, 3).some((part, index) => Math.abs(part - [40, 120, 200][index]!) > 4)) return () => {};
   const gl = context, field = createField(), listening = new AbortController(), reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const hold = { signal: listening.signal, passive: true };
 
   // The canvas on the page (CSS pixels, from the page's corner, so scrolling changes none of it), a cell's
   // edge, and the canvas's own pixels to a CSS pixel. All are read when the layout changes, never in a frame.
-  let left = 0, above = 0, width = 0, height = 0, edge = 28, dense = Math.min(devicePixelRatio, 2), rays = dense > 1.4 ? 2 : 4, scale = 1;
+  let left = 0, above = 0, width = 0, height = 0, edge = 28, dense = 1, rays = 4, scale = 1;
   // The text the field stays calm under, and where the hero starts under the header, both from the canvas's corner.
   const text = { left: 0, top: 0, right: 0, bottom: 0 };
   let start = 0, scrollLeft = scrollX, scrollTop = scrollY;
@@ -124,7 +129,9 @@ export function startHeroField(canvas: HTMLCanvasElement, hero: HTMLElement): ()
   let pointing = false, pointX = 0, pointY = 0, tap = -1, tapX = 0, tapY = 0;
   let program: WebGLProgram | null = null, texture: WebGLTexture | null = null, corners: WebGLBuffer | null = null;
   let uniforms: Record<string, WebGLUniformLocation | null> = {};
-  let lost = false, seen = false, request = 0, last = 0, owed = 0, clock = 0, nextDrop = 0.6, slow = 0, frames = 0, live = false;
+  let lost = false, seen = false, request = 0, last = 0, drawn = 0, owed = 0, clock = 0, nextDrop = 0.6, slow = 0, frames = 0, live = false;
+  // Whether this GPU was given fewer rays than its screen asks for, the layout as last measured, and a measuring that is due.
+  let lowered = false, laid = '', due = 0;
   // Places in the field, written afresh and never made anew in a frame: where something drops, and where the pointer is.
   const dropAt = { x: 0, y: 0 }, pointerAt = { x: 0, y: 0 };
 
@@ -140,13 +147,16 @@ export function startHeroField(canvas: HTMLCanvasElement, hero: HTMLElement): ()
   const setup = () => {
     program = gl.createProgram();
     for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
-      const shader = gl.createShader(type)!;
+      const shader = gl.createShader(type);
+      // A context lost meanwhile makes nothing.
+      if (!program || !shader) return false;
       gl.shaderSource(shader, source);
       gl.compileShader(shader);
       gl.attachShader(program, shader);
       if (import.meta.env.DEV && !gl.isContextLost() && !gl.getShaderParameter(shader, gl.COMPILE_STATUS)) console.warn(gl.getShaderInfoLog(shader));
       gl.deleteShader(shader);
     }
+    gl.bindAttribLocation(program, 0, 'corner');
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return false;
     gl.useProgram(program);
@@ -189,11 +199,16 @@ export function startHeroField(canvas: HTMLCanvasElement, hero: HTMLElement): ()
 
   /** The canvas's own pixels, for its size on the page and what this GPU keeps up with. */
   const fit = () => {
-    const ratio = dense * scale;
-    canvas.width = Math.max(1, Math.round(width * ratio));
-    canvas.height = Math.max(1, Math.round(height * ratio));
-    gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.uniform2f(uniforms.size!, canvas.width, canvas.height);
+    const wide = Math.max(1, Math.round(width * dense * scale)), high = Math.max(1, Math.round(height * dense * scale));
+    // Sizing a canvas makes its buffer anew, so it is sized only when its size changes.
+    if (canvas.width !== wide || canvas.height !== high) {
+      canvas.width = wide;
+      canvas.height = high;
+    }
+    // A browser may make the buffer smaller than it was asked to, on a very large screen.
+    const ratio = gl.drawingBufferWidth / Math.max(1, width);
+    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+    gl.uniform2f(uniforms.size!, gl.drawingBufferWidth, gl.drawingBufferHeight);
     gl.uniform1f(uniforms.cell!, edge * ratio);
     gl.uniform1f(uniforms.line!, Math.max(0.55, 0.5 * ratio));
     gl.uniform1f(uniforms.feather!, Math.min(4.5 * edge, 0.2 * width) * ratio);
@@ -203,8 +218,11 @@ export function startHeroField(canvas: HTMLCanvasElement, hero: HTMLElement): ()
     gl.uniform4f(uniforms.quiet!, (text.left + text.right) / 2 * ratio, (text.top + text.bottom) / 2 * ratio, (text.right - text.left) / 2 * ratio, (text.bottom - text.top) / 2 * ratio);
   };
 
-  /** Read the layout: the canvas reaches from the page's top to a little under the hero's text, across the page. */
-  const measure = () => {
+  /**
+   * Read the layout: the canvas reaches from the page's top to a little under the hero's text, across the page.
+   * Nothing is drawn again for a layout that has not changed, unless `anew` (a context that came back).
+   */
+  const measure = (anew = false) => {
     const box = canvas.getBoundingClientRect();
     text.left = text.top = Infinity;
     text.right = text.bottom = -Infinity;
@@ -223,16 +241,28 @@ export function startHeroField(canvas: HTMLCanvasElement, hero: HTMLElement): ()
     width = box.width;
     height = canvas.clientHeight;
     dense = Math.min(devicePixelRatio, 2);
+    // A denser screen has more pixels to a cell, and needs fewer rays to each.
+    rays = lowered ? Math.min(rays, dense > 1.4 ? 2 : 4) : dense > 1.4 ? 2 : 4;
     // A cell grows with the window, and further where the grid would otherwise end inside a very wide one.
     const across = height / 2 + width / 3.46;
     edge = Math.max(Math.min(34, Math.max(24, width / 50)), across / (fieldSize / 2 - 6));
-    // Only the cells the canvas shows, and a few around them for a wave to leave by, are worked out.
+    // Only the cells the canvas shows, and a few around them, are worked out: a wave turns back at their rim, faint by then.
     field.inset = Math.max(0, Math.floor(fieldSize / 2 - across / edge - 14));
     if (lost || !program) return;
+    const layout = [left, above, width, height, start, dense, text.left, text.top, text.right, text.bottom].join();
+    if (layout === laid && !anew) return;
+    laid = layout;
     fit();
     // Sizing a canvas clears it, so it is drawn again at once.
     if (reduced.matches) still();
     else draw();
+  };
+  /** Measure before the next frame, once, however many things changed size. */
+  const remeasure = () => {
+    due ||= requestAnimationFrame(() => {
+      due = 0;
+      measure();
+    });
   };
 
   /** One still frame, for a visitor who asked for less motion: the plain with one ring caught on its way out. */
@@ -275,17 +305,21 @@ export function startHeroField(canvas: HTMLCanvasElement, hero: HTMLElement): ()
       }
     }
     // A GPU that cannot keep up (most of thirty frames in a row under some 45 a second, so not one hitch)
-    // gets fewer rays, then fewer pixels, and is not asked for more again.
+    // gets fewer rays, then fewer pixels, and is not asked for more again. A browser that holds its frames
+    // to thirty a second by itself (a phone saving power) looks the same from here, and gets the same.
     if (elapsed > 0.022) slow++;
     if (++frames === 30) {
       const spare = rays > (dense > 1.4 ? 1 : 2);
       if (slow > 20 && (spare || scale > 0.6)) {
-        if (spare) rays /= 2;
+        if (spare) { rays /= 2; lowered = true; }
         else scale *= 0.75;
         fit();
       }
       frames = slow = 0;
     }
+    // A screen faster than some 100 frames a second gets every second or third of them: the field moves no faster for more.
+    if (now - drawn < 10) return;
+    drawn = now;
     draw();
   };
 
@@ -294,7 +328,7 @@ export function startHeroField(canvas: HTMLCanvasElement, hero: HTMLElement): ()
     const run = seen && !document.hidden && !reduced.matches && !lost && program !== null;
     if (run && !request) {
       last = performance.now();
-      frames = slow = 0;
+      drawn = frames = slow = 0;
       request = requestAnimationFrame(frame);
     } else if (!run && request) {
       cancelAnimationFrame(request);
@@ -334,7 +368,7 @@ export function startHeroField(canvas: HTMLCanvasElement, hero: HTMLElement): ()
   addEventListener('blur', () => { pointing = false; }, hold);
   addEventListener('scroll', () => { scrollLeft = scrollX; scrollTop = scrollY; }, hold);
   // A zoom or another screen changes the pixels without changing any element's size.
-  addEventListener('resize', measure, hold);
+  addEventListener('resize', remeasure, hold);
   document.addEventListener('visibilitychange', pace, hold);
   reduced.addEventListener('change', () => {
     pointing = false;
@@ -351,15 +385,15 @@ export function startHeroField(canvas: HTMLCanvasElement, hero: HTMLElement): ()
   }, { signal: listening.signal });
   canvas.addEventListener('webglcontextrestored', () => {
     lost = !setup();
-    measure();
+    measure(true);
     pace();
   }, hold);
 
   if (!setup()) program = null;
   measure();
-  const resized = new ResizeObserver(measure);
-  resized.observe(hero);
-  if (canvas.offsetParent) resized.observe(canvas.offsetParent);
+  // The hero, the page around the canvas, and the text's parts, which can widen without the hero growing.
+  const resized = new ResizeObserver(remeasure);
+  for (const part of [hero, canvas.offsetParent, ...hero.children]) if (part && part !== canvas) resized.observe(part);
   const watched = new IntersectionObserver(entries => {
     seen = entries[entries.length - 1]!.isIntersecting;
     pace();
@@ -370,6 +404,7 @@ export function startHeroField(canvas: HTMLCanvasElement, hero: HTMLElement): ()
     listening.abort();
     resized.disconnect();
     watched.disconnect();
+    cancelAnimationFrame(due);
     cancelAnimationFrame(request);
     request = 0;
     delete canvas.dataset.live;
