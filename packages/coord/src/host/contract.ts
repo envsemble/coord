@@ -177,12 +177,18 @@ export interface ProjectPeriodFigures { agentMs: number; activeMs: number; plans
  * local time (a week begins on Monday), as an ISO time. Time is put where it was worked, by the
  * reports' working intervals (split at the bucket's bounds); a report without intervals counts at
  * its report time. `agents`: agent time by model and reasoning effort (null where no log named one),
- * most first; `completed`: the plans completed in it.
+ * most first; `tokens`: the tokens reported in it, at their reports' times, `models`: those tokens by
+ * model, most first, and `work`: each work item's agent time and tokens in it, most tokens first, with
+ * its project's ID in all active projects' statistics (none of the three from a host before them);
+ * `completed`: the plans completed in it.
  */
 export interface ProjectStatisticsBucket {
   start: string;
   agents: { model: string | null; effort: string | null; agentMs: number }[];
   activeMs: number;
+  tokens?: number;
+  models?: { model: string | null; tokens: number }[];
+  work?: { id: string; project?: string; agentMs: number; tokens: number }[];
   completed: { id: string; title: string }[];
 }
 /**

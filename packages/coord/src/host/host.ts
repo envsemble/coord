@@ -666,6 +666,13 @@ export class Host {
     return row;
   }
   /** A project's row by its ID, without listing the projects again when its folder was opened here. */
+  /** How far an open project's folder was read (statistics read it again past that), or nothing for a project not open. */
+  private filesRead(projectId: string) {
+    if (!this.openProjects.has(projectId)) return undefined;
+    const project = this.openProjects.get(projectId);
+    return project.opening + '.' + project.files;
+  }
+
   private async projectRowOf(projectId: string): Promise<ProjectRow> {
     const known = this.openProjects.pathOf(projectId);
     return (known && this.database.projectByFolder(canonicalProjectFolderSync(known))) || this.projectRow(projectId);
@@ -763,12 +770,13 @@ export class Host {
       case 'project.statistics': {
         const { projectId, from, to, unit } = p as Methods['project.statistics']['params'];
         const row = await this.projectRowOf(projectId);
-        return projectStatistics(this.database, [{ projectRowId: row.id, root: row.folder }], { from, to, unit }) as never;
+        return projectStatistics(this.database, [{ projectRowId: row.id, root: row.folder, files: this.filesRead(projectId) }], { from, to, unit }) as never;
       }
       case 'projects.statistics': {
         const { projectIds, from, to, unit } = p as Methods['projects.statistics']['params'];
-        const rows = await Promise.all([...new Set(projectIds)].map(projectId => this.projectRowOf(projectId)));
-        return projectStatistics(this.database, rows.map(row => ({ projectRowId: row.id, root: row.folder })), { from, to, unit }) as never;
+        const ids = [...new Set(projectIds)];
+        const rows = await Promise.all(ids.map(projectId => this.projectRowOf(projectId)));
+        return projectStatistics(this.database, rows.map((row, index) => ({ projectRowId: row.id, root: row.folder, projectId: ids[index], files: this.filesRead(ids[index]) })), { from, to, unit }) as never;
       }
       case 'work.timeline': {
         const { projectId, work } = p as Methods['work.timeline']['params'];

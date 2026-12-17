@@ -11,8 +11,6 @@ export type { PagePlace, Place, ProjectPlace };
 /** The hub: every plan, or one project's. */
 export const hubPlace = (projectId: string | null = null): PagePlace => ({ page: 'hub', projectId });
 export const statisticsPlace = (projectId: string | null): PagePlace => ({ page: 'statistics', projectId });
-/** A project's roadmap: all its work in the order it happened. */
-export const roadmapPlace = (projectId: string): PagePlace => ({ page: 'roadmap', projectId });
 /** Settings, at one of its sections (General by default). */
 export const settingsPlace = (section: SettingsSection = 'general'): PagePlace => ({ page: 'settings', section });
 export const isPage = (place: Place): place is PagePlace => 'page' in place;
