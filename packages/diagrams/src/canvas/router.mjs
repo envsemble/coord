@@ -158,12 +158,18 @@ export function routeAll({ boxes, connectors, junctions = [], quick = false }) {
             return Math.hypot(p.x - x, p.y - y) < 1;
           });
     // A segment through a box that is not one of its line's ends hides the
-    // line under it: such a route counts as not found.
-    const inside = (b, p, q) =>
-      Math.max(p.x, q.x) > b.x + 1 &&
-      Math.min(p.x, q.x) < b.x + b.width - 1 &&
-      Math.max(p.y, q.y) > b.y + 1 &&
-      Math.min(p.y, q.y) < b.y + b.height - 1;
+    // line under it: such a route counts as not found. A shape with a `body`
+    // (a box with its margin) counts only that box: a line may pass within
+    // the margin.
+    const inside = ({ body, ...shape }, p, q) => {
+      const b = body ?? shape;
+      return (
+        Math.max(p.x, q.x) > b.x + 1 &&
+        Math.min(p.x, q.x) < b.x + b.width - 1 &&
+        Math.max(p.y, q.y) > b.y + 1 &&
+        Math.min(p.y, q.y) < b.y + b.height - 1
+      );
+    };
     const clear = (c, points) =>
       points.every(
         (p, i) =>

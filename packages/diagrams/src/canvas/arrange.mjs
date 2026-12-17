@@ -356,9 +356,9 @@ function besideOf(points, others) {
 const NUDGE = 16;
 function separate(points, boxes, others) {
   const p = points.map((q) => ({ ...q }));
-  const clear = (a, b) =>
+  const clear = (a, b, gap) =>
     !boxes.some((box) => crosses(a, b, box, -2)) &&
-    !others.some(([c, d]) => alongside(a, b, c, d));
+    !others.some(([c, d]) => alongside(a, b, c, d, gap));
   for (let i = 1; i + 2 < p.length; i++) {
     const a = p[i],
       b = p[i + 1];
@@ -374,7 +374,14 @@ function separate(points, boxes, others) {
     // Of the free tracks, the one whose runs cross the fewest lines, then
     // lie beside the least of them.
     let best = null;
-    for (const shift of [1, -1, 2, -2, 3, -3].map((n) => n * NUDGE)) {
+    // Where no whole track is free, a run on another line's track moves a
+    // few pixels off it, between the lines there: lines that close still
+    // read as two.
+    const shifts = [1, -1, 2, -2, 3, -3].map((n) => n * NUDGE);
+    if (along) shifts.push(6, -6, 5, -5, 4, -4);
+    for (const shift of shifts) {
+      const narrow = Math.abs(shift) < NUDGE;
+      if (best && narrow) break;
       const moved = [
         p[i - 1],
         { ...a, [axis]: a[axis] + shift },
@@ -394,7 +401,7 @@ function separate(points, boxes, others) {
         continue;
       // The moved run clear; the runs either side through no box, and
       // along no more lines than before (they may lie on the same track).
-      if (!clear(moved[1], moved[2])) continue;
+      if (!clear(moved[1], moved[2], narrow ? 3 : undefined)) continue;
       if (
         [0, 2].some(
           (k) =>
@@ -505,7 +512,7 @@ function besideFor(a, b, c, d) {
 
 // Whether two axis-aligned segments run along each other, nearer than a
 // nudge apart, for more than a few pixels.
-function alongside(a, b, c, d) {
+function alongside(a, b, c, d, gap = 8) {
   const flat = Math.abs(a.y - b.y) < 0.01,
     other = Math.abs(c.y - d.y) < 0.01;
   if (flat !== other) return false;
@@ -513,7 +520,7 @@ function alongside(a, b, c, d) {
   const overlap =
     Math.min(Math.max(a[u], b[u]), Math.max(c[u], d[u])) -
     Math.max(Math.min(a[u], b[u]), Math.min(c[u], d[u]));
-  return overlap > 4 && Math.abs(a[v] - c[v]) < 8;
+  return overlap > 4 && Math.abs(a[v] - c[v]) < gap;
 }
 
 /**
@@ -836,13 +843,17 @@ function gatherPoint(box, side, subtypes, junction, boxes) {
     GATHER_GAIN
   )
     return null;
+  // Clear of every box's margin and the router's clearance round it: a
+  // point within them is inside the router's shape, and its line leaves it
+  // straight through the box.
+  const room = PAD + BUFFER;
   const clear = boxes.every(
     (b) =>
       !(
-        point.x > b.x - BUFFER &&
-        point.x < b.x + b.width + BUFFER &&
-        point.y > b.y - BUFFER &&
-        point.y < b.y + b.height + BUFFER
+        point.x > b.x - room &&
+        point.x < b.x + b.width + room &&
+        point.y > b.y - room &&
+        point.y < b.y + b.height + room
       ),
   );
   return clear ? point : null;
@@ -1453,6 +1464,8 @@ export function arrangeScene(scene, positions = {}, options = {}) {
       y: b.y - n,
       width: b.width + w + e,
       height: b.height + n + s,
+      // The box itself, which a line passing within its margin keeps clear.
+      body: b,
     };
   });
   // A package's name, which no line runs through (after the boxes, whose
