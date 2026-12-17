@@ -67,6 +67,7 @@ The window's other commands (New Window, zoom, full screen) keep their shortcuts
 | Ctrl+Shift+N             | New window                                           |
 | Ctrl+Shift+W             | Close the window                                     |
 | Ctrl++ / Ctrl+- / Ctrl+0 | Zoom in / out / actual size                          |
+| Ctrl+wheel               | Zoom in / out                                        |
 | F11                      | Full screen                                          |
 
 ## The hub
