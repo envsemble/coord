@@ -417,20 +417,7 @@ async function layoutFlat(view, classes, relations, generalizations) {
   routedEdges.push(
     ...allEdges.filter((e) => !memberRoutes.has(e.id) && !twinOf.has(e.id)),
   );
-  // The rows lines leave from and arrive at stay in a box past its row
-  // limit (see nodeAnatomy), so no line meets a row it hides.
-  const linked = new Map();
-  const link = (id, member) => {
-    if (!member) return;
-    if (!linked.has(id)) linked.set(id, new Set());
-    linked.get(id).add(member);
-  };
-  for (const e of relations) {
-    const rows = rowsOf.get(e.id);
-    link(e.sourceId, rows.sourceMember);
-    link(e.targetId, rows.targetMember);
-  }
-  view = { ...view, linked };
+
   for (const e of routedEdges) {
     if (
       e.sourceId !== e.targetId &&
@@ -1085,6 +1072,25 @@ async function layoutDiagram(view, classes, relations, generalizations) {
   // stay.
   await loadRouter().catch(() => {});
   ({ view, generalizations } = baseTypes(view, classes, generalizations));
+  // The rows lines leave from and arrive at stay in a box past its row
+  // limit (see nodeAnatomy), so no line meets a row it hides, laid out in
+  // one piece or in packages.
+  const linked = new Map();
+  const link = (id, member) => {
+    if (!member) return;
+    if (!linked.has(id)) linked.set(id, new Set());
+    linked.get(id).add(member);
+  };
+  for (const e of relations) {
+    const rows = relationRows(
+      e,
+      classes.get(e.sourceId),
+      classes.get(e.targetId),
+    );
+    link(e.sourceId, rows.sourceMember);
+    link(e.targetId, rows.targetMember);
+  }
+  view = { ...view, linked };
   const clusters = layoutGroups(view, classes, relations, generalizations);
   if (!clusters.length)
     return layoutEitherWay(view, classes, relations, generalizations);

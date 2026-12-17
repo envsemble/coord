@@ -24,6 +24,7 @@ const SPACING = 20;
 
 let avoid = null;
 let loading = null;
+let library = null;
 let warned = false;
 
 /**
@@ -35,6 +36,7 @@ export function loadRouter(wasm) {
   loading ??= import("libavoid-js")
     .then(async ({ AvoidLib }) => {
       await AvoidLib.load(wasm);
+      library = AvoidLib;
       avoid = AvoidLib.getInstance();
       return avoid;
     })
@@ -70,8 +72,9 @@ const directions = (A) => [
 export function routeAll({ boxes, connectors, junctions = [], quick = false }) {
   if (!avoid || !connectors.length) return avoid ? [] : null;
   const A = avoid;
-  const router = new A.Router(A.RouterFlag.OrthogonalRouting);
+  let router = null;
   try {
+    router = new A.Router(A.RouterFlag.OrthogonalRouting);
     const P = A.RoutingParameter,
       O = A.RoutingOption;
     const lines = connectors.length;
@@ -102,34 +105,41 @@ export function routeAll({ boxes, connectors, junctions = [], quick = false }) {
     });
     const dir = directions(A);
     const classes = new Map();
-    const endOf = (end) => {
+    // A pin with directions takes one line. Ends with one key share their
+    // places while there are as many as lines; past that (a key many tables
+    // refer to), each line takes a class of its own over the same places, so
+    // lines meet there rather than find no end. (libavoid's pins that take
+    // several lines corrupt its memory on such rows.)
+    const uses = new Map();
+    for (const c of connectors)
+      for (const end of [c.from, c.to])
+        if (end.junction === undefined)
+          uses.set(end.key, (uses.get(end.key) || 0) + 1);
+    const endOf = (end, k) => {
       if (end.junction !== undefined) return { junction: joints[end.junction] };
-      let pin = classes.get(end.key);
+      const key =
+        uses.get(end.key) > end.pins.length ? `${end.key}\u0000${k}` : end.key;
+      let pin = classes.get(key);
       if (!pin) {
         pin = classes.size + 1;
-        classes.set(end.key, pin);
+        classes.set(key, pin);
         const b = boxes[end.box];
         // libavoid refuses a pin even a rounding past its box's edge, and
         // then the line has no end there: the pin stays on the box.
         const within = (v, size) => Math.min(Math.max(v, 0), size - 0.01);
-        // A row several lines meet (a key many tables refer to) takes them
-        // all: a pin with directions otherwise takes one line only, and the
-        // rest find no end.
         for (const place of end.pins)
-          shapes[end.box]
-            .addPin({
-              classId: pin,
-              x: within(place.x - b.x, b.width),
-              y: within(place.y - b.y, b.height),
-              proportional: false,
-              directions: dir[place.side],
-            })
-            .setExclusive(false);
+          shapes[end.box].addPin({
+            classId: pin,
+            x: within(place.x - b.x, b.width),
+            y: within(place.y - b.y, b.height),
+            proportional: false,
+            directions: dir[place.side],
+          });
       }
       return { shape: shapes[end.box], pin };
     };
-    const routed = connectors.map((c) =>
-      router.addConnector(endOf(c.from), endOf(c.to)),
+    const routed = connectors.map((c, k) =>
+      router.addConnector(endOf(c.from, k), endOf(c.to, k)),
     );
     router.processTransaction();
     // A line the router found no way for runs straight from centre to
@@ -163,10 +173,27 @@ export function routeAll({ boxes, connectors, junctions = [], quick = false }) {
         : null;
     });
   } catch (error) {
-    if (!warned) console.warn("Coord: the diagram router failed", error);
+    // A WebAssembly module that aborted routes nothing again: the next
+    // loadRouter() loads a fresh one, so one scene cannot break routing for
+    // the rest of the process.
+    const aborted =
+      error instanceof WebAssembly.RuntimeError ||
+      /abort/i.test(error?.message);
+    if (!warned || aborted)
+      console.warn("Coord: the diagram router failed", error);
     warned = true;
+    if (aborted) {
+      if (library) library.avoidLib = undefined;
+      avoid = null;
+      loading = null;
+      router = null;
+    }
     return null;
   } finally {
-    router.delete();
+    try {
+      router?.delete();
+    } catch {
+      // Gone with the module.
+    }
   }
 }

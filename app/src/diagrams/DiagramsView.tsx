@@ -206,12 +206,12 @@ export function DiagramsView({ work, target }: { work: Work; target: DiagramTarg
   const notices = [listError, error].filter(Boolean);
   const own = entry?.valid === false ? undefined : loaded?.payloads.get(selected);
   // Another work item's version, once it arrives; until then the version shown before stays, marked
-  // as loading, and if it cannot be read, its error alone.
+  // as loading, and if it cannot be read, under its error, with the scrubber to go on from.
   // The panel is mounted again only once another work item's version arrives, not while it loads.
   const shownBefore = useRef<{ payload: ViewerPayload | undefined; from: string | null }>({ payload: undefined, from: null });
   const arrived = elsewhere && elsewhereLoaded?.key === shownKey ? elsewhereLoaded.payload : undefined;
   const loading = Boolean(elsewhere && !arrived && !error);
-  const onScreen = elsewhere ? (arrived ? { payload: arrived, from: elsewhere.workId } : error ? { payload: undefined, from: null } : shownBefore.current) : { payload: own, from: null };
+  const onScreen = elsewhere ? (arrived ? { payload: arrived, from: elsewhere.workId } : shownBefore.current) : { payload: own, from: null };
   if (onScreen.payload) shownBefore.current = onScreen;
   const payload = onScreen.payload;
   const focus = useMemo(() => !elsewhere && payload && target.element ? { kind: 'node' as const, id: elementId(payload.model, target.element) } : null, [elsewhere, payload, target.element]);

@@ -8,7 +8,6 @@
 // that still fit (prepareComparison.cjs).
 
 import {
-  BODY_PAD,
   ROW,
   changeTag,
   nodeAnatomy,
@@ -38,16 +37,9 @@ export const END_GAP = 16;
 // The places a foreign key's line may leave its box from, on its left or
 // right: its row's middle for one line; for two, near the row's edges,
 // still within it, so they do not meet. Three or more (a key many tables
-// refer to) take both sides, and on each the free places nearest the row,
-// an end gap apart, outward from its edges: as near the row as other rows'
-// ends leave room, never into the box's name above its rows.
+// refer to) take both sides, each at the row's middle and edges, and meet
+// there past six.
 const IN_ROW = [0, -Math.floor(ROW / 2) + 1, Math.floor(ROW / 2) - 1];
-function rowReach(below, above) {
-  const out = [];
-  for (let k = IN_ROW[2]; k <= Math.max(below, above); k += END_GAP)
-    for (const v of [-k, k]) if (v <= below && -v <= above) out.push(v);
-  return out;
-}
 /**
  * Places ends along a side, each as near where it wants to be (its row) as
  * the others allow, END_GAP apart, within lo..hi: the positions that move
@@ -1605,22 +1597,12 @@ export function arrangeScene(scene, positions = {}, options = {}) {
       const at = round(box.y + o.row);
       if (o.count > 2) {
         // A key many lines reach takes them on both sides, so they need not
-        // cross one another to fan out along one.
+        // cross one another to fan out along one, and within its own row:
+        // a line that met another column's row would read as that column's
+        // key. Past the row's places, lines meet at them (see routeAll).
         o.sides = [0, 2];
-        const [, hi] = sideSpan(box, 0);
-        const first =
-          box.y +
-          nodeAnatomy(box, { foldMethods: box.foldMethods, width: box.width })
-            .header +
-          BODY_PAD +
-          ROW / 2;
-        const reach = rowReach(hi - at, at - first);
-        for (const side of o.sides) {
-          let given = 0;
-          for (const k of reach)
-            if (given < o.count && add(side, at + k, false, at)) given++;
-          if (!given) add(side, at, true);
-        }
+        for (const side of o.sides)
+          for (const k of IN_ROW) add(side, at + k, true);
       } else
         for (const side of o.sides)
           if (o.count === 1) add(side, at, true);
