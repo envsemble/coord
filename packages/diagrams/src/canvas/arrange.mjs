@@ -1589,7 +1589,12 @@ export function arrangeScene(scene, positions = {}, options = {}) {
     const add = (side, along, own = false, row = null) => {
       const [lo, hi] = sideSpan(box, side);
       along = round(own ? clamp(along, lo, hi) : along);
-      if (along < lo || along > hi || (!own && near(box, side, along, row)))
+      // Rounding can carry a row's own place a hair past its side's end.
+      if (
+        along < lo - 0.01 ||
+        along > hi + 0.01 ||
+        (!own && near(box, side, along, row))
+      )
         return false;
       if (places.some((p) => p.side === side && p.along === along))
         return false;
@@ -2046,13 +2051,15 @@ export function arrangeScene(scene, positions = {}, options = {}) {
     }
   }
   // A line the router found no way for among the packages' walls (a door
-  // too narrow for it) is routed on its own round the boxes alone, rather
+  // too narrow for it), a tree's branch too, is routed on its own round the
+  // boxes alone, rather
   // than drawn as a plain elbow through whatever stands in its way; the
   // pass below then keeps it out of other packages where it can.
   if (routes)
     jobs.forEach((job, k) => {
-      if (routes[k] || job.tree) return;
-      routes[k] = routeAll({ boxes: shapes, connectors: [job] })?.[0] ?? null;
+      if (routes[k]) return;
+      routes[k] =
+        routeAll({ boxes: shapes, connectors: [job], junctions })?.[0] ?? null;
     });
   // A line that strayed out of its package and back, or through another
   // package, by a door kept for other lines, is routed again.

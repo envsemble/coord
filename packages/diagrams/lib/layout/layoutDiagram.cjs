@@ -297,9 +297,13 @@ function baseTypes(view, classes, generalizations) {
       .map(([id]) => id),
   );
   if (!bases.size) return { view, generalizations };
+  // A line a change adds or removes is drawn, so the change shows.
+  const elided = (g) =>
+    bases.has(g.generalId) &&
+    (!g.changeStatus || g.changeStatus === "unchanged");
   const supertypes = new Map();
   for (const g of generalizations)
-    if (bases.has(g.generalId))
+    if (elided(g))
       supertypes.set(g.specificId, [
         ...(supertypes.get(g.specificId) || []),
         { id: g.generalId, name: classes.get(g.generalId).name },
@@ -310,7 +314,7 @@ function baseTypes(view, classes, generalizations) {
       supertypes,
       subtypes: new Map([...bases].map((id) => [id, count.get(id)])),
     },
-    generalizations: generalizations.filter((g) => !bases.has(g.generalId)),
+    generalizations: generalizations.filter((g) => !elided(g)),
   };
 }
 async function layoutFlat(view, classes, relations, generalizations) {
@@ -1047,11 +1051,23 @@ function packageCaptions(view, classes) {
   ].map((n) => n.split("."));
   let common = 0;
   while (
+    parts.length &&
     parts.every((p) => p.length > common + 1 && p[common] === parts[0][common])
   )
     common++;
+  // A removed class from a package outside the shown ones keeps its whole
+  // name.
+  const prefix = parts[0]?.slice(0, common) || [];
   return new Map(
-    [...byId].map(([id, n]) => [id, n.split(".").slice(common).join(".")]),
+    [...byId].map(([id, n]) => {
+      const segments = n.split(".");
+      return [
+        id,
+        prefix.every((p, i) => segments[i] === p) && segments.length > common
+          ? segments.slice(common).join(".")
+          : n,
+      ];
+    }),
   );
 }
 /**

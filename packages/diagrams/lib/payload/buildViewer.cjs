@@ -57,7 +57,9 @@ async function prepareModel({
   const foldMethods = model.document?.profile === "code";
   // A captured model lays its packages out as it does the rest (see
   // layoutDiagram.cjs).
-  const captured = ["code", "database"].includes(model.document?.profile);
+  const captured =
+    model.document?.captured ??
+    ["code", "database"].includes(model.document?.profile);
   for (const view of views) {
     if (foldMethods) view.foldMethods = true;
     if (captured) view.captured = true;

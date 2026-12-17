@@ -224,7 +224,6 @@ function comparisonViews(entry, baseline, classIds, before, after, routes) {
     label: "Model",
     title: entry.model.title,
     nodeIds: [...ids],
-    mergeGeneralizations: false,
   };
   const authored = entry.views.length ? entry.views : baseline.views;
   if (!authored?.length) return [all];
@@ -279,7 +278,6 @@ function comparisonViews(entry, baseline, classIds, before, after, routes) {
       ...(focusIds?.length ? { focusIds } : {}),
       ...(edgeIds ? { edgeIds } : {}),
       ...(view.direction ? { direction: view.direction } : {}),
-      mergeGeneralizations: false,
     };
   });
   const usable = views.filter((v) => v.nodeIds.length);
@@ -297,9 +295,9 @@ function comparisonViews(entry, baseline, classIds, before, after, routes) {
 }
 // A capture in a family shows its own views, or else the classes it shows
 // alone (all but its datatypes and enumerations) in one view keyed as its
-// proposals' combined view is, so switching keeps the view. As in those views,
-// its inheritance is drawn as separate arrows rather than joined: the shared
-// layout routes each member's generalizations alike.
+// proposals' combined view is, so switching keeps the view. Its inheritance
+// joins into trees, as it does alone and in the change view (see
+// settleState).
 // `laidKey` names the laid out route a relation of the capture is drawn on.
 function captureViews(entry, model, laidKey) {
   const ids = new Set(model.classes.map((c) => c.id));
@@ -331,7 +329,6 @@ function captureViews(entry, model, laidKey) {
             }
           : {}),
         ...(view.direction ? { direction: view.direction } : {}),
-        mergeGeneralizations: false,
       };
     })
     .filter((view) => view.nodeIds.length);
@@ -343,7 +340,6 @@ function captureViews(entry, model, laidKey) {
           label: "Model",
           title: entry.model.title,
           nodeIds: defaultNodeIds(model),
-          mergeGeneralizations: false,
         },
       ];
 }
@@ -448,8 +444,10 @@ function sameRoute(edge, match, boxes, matchBoxes) {
 // A state's scene on the shared layout: its boxes sized to what it shows, its
 // generalization trees rebuilt for its own classes and its relations routed
 // among its own boxes alone, keeping the shared layout's routes where they
-// fit.
-function settleState(template, foldMethods) {
+// fit. `laid` holds the boxes as the shared layout laid them out, with every
+// version's rows: a route kept from it must meet the rows this state's boxes
+// show at the same places.
+function settleState(template, foldMethods, laid) {
   const nodes = template.nodes.map((n) => ({
     ...n,
     ...(foldMethods ? { foldMethods: true } : {}),
@@ -460,7 +458,7 @@ function settleState(template, foldMethods) {
   }));
   const shown = new Set(nodes.map((n) => n.id));
   const byId = new Map(nodes.map((n) => [n.id, n]));
-  const reuseBoxes = new Map(template.nodes.map((n) => [n.id, n]));
+  const reuseBoxes = laid || new Map(template.nodes.map((n) => [n.id, n]));
   const reuseEdges = new Map(
     (template.edges || [])
       .filter((e) => !e.branchPaths?.length)
@@ -709,8 +707,19 @@ async function layoutTogether({ entries, slug, includeArtifacts }) {
       [...after.relations, ...after.generalizations].map(laidKey),
     ),
   );
+  // One no earlier version has is added: a base type's line that changes is
+  // drawn, so the change shows.
+  const had = new Set(
+    befores.flatMap((before) =>
+      [...before.relations, ...before.generalizations].map(laidKey),
+    ),
+  );
   const retired = (key) =>
-    afters.length && !kept.has(key) ? { changeStatus: "removed" } : {};
+    afters.length && !kept.has(key)
+      ? { changeStatus: "removed" }
+      : befores.length && !had.has(key)
+        ? { changeStatus: "added" }
+        : {};
   const union = {
     ...clone(afters[0]),
     classes: members(...versions.map((m) => m.classes)).map((c) => {
@@ -730,10 +739,6 @@ async function layoutTogether({ entries, slug, includeArtifacts }) {
         ),
         attributes: members(...own.map((v) => v.attributes || [])),
         methods: members(...own.map((v) => v.methods || [])),
-        measureMembers: own.flatMap((v) => [
-          ...(v.attributes || []),
-          ...(v.methods || []),
-        ]),
       };
     }),
     relations: [...routes]
@@ -833,6 +838,7 @@ async function layoutTogether({ entries, slug, includeArtifacts }) {
       const shows = (e) => visible.has(e.source) && visible.has(e.target);
       const allowed = routeFilters.get(view.key);
       const drawn = (key) => !allowed || allowed.has(key);
+      const laid = new Map(template.nodes.map((n) => [n.id, n]));
       template.nodes = template.nodes
         .filter((n) => visible.has(n.id))
         .map((n) => {
@@ -906,7 +912,7 @@ async function layoutTogether({ entries, slug, includeArtifacts }) {
       });
       Object.assign(
         template,
-        settleState(template, model.document?.profile === "code"),
+        settleState(template, model.document?.profile === "code", laid),
       );
       const focus = view.focusNames.filter((id) => ownClasses.has(id));
       // The change view opens on what changed when the whole view is too

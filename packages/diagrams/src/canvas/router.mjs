@@ -132,17 +132,35 @@ export function routeAll({ boxes, connectors, junctions = [], quick = false }) {
       router.addConnector(endOf(c.from), endOf(c.to)),
     );
     router.processTransaction();
-    return routed.map((line) => {
+    // A line the router found no way for runs straight from centre to
+    // centre, square or not: a route counts only when it starts and ends at
+    // one of its ends' places.
+    const at = (end, p) =>
+      end.junction !== undefined
+        ? Math.hypot(
+            p.x - junctions[end.junction].x,
+            p.y - junctions[end.junction].y,
+          ) < 1
+        : end.pins.some((place) => {
+            const b = boxes[end.box];
+            const x = Math.min(Math.max(place.x, b.x), b.x + b.width),
+              y = Math.min(Math.max(place.y, b.y), b.y + b.height);
+            return Math.hypot(p.x - x, p.y - y) < 1;
+          });
+    return routed.map((line, k) => {
       const points = line.displayRoute().map((p) => ({ x: p.x, y: p.y }));
-      // A line the router found no way for runs straight from centre to
-      // centre.
       const upright = points.every(
         (p, i) =>
           i === 0 ||
           Math.abs(p.x - points[i - 1].x) < 0.01 ||
           Math.abs(p.y - points[i - 1].y) < 0.01,
       );
-      return upright && points.length >= 2 ? points : null;
+      return upright &&
+        points.length >= 2 &&
+        at(connectors[k].from, points[0]) &&
+        at(connectors[k].to, points.at(-1))
+        ? points
+        : null;
     });
   } catch (error) {
     if (!warned) console.warn("Coord: the diagram router failed", error);

@@ -197,3 +197,24 @@ test("Only an abstract base type most of a capture extends goes without lines, d
   assert.equal(base(payload.comparison.changeView.views), undefined);
   assert.equal(into(payload.comparison.changeView.views, "Hub"), 7);
 });
+
+test("A key's line meets its column in the change view when columns are added above it", async () => {
+  const tables = (columns) =>
+    `entity U {\n  *id : uuid <<PK>>\n}\nentity T {\n  *id : uuid <<PK>>\n  --\n${columns}  u_id : uuid <<FK>>\n}\nU ||--o{ T : u_id`;
+  const { payload } = await proposal(
+    tables("  a : text\n"),
+    tables("  new1 : text\n  new2 : text\n  a : text\n"),
+  );
+  const { rowOffset } = await import("../src/canvas/anatomy.mjs");
+  for (const views of [payload.views, payload.comparison.changeView.views]) {
+    const d = views[0].diagram;
+    const t = d.nodes.find((n) => n.id === "T");
+    const edge = d.edges.find((e) => e.sourceMember === "T.u_id");
+    const ys = edge.paths
+      .join(" ")
+      .match(/-?\d+(\.\d+)?/g)
+      .map(Number)
+      .filter((_, i) => i % 2);
+    assert(ys.some((y) => Math.abs(y - (t.y + rowOffset(t, "T.u_id"))) < 6));
+  }
+});
