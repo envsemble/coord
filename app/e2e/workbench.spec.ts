@@ -499,7 +499,7 @@ test('one row at the top: the logo, back and forward, Plans and Settings, the co
   await window.keyboard.press('Escape');
   // Statistics and Plans come from the application menu too.
   await applicationMenu(app, '&View', 'S&tatistics');
-  await expect(window.locator('.statistics-page h1')).toHaveText('Statistics');
+  await expect(window.getByRole('heading', { level: 1, name: 'Statistics', exact: true })).toBeVisible();
   await applicationMenu(app, '&View', '&Plans');
   await expectHub(window);
 });

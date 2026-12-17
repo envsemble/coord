@@ -6,7 +6,7 @@
 // state, and work that waits says for how long, in place of when it changed. A work item of several
 // parts is one entry: a row for the whole, which folds, and its parts under it. The project menu (its choice part of the place,
 // so back and forward and a plan's breadcrumb set it), where projects are also made and managed, and a state filter narrow it, on its heading's
-// line with that project's statistics (its roadmap one of their views); the search stays in the title bar. One click opens a plan. A connected agent that does not run Coord (Codex not trusting its hooks, say)
+// line with that project's statistics (beside its roadmap); the search stays in the title bar. One click opens a plan. A connected agent that does not run Coord (Codex not trusting its hooks, say)
 // has a notice above the plans, linking to Settings › Agents, until it does.
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Alert, Button, IconButton, Link, Menu, Row, SegmentedControl, Table, Text, Tooltip, useToast } from '@envsemble/envui';

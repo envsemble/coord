@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { neighbour, roadmap, type RoadmapNode } from './roadmap.ts';
+import { neighbour, roadmap, timeY, yTime, type RoadmapNode } from './roadmap.ts';
 import { routes, type Box } from './routes.ts';
 import { clampCamera, openingCamera, padding, zoomAbout, zoomLimits } from './camera.ts';
 import type { Work } from '../types.ts';
@@ -75,6 +75,8 @@ test('unconnected work is placed by its time in the first free lane, and the lay
   assert.deepEqual(one.nodes.map(node => node.lane), [0, 0, 0, 0]);
   assert.ok(one.nodes.every((node, index) => index === 0 || node.y >= one.nodes[index - 1].y + 8));
   inTheirWeeks(one);
+  // Its time line, read both ways, puts each week's Monday at its date, even where time stretched.
+  for (const week of one.weeks) assert.ok(Math.abs(timeY(one, week.at) - week.y) < 1e-9 && Math.abs(yTime(one, week.y) - week.at) < 1);
   // The time line starts on a Monday (2 November 2026) and runs past today.
   assert.equal(new Date(map.origin).getDay(), 1);
   assert.ok(map.height > map.today);

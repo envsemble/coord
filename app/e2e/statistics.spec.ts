@@ -10,6 +10,8 @@ let launched: Launched | undefined;
 /** Numbers as the window formats them, whatever the system locale. */
 const whole = (window: import('@playwright/test').Page, value: number) => window.evaluate(number => number.toLocaleString(), value);
 const homes: string[] = [];
+/** A window too narrow to set a project's statistics beside its roadmap: they have a page of their own. */
+const narrow = (app: import('@playwright/test').ElectronApplication, height = 800) => app.evaluate(({ BrowserWindow }, height) => { const win = BrowserWindow.getAllWindows()[0]; win.unmaximize(); win.setContentSize(960, height); }, height);
 test.afterEach(async () => { await close(launched); launched = undefined; for (const home of homes.splice(0)) removeDirectory(home); });
 /** A project's statistics, from the hub filtered to it, over all its time (the fixture's reports are of a fixed date). */
 async function openStatistics(window: Page, project = 'Northwind') {
@@ -24,6 +26,7 @@ test('each project has its statistics, from the hub filtered to it, under a brea
   addProject(home.dataDirectory, 'harbor', 'Harbor');
   launched = await launch({ dataDirectory: home.dataDirectory });
   const { window, app } = launched;
+  await narrow(app);
   await openStatistics(window, 'Northwind');
   // Another project's: its breadcrumb leads back to its plans, and Back returns to its statistics.
   await openStatistics(window, 'Harbor');
@@ -37,13 +40,9 @@ test('each project has its statistics, from the hub filtered to it, under a brea
   await expect(window.locator('.window-page .breadcrumb')).toHaveText(/^Plans.*Statistics$/);
   await window.getByRole('radiogroup', { name: 'Period' }).getByRole('radio', { name: 'All time' }).click();
   await expect(window.locator('.statistics-page .stat').first()).toContainText('Agent time');
-  // Their roadmap view asks for the project, a roadmap being one project's.
-  await window.getByRole('radiogroup', { name: 'View' }).getByRole('radio', { name: 'Roadmap' }).click();
-  await window.locator('.statistics-page').getByRole('button', { name: 'Harbor', exact: true }).click();
-  await expect(window.locator('.window-page .breadcrumb')).toHaveText(/^Plans.*Harbor.*Roadmap$/);
 
   // A wheel over a table scrolls the page.
-  await app.evaluate(({ BrowserWindow }) => { const win = BrowserWindow.getAllWindows()[0]; win.unmaximize(); win.setContentSize(1200, 520); });
+  await narrow(app, 520);
   await openStatistics(window, 'Harbor');
   const table = window.getByRole('table', { name: 'Agent time and tokens by model and effort' });
   await expect(table.getByRole('row').nth(1)).toBeVisible();
@@ -64,7 +63,8 @@ test('each project has its statistics, from the hub filtered to it, under a brea
 
 test("a project's statistics look back on its work: its figures against the period before, its work over time, where the time went and its models and effort; a work item's sidebar sums up its own", async () => {
   launched = await launchProject();
-  const { window } = launched;
+  const { window, app } = launched;
+  await narrow(app);
   await openProjectStatistics(window);
   // No tabs, no repository filter: one page over a period.
   await expect(window.getByRole('radiogroup', { name: 'Statistics sections' })).toHaveCount(0);

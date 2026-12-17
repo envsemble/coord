@@ -7,7 +7,7 @@
 // small store the readout follows. Where motion is reduced it jumps rather than glides. camera.ts has
 // its limits.
 import { useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
-import { clampCamera, leftAt, openingCamera, revealCamera, zoomAbout, zoomLimits, type Camera, type Size } from './camera';
+import { clampCamera, leftAt, openingCamera, padding, revealCamera, widthAt, zoomAbout, zoomLimits, type Camera, type Size } from './camera';
 
 const wheelZoom = 0.0015, panEasing = 50, dragEasing = 28, zoomEasing = 90;
 /** How far a press moves before it is a drag rather than a click. */
@@ -42,18 +42,20 @@ export interface RoadmapCamera {
 
 const typing = (target: EventTarget | null) => target instanceof Element && !!target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
 
-export function useRoadmapCamera({ canvas, world, grid, content, openKey, today, onPaint }: {
+export function useRoadmapCamera({ canvas, surface, world, grid, content, dates, openKey, today, onPaint }: {
   canvas: RefObject<HTMLDivElement | null>; world: RefObject<HTMLDivElement | null>; grid: RefObject<HTMLDivElement | null>;
-  /** The roadmap's size at 100%. */
-  content: Size;
+  /** What the wheel, a drag and a pinch move the camera over: the canvas and what stands beside it, from the same top; the canvas by default. */
+  surface?: RefObject<HTMLDivElement | null>;
+  /** The roadmap's size at 100%, and the room its dates take at its left. */
+  content: Size; dates: number;
   /** What the roadmap shows: when it changes, the camera opens at the newest end again. */
   openKey: string;
   /** Where today is on the roadmap, at 100%. */
   today: number;
   onPaint(camera: Camera, left: number): void;
 }): RoadmapCamera {
-  const paintRef = useRef(onPaint);
-  useLayoutEffect(() => { paintRef.current = onPaint; });
+  const paintRef = useRef(onPaint), datesRef = useRef(dates);
+  useLayoutEffect(() => { paintRef.current = onPaint; datesRef.current = dates; });
   const camera = useMemo(() => {
     const zoom = zoomStore();
     let current: Camera = { y: 0, scale: 1 }, target = current;
@@ -61,9 +63,11 @@ export function useRoadmapCamera({ canvas, world, grid, content, openKey, today,
     let frame: number | null = null, time = 0, easing = panEasing, reduced = false, fitted = false, gridLevel = 0;
 
     const paint = () => {
-      const left = leftAt(current.scale, size, view);
-      const layer = world.current, dots = grid.current;
+      const left = leftAt(current.scale, datesRef.current);
+      const layer = world.current, dots = grid.current, element = canvas.current;
       if (layer) layer.style.transform = `translate3d(${left}px, ${current.y}px, 0) scale(${current.scale})`;
+      // The canvas narrows as the roadmap zooms out, so what stands beside it stays against it.
+      if (element) element.style.inlineSize = widthAt(current.scale, size, datesRef.current) + 'px';
       if (dots) {
         // The diagram canvas' dots (camera.js's paint): rastered at one of eight sizes per doubling of the
         // zoom and scaled the rest of the way, thinned out far out, two densities blended across a
@@ -133,17 +137,18 @@ export function useRoadmapCamera({ canvas, world, grid, content, openKey, today,
       const element = canvas.current;
       if (!element) return;
       size = next;
-      view = { width: element.clientWidth || 1, height: element.clientHeight || 1 };
+      // Its width at 100%, however narrow it is zoomed out: how far it zooms in does not follow the zoom.
+      view = { width: size.width + 2 * padding, height: element.clientHeight || 1 };
       if (open !== null) snap(openingCamera(size, view, open));
       else snap(fitted ? { ...target, scale: zoomLimits(size, view).min } : target);
     };
 
     const attach = () => {
-      const element = canvas.current!;
+      const element = canvas.current!, input = surface?.current ?? element;
       const cleanup: (() => void)[] = [];
-      const listen = <K extends keyof HTMLElementEventMap>(type: K, handler: (event: HTMLElementEventMap[K]) => void, options?: AddEventListenerOptions) => {
-        element.addEventListener(type, handler, options);
-        cleanup.push(() => element.removeEventListener(type, handler, options));
+      const listen = <K extends keyof HTMLElementEventMap>(type: K, handler: (event: HTMLElementEventMap[K]) => void, options?: AddEventListenerOptions, on: HTMLElement = input) => {
+        on.addEventListener(type, handler, options);
+        cleanup.push(() => on.removeEventListener(type, handler, options));
       };
       const motion = matchMedia('(prefers-reduced-motion: reduce)');
       reduced = motion.matches;
@@ -152,12 +157,13 @@ export function useRoadmapCamera({ canvas, world, grid, content, openKey, today,
       cleanup.push(() => motion.removeEventListener('change', follow));
       const heightOf = (event: { clientY: number }) => event.clientY - element.getBoundingClientRect().top;
 
+      // The wheel zooms about the pointer, as on a diagram; with Ctrl (or ⌘) it is the window's, which
+      // zooms the whole interface as a browser does.
       listen('wheel', event => {
+        if (event.ctrlKey || event.metaKey) return;
         event.preventDefault();
         const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? view.height : 1;
-        // A trackpad's pinch arrives as the wheel with Ctrl.
-        if (event.ctrlKey || event.metaKey) zoomTo(target.scale * Math.exp(-event.deltaY * unit * wheelZoom), heightOf(event));
-        else if (event.deltaY) pan(-event.deltaY * unit);
+        if (event.deltaY) zoomTo(target.scale * Math.exp(-event.deltaY * unit * wheelZoom), heightOf(event));
       }, { passive: false });
 
       // A press pans once it moves; until then it is the node's (or the canvas'), so a click opens the node.
@@ -190,8 +196,8 @@ export function useRoadmapCamera({ canvas, world, grid, content, openKey, today,
         if (!drag || drag.id !== event.pointerId) return;
         if (!drag.moved && Math.abs(at - drag.start) > dragThreshold) {
           drag.moved = true;
-          element.setPointerCapture(event.pointerId);
-          element.classList.add('is-dragging');
+          input.setPointerCapture(event.pointerId);
+          input.classList.add('is-dragging');
         }
         if (drag.moved) pan(at - drag.last, dragEasing);
         drag.last = at;
@@ -203,13 +209,13 @@ export function useRoadmapCamera({ canvas, world, grid, content, openKey, today,
           setTimeout(() => { swallow = false; });
         }
         if (pointers.size < 2) pinch = null;
-        if (!pointers.size) { drag = null; element.classList.remove('is-dragging'); }
+        if (!pointers.size) { drag = null; input.classList.remove('is-dragging'); }
       };
       listen('pointerup', end);
       listen('pointercancel', end);
       listen('click', event => { if (swallow) { event.preventDefault(); event.stopPropagation(); swallow = false; } }, { capture: true });
       // The canvas never scrolls: the camera moves it. Focus may scroll it to show a node, which the page shows by the camera instead.
-      listen('scroll', () => { element.scrollTop = 0; element.scrollLeft = 0; });
+      listen('scroll', () => { element.scrollTop = 0; element.scrollLeft = 0; }, undefined, element);
 
       const key = (event: KeyboardEvent) => {
         if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || typing(event.target)) return;
@@ -222,7 +228,8 @@ export function useRoadmapCamera({ canvas, world, grid, content, openKey, today,
       window.addEventListener('keydown', key);
       cleanup.push(() => window.removeEventListener('keydown', key));
 
-      const observer = new ResizeObserver(() => measure(size, null));
+      // Its height alone: its width is the camera's own, set as it zooms.
+      const observer = new ResizeObserver(() => { if (element.clientHeight !== view.height) measure(size, null); });
       observer.observe(element);
       cleanup.push(() => observer.disconnect());
       return () => { cleanup.forEach(remove => remove()); stop(); };
@@ -239,7 +246,7 @@ export function useRoadmapCamera({ canvas, world, grid, content, openKey, today,
         repaint: paint,
       } satisfies RoadmapCamera,
     };
-  }, [canvas, world, grid]);
+  }, [canvas, surface, world, grid]);
 
   useLayoutEffect(() => camera.attach(), [camera]);
   // Opens at the newest end for each thing shown; otherwise keeps its place as the roadmap changes.

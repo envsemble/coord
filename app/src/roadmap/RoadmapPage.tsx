@@ -17,10 +17,10 @@
 // the arrow keys move up and down a lane and between lanes. The layout is roadmap.ts's, the lines
 // routes.ts's, the camera's limits camera.ts's.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
-import { Button, Card, Link, Popover, SegmentedControl, VisuallyHidden } from '@envsemble/envui';
+import { Card, Link } from '@envsemble/envui';
 import { ZoomControl } from '@envsemble/coord-diagrams/react';
 import '@envsemble/coord-diagrams/embedded.css';
-import { neighbour, roadmap, type Roadmap, type RoadmapMove, type RoadmapNode, type RoadmapShow } from './roadmap';
+import { neighbour, roadmap, yTime, type Roadmap, type RoadmapMove, type RoadmapNode } from './roadmap';
 import { pathOf, routes, type Box } from './routes';
 import { padding, type Camera } from './camera';
 import { useRoadmapCamera, type RoadmapCamera } from './useRoadmapCamera';
@@ -38,7 +38,9 @@ import { Page } from '../ui/Page';
 import { ProjectAvatar } from '../projects/ProjectMenu';
 import { shortDate, workNumber } from '../ui/format';
 import { workTarget } from '../navigation/targets';
-import { ProjectViewSwitch } from '../statistics/StatisticsViews';
+import { RoadmapSideStatistics, type ShownTime } from '../statistics/RoadmapSideStatistics';
+import { RoadmapStatistics, useDays, type RoadmapChart } from './RoadmapStatistics';
+import { modelPalette } from '../ui/modelColours';
 import { useWindow } from '../window/windowContext';
 import type { Snapshot } from '../types';
 
@@ -66,10 +68,19 @@ function useViewport(): { rem: number; width: number } {
   return viewport;
 }
 
-/** The lanes a window this wide holds at 100%, the dates beside them. */
+/**
+ * How wide the statistics at the left are, a share of the window within bounds, and the chart of the
+ * tokens at least. The roadmap takes the room its lanes need, two at least: the statistics give way
+ * to it, down to their least.
+ */
+const chartWidth = (rem: number) => 14 * rem;
+const statisticsWidth = (width: number, m: Metrics, rem: number) => Math.max(21 * rem, Math.min(34 * rem, width * 0.34, width - chartWidth(rem) - canvasWidth(laneLimits.least, m)));
+
+/** How wide a canvas of so many lanes is, the dates beside them. */
+const canvasWidth = (lanes: number, m: Metrics) => m.gutter + 2 * m.inset + lanes * m.pitch - m.channel + 2 * padding;
+/** The lanes a canvas this wide holds at 100%, the dates beside them. */
 const lanesFor = (width: number, m: Metrics) => Math.min(laneLimits.most, Math.max(laneLimits.least, Math.floor((width - 2 * padding - m.gutter - 2 * m.inset + m.channel) / m.pitch)));
 
-const showLabels: Record<RoadmapShow, string> = { open: 'Open', closed: 'Closed', all: 'All' };
 const monthName = new Intl.DateTimeFormat(undefined, { month: 'long' });
 const monthYear = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' });
 const iso = (time: number) => new Date(time).toISOString();
@@ -164,9 +175,15 @@ function marksOf(map: Roadmap, m: Metrics): Mark[] {
 }
 
 /** The canvas: the dots, the roadmap (its lines, then its nodes as a list in time order), the dates at the side and the zoom controls. */
-function RoadmapCanvas({ map, m, projectName, openKey, fresh }: { map: Roadmap; m: Metrics; projectName: string; openKey: string; fresh: ReadonlySet<string> }) {
+function RoadmapCanvas({ map, m, projectName, openKey, fresh, beside, onCamera }: {
+  map: Roadmap; m: Metrics; projectName: string; openKey: string; fresh: ReadonlySet<string>;
+  /** What stands at the canvas' left, from its top to its bottom: the wheel and a drag over it move the roadmap too. */
+  beside?: ReactNode;
+  /** Called with the camera each frame it paints, and the canvas' height: what stands beside it follows. */
+  onCamera?(camera: Camera, height: number): void;
+}) {
   const { open } = useWindow();
-  const canvas = useRef<HTMLDivElement>(null), world = useRef<HTMLDivElement>(null), grid = useRef<HTMLDivElement>(null), dates = useRef<HTMLDivElement>(null);
+  const surface = useRef<HTMLDivElement>(null), canvas = useRef<HTMLDivElement>(null), world = useRef<HTMLDivElement>(null), grid = useRef<HTMLDivElement>(null), dates = useRef<HTMLDivElement>(null);
   const byKey = useMemo(() => new Map(map.nodes.map(node => [node.key, node])), [map]);
   const width = m.gutter + 2 * m.inset + map.lanes * m.pitch - m.channel, height = 2 * m.inset + map.height;
   const content = useMemo(() => ({ width, height }), [width, height]);
@@ -224,8 +241,19 @@ function RoadmapCanvas({ map, m, projectName, openKey, fresh }: { map: Roadmap; 
       today.style.transform = `translate(${left + (m.gutter + m.inset) * camera.scale}px, ${at(m.inset + map.today)}px)`;
       today.style.inlineSize = (width - m.gutter - 2 * m.inset) * camera.scale + 'px';
     }
+    onCamera?.(camera, canvas.current?.clientHeight ?? 0);
   };
-  const camera = useRoadmapCamera({ canvas, world, grid, content, openKey, today: m.inset + map.today, onPaint: paintDates });
+  // What stands beside keeps the width it has with the roadmap at 100%: zoomed out, the room the
+  // roadmap gives up stays empty before it, and it stays against the roadmap.
+  const [room, setRoom] = useState(0);
+  useLayoutEffect(() => {
+    const element = surface.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() => setRoom(element.clientWidth));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const camera = useRoadmapCamera({ canvas, surface, world, grid, content, dates: m.gutter, openKey, today: m.inset + map.today, onPaint: paintDates });
   // The dates are drawn by the camera: drawn again when they change.
   useLayoutEffect(() => camera.repaint(), [camera, marks]);
 
@@ -239,7 +267,7 @@ function RoadmapCanvas({ map, m, projectName, openKey, fresh }: { map: Roadmap; 
     if (to) event.currentTarget.querySelector<HTMLElement>(`[data-key="${CSS.escape(to)}"] :is(a, [tabindex])`)?.focus({ preventScroll: true });
   };
   const far = useFar(camera);
-  return <div ref={canvas} className="roadmap" data-far={far ? '' : undefined}>
+  return <div ref={surface} className="roadmap-split">{beside && <div className="roadmap-beside" style={{ inlineSize: Math.max(0, room - width - 2 * padding) }}>{beside}</div>}<div ref={canvas} className="roadmap" data-far={far ? '' : undefined} style={{ inlineSize: width + 2 * padding }}>
     <div ref={grid} className="roadmap-grid" aria-hidden="true" />
     <div ref={world} className="roadmap-world" style={{ inlineSize: width, blockSize: height }}>
       <svg className="roadmap-edges" width={width} height={height} aria-hidden="true" data-lit={lit ? '' : undefined}>
@@ -286,7 +314,7 @@ function RoadmapCanvas({ map, m, projectName, openKey, fresh }: { map: Roadmap; 
     </div>
     <div className="roadmap-fade" aria-hidden="true" />
     <ZoomControls camera={camera} />
-  </div>;
+  </div></div>;
 }
 
 /**
@@ -317,37 +345,47 @@ function useRoadmapVisit(projectId: string, work: Snapshot['work']): ReadonlySet
 }
 
 /**
- * A project's roadmap, the other view of its statistics, under its breadcrumb (`trail`: Plans,
- * the project). It shows all the project's work by default, so its history shows; Open and Closed narrow it.
+ * A project's statistics beside its roadmap, under its breadcrumb (`trail`: Plans, the project): the
+ * statistics at the left, of the time the roadmap shows; then the tokens used each day, down the
+ * roadmap's time line; then the roadmap, as wide as its lanes, with all the project's work, so its
+ * history shows.
  */
 export function RoadmapPage({ trail }: { trail: ReactNode }) {
-  const { projectId, projectName, snapshot, go } = useWindow();
-  const [show, setShow] = useState<RoadmapShow>('all');
+  const { projectId, projectName, snapshot, revision } = useWindow();
+  const days = useDays(projectId, revision);
+  // The models' colours, the same in the chart and the statistics: from every model the project used.
+  const palette = useMemo(() => modelPalette((days ?? []).flatMap(item => item.models)), [days]);
+  const colour = (model: string | null) => palette(model, null);
+  const chart = useRef<RoadmapChart>(null);
+  const [now] = useState(() => Date.now());
   const fresh = useRoadmapVisit(projectId, snapshot.work);
   const { rem, width } = useViewport();
   const m = useMemo(() => {
     const scaled = Object.fromEntries(Object.entries(measures).map(([key, value]) => [key, value * rem])) as Record<keyof typeof measures, number>;
     return { ...scaled, pitch: scaled.node + scaled.channel };
   }, [rem]);
-  const lanes = lanesFor(width, m);
-  const map = useMemo(() => roadmap(snapshot.work, projectId, { show, dayHeight: m.day, nodeHeight: m.height, gap: m.gap, week: m.week, lanes }), [snapshot.work, projectId, show, m, lanes]);
-  // No header of its own: the canvas starts under the trail, and the trail's row ends in its controls.
-  const controls = <>
-    <ProjectViewSwitch projectId={projectId} value="roadmap" go={go} />
-    {snapshot.work.length > 0 && <SegmentedControl aria-label="Work shown" size="sm" value={show} onValueChange={value => setShow(value as RoadmapShow)}
-      items={(['open', 'closed', 'all'] as const).map(value => ({ value, label: showLabels[value], count: map.counts[value] }))} />}
-    <Popover aria-label="How to read the roadmap" title="How to read the roadmap" width="lg" trigger={<Button variant="ghost" size="sm">Guide</Button>}>
-      <div className="info-body">
-        <p>Every work item, the oldest at the top, at the week it started; work that continues other work goes on down its lane. Under Today’s line, work begun today, then, under Not started, the work nobody has started yet.</p>
-        <p>Solid lines join a work item’s parts; dashed ones, a handoff. Work in another project shows that project’s avatar and name. Closed work is quieter; New marks what came since your last visit.</p>
-        <p>Scroll or drag to move, Ctrl and the wheel or a pinch to zoom (+, −, and 0 to fit it all). Zoomed out, work is drawn as blocks: amber is your turn, red blocked, faint closed; point at one to name it. The arrow keys move along a lane and between lanes.</p>
+  const side = statisticsWidth(width, m, rem), chartSide = chartWidth(rem);
+  const lanes = lanesFor(width - side - chartSide, m);
+  const map = useMemo(() => roadmap(snapshot.work, projectId, { show: 'all', dayHeight: m.day, nodeHeight: m.height, gap: m.gap, week: m.week, lanes }), [snapshot.work, projectId, m, lanes]);
+  // The time the roadmap shows, by whole days, from its start to today at most: between the padding at
+  // its top and bottom (a pixel in, for the day there).
+  const [shown, setShown] = useState<ShownTime | null>(null);
+  const follow = (camera: Camera, height: number) => {
+    chart.current?.paint(camera);
+    const floor = (time: number) => { const date = new Date(time); date.setHours(0, 0, 0, 0); return date.getTime(); };
+    const timeAt = (y: number) => yTime(map, (y - camera.y) / camera.scale - m.inset);
+    const first = map.origin, from = Math.max(first, floor(timeAt(padding + 1))), to = Math.max(from + 86_400_000, Math.min(floor(now) + 86_400_000, floor(timeAt(height - padding - 1)) + 86_400_000));
+    setShown(previous => previous && previous.from === from && previous.to === to && previous.first === first ? previous : { from, to, first, now });
+  };
+  const roadmapView = !snapshot.work.length ? <EmptyState className="page-empty" icon={<RoadmapIcon />} title="No work yet" description={'Work items of ' + projectName + ' show here, in the order they happened.'} />
+    : <RoadmapCanvas map={map} m={m} projectName={projectName} openKey={projectId} fresh={fresh} onCamera={follow}
+      beside={<RoadmapStatistics ref={chart} map={map} inset={m.inset} days={days} now={now} colour={colour} />} />;
+  return <Page className="roadmap-page" breadcrumbs={trail}>
+    <div className="statistics-split">
+      <div className="statistics-side" style={{ inlineSize: side }}>
+        <RoadmapSideStatistics shown={map.nodes.length ? shown : null} colour={colour} />
       </div>
-    </Popover>
-  </>;
-  return <Page className="roadmap-page" breadcrumbs={trail} trailEnd={controls}>
-    <VisuallyHidden render={<h1 />}>Roadmap</VisuallyHidden>
-    {!snapshot.work.length ? <EmptyState className="page-empty" icon={<RoadmapIcon />} title="No work yet" description={'Work items of ' + projectName + ' show here, in the order they happened.'} />
-      : !map.nodes.length ? <EmptyState className="page-empty" icon={<RoadmapIcon />} title={show === 'open' ? 'No open work' : 'No closed work'} action={<Button variant="secondary" onClick={() => setShow('all')}>Show all work</Button>} />
-      : <RoadmapCanvas map={map} m={m} projectName={projectName} openKey={projectId + ':' + show} fresh={fresh} />}
+      <div className="statistics-roadmap">{roadmapView}</div>
+    </div>
   </Page>;
 }

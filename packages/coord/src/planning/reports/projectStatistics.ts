@@ -13,7 +13,7 @@ import { mergeSpans, sessionGap, storedReports, type WorkReport } from './report
 export interface PeriodFigures { agentMs: number; activeMs: number; plansCompleted: number; medianImplementingMs: number | null; waitedMs: number }
 /** A project the statistics cover: its row and its planning folder. */
 export interface StatisticsSource { projectRowId: number; root: string }
-export interface StatisticsBucket { start: string; agents: { model: string | null; effort: string | null; agentMs: number }[]; activeMs: number; completed: { id: string; title: string }[] }
+export interface StatisticsBucket { start: string; agents: { model: string | null; effort: string | null; agentMs: number }[]; activeMs: number; tokens: number; models: { model: string | null; tokens: number }[]; work: { id: string; agentMs: number; tokens: number }[]; completed: { id: string; title: string }[] }
 export interface ProjectStatisticsEntry {
   from: string | null; to: string; unit: 'day' | 'week';
   current: PeriodFigures; previous: PeriodFigures | null;
@@ -158,9 +158,16 @@ async function compute(database: HomeDatabase, sources: StatisticsSource[], peri
   for (let start = bucketStart(from, period.unit); start < to && buckets.length < 1000; start = nextBucket(start, period.unit)) {
     const end = Math.min(nextBucket(start, period.unit), to), begin = Math.max(start, from);
     const byLevel = new Map<string, { model: string | null; effort: string | null; agentMs: number }>();
+    // Each work item's share of the bucket, by its ID (its project's row before it, for all plans').
+    const byWork = new Map<string, { id: string; agentMs: number; tokens: number }>();
+    const workEntry = (key: string) => { let entry = byWork.get(key); if (!entry) byWork.set(key, entry = { id: key.slice(key.indexOf('\0') + 1), agentMs: 0, tokens: 0 }); return entry; };
+    let tokens = 0;
+    const byModel = new Map<string | null, number>();
+    for (const spend of spends) if (spend.at >= begin && spend.at < end) { tokens += spend.tokens; workEntry(spend.workId).tokens += spend.tokens; byModel.set(spend.model, (byModel.get(spend.model) ?? 0) + spend.tokens); }
     for (const piece of pieces) {
       const agentMs = within(piece, begin, end);
       if (agentMs <= 0) continue;
+      workEntry(piece.workId).agentMs += agentMs;
       const levelKey = (piece.model ?? '') + '\0' + (piece.effort ?? '');
       const entry = byLevel.get(levelKey) ?? { model: piece.model, effort: piece.effort, agentMs: 0 };
       entry.agentMs += agentMs;
@@ -171,6 +178,9 @@ async function compute(database: HomeDatabase, sources: StatisticsSource[], peri
       start: new Date(start).toISOString(),
       agents: [...byLevel.values()].map(entry => ({ ...entry, agentMs: Math.round(entry.agentMs) })).filter(entry => entry.agentMs > 0).sort((a, b) => b.agentMs - a.agentMs),
       activeMs: figure.activeMs,
+      tokens: Math.round(tokens),
+      models: [...byModel].map(([model, sum]) => ({ model, tokens: Math.round(sum) })).filter(entry => entry.tokens > 0).sort((a, b) => b.tokens - a.tokens),
+      work: [...byWork.values()].map(entry => ({ ...entry, agentMs: Math.round(entry.agentMs), tokens: Math.round(entry.tokens) })).sort((a, b) => b.tokens - a.tokens || b.agentMs - a.agentMs),
       completed: completedIn(begin, end).map(item => ({ id: item.id, title: item.title })),
     });
   }

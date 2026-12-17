@@ -19,7 +19,7 @@ export function StatsCard({ label, value, note }: { label: string; value: ReactN
 }
 
 /** A model at an effort's colour, from the palette of the models shown with it (`modelPalette`). */
-function ModelSwatch({ colour }: { colour: string }) {
+export function ModelSwatch({ colour }: { colour: string }) {
   return <span className="model-swatch" style={{ background: colour }} aria-hidden="true" />;
 }
 

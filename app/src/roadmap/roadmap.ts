@@ -64,6 +64,8 @@ export interface Roadmap {
   later: number | null;
   /** The work items in each state, whatever is shown: for the filter's counts. */
   counts: Record<RoadmapShow, number>;
+  /** The time line itself: times and where they fall (`timeY` and `yTime` read it), and a day's length where time runs evenly. */
+  line: { knots: { time: number; y: number }[]; dayHeight: number };
 }
 export interface RoadmapOptions {
   show?: RoadmapShow;
@@ -223,8 +225,8 @@ function order({ drafts }: Graph): Draft[] {
 
 /** The time line as the nodes are placed: knots of time and place, between which time runs evenly. */
 class TimeLine {
-  private knots: { time: number; y: number }[] = [];
-  constructor(private dayHeight: number) {}
+  knots: { time: number; y: number }[] = [];
+  constructor(public dayHeight: number) {}
   get last() { return this.knots.at(-1) ?? null; }
   add(time: number, y: number) { this.knots.push({ time, y }); }
   /** Where a time falls: between its knots, or a day to a day's length beyond them. */
@@ -353,7 +355,30 @@ function dates(nodes: Draft[], line: TimeLine, now: number, { nodeHeight, gap, w
   }
   // The origin's own month starts the list when it begins later.
   if (!months.length || months[0].y > 0) months.unshift({ y: 0, at: origin });
-  return { origin, height: bottom, weeks, months, today: at(today), later: later === null ? null : later + shift };
+  return { origin, height: bottom, weeks, months, today: at(today), later: later === null ? null : later + shift,
+    line: { knots: line.knots.map(knot => ({ time: knot.time, y: knot.y + shift })), dayHeight: line.dayHeight } };
+}
+
+/** Where a time falls on a roadmap's time line: between its knots, or a day to a day's length beyond them. */
+export function timeY({ line }: Pick<Roadmap, 'line'>, time: number): number {
+  const { knots, dayHeight } = line;
+  if (!knots.length) return 0;
+  const first = knots[0], last = knots.at(-1)!;
+  if (time <= first.time) return first.y - (first.time - time) / day * dayHeight;
+  if (time >= last.time) return last.y + (time - last.time) / day * dayHeight;
+  const high = knots.findIndex(knot => knot.time >= time), before = knots[high - 1], next = knots[high];
+  return before.y + (next.y - before.y) * (time - before.time) / (next.time - before.time);
+}
+
+/** The time at a place on a roadmap's time line: `timeY` the other way. */
+export function yTime({ line }: Pick<Roadmap, 'line'>, y: number): number {
+  const { knots, dayHeight } = line;
+  if (!knots.length) return 0;
+  const first = knots[0], last = knots.at(-1)!;
+  if (y <= first.y) return first.time - (first.y - y) / dayHeight * day;
+  if (y >= last.y) return last.time + (y - last.y) / dayHeight * day;
+  const high = knots.findIndex(knot => knot.y >= y), before = knots[high - 1], next = knots[high];
+  return next.y === before.y ? before.time : before.time + (next.time - before.time) * (y - before.y) / (next.y - before.y);
 }
 
 /** The roadmap of a project's work (`work`, its snapshot's), the project being `projectId`. */

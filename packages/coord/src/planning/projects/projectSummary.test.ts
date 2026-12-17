@@ -263,6 +263,9 @@ test('a project\'s statistics put time on the days it was worked, by model and e
     assert.deepEqual(statistics.buckets.map(bucket => [bucket.start, hours(bucket.agents.reduce((total, entry) => total + entry.agentMs, 0)), bucket.completed.map(plan => plan.id)]), [
       [local(12, 0).toISOString(), 0, []], [local(13, 0).toISOString(), 2, []], [local(14, 0).toISOString(), 2, ['work-0001']],
     ], 'the stretch split at local midnight; the plan completed on its day');
+    assert.deepEqual(statistics.buckets.map(bucket => [bucket.tokens, bucket.models, bucket.work.map(entry => [entry.id, hours(entry.agentMs), entry.tokens])]), [
+      [0, [], []], [0, [], [['work-0001', 2, 0]]], [100, [{ model: 'claude-opus', tokens: 100 }], [['work-0001', 2, 100]]],
+    ], 'tokens on the day of their report, by model, each work item\'s share of its day');
     assert.deepEqual([hours(statistics.current.agentMs), hours(statistics.current.activeMs), statistics.current.plansCompleted, statistics.current.medianImplementingMs! / 86_400_000], [4, 4, 1, 2]);
     assert.deepEqual([statistics.previous?.agentMs, statistics.previous?.plansCompleted], [0, 0], 'the three days before had nothing');
     assert.deepEqual(statistics.models, [{ model: 'claude-opus', effort: 'high', agentMs: 4 * 3_600_000, tokens: 100 }]);

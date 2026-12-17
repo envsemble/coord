@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { addProject, applicationMenu, close, expectHub, titleButton, filterHub, goHome, launchProject, openDocument, openPlan, pageScroll, projectHome, removeDirectory, searchPopup, settledScroll, showFiles, shownFile, titleBar, type Launched } from './app';
+import { addProject, applicationMenu, close, expectHub, titleButton, filterHub, goHome, launchProject, openDocument, openPlan, openProjectStatistics, pageScroll, projectHome, removeDirectory, searchPopup, settledScroll, showFiles, shownFile, titleBar, type Launched } from './app';
 
 let launched: (Launched & { folder: string }) | undefined;
 const homes: string[] = [];
@@ -263,15 +263,16 @@ test('the mouse buttons close an open menu without going back, and one press goe
   await expect(shows(window)).toHaveText(diagram);
 });
 
-test("a project's roadmap is a view of its statistics; the arrow keys follow a handoff down its lane, and a node opens its work item", async () => {
+test("a project's statistics stand beside its roadmap and follow it; the arrow keys follow a handoff down its lane, and a node opens its work item", async () => {
   launched = await launchProject();
   const { window } = launched;
-  await filterHub(window, 'Northwind');
-  await window.locator('.hub').getByRole('button', { name: 'Statistics', exact: true }).click();
-  const views = window.getByRole('radiogroup', { name: 'View' });
-  await views.getByRole('radio', { name: 'Roadmap' }).click();
-  await expect(window.locator('.roadmap-page h1')).toHaveText('Roadmap');
-  await expect(window.locator('.window-page .breadcrumb')).toHaveText(/^Plans.*Northwind.*Roadmap$/);
+  await openProjectStatistics(window, 'Northwind');
+  const side = window.locator('.side-statistics');
+  await expect(side.getByRole('region', { name: 'All time' })).toContainText('1 plan completed');
+  // The statistics follow the time in view: the whole roadmap shown, the totals would say the same again.
+  await window.keyboard.press('0');
+  await expect(side.getByRole('region', { name: 'All time' })).toBeHidden();
+  await expect(side.locator('h2')).toContainText(/ days$/);
   // #0001 continues #0004, though it was made before it: it comes below it, in its lane.
   const work = window.getByRole('list', { name: /^Work of Northwind/ });
   await work.getByRole('link', { name: /^#0004-1 Inventory reservations at checkout: .*continued in #0001-1/ }).focus();
@@ -280,7 +281,6 @@ test("a project's roadmap is a view of its statistics; the arrow keys follow a h
   await window.keyboard.press('Enter');
   await expect(window.locator('.work-page h1')).toHaveText('Saved payment methods');
   await window.getByRole('button', { name: 'Back', exact: true }).click();
-  await expect(window.locator('.roadmap-page h1')).toHaveText('Roadmap');
-  await views.getByRole('radio', { name: 'Statistics' }).click();
-  await expect(window.locator('.statistics-page h1')).toHaveText('Statistics');
+  await expect(side.getByRole('heading', { level: 1, name: 'Statistics', exact: true })).toBeVisible();
+  await expect(window.locator('.roadmap-chart')).toBeVisible();
 });
