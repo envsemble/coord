@@ -401,7 +401,11 @@ function separate(points, boxes, others) {
         continue;
       // The moved run clear; the runs either side through no box, and
       // along no more lines than before (they may lie on the same track).
-      if (!clear(moved[1], moved[2], narrow ? 3 : undefined)) continue;
+      // A narrow move keeps as far from every other line as it moved.
+      if (
+        !clear(moved[1], moved[2], narrow ? Math.abs(shift) - 0.5 : undefined)
+      )
+        continue;
       if (
         [0, 2].some(
           (k) =>
