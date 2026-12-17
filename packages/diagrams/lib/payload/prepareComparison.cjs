@@ -699,6 +699,17 @@ async function layoutTogether({ entries, slug, includeArtifacts }) {
   ])
     if (laidKey(e) === keyOf(e)) routes.set(keyOf(e), e);
   const versions = [...befores, ...afters];
+  // A route no proposal or later capture keeps is one the change views show
+  // removed: the layout counts it so, so a table or base type is drawn
+  // without lines (see hubTables and baseTypes in layoutDiagram.cjs) only
+  // where the version shown would be.
+  const kept = new Set(
+    afters.flatMap((after) =>
+      [...after.relations, ...after.generalizations].map(laidKey),
+    ),
+  );
+  const retired = (key) =>
+    afters.length && !kept.has(key) ? { changeStatus: "removed" } : {};
   const union = {
     ...clone(afters[0]),
     classes: members(...versions.map((m) => m.classes)).map((c) => {
@@ -722,10 +733,10 @@ async function layoutTogether({ entries, slug, includeArtifacts }) {
     }),
     relations: [...routes]
       .filter(([, e]) => "sourceId" in e)
-      .map(([key, e]) => ({ ...e, id: key })),
+      .map(([key, e]) => ({ ...e, id: key, ...retired(key) })),
     generalizations: [...routes]
       .filter(([, e]) => "specificId" in e)
-      .map(([key, e]) => ({ ...e, id: key })),
+      .map(([key, e]) => ({ ...e, id: key, ...retired(key) })),
     partitions: [],
   };
   for (const r of reviews) {

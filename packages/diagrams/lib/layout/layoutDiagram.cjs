@@ -271,6 +271,8 @@ const captioned = (view, c) => ({ ...c, ...captions(view, c.id) });
  * class every entity inherits): drawn as trees, their lines would run across
  * the whole diagram. Each subtype names the base type it extends instead,
  * and the base type how many do. A model someone wrote keeps every line.
+ * A change view counts what the version it shows has, not what it removes,
+ * so it decides as that version does.
  */
 const BASE_SUBTYPES = 6;
 function baseTypes(view, classes, generalizations) {
@@ -278,7 +280,8 @@ function baseTypes(view, classes, generalizations) {
     return { view, generalizations };
   const count = new Map();
   for (const g of generalizations)
-    count.set(g.generalId, (count.get(g.generalId) || 0) + 1);
+    if (g.changeStatus !== "removed")
+      count.set(g.generalId, (count.get(g.generalId) || 0) + 1);
   const bases = new Set(
     [...count].filter(([, n]) => n >= BASE_SUBTYPES).map(([id]) => id),
   );
@@ -303,14 +306,19 @@ function baseTypes(view, classes, generalizations) {
  * A captured schema's tables that most others refer to (the tenant every
  * row belongs to): their keys' lines would run as one bundle across the
  * whole diagram. Each key names the table instead, in place of its type, and
- * the table says how many refer to it, as base types do (see baseTypes).
+ * the table says how many refer to it, as base types do (see baseTypes),
+ * counting as they do only what the version shown has.
  */
 const HUB_REFERENCES = 6;
 function hubTables(view, classes, relations) {
   if (!view.captured || view.names.length < 12) return { view, relations };
   const from = new Map();
   for (const r of relations)
-    if (r.stereotype === "foreign key" && r.sourceId !== r.targetId) {
+    if (
+      r.stereotype === "foreign key" &&
+      r.sourceId !== r.targetId &&
+      r.changeStatus !== "removed"
+    ) {
       if (!from.has(r.targetId)) from.set(r.targetId, new Set());
       from.get(r.targetId).add(r.sourceId);
     }
@@ -709,13 +717,24 @@ async function layoutFlat(view, classes, relations, generalizations) {
     { strategy: baseline, compact: false },
     { strategy: "NETWORK_SIMPLEX", compact: true },
     { strategy: "BRANDES_KOEPF", compact: true },
+    // ELK fails inside its wrapping on some shapes (a table seven others
+    // refer to, laid out in columns of three): the rows unwrapped then,
+    // only when nothing else could be laid out.
+    { strategy: baseline, compact: false, unwrapped: true },
   ];
   let result, check, best, referenceQuality, fallback;
   const candidates = [],
     failures = [];
-  for (const { strategy, compact } of variants) {
+  for (const { strategy, compact, unwrapped } of variants) {
+    if (
+      unwrapped &&
+      (fallback || !graph.layoutOptions["elk.layered.wrapping.strategy"])
+    )
+      continue;
     try {
       const input = JSON.parse(JSON.stringify(graph));
+      if (unwrapped)
+        delete input.layoutOptions["elk.layered.wrapping.strategy"];
       input.layoutOptions["elk.layered.nodePlacement.strategy"] = strategy;
       input.layoutOptions["elk.randomSeed"] = "1";
       if (compact) {
