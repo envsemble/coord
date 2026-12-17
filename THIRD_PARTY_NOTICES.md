@@ -22,7 +22,7 @@ fflate 0.8.3 supplies the compressed export archive and offline decompression. I
 
 PostgreSQL capture uses node-postgres (`pg`) under its MIT license, retained in its npm distribution. Local D1 fixtures use Wrangler (MIT/Apache 2.0) and workerd (Apache 2.0); these development tools are not bundled in exported HTML.
 
-The Coord host (`packages/coord/src/host`), which the desktop app runs and `coord serve` starts, serves planning folders with [Hono](https://github.com/honojs/hono) 4.13.13 and @hono/node-server 2.1.4, and its WebSocket connections with [ws](https://github.com/websockets/ws) 8.22.0, each under its MIT license. Pairing links are drawn as QR codes with [node-qrcode](https://github.com/soldair/node-qrcode) 1.5.4 and its dijkstrajs 1.0.3 and pngjs 5.0.0 dependencies, under their MIT licenses. The desktop app bundles them into its main and host processes; their license texts remain in their npm distributions.
+The Coord host (`packages/coord/src/host`), which the desktop app runs and `coord serve` starts, serves planning folders with [Hono](https://github.com/honojs/hono) 4.13.23 and @hono/node-server 2.1.11, and its WebSocket connections with [ws](https://github.com/websockets/ws) 8.23.0, each under its MIT license. Pairing links are drawn as QR codes with [node-qrcode](https://github.com/soldair/node-qrcode) 1.5.4 and its dijkstrajs 1.0.3 and pngjs 5.0.0 dependencies, under their MIT licenses. The desktop app bundles them into its main and host processes; their license texts remain in their npm distributions.
 
 Dependencies are pinned in package-lock.json and retain their upstream licenses in their npm distributions. Coord itself is under the MIT license ([LICENSE](LICENSE)).
 

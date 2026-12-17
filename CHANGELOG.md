@@ -16,7 +16,7 @@
 
 - **A work item can be in several projects**, and each of its parts in projects of its own: its plan lists them (`projects`, by their planning folders' names), set with `work_create` and `work_update` (`coord work create --project`, `coord work update --project`). The hub's Project column shows every project a plan is in, a project's hub lists the plans that are in it, and the plan page names them.
 - **A group and its parts are one entry on the hub:** the group's row has its parts under it, in their order, set in and numbered, each with its state, what it is for, its steps and its agents, as a list of tiles of their own, so groups that follow each other stay apart. A click on the group's row folds its parts away (its number opens its plan, a part's row the part), and a folded group says how many parts it has and how many are your turn. Work of one part is listed like any other work. The group sits where its most pressing part does.
-- **A work item keeps one number, and its parts are numbered under it:** #0032-1, #0032-2, in place of a number of its own for every part. Every plan shows its work item's number and its part's, a work item of one part too. On the hub a work item of several parts is a row for the whole (#0032: its parts' steps, agents and time added up, and whose turn it is as its most pressing part says) with every part under it; a part's page names its work item in its breadcrumb and lists the parts beside it; the search finds a part by `#0032-2` and all of a work item by `#0032`. New parts are made with `work_create` and `partOf` (`coord work create --part-of`), and work that exists joins a work item with `work_update` and `partOf` (`coord work update --part-of`), which replaces the list of parts in a plan.
+- **A work item keeps one number, and its parts are numbered under it:** #0032-1, #0032-2, in place of a number of its own for every part. Every plan shows its work item's number and its part's, a work item of one part too. On the hub a work item of several parts is a row for the whole (#0032: its parts' steps, agents and time added up, and whose turn it is as its most pressing part says) with every part under it; a part's page names its work item in its breadcrumb; the search finds a part by `#0032-2` and all of a work item by `#0032`. New parts are made with `work_create` and `partOf` (`coord work create --part-of`), and work that exists joins a work item with `work_update` and `partOf` (`coord work update --part-of`), which replaces the list of parts in a plan.
 - **Nothing written before breaks:** in files and tools a first part is still written with the number alone (`work-0032`), and work that had a number of its own before it became a part keeps it as a former ID, which every tool, link and reference follows. Coord moves each planning folder to the new registry (version 3) by itself the first time it reads it, with the statistics recorded for the renumbered parts, and commits the move in the folder's Git when what it changes had nothing uncommitted. An older Coord says the folder is of a version it does not read: update the app, and the `coord` command with it.
 - **A session sees the work that is in its project** though another project keeps it: `where` and the session start list it, named with that project (`envui:work-0048`), and the tools and `coord work` commands take that name to change it there.
 
@@ -48,20 +48,21 @@
 - **A model's history:** a captured model's versions across the project (every capture of the same code or database, in any work item, each followed by the proposals over it, and those never built marked) are a slider along the diagram's bottom: scrub it, or press `[` and `]`, to see each in turn in place.
 - **Opens at once:** laid-out diagrams are kept in the Coord home's `cache/diagrams/`, so a diagram that took seconds to lay out opens in a few dozen milliseconds after a restart.
 - **No dragging:** the layout is always Coord's own, so a diagram reads the same each time; arrangements saved beside diagrams (`*.layout.json`) are no longer read, and **Reset layout** is gone.
+- **A proposal's changes stay out of the way:** they are marked on the diagram, counted on its top row (**+11 ~4 −2**) and listed in a popover when the count is pressed; no panel opens with a proposal. The diagram's tools are one row along its top, and the zoom is a menu in its bottom corner.
 
 **A work item's page**
 
 - **One page for a work item's parts:** the parts rail is gone. A work item of several parts is one page, titled as the whole, whichever part you open: one **Progress** with every part's ledger, folding; the plans of the parts whose ledgers are unfolded; one **Sessions**; and every part's tags, projects, slates and diagrams. The part you open comes into view, and the breadcrumb names the work item, then the part.
-- **Slates and diagrams beside the plan:** they have a column of their own at the right of the plan, as square cards, and sit over the plan where the page is narrower.
+- **Slates and diagrams beside the plan:** they have a column of their own at the right of the plan, as square cards, and sit over the plan where the page is narrower. A hub row counts its work's slates.
 - **Statistics at the end of the page:** a work item's statistics follow its plan, in place of a page of their own: the timeline beside the figures (agent time, tokens, sessions) and the time and tokens by model and effort. A work item of several parts has a lane for each part, and a click on a lane chooses that part for the figures.
 - **The timeline folds idle time:** gaps of over three hours become a break that says how long it was, and the folded chart ends with the last work, with no line for now. **As it passed** shows the time as it went.
 
 **Statistics and the roadmap**
 
 - **A roadmap of a project's work:** all of a project's work in the order it was worked on, from top to bottom on a canvas the wheel zooms, with handoffs and parts as lines between the work. A click opens the work, and the arrow keys move along it.
-- **Statistics beside the roadmap:** a project's **Statistics** is one screen. On its left are the figures for the part of the roadmap in view (its days, tokens, agent time and plans completed, the work that used the most tokens, and the models), which change as you move and zoom. Between them, the tokens used each day run down the roadmap's time, in bands by model.
+- **Statistics beside the roadmap:** a project's **Statistics** is one screen, in a window wide enough for both; a narrower one keeps Statistics as it was, without the roadmap. On its left are the figures for the part of the roadmap in view (its days, tokens, agent time and plans completed, the work that used the most tokens, and the models), which change as you move and zoom. Between them, the tokens used each day run down the roadmap's time, in bands by model.
 - **Every project together:** Statistics for all projects is the same screen, with every active project's work on one roadmap, each marked with its project's avatar.
-- **Smooth with much work:** the figures appear in about half the time, and zooming and dragging stay smooth with a thousand work items.
+- **Smooth with much work:** zooming and dragging stay smooth with a thousand work items.
 
 **What is new to you**
 
@@ -83,7 +84,7 @@
 **Updates**
 
 - **What an update brings:** pointing at the title bar's update button opens a card with the new version, when it was released and the pull requests merged since the build you run, with a link to the full comparison on GitHub. Settings has the same link.
-- **Updates install about three times faster on Windows:** restarting to update took about a minute and takes about a third of that, because the app is 1,878 files in place of 9,463. The first update into this version still removes the old files; the ones after it are fast.
+- **Updates install about three times faster on Windows:** restarting to update took about a minute and takes about a third of that, because the app is under 2,000 files in place of about 9,500. The first update into this version still removes the old files; the ones after it are fast.
 
 **Website**
 
