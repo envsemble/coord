@@ -14,7 +14,7 @@ The interface icons are envUI's Material Symbols. The reusable viewer imports th
 
 The AI providers' marks beside model names in the app's statistics (Claude's spark for Anthropic, the OpenAI blossom, the Gemini sparkle, Mistral AI's M and the DeepSeek whale) are SVG paths from [Simple Icons](https://github.com/simple-icons/simple-icons) under CC0 1.0: release 16.35.0, and 15.22.0 for OpenAI's, the last release that included it. Only the path data is copied, in `app/src/ui/ModelName.tsx`. The marks are trademarks of their owners and only identify their models; showing them implies no endorsement or affiliation.
 
-Vite 8.3.3 and its React plugin 6.1.2 provide the development server and Fast Refresh under their upstream MIT licenses, distributed with the npm dependencies. They are not bundled into offline HTML or required by the library at runtime.
+Vite 8.3.7 and its React plugin 6.1.2 provide the development server and Fast Refresh under their upstream MIT licenses, distributed with the npm dependencies. They are not bundled into offline HTML or required by the library at runtime.
 
 Diagram relations are routed with [libavoid-js](https://github.com/Aksem/libavoid-js) 0.5.0, a WebAssembly build of [libavoid](https://www.adaptagrams.org/documentation/libavoid.html) (Michael Wybrow, Monash University), under the GNU Lesser General Public License 2.1 or later. Its license text is in packages/diagrams/licenses/libavoid-js-LICENSE, and the source of the version used is at [v0.5.0](https://github.com/Aksem/libavoid-js/tree/v0.5.0). Coord uses it unmodified through its public API. It loads as a module and a WebAssembly file of its own, which can be replaced with another build of the same version. The offline HTML does not include it.
 
