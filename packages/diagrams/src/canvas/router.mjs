@@ -157,6 +157,24 @@ export function routeAll({ boxes, connectors, junctions = [], quick = false }) {
               y = Math.min(Math.max(place.y, b.y), b.y + b.height);
             return Math.hypot(p.x - x, p.y - y) < 1;
           });
+    // A segment through a box that is not one of its line's ends hides the
+    // line under it: such a route counts as not found.
+    const inside = (b, p, q) =>
+      Math.max(p.x, q.x) > b.x + 1 &&
+      Math.min(p.x, q.x) < b.x + b.width - 1 &&
+      Math.max(p.y, q.y) > b.y + 1 &&
+      Math.min(p.y, q.y) < b.y + b.height - 1;
+    const clear = (c, points) =>
+      points.every(
+        (p, i) =>
+          i === 0 ||
+          boxes.every(
+            (b, n) =>
+              n === c.from.box ||
+              n === c.to.box ||
+              !inside(b, points[i - 1], p),
+          ),
+      );
     return routed.map((line, k) => {
       const points = line.displayRoute().map((p) => ({ x: p.x, y: p.y }));
       const upright = points.every(
@@ -168,7 +186,8 @@ export function routeAll({ boxes, connectors, junctions = [], quick = false }) {
       return upright &&
         points.length >= 2 &&
         at(connectors[k].from, points[0]) &&
-        at(connectors[k].to, points.at(-1))
+        at(connectors[k].to, points.at(-1)) &&
+        clear(connectors[k], points)
         ? points
         : null;
     });

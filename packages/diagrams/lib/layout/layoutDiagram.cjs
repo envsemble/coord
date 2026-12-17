@@ -297,7 +297,7 @@ function baseTypes(view, classes, generalizations) {
       .map(([id]) => id),
   );
   if (!bases.size) return { view, generalizations };
-  // A line a change adds or removes is drawn, so the change shows.
+  // A line a change adds, removes or alters is drawn, so the change shows.
   const elided = (g) =>
     bases.has(g.generalId) &&
     (!g.changeStatus || g.changeStatus === "unchanged");

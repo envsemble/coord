@@ -714,12 +714,23 @@ async function layoutTogether({ entries, slug, includeArtifacts }) {
       [...before.relations, ...before.generalizations].map(laidKey),
     ),
   );
+  // One a proposal changes in place (an interface that becomes a class) is
+  // drawn too.
+  const altered = new Set(
+    reviews.flatMap((r) =>
+      r.after.generalizations
+        .filter((g) => r.statuses.get(g.id) === "modified")
+        .map(laidKey),
+    ),
+  );
   const retired = (key) =>
     afters.length && !kept.has(key)
       ? { changeStatus: "removed" }
       : befores.length && !had.has(key)
         ? { changeStatus: "added" }
-        : {};
+        : altered.has(key)
+          ? { changeStatus: "modified" }
+          : {};
   const union = {
     ...clone(afters[0]),
     classes: members(...versions.map((m) => m.classes)).map((c) => {

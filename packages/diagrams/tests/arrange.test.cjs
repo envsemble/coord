@@ -7,7 +7,11 @@ const {
   positionsOf,
   widerChannels,
 } = require("../src/canvas/arrange.mjs");
-const { loadRouter } = require("../src/canvas/router.mjs");
+const {
+  loadRouter,
+  routeAll,
+  routerReady,
+} = require("../src/canvas/router.mjs");
 
 const points = (d) => {
   const n = d.match(/-?\d+(?:\.\d+)?/g).map(Number);
@@ -344,4 +348,36 @@ test("a channel its lines crowd is widened, everything past it moved on; a roomy
   assert.deepEqual(wider.right, [164, 0]);
   assert.deepEqual(wider.far, [464, 0]);
   assert.equal(widerChannels(scene(80)), null);
+});
+
+test("a router that aborts is loaded afresh, and routes the next scene", async () => {
+  const scene = {
+    boxes: [
+      { x: 0, y: 0, width: 100, height: 60 },
+      { x: 300, y: 0, width: 100, height: 60 },
+    ],
+    connectors: [
+      {
+        from: { box: 0, key: "a", pins: [{ side: 0, x: 100, y: 30 }] },
+        to: { box: 1, key: "b", pins: [{ side: 2, x: 300, y: 30 }] },
+      },
+    ],
+  };
+  const avoid = await loadRouter();
+  const { processTransaction } = avoid.Router.prototype;
+  const { warn } = console;
+  avoid.Router.prototype.processTransaction = () => {
+    throw new WebAssembly.RuntimeError("Aborted(memory access out of bounds)");
+  };
+  console.warn = () => {};
+  try {
+    assert.equal(routeAll(scene), null);
+    assert.equal(routerReady(), false);
+  } finally {
+    avoid.Router.prototype.processTransaction = processTransaction;
+    console.warn = warn;
+  }
+  assert.notEqual(await loadRouter(), avoid);
+  const [line] = routeAll(scene);
+  assert.ok(Math.abs(line[0].x - 100) < 1 && line.at(-1).x === 300);
 });

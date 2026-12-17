@@ -43,11 +43,17 @@ function interactionIndex(diagram) {
     append(incident, edge.source, edge);
     append(incident, edge.target, edge);
   }
+  const unlined = /* @__PURE__ */ new Map();
+  for (const node of diagram.nodes)
+    for (const base of node.bases || []) {
+      append(unlined, node.id, base);
+      append(unlined, base, node.id);
+    }
   for (const group of diagram.generalizationGroups || []) {
     groups.set(group.id, group);
     for (const id of group.memberIds) append(groupsByEdge, id, group.id);
   }
-  const index2 = { nodes, edges, incident, groups, groupsByEdge };
+  const index2 = { nodes, edges, incident, unlined, groups, groupsByEdge };
   indexes.set(diagram, index2);
   return index2;
 }
@@ -65,6 +71,8 @@ function focusedElements(diagram, target) {
       nodes.add(edge.source);
       nodes.add(edge.target);
     }
+    for (const id of index2.unlined.get(target.id) || [])
+      if (index2.nodes.has(id)) nodes.add(id);
   } else if (target.kind === "group") {
     const group = index2.groups.get(target.id);
     if (!group) return null;
@@ -191,19 +199,18 @@ function kindOf(node) {
   if (node.isAbstract) return "abstract";
   return "class";
 }
-function attributeRow(member, table, references) {
-  const refers = references?.[member.id];
+function attributeRow(member, table) {
   const key = !table ? null : member.primaryKeyOrder ? "PK" : member.foreignKey ? "FK" : null;
   return {
     id: member.id,
     kind: "attribute",
     name: member.slot ? member.name : member.name,
-    type: member.slot ? `= ${member.type}` : refers ? `\u2192 ${refers}` : shortType(member.type) + (!table && member.multiplicity && member.multiplicity !== "1" ? ` [${member.multiplicity}]` : ""),
+    type: member.slot ? `= ${member.type}` : shortType(member.type) + (!table && member.multiplicity && member.multiplicity !== "1" ? ` [${member.multiplicity}]` : ""),
     key,
     optional: table ? !!member.nullable : false,
     changeStatus: member.changeStatus,
     description: member.description,
-    full: member.slot ? `${member.name} = ${member.type}` : member.type ? `${member.name} : ${member.type}${member.multiplicity ? ` [${member.multiplicity}]` : ""}${refers ? ` \u2192 ${refers}` : ""}` : member.name
+    full: member.slot ? `${member.name} = ${member.type}` : member.type ? `${member.name} : ${member.type}${member.multiplicity ? ` [${member.multiplicity}]` : ""}` : member.name
   };
 }
 function methodRow(member) {
@@ -222,8 +229,7 @@ function captionOf(node) {
   return [
     node.packageName,
     node.extends?.length ? `extends ${node.extends.join(", ")}` : null,
-    node.subtypes ? `base of ${node.subtypes}` : null,
-    node.referencedBy ? `referenced by ${node.referencedBy}` : null
+    node.subtypes ? `base of ${node.subtypes}` : null
   ].filter(Boolean).join(" \xB7 ");
 }
 function nodeAnatomy(node, options = {}) {
@@ -231,15 +237,14 @@ function nodeAnatomy(node, options = {}) {
   const label = kindLabel(node);
   const caption = captionOf(node);
   const header = label || caption ? HEADER_WITH_KIND : HEADER;
-  const attributes = (node.attributes || []).map(
-    (m) => attributeRow(m, table, node.references)
-  );
+  const attributes = (node.attributes || []).map((m) => attributeRow(m, table));
   const methods = node.methods || [];
   let rows = [...attributes];
   if (rows.length > MAX_ROWS) {
     const changed = (r) => r.changeStatus && r.changeStatus !== "unchanged";
+    const linked = new Set(node.linked || []);
     const keep = new Set(
-      rows.filter((r) => r.key || changed(r)).map((r) => r.id)
+      rows.filter((r) => r.key || changed(r) || linked.has(r.id)).map((r) => r.id)
     );
     for (const r of rows) {
       if (keep.size >= MAX_ROWS - 1) break;
@@ -2994,6 +2999,8 @@ var DiagramCanvas = memo2(
       onHover,
       onFocus: (value) => setFocused((old) => sameTarget(old, value) ? old : value),
       onActivate: (value, e) => {
+        if (e.type === "keydown" && value?.kind === "node" && selected?.kind === "node" && selected.id === value.id && e.target?.querySelector?.("[data-expand]"))
+          setExpanded(value.id);
         if (e.type === "keydown" || !controls.hasDragged()) {
           expandFrom(e.target, value);
           onSelect(value);
