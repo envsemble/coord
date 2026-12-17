@@ -15,6 +15,7 @@ import mark from '../public/favicon.svg';
 // Each feature's screenshot in each channel's title bar, in the dark theme: screenshots/hub-nightly-dark.webp.
 const shots = import.meta.glob<string>('./screenshots/*.webp', { eager: true, import: 'default' });
 const shotOf = (feature: string, channel: Channel) => shots[`./screenshots/${feature}-${channel}-dark.webp`]!;
+import { HeroField } from './HeroField.tsx';
 import { Privacy, Terms } from './legal.tsx';
 import { linuxPath } from './linuxPath.ts';
 import { claudePath, codexPath } from './marks.ts';
@@ -139,34 +140,37 @@ function Home({ linked }: { linked: Linked }) {
   // The visitor's system first, as the main action.
   const platforms: Platform[] = visitor === 'linux' ? ['linux', 'windows'] : ['windows', 'linux'];
   return <main className="home">
-    {linked && <LinkedWork linked={linked} />}
-    {/* One box as wide as its longest line, centred; its lines break where they read best. */}
-    <div className="intro">
-      <Text render={<h1 />} variant="display" className="intro-heading">
-        Hand off the work, <br />not the decisions.
+    {/* The hero's text, over the field of cubes behind it. */}
+    <HeroField>
+      {linked && <LinkedWork linked={linked} />}
+      {/* One box as wide as its longest line, centred; its lines break where they read best. */}
+      <div className="intro">
+        <Text render={<h1 />} variant="display" className="intro-heading">
+          Hand off the work, <br />not the decisions.
+        </Text>
+        <Text render={<p />} emphasis="muted" className="intro-lead">
+          Plan with <Agent name="Claude" path={claudePath} kind="claude" /> or <Agent name="Codex" path={codexPath} kind="codex" />. They build. <br /><span className="agent agent-coord"><Graphic src={mark} alt="" size="text" aspect={1} className="agent-mark" />Coord</span> tells you when it's your turn.
+        </Text>
+      </div>
+      <SegmentedControl className="channels" aria-label="Release channel" items={channels} value={channel} onValueChange={value => setChannel(value as Channel)} />
+      <div className="downloads">
+        {platforms.map((platform, index) => <Button key={platform} size="lg" variant={index === 0 ? 'primary' : 'secondary'} className="download"
+          // Without a build to offer (GitHub did not answer), the button leads to the releases page.
+          href={build?.downloads[platform]?.url ?? releasesPage} pending={builds === 'loading'}
+          start={platform === 'windows' ? <WindowsLogo /> : <LinuxLogo />}>
+          <span className="download-text">
+            <span className="download-label">Download {channel === 'nightly' ? 'Nightly ' : ''}for {names[platform]}</span>
+            <span className="download-detail">{details[platform]}</span>
+          </span>
+        </Button>)}
+      </div>
+      {/* One quiet line: the version and the licence. Each part keeps its words together, with the dot
+          after it, so a narrow line breaks only after a dot. */}
+      <Text variant="caption" emphasis="muted" render={<p />} className="note">
+        {build ? <span><Link href={build.page}>{channel === 'stable' ? 'Version' : 'Nightly'} {build.version}</Link></span> : channel === 'nightly' && typeof builds === 'object' ? <span>No nightly build yet</span> : null}
+        <span>Free and open source</span>
       </Text>
-      <Text render={<p />} emphasis="muted" className="intro-lead">
-        Plan with <Agent name="Claude" path={claudePath} kind="claude" /> or <Agent name="Codex" path={codexPath} kind="codex" />. They build. <br /><span className="agent agent-coord"><Graphic src={mark} alt="" size="text" aspect={1} className="agent-mark" />Coord</span> tells you when it's your turn.
-      </Text>
-    </div>
-    <SegmentedControl className="channels" aria-label="Release channel" items={channels} value={channel} onValueChange={value => setChannel(value as Channel)} />
-    <div className="downloads">
-      {platforms.map((platform, index) => <Button key={platform} size="lg" variant={index === 0 ? 'primary' : 'secondary'} className="download"
-        // Without a build to offer (GitHub did not answer), the button leads to the releases page.
-        href={build?.downloads[platform]?.url ?? releasesPage} pending={builds === 'loading'}
-        start={platform === 'windows' ? <WindowsLogo /> : <LinuxLogo />}>
-        <span className="download-text">
-          <span className="download-label">Download {channel === 'nightly' ? 'Nightly ' : ''}for {names[platform]}</span>
-          <span className="download-detail">{details[platform]}</span>
-        </span>
-      </Button>)}
-    </div>
-    {/* One quiet line: the version and the licence. Each part keeps its words together, with the dot
-        after it, so a narrow line breaks only after a dot. */}
-    <Text variant="caption" emphasis="muted" render={<p />} className="note">
-      {build ? <span><Link href={build.page}>{channel === 'stable' ? 'Version' : 'Nightly'} {build.version}</Link></span> : channel === 'nightly' && typeof builds === 'object' ? <span>No nightly build yet</span> : null}
-      <span>Free and open source</span>
-    </Text>
+    </HeroField>
     <Screenshots channel={channel} />
   </main>;
 }
@@ -175,24 +179,25 @@ function Home({ linked }: { linked: Linked }) {
  * What Coord does, a feature at a time with its screenshot, in the page's theme and with the chosen
  * channel's title bar (Coord Stable or Coord Nightly). text is the caption,
  * with the app's badges; label names it for a screen reader; focus is the part a phone's cropped frame
- * keeps, across the screenshot's width (site.css). The screenshots are the current app's, at 2x.
+ * keeps, across the screenshot's width (site.css). The screenshots are the current app's: a window of
+ * 1600 by 1000 at 1.6x.
  */
 const screenshots: { key: string; prompt: string; label: string; text: ReactNode; focus: string; alt: string }[] = [
-  { key: 'hub', prompt: "Coord implement saved payment methods. I'll check back later.", label: 'Coord tells you when it is your turn', focus: '0%',
+  { key: 'hub', prompt: "Coord implement saved payment methods. I'll check back later.", label: 'Coord tells you when it is your turn', focus: '22%',
     text: <>Coord tells you when it's <Badge tone="warning" start={<IconPersonAlert />}>Your turn</Badge></>,
-    alt: "Every plan in the hub, each with its project's avatar: a work item of three parts at Your turn, saying what to do next, its parts nested under it; then Coord's own finished work, a work item of nine parts." },
-  { key: 'plan', prompt: 'Grill me until we agree on saved payment methods, in three parts', label: 'One work item, its parts on one page', focus: '80%',
+    alt: "A project's plans in the hub, sorted by whose turn it is: at Your turn, a work item of four parts with its parts nested under it and one that asks which way a customer picks a saved card; then the work agents are doing and the work that waits, each with its steps, agents and tokens." },
+  { key: 'plan', prompt: 'Grill me until we agree on returns and refunds, in four parts', label: 'One work item, its parts on one page', focus: '85%',
     text: <>One work item, its parts on one page</>,
-    alt: "A work item of three parts on one page, at Your turn on its slate: the first part's plan, Progress with each part's ledger and steps, and its slate and diagrams as cards beside them." },
-  { key: 'diagram', prompt: 'Capture our order service and propose payment methods on it', label: 'Changes marked on a class diagram', focus: '55%',
+    alt: "A work item of four parts on one page, at Your turn on its third part: each part's plan in turn, Progress with a bar and the steps of each part, and its two diagrams as cards beside them." },
+  { key: 'diagram', prompt: 'Capture our checkout and propose saved payment methods on it', label: 'Changes marked on a class diagram', focus: '10%',
     text: <>Changes marked on a <Badge tone="accent" start={<IconAccountTree />}>class diagram</Badge></>,
-    alt: 'A proposal against captured TypeScript code: its new and changed classes marked on the diagram, and its changes counted at the top.' },
-  { key: 'statistics', prompt: 'Coord implement all nine parts', label: 'Every part and agent on one timeline', focus: '0%',
-    text: <>Every part and agent on one timeline</>,
-    alt: "Coord's own work item of nine parts, its statistics at the end of its page: a timeline with idle time folded, a lane for each part and for each session with its subagents, beside its agent time, tokens and models." },
-  { key: 'research', prompt: 'Research interesting hero sections and make a page out of them', label: 'A page of whatever you ask for', focus: '30%',
+    alt: 'A proposal against captured code as a class diagram: Checkout marked Changed, with the line it loses and the lines it gains, the new Vault and SavedMethod marked New, and the changes counted at the top.' },
+  { key: 'statistics', prompt: 'Coord implement returns and refunds, all four parts', label: 'What the work took, beside the roadmap', focus: '0%',
+    text: <>What the work took, beside the roadmap</>,
+    alt: "A project's statistics beside its roadmap: the tokens, agent time and plans completed of twenty days, the work and the models that took the most, and tokens by day charted down the roadmap's dates, with one part of a work item picked out in the list, the chart and the roadmap." },
+  { key: 'slate', prompt: 'Show me both ways a customer could pick a saved card', label: 'A page of whatever you ask for', focus: '43%',
     text: <>A page of whatever you ask for</>,
-    alt: "A page an agent made for envUI's landing page: reference sites grouped by their idea, each with its screenshot, score and what to take from it." },
+    alt: 'A page an agent made to settle a choice: a list and tiles as two ways to pick a saved card, each shown with a button that chooses it, above the share of sandbox payments approved for each card brand.' },
 ];
 const screenshotTime = 6000;
 
