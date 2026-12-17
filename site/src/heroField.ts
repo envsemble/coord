@@ -83,7 +83,7 @@ void main() {
     colour += look(at + jitter[i], hush, calm);
   }
   // It comes out of the page at the very top, and is never quite black or flat: a little grain stops the dark fades banding.
-  float there = (1.0 - 0.1 * calm) * mix(0.8, 1.0, smoothstep(0.0, 0.2 * size.y, at.y));
+  float there = mix(0.8, 1.0, smoothstep(0.0, 0.2 * size.y, at.y));
   float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
   gl_FragColor = vec4(mix(page, colour / rays, there) + grain / 255.0, 1.0);
 }`;
