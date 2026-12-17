@@ -255,14 +255,15 @@ function alignInheritanceBars(graph, groups, routedEdges, direction) {
 function captions(view, id) {
   return {
     ...(view.captions?.has(id) ? { packageName: view.captions.get(id) } : {}),
-    ...(view.supertypes?.has(id) ? { extends: view.supertypes.get(id) } : {}),
+    ...(view.supertypes?.has(id)
+      ? {
+          extends: view.supertypes.get(id).map((b) => b.name),
+          // The base types it extends without a line, which pointing at
+          // either end shows (see focusedElements in interaction.js).
+          bases: view.supertypes.get(id).map((b) => b.id),
+        }
+      : {}),
     ...(view.subtypes?.has(id) ? { subtypes: view.subtypes.get(id) } : {}),
-    ...(view.referencedBy?.has(id)
-      ? { referencedBy: view.referencedBy.get(id) }
-      : {}),
-    ...(view.references?.has(id)
-      ? { references: view.references.get(id) }
-      : {}),
     ...(view.linked?.has(id) ? { linked: [...view.linked.get(id)] } : {}),
   };
 }
@@ -272,12 +273,13 @@ const captioned = (view, c) => ({ ...c, ...captions(view, c.id) });
 const shownNames = (view, classes) =>
   view.names.filter((id) => classes.get(id)?.changeStatus !== "removed");
 /**
- * A captured model's base types that most of it extends (an entity base
- * class every entity inherits): drawn as trees, their lines would run across
- * the whole diagram. Each subtype names the base type it extends instead,
- * and the base type how many do. A model someone wrote keeps every line.
- * A change view counts what the version it shows has, not what it removes,
- * so it decides as that version does.
+ * A captured model's abstract base types that most of it extends (an entity
+ * base class every entity inherits): drawn as trees, their lines would run
+ * across the whole diagram. Each subtype names the base type it extends
+ * instead, and the base type how many do. These are the only lines Coord
+ * leaves out: every relation, and the inheritance of a concrete type or of a
+ * model someone wrote, is drawn. A change view counts what the version it
+ * shows has, not what it removes, so it decides as that version does.
  */
 const BASE_SUBTYPES = 6;
 function baseTypes(view, classes, generalizations) {
@@ -287,8 +289,12 @@ function baseTypes(view, classes, generalizations) {
   for (const g of generalizations)
     if (g.changeStatus !== "removed")
       count.set(g.generalId, (count.get(g.generalId) || 0) + 1);
+  const abstract = (id) =>
+    Boolean(classes.get(id)?.isAbstract ?? classes.get(id)?.abstract);
   const bases = new Set(
-    [...count].filter(([, n]) => n >= BASE_SUBTYPES).map(([id]) => id),
+    [...count]
+      .filter(([id, n]) => n >= BASE_SUBTYPES && abstract(id))
+      .map(([id]) => id),
   );
   if (!bases.size) return { view, generalizations };
   const supertypes = new Map();
@@ -296,7 +302,7 @@ function baseTypes(view, classes, generalizations) {
     if (bases.has(g.generalId))
       supertypes.set(g.specificId, [
         ...(supertypes.get(g.specificId) || []),
-        classes.get(g.generalId).name,
+        { id: g.generalId, name: classes.get(g.generalId).name },
       ]);
   return {
     view: {
@@ -305,55 +311,6 @@ function baseTypes(view, classes, generalizations) {
       subtypes: new Map([...bases].map((id) => [id, count.get(id)])),
     },
     generalizations: generalizations.filter((g) => !bases.has(g.generalId)),
-  };
-}
-/**
- * A captured schema's tables that most others refer to (the tenant every
- * row belongs to): their keys' lines would run as one bundle across the
- * whole diagram. Each key names the table instead, in place of its type, and
- * the table says how many refer to it, as base types do (see baseTypes),
- * counting as they do only what the version shown has.
- */
-const HUB_REFERENCES = 6;
-function hubTables(view, classes, relations) {
-  if (!view.captured || shownNames(view, classes).length < 12)
-    return { view, relations };
-  const from = new Map();
-  for (const r of relations)
-    if (
-      r.stereotype === "foreign key" &&
-      r.sourceId !== r.targetId &&
-      r.changeStatus !== "removed"
-    ) {
-      if (!from.has(r.targetId)) from.set(r.targetId, new Set());
-      from.get(r.targetId).add(r.sourceId);
-    }
-  const hubs = new Set(
-    [...from].filter(([, s]) => s.size >= HUB_REFERENCES).map(([id]) => id),
-  );
-  if (!hubs.size) return { view, relations };
-  const elided = (r) =>
-    r.stereotype === "foreign key" &&
-    hubs.has(r.targetId) &&
-    !hubs.has(r.sourceId);
-  const references = new Map();
-  for (const r of relations.filter(elided)) {
-    const source = classes.get(r.sourceId),
-      target = classes.get(r.targetId);
-    const row = relationRows(r, source, target).sourceMember;
-    if (!row) continue;
-    references.set(r.sourceId, {
-      ...references.get(r.sourceId),
-      [row]: target.name,
-    });
-  }
-  return {
-    view: {
-      ...view,
-      references,
-      referencedBy: new Map([...hubs].map((id) => [id, from.get(id).size])),
-    },
-    relations: relations.filter((r) => !elided(r)),
   };
 }
 async function layoutFlat(view, classes, relations, generalizations) {
@@ -1112,7 +1069,6 @@ async function layoutDiagram(view, classes, relations, generalizations) {
   // stay.
   await loadRouter().catch(() => {});
   ({ view, generalizations } = baseTypes(view, classes, generalizations));
-  ({ view, relations } = hubTables(view, classes, relations));
   const clusters = layoutGroups(view, classes, relations, generalizations);
   if (!clusters.length)
     return layoutEitherWay(view, classes, relations, generalizations);

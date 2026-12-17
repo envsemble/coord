@@ -154,27 +154,27 @@ test("An association that becomes inheritance draws both routes", async () => {
   validateDiagram(scene);
 });
 
-test("A change view draws a table's keys as the version it shows does, not counting the keys it removes", async () => {
-  // Hub has seven referencing tables before and five after: a hub (its keys
-  // named, not drawn) only in the baseline.
-  const capture = (tables, compares) => {
+test("Only an abstract base type most of a capture extends goes without lines, decided in a change view as in the version it shows", async () => {
+  // Base has seven subtypes before and five after: drawn without its lines
+  // only in the baseline. Hub, referred to by seven, keeps its lines.
+  const capture = (types, compares) => {
     const { diagram } = coord.parseDiagram(
-      `@startuml\n${tables.map((t) => `entity ${t} {\n  *id : uuid <<PK>>\n}`).join("\n")}\n${tables
+      `@startuml\nabstract class Base\nclass Hub\n${types.map((t) => `class ${t}`).join("\n")}\n${types
         .filter((t) => /^[AR]\d/.test(t))
-        .map((t) => `Hub ||--o{ ${t} : hub_id`)
+        .map((t) => `Base <|-- ${t}\n${t} --> Hub`)
         .join("\n")}\n@enduml\n`,
     );
     diagram.capture = {
       capturedAt: "2026-10-01T10:00:00.000Z",
-      adapter: { id: "coord-postgresql", version: "1.0.0" },
-      source: { kind: "postgresql", identity: "shop", scope: ["public"] },
+      adapter: { id: "coord-typescript", version: "1.0.0" },
+      source: { kind: "typescript", identity: "shop", scope: ["src"] },
       coverage: { status: "complete", diagnostics: [] },
       limitations: [],
     };
     diagram.compares = compares;
     return coord.formatDiagram(diagram);
   };
-  const kept = ["Hub", "A1", "A2", "A3", "A4", "A5", "F1", "F2", "F3", "F4"];
+  const kept = ["A1", "A2", "A3", "A4", "A5", "F1", "F2", "F3", "F4"];
   const { prepared } = await coord.prepareDiagrams({
     files: [
       { path: "before.puml", text: capture([...kept, "R1", "R2"], null) },
@@ -185,15 +185,15 @@ test("A change view draws a table's keys as the version it shows does, not count
     ],
   });
   const { payload } = prepared.get("after.puml");
-  const hub = (views) =>
-    views[0].diagram.nodes.find((n) => n.name === "Hub").referencedBy;
-  assert.equal(hub(payload.comparison.baseline.views), 7);
-  assert.equal(hub(payload.views), undefined);
-  assert.equal(hub(payload.comparison.changeView.views), undefined);
-  assert.equal(
-    payload.comparison.changeView.views[0].diagram.edges.filter(
-      (e) => e.source === "Hub" || e.target === "Hub",
-    ).length,
-    7,
-  );
+  const diagramOf = (views) => views[0].diagram;
+  const base = (views) =>
+    diagramOf(views).nodes.find((n) => n.name === "Base").subtypes;
+  const into = (views, name) =>
+    diagramOf(views).edges.filter((e) => [e.source, e.target].includes(name))
+      .length;
+  assert.equal(base(payload.comparison.baseline.views), 7);
+  assert.equal(into(payload.comparison.baseline.views, "Hub"), 7);
+  assert.equal(base(payload.views), undefined);
+  assert.equal(base(payload.comparison.changeView.views), undefined);
+  assert.equal(into(payload.comparison.changeView.views, "Hub"), 7);
 });

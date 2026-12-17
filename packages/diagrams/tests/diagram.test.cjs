@@ -38,6 +38,15 @@ test("node focus reveals one hop and does not leak into neighbors' other edges",
   assert.deepEqual([...focus.edges].sort(), ["AB", "AB2", "BC"]);
   assert.equal(focusedElements(graph, null), null);
   assert.equal(focusedElements(graph, { kind: "edge", id: "missing" }), null);
+  // A base type drawn without its lines shows its subtypes, and they it.
+  const based = {
+    ...graph,
+    nodes: [...graph.nodes, { id: "Base" }, { id: "E", bases: ["Base"] }],
+  };
+  const base = focusedElements(based, { kind: "node", id: "Base" });
+  assert.deepEqual([...base.nodes].sort(), ["Base", "E"]);
+  const sub = focusedElements(based, { kind: "node", id: "E" });
+  assert.deepEqual([...sub.nodes].sort(), ["Base", "E"]);
 });
 
 test("the active entity has a distinct outline state from its connected entities", () => {

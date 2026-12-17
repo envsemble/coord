@@ -112,10 +112,7 @@ export function kindOf(node) {
   return "class";
 }
 
-function attributeRow(member, table, references) {
-  // A key into a table every other one refers to names it in place of its
-  // type: its line is not drawn (see hubTables in layoutDiagram.cjs).
-  const refers = references?.[member.id];
+function attributeRow(member, table) {
   const key = !table
     ? null
     : member.primaryKeyOrder
@@ -129,12 +126,10 @@ function attributeRow(member, table, references) {
     name: member.slot ? member.name : member.name,
     type: member.slot
       ? `= ${member.type}`
-      : refers
-        ? `→ ${refers}`
-        : shortType(member.type) +
-          (!table && member.multiplicity && member.multiplicity !== "1"
-            ? ` [${member.multiplicity}]`
-            : ""),
+      : shortType(member.type) +
+        (!table && member.multiplicity && member.multiplicity !== "1"
+          ? ` [${member.multiplicity}]`
+          : ""),
     key,
     optional: table ? !!member.nullable : false,
     changeStatus: member.changeStatus,
@@ -142,7 +137,7 @@ function attributeRow(member, table, references) {
     full: member.slot
       ? `${member.name} = ${member.type}`
       : member.type
-        ? `${member.name} : ${member.type}${member.multiplicity ? ` [${member.multiplicity}]` : ""}${refers ? ` → ${refers}` : ""}`
+        ? `${member.name} : ${member.type}${member.multiplicity ? ` [${member.multiplicity}]` : ""}`
         : member.name,
   };
 }
@@ -177,7 +172,6 @@ export function captionOf(node) {
     node.packageName,
     node.extends?.length ? `extends ${node.extends.join(", ")}` : null,
     node.subtypes ? `base of ${node.subtypes}` : null,
-    node.referencedBy ? `referenced by ${node.referencedBy}` : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -189,9 +183,7 @@ export function nodeAnatomy(node, options = {}) {
   // Above the name, small: its kind when it is not a plain class, and its
   // caption (see captionOf).
   const header = label || caption ? HEADER_WITH_KIND : HEADER;
-  const attributes = (node.attributes || []).map((m) =>
-    attributeRow(m, table, node.references),
-  );
+  const attributes = (node.attributes || []).map((m) => attributeRow(m, table));
   const methods = node.methods || [];
   let rows = [...attributes];
   // A table's keys stay in view: its primary key first, as declared, then the
