@@ -16,11 +16,11 @@
 // in time order, each a link that says what it is and what it is joined to, and one stop for Tab:
 // the arrow keys move up and down a lane and between lanes. The layout is roadmap.ts's, the lines
 // routes.ts's, the camera's limits camera.ts's.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { Card, Link } from '@envsemble/envui';
 import { ZoomControl } from '@envsemble/coord-diagrams/react';
 import '@envsemble/coord-diagrams/embedded.css';
-import { neighbour, roadmap, roadmapOf, workKey, yTime, type Roadmap, type RoadmapMove, type RoadmapNode, type RoadmapSource } from './roadmap';
+import { neighbour, roadmap, roadmapOf, workKey, yTime, type Roadmap, type RoadmapEdge, type RoadmapMove, type RoadmapNode, type RoadmapSource } from './roadmap';
 import { pathOf, routes, type Box } from './routes';
 import { padding, type Camera } from './camera';
 import { useRoadmapCamera, type RoadmapCamera } from './useRoadmapCamera';
@@ -104,11 +104,14 @@ function when(node: RoadmapNode): string {
 /** How a node is named in another's label: its number, and its project when it is another's. */
 const nameOf = (node: RoadmapNode) => (node.link && node.kind === 'elsewhere' ? node.link.projectName + ' ' : '') + workNumber(node.workId);
 
-/** What a node's link says: its number, title, status and steps, when it was worked on, what it is joined to, and whether it is new since the last visit. */
-function labelOf(node: RoadmapNode, map: Roadmap, byKey: Map<string, RoadmapNode>, fresh: boolean): string {
+/**
+ * What a node's link says: its number, title, status and steps, when it was worked on, what it is
+ * joined to (`into` and `out`, its edges in and out), and whether it is new since the last visit.
+ */
+function labelOf(node: RoadmapNode, into: readonly RoadmapEdge[], out: readonly RoadmapEdge[], byKey: Map<string, RoadmapNode>, fresh: boolean): string {
   const joined = [
-    ...map.edges.filter(edge => edge.to === node.key).map(edge => (edge.kind === 'part' ? 'after part ' : 'continues ') + nameOf(byKey.get(edge.from)!)),
-    ...map.edges.filter(edge => edge.from === node.key).map(edge => (edge.kind === 'part' ? 'before part ' : 'continued in ') + nameOf(byKey.get(edge.to)!)),
+    ...into.map(edge => (edge.kind === 'part' ? 'after part ' : 'continues ') + nameOf(byKey.get(edge.from)!)),
+    ...out.map(edge => (edge.kind === 'part' ? 'before part ' : 'continued in ') + nameOf(byKey.get(edge.to)!)),
   ];
   if (node.kind === 'elsewhere') return [nameOf(node) + ' ' + (node.link!.title ?? '') + ', in another project', ...joined].join('; ');
   if (node.kind === 'missing') return [workNumber(node.workId) + ', a part not in this project', ...joined].join('; ');
@@ -143,6 +146,47 @@ function Arrowheads() {
   </defs>;
 }
 
+/**
+ * A node on the canvas, at its place: drawn again only when it or how it stands changes (pointed at,
+ * zoomed out), so pointing at one of many draws two.
+ */
+const RoadmapItem = memo(function RoadmapItem({ node, m, label, tabIndex, lit, far, isNew, project, open }: {
+  node: RoadmapNode; m: Metrics; label: string; tabIndex: number; lit: boolean;
+  /** Drawn as a block: zoomed out, or far from the view. */
+  far: boolean; isNew: boolean;
+  /** Its project's name, on a roadmap of several projects. */
+  project: string | null;
+  open(target: Target, options: OpenOptions): void;
+}) {
+  const box = boxOf(node, m);
+  let content: ReactNode;
+  if (node.kind === 'work' && far) {
+    // Zoomed out, a work item is a block toned by its state, still a link: as light as a node can be, for roadmaps of thousands.
+    const work = node.work!;
+    content = <Hint content={workNumber(work.id) + ' ' + work.title + ' · ' + nodeFacts(work).status.label} rest>
+      <Link href="#" underline={false} data-row-target draggable={false} className="roadmap-block" data-quiet={node.closed ? '' : undefined} aria-label={label} tabIndex={tabIndex}
+        onClick={(event: MouseEvent) => { event.preventDefault(); open(workTarget(work.id), { projectId: node.projectId! }); }} />
+    </Hint>;
+  } else if (node.kind === 'work') {
+    const work = node.work!, facts = nodeFacts(work);
+    content = <WorkNode reference={workNumber(work.id)} title={work.title} status={facts.status} counts={facts.counts} planning={facts.planning} quiet={node.closed}
+      mark={isNew ? <SeenMark mark="new" /> : project !== null && <ProjectAvatar project={{ id: node.projectId!, name: project }} />}
+      label={label} tabIndex={tabIndex} onOpen={() => open(workTarget(work.id), { projectId: node.projectId! })} />;
+  } else if (node.kind === 'elsewhere') {
+    const link = node.link!;
+    content = <ElsewhereNode node={node} label={label} tabIndex={tabIndex} far={far} onOpen={link.projectId && link.title !== null ? () => open(workTarget(link.workId), { projectId: link.projectId! }) : null} />;
+  } else {
+    content = <MissingNode workId={node.workId} label={label} tabIndex={tabIndex} />;
+  }
+  const tone = node.kind === 'work' ? nodeFacts(node.work!).status.tone : undefined;
+  return <li data-key={node.key} data-tone={tone} data-lit={lit ? '' : undefined} className="roadmap-node" style={{ insetInlineStart: box.left, insetBlockStart: box.top, inlineSize: m.node, blockSize: m.height }}>{content}</li>;
+});
+
+/** A line between two nodes, brought forward with the node pointed at. */
+const RoadmapLine = memo(function RoadmapLine({ d, kind, lit }: { d: string; kind: RoadmapEdge['kind']; lit: boolean }) {
+  return <path data-kind={kind} data-lit={lit ? '' : undefined} d={d} markerEnd={'url(#roadmap-arrow-' + (lit ? 'lit' : kind) + ')'} />;
+});
+
 /** The zoom control, the diagram viewer's own, in the canvas's bottom corner: the zoom level, which opens a menu to zoom in, out, to 100% and to fit. */
 function ZoomControls({ camera }: { camera: RoadmapCamera }) {
   return <ZoomControl className="roadmap-zoom" zoomStore={camera.zoom} onZoom={camera.zoomBy} onReset={camera.reset} onFit={camera.fit} />;
@@ -176,8 +220,12 @@ function marksOf(map: Roadmap, m: Metrics): Mark[] {
   return marks.sort((a, b) => b.rank - a.rank || a.y - b.y);
 }
 
-/** The canvas: the dots, the roadmap (its lines, then its nodes as a list in time order), the dates at the side and the zoom controls. */
-function RoadmapCanvas({ map, m, label, names, open, openKey, fresh, beside, besideWidth = 0, onCamera, onLit, marked = null }: {
+/**
+ * The canvas: the dots, the roadmap (its lines, then its nodes as a list in time order), the dates at
+ * the side and the zoom controls. It draws again only when what it is given changes, not as the
+ * statistics beside it follow the time it shows.
+ */
+const RoadmapCanvas = memo(function RoadmapCanvas({ map, m, label, names, open, openKey, fresh, beside, besideWidth = 0, onCamera, onLit, marked = null }: {
   map: Roadmap; m: Metrics; openKey: string; fresh: ReadonlySet<string>;
   /** What its list of nodes is called. */
   label: string;
@@ -201,13 +249,34 @@ function RoadmapCanvas({ map, m, label, names, open, openKey, fresh, beside, bes
   const byKey = useMemo(() => new Map(map.nodes.map(node => [node.key, node])), [map]);
   const width = m.gutter + 2 * m.inset + map.lanes * m.pitch - m.channel, height = 2 * m.inset + map.height;
   const content = useMemo(() => ({ width, height }), [width, height]);
-  const lines = useMemo(() => routes(map.nodes, map.edges, node => boxOf(node, m), { left: m.gutter + m.inset, pitch: m.pitch, width: m.node }), [map, m]);
+  const lines = useMemo(() => routes(map.nodes, map.edges, node => boxOf(node, m), { left: m.gutter + m.inset, pitch: m.pitch, width: m.node }).map(({ edge, points }) => ({ edge, d: pathOf(points) })), [map, m]);
+  // Each node's label, once for the roadmap: from its edges in and out.
+  const labels = useMemo(() => {
+    const into = new Map<string, RoadmapEdge[]>(), out = new Map<string, RoadmapEdge[]>();
+    for (const edge of map.edges) { into.set(edge.to, [...into.get(edge.to) ?? [], edge]); out.set(edge.from, [...out.get(edge.from) ?? [], edge]); }
+    return new Map(map.nodes.map(node => {
+      const project = names && node.projectId !== null ? names.get(node.projectId) ?? '' : null;
+      return [node.key, (project ? project + ' ' : '') + labelOf(node, into.get(node.key) ?? [], out.get(node.key) ?? [], byKey, node.kind === 'work' && fresh.has(node.workId))];
+    }));
+  }, [map, byKey, fresh, names]);
+  // The latest way to open a work item, the same function throughout, so no node draws again for it.
+  const opener = useRef(open);
+  opener.current = open;
+  const openStable = useCallback((target: Target, options: OpenOptions) => opener.current(target, options), []);
   const marks = useMemo(() => marksOf(map, m), [map, m]);
   // One stop for Tab: the node last moved to, else the newest; the arrow keys move from there.
   const [active, setActive] = useState<string | null>(null);
   const stop = active !== null && byKey.has(active) ? active : map.nodes.at(-1)?.key ?? null;
   // The node pointed at, else the one the keyboard is on: its lines stand out and the rest step back, so a long one can be followed.
   const [pointed, setPointed] = useState<string | null>(null);
+  const unpoint = useRef<number | null>(null);
+  // The part of the roadmap (at 100%) its work is drawn in full: the view and a screen and a half
+  // either side, moved on as the view nears its ends; beyond it, as zoomed out, a work item is a block.
+  // So a roadmap of thousands draws a few dozen nodes in full.
+  const [band, setBand] = useState<{ top: number; bottom: number } | null>(null);
+  // The node that had the keyboard's focus: drawn anew in full as it comes into the band, it keeps it.
+  const focusKey = useRef<string | null>(null);
+  useEffect(() => () => { if (unpoint.current !== null) clearTimeout(unpoint.current); }, []);
   const [focused, setFocused] = useState<string | null>(null);
   const own = pointed ?? focused;
   const markedKey = marked !== null && byKey.get(marked)?.kind === 'work' ? marked : null;
@@ -257,7 +326,10 @@ function RoadmapCanvas({ map, m, label, names, open, openKey, fresh, beside, bes
       today.style.transform = `translate(${left + (m.gutter + m.inset) * camera.scale}px, ${at(m.inset + map.today)}px)`;
       today.style.inlineSize = (width - m.gutter - 2 * m.inset) * camera.scale + 'px';
     }
-    onCamera?.(camera, canvas.current?.clientHeight ?? 0);
+    const view = canvas.current?.clientHeight ?? 0;
+    const top = -camera.y / camera.scale, bottom = (view - camera.y) / camera.scale, reach = 1.5 * (bottom - top);
+    setBand(band => band && top >= band.top + reach / 3 && bottom <= band.bottom - reach / 3 && band.bottom - band.top <= 8 * (bottom - top) ? band : { top: top - reach, bottom: bottom + reach });
+    onCamera?.(camera, view);
   };
   const litWork = own !== null && byKey.get(own)?.kind === 'work' ? own : null;
   useEffect(() => onLit?.(litWork), [litWork, onLit]);
@@ -280,45 +352,45 @@ function RoadmapCanvas({ map, m, label, names, open, openKey, fresh, beside, bes
     if (to) event.currentTarget.querySelector<HTMLElement>(`[data-key="${CSS.escape(to)}"] :is(a, [tabindex])`)?.focus({ preventScroll: true });
   };
   const far = useFar(camera);
-  return <div ref={surface} className="roadmap-split">{beside && <div className="roadmap-beside" style={{ inlineSize: besideWidth }}>{beside}</div>}<div ref={canvas} className="roadmap" data-far={far ? '' : undefined} data-lit={lit ? '' : undefined} style={{ inlineSize: width + 2 * padding }}>
+  useLayoutEffect(() => {
+    const key = focusKey.current;
+    if (key === null || (document.activeElement && document.activeElement !== document.body)) return;
+    world.current?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"] :is(a, [tabindex])`)?.focus({ preventScroll: true });
+  });
+  const full = (node: RoadmapNode) => !far && (node.key === stop || (band !== null && node.y + m.inset + m.height >= band.top && node.y + m.inset <= band.bottom));
+  return <div ref={surface} onPointerDown={() => { focusKey.current = null; }} className="roadmap-split">{beside && <div className="roadmap-beside" style={{ inlineSize: besideWidth }}>{beside}</div>}<div ref={canvas} className="roadmap" data-far={far ? '' : undefined} data-lit={lit ? '' : undefined} style={{ inlineSize: width + 2 * padding }}>
     <div ref={grid} className="roadmap-grid" aria-hidden="true" />
     <div ref={world} className="roadmap-world" style={{ inlineSize: width, blockSize: height }}>
       <svg className="roadmap-edges" width={width} height={height} aria-hidden="true" data-lit={lit ? '' : undefined}>
         <Arrowheads />
-        {lines.map(({ edge, points }) => {
-          const on = lit !== null && (edge.from === lit || edge.to === lit);
-          return <path key={edge.from + '>' + edge.to} data-kind={edge.kind} data-lit={on ? '' : undefined} d={pathOf(points)} markerEnd={'url(#roadmap-arrow-' + (on ? 'lit' : edge.kind) + ')'} />;
-        })}
+        {lines.map(({ edge, d }) => <RoadmapLine key={edge.from + '>' + edge.to} d={d} kind={edge.kind} lit={lit !== null && (edge.from === lit || edge.to === lit)} />)}
       </svg>
       {/* A node reached by the keyboard comes wholly into view. */}
       <ol className="roadmap-nodes" aria-label={label} onKeyDown={move}
-        onPointerOver={event => setPointed(keyAt(event.target))} onPointerLeave={() => setPointed(null)}
+        onPointerOver={event => {
+          // Between two nodes the one left stays pointed a moment: crossing the gap does not light everything again.
+          const key = keyAt(event.target);
+          if (unpoint.current !== null) clearTimeout(unpoint.current);
+          unpoint.current = key === null ? window.setTimeout(() => setPointed(null), 120) : null;
+          if (key !== null) setPointed(key);
+        }}
+        onPointerLeave={() => { if (unpoint.current !== null) clearTimeout(unpoint.current); unpoint.current = null; setPointed(null); }}
         onFocus={event => {
           const item = event.target.closest<HTMLElement>('.roadmap-node');
           const node = item?.dataset.key ? byKey.get(item.dataset.key) : undefined;
           // Wholly in view, its focus ring and a gap around it clear of the canvas' edges.
-          if (node) { const box = boxOf(node, m); camera.reveal(box.top - m.gap, box.bottom + m.gap); setActive(node.key); }
+          if (node) { const box = boxOf(node, m); camera.reveal(box.top - m.gap, box.bottom + m.gap); setActive(node.key); focusKey.current = node.key; }
           setFocused(event.target.matches(':focus-visible') ? keyAt(event.target) : null);
         }}
-        onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(null); }}>
-        {map.nodes.map(node => {
-          const isNew = node.kind === 'work' && fresh.has(node.workId);
-          const project = names && node.projectId !== null ? names.get(node.projectId) ?? '' : null;
-          const box = boxOf(node, m), label = (project ? project + ' ' : '') + labelOf(node, map, byKey, isNew), tabIndex = node.key === stop ? 0 : -1;
-          let content: ReactNode;
-          if (node.kind === 'work') {
-            const work = node.work!, facts = nodeFacts(work);
-            content = <WorkNode reference={workNumber(work.id)} title={work.title} status={facts.status} counts={facts.counts} planning={facts.planning} quiet={node.closed}
-              mark={isNew ? <SeenMark mark="new" /> : project !== null && <ProjectAvatar project={{ id: node.projectId!, name: project }} />} label={label} hint={far ? workNumber(work.id) + ' ' + work.title + ' · ' + facts.status.label : undefined} tabIndex={tabIndex} onOpen={() => open(workTarget(work.id), { projectId: node.projectId! })} />;
-          } else if (node.kind === 'elsewhere') {
-            const link = node.link!;
-            content = <ElsewhereNode node={node} label={label} tabIndex={tabIndex} far={far} onOpen={link.projectId && link.title !== null ? () => open(workTarget(link.workId), { projectId: link.projectId! }) : null} />;
-          } else {
-            content = <MissingNode workId={node.workId} label={label} tabIndex={tabIndex} />;
-          }
-          const tone = node.kind === 'work' ? nodeFacts(node.work!).status.tone : undefined;
-          return <li key={node.key} data-key={node.key} data-tone={tone} data-lit={node.key === lit ? '' : undefined} className="roadmap-node" style={{ insetInlineStart: box.left, insetBlockStart: box.top, inlineSize: m.node, blockSize: m.height }}>{content}</li>;
-        })}
+        onBlur={event => {
+          if (event.currentTarget.contains(event.relatedTarget)) return;
+          setFocused(null);
+          // Focus comes back only to a node swapped out from under it, not after it moved elsewhere.
+          const left = event.target;
+          queueMicrotask(() => { if (left.isConnected) focusKey.current = null; });
+        }}>
+        {map.nodes.map(node => <RoadmapItem key={node.key} node={node} m={m} label={labels.get(node.key)!} tabIndex={node.key === stop ? 0 : -1} lit={node.key === lit} far={!full(node)}
+          isNew={node.kind === 'work' && fresh.has(node.workId)} project={names && node.projectId !== null ? names.get(node.projectId) ?? '' : null} open={openStable} />)}
       </ol>
     </div>
     <div ref={dates} className="roadmap-dates" aria-hidden="true">
@@ -329,7 +401,7 @@ function RoadmapCanvas({ map, m, label, names, open, openKey, fresh, beside, bes
     <div className="roadmap-fade" aria-hidden="true" />
     <ZoomControls camera={camera} />
   </div></div>;
-}
+});
 
 /**
  * The work of a project new since the user last left its roadmap: what the roadmap had then is taken
@@ -372,7 +444,7 @@ function RoadmapSplit({ sources, several, reader, revision, fresh, label, empty,
   const days = useDays(reader, revision);
   // The models' colours, the same in the chart and the statistics: from every model used.
   const palette = useMemo(() => modelPalette((days ?? []).flatMap(item => item.models)), [days]);
-  const colour = (model: string | null) => palette(model, null);
+  const colour = useCallback((model: string | null) => palette(model, null), [palette]);
   const chart = useRef<RoadmapChart>(null);
   const [now] = useState(() => Date.now());
   const { rem, width } = useViewport();
@@ -398,16 +470,20 @@ function RoadmapSplit({ sources, several, reader, revision, fresh, label, empty,
   const [lit, setLit] = useState<string | null>(null);
   // The work item of the row pointed at in the statistics: its node stands out.
   const [marked, setMarked] = useState<string | null>(null);
-  const follow = (camera: Camera, height: number) => {
+  const follow = useRef<(camera: Camera, height: number) => void>(null);
+  follow.current = (camera: Camera, height: number) => {
     chart.current?.paint(camera);
     const floor = (time: number) => { const date = new Date(time); date.setHours(0, 0, 0, 0); return date.getTime(); };
     const timeAt = (y: number) => yTime(map, (y - camera.y) / camera.scale - m.inset);
     const first = map.origin, from = Math.max(first, floor(timeAt(padding + 1))), to = Math.max(from + 86_400_000, Math.min(floor(now) + 86_400_000, floor(timeAt(height - padding - 1)) + 86_400_000));
     setShown(previous => previous && previous.from === from && previous.to === to && previous.first === first ? previous : { from, to, first, now });
   };
+  // What the canvas is given stays the same while only the statistics change, so it does not draw again.
+  const onCamera = useCallback((camera: Camera, height: number) => follow.current?.(camera, height), []);
+  const beside = useMemo(() => <RoadmapStatistics ref={chart} map={map} inset={m.inset} days={days} now={now} colour={colour} />, [map, m.inset, days, now, colour]);
   const roadmapView = !map.nodes.length ? empty
-    : <RoadmapCanvas map={map} m={m} label={label} names={several} open={open} openKey={reader.key} fresh={fresh} onCamera={follow} onLit={setLit} marked={marked}
-      besideWidth={width - side - canvasWidth(lanes, m)} beside={<RoadmapStatistics ref={chart} map={map} inset={m.inset} days={days} now={now} colour={colour} />} />;
+    : <RoadmapCanvas map={map} m={m} label={label} names={several} open={open} openKey={reader.key} fresh={fresh} onCamera={onCamera} onLit={setLit} marked={marked}
+      besideWidth={width - side - canvasWidth(lanes, m)} beside={beside} />;
   return <Page className="roadmap-page" breadcrumbs={trail}>
     <div className="statistics-split">
       <div className="statistics-side" style={{ minInlineSize: side }}>
@@ -452,8 +528,9 @@ export function AllRoadmapPage({ projects, revision, go, trail }: { projects: re
       .then(read => { if (current) setSources(read.filter(source => source !== null)); });
     return () => { current = false; };
   }, [revision, mark, projects === null]);
+  const open = useCallback((target: Target, options: OpenOptions) => go({ projectId: options.projectId!, target }), [go]);
   if (!sources) return <Page className="roadmap-page" breadcrumbs={trail}><Loading label="Reading the roadmap" /></Page>;
   return <RoadmapSplit sources={sources} several={names} reader={allReader} revision={revision} fresh={none} trail={trail}
-    open={(target, options) => go({ projectId: options.projectId!, target })} label="Work of every project, in the order it started"
+    open={open} label="Work of every project, in the order it started"
     empty={<EmptyState className="page-empty" icon={<RoadmapIcon />} title="No work yet" description="Work items of every project show here, in the order they happened." />} />;
 }

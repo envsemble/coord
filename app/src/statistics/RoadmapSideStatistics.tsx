@@ -65,6 +65,9 @@ export function RoadmapSideStatistics({ reader, revision, titles, projects, onOp
   const settled = useSettled(shown, shown ? shown.from + ':' + shown.to : '');
   // While the pointer is on the work, its rows hold still: the roadmap may move to show a row's node.
   const [held, setHeld] = useState<ShownTime | null>(null);
+  // The row pointed at; it, else the row of the node pointed at, stands out.
+  const [pointed, setPointed] = useState<string | null>(null);
+  const shownLit = pointed ?? lit ?? null;
   const time = held ?? settled;
   const days = time ? daysBetween(time.from, time.to) : 0;
   const range = useMemo(() => time && { from: iso(time.from), to: iso(time.to) }, [time]);
@@ -112,12 +115,13 @@ export function RoadmapSideStatistics({ reader, revision, titles, projects, onOp
 
     {statistics && <section className="side-statistics-section" aria-label="Work">
       <Text render={<h3 />} emphasis="muted">Work</Text>
-      {rows.length ? <ol className="side-statistics-rows" onPointerEnter={() => setHeld(settled)} onPointerLeave={() => { setHeld(null); onMark?.(null); }}>
-        {rows.map(entry => <li key={entry.id} data-lit={entry.id === lit ? '' : undefined} onPointerEnter={() => onMark?.(entry.id)}>
+      {rows.length ? <ol className="side-statistics-rows" data-lit={rows.some(entry => entry.id === shownLit) ? '' : undefined}
+        onPointerEnter={() => setHeld(settled)} onPointerLeave={() => { setHeld(null); setPointed(null); onMark?.(null); }}>
+        {rows.map(entry => <li key={entry.id} data-row="" data-lit={entry.id === shownLit ? '' : undefined} onPointerEnter={() => { setPointed(entry.id); onMark?.(entry.id); }}>
           <Link href="#" underline={false} data-row-target className="side-statistics-name" aria-label={projects?.has(entry.id) ? projects.get(entry.id)!.name + ' ' + (titles.get(entry.id) ?? entry.id) : undefined} onClick={event => { event.preventDefault(); onOpen(entry.id); }}>{projects?.has(entry.id) && <ProjectAvatar project={projects.get(entry.id)!} />}{titles.get(entry.id) ?? entry.id}</Link>
           <span className="side-statistics-figure">{compactNumber(entry.tokens)}</span>
         </li>)}
-        {others > 0 && <li className="side-statistics-more">and {plural(others, 'other')}</li>}
+        {others > 0 && <li className="side-statistics-more" onPointerEnter={() => { setPointed(null); onMark?.(null); }}>and {plural(others, 'other')}</li>}
       </ol> : <p className="side-statistics-none">No agent worked in this time.</p>}
     </section>}
 

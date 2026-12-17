@@ -106,11 +106,12 @@ export async function workSessions(database: HomeDatabase, projectRowId: number,
 /**
  * A work item's dates from its plan's header: created, accepted and completed (days), null where it
  * has none. Work with no design to accept (no planning stage) was never planned: its implementation
- * began when it was created, which `accepted` then says.
+ * began when it was created, which `accepted` then says. `registry`: the folder's registry, read
+ * once for many work items.
  */
-export async function workDates(root: string, workId: string): Promise<{ created: string | null; accepted: string | null; completed: string | null }> {
+export async function workDates(root: string, workId: string, registry?: Promise<Awaited<ReturnType<typeof readRegistry>> | null>): Promise<{ created: string | null; accepted: string | null; completed: string | null }> {
   const none = { created: null, accepted: null, completed: null };
-  const entry = (await readRegistry(root).catch(() => null))?.work_items.find(item => item.id === workId);
+  const entry = (await (registry ?? readRegistry(root).catch(() => null)))?.work_items.find(item => item.id === workId);
   if (typeof entry?.current_plan !== 'string' || entry.current_plan.split('/').includes('..')) return none;
   const header = parseFrontmatter((await readFile(path.join(root, ...entry.current_plan.split('/')), 'utf8').catch(() => '')).replace(/^﻿/, ''));
   const day = (value: unknown) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value) ? value : null;

@@ -284,6 +284,10 @@ test('a project\'s statistics put time on the days it was worked, by model and e
     assert.deepEqual([hours(all.current.agentMs), all.current.plansCompleted, all.buckets.map(bucket => hours(bucket.agents.reduce((total, entry) => total + entry.agentMs, 0)))], [5, 1, [0, 3, 2]]);
     // Each work item names its project: both have a work-0001.
     assert.deepEqual(all.buckets[1].work.map(entry => entry.project + ' ' + entry.id).sort(), ['app work-0001', 'shop work-0001']);
+    // The app's plan completes, its folder read again: the next period counts it.
+    write(path.join(appRoot, 'active/0001/plan.md'), plan('complete', 'title: Checkout app\ndesign_status: accepted\ncreated: "2026-10-11"\naccepted_at: "2026-10-12"\ncompleted_at: "2026-10-14"\n'));
+    const later = await projectStatistics(database, [{ projectRowId: shop.id, root, projectId: 'shop' }, { projectRowId: app.id, root: appRoot, projectId: 'app', files: '1.2' }], { from: local(12, 0).toISOString(), to: local(16, 0).toISOString(), unit: 'day' });
+    assert.equal(later.current.plansCompleted, 2);
   } finally { database.close(); }
 });
 

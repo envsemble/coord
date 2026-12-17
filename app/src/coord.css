@@ -1114,6 +1114,12 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
    toned by state in both themes: closed work quiet whatever its outcome, open work that is your turn
    in its amber, blocked in red. */
 .roadmap[data-far] .roadmap-node .work-node > * { opacity: 0; }
+/* Zoomed out, a work item's block: toned by its state, quieter closed, filled deeper where pointed at. */
+.roadmap-block.env-link { display: block; inline-size: 100%; block-size: 100%; min-block-size: 0; padding: 0; border-radius: var(--env-radius-control); background: color-mix(in srgb, var(--env-color-fg-default) 22%, var(--env-color-bg-page)); }
+.roadmap-block.env-link[data-quiet] { background: color-mix(in srgb, var(--env-color-fg-default) 9%, var(--env-color-bg-page)); }
+.roadmap-node[data-tone='attention'] .roadmap-block.env-link:not([data-quiet]) { background: color-mix(in srgb, var(--env-color-fg-warning) 38%, var(--env-color-bg-page)); }
+.roadmap-node[data-tone='danger'] .roadmap-block.env-link:not([data-quiet]) { background: color-mix(in srgb, var(--env-color-fg-danger) 38%, var(--env-color-bg-page)); }
+.roadmap-block.env-link:hover { background: color-mix(in srgb, var(--env-color-fg-default) 34%, var(--env-color-bg-page)); }
 .roadmap[data-far] .roadmap-node :is(div.work-node-elsewhere, .work-node-missing) { background: color-mix(in srgb, var(--env-color-fg-default) 22%, var(--env-color-bg-page)); }
 .roadmap[data-far] .roadmap-edges path { marker-end: none; }
 .roadmap[data-far] .roadmap-node .work-node { --env-card-container: color-mix(in srgb, var(--env-color-fg-default) 22%, var(--env-color-bg-page)); }
@@ -1137,7 +1143,8 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .roadmap-edges marker[data-look='part'] path { fill: var(--env-color-fg-muted); }
 .roadmap-edges marker[data-look='lit'] path { fill: var(--env-color-fg-default); }
 .roadmap-nodes { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
-.roadmap-node { position: absolute; display: flex; transition: opacity var(--env-motion-duration-fast) var(--env-motion-ease); }
+/* Of many nodes, none is laid out again as another changes. */
+.roadmap-node { position: absolute; display: flex; transition: opacity var(--env-motion-duration-fast) var(--env-motion-ease); contain: size layout style; }
 .roadmap-node > * { flex: 1; min-inline-size: 0; }
 .roadmap-node :is(.work-node-missing, .work-node-elsewhere):focus-visible { outline: 2px solid var(--env-color-border-focus); outline-offset: 2px; }
 /* Its number starts its facts' line, under its status icon, so its title has the node's width. */
@@ -1192,10 +1199,10 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .side-statistics-section :is(h3, p) { margin: 0; }
 .side-statistics-rows { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0 calc(-1 * var(--env-space-2)); padding: 0; list-style: none; }
 .side-statistics-rows > li { position: relative; display: flex; gap: var(--env-space-4); align-items: baseline; padding: var(--env-space-1) var(--env-space-2); border-radius: var(--env-radius-sm); }
-/* A row pointed at has the rows' hover fill; while it is, or its node is on the roadmap, the other rows step back. */
-.side-statistics-rows > li:has([data-row-target]:hover) { background: var(--env-color-bg-neutral-subtle-hover); }
+/* A row pointed at has the rows' hover fill; while it is, or its node is on the roadmap, the other rows step back. Said by attributes, not :has() of :hover, which every hover in the window would make the page check. */
+.side-statistics-rows > li[data-row]:hover { background: var(--env-color-bg-neutral-subtle-hover); }
 .side-statistics-rows > li { transition: opacity var(--env-motion-duration-fast) var(--env-motion-ease); }
-.side-statistics-rows:has(> li[data-lit], > li > [data-row-target]:hover) > li:not([data-lit], :has([data-row-target]:hover)) { opacity: 0.35; }
+.side-statistics-rows[data-lit] > li:not([data-lit]) { opacity: 0.35; }
 .side-statistics-name { flex: 1; min-inline-size: 0; overflow: hidden; color: var(--env-color-fg-default); text-overflow: ellipsis; white-space: nowrap; }
 .side-statistics-name[data-row-target]::after { position: absolute; inset: 0; content: ''; }
 /* Of several projects' work, a work item's project before its title. */

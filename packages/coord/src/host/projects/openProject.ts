@@ -38,7 +38,11 @@ async function exists(directory: string) {
 
 export interface OpenProjectOptions { projectId: string; database: HomeDatabase | null; log: Logger; onChange(state: OpenProjectState): void; watchDelay?: { debounce: number; maxWait: number } }
 
+let opened = 0;
+
 export class OpenProject {
+  /** Which opening of its folder this is: `files` counts again from the next. */
+  readonly opening = ++opened;
   readonly root: string;
   readonly name: string;
   status: ProjectStatus = 'loading';
