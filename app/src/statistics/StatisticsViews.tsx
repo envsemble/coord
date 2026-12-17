@@ -8,7 +8,7 @@ import { ProjectAvatar } from '../projects/ProjectMenu';
 import { roadmapPlace, statisticsPlace, type Place } from '../navigation/targets';
 import type { Project } from '../types';
 
-export type StatisticsView = 'statistics' | 'roadmap';
+type StatisticsView = 'statistics' | 'roadmap';
 
 /** The switch between the statistics and the roadmap. */
 export function ViewSwitch({ value, onChange }: { value: StatisticsView; onChange(view: StatisticsView): void }) {
