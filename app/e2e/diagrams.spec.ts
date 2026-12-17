@@ -40,10 +40,10 @@ test('a capture, its later captures and its proposals are one diagram with layer
   // A proposal opens with its changes beside it, which stay open across its family's proposals.
   await openDiagrams(window, 'Checkout · proposed payment methods');
   await showFiles(window);
-  // The Files tree lists the layers under the capture (named by its date), the proposals by title, the one shown marked; no picker, no card over the canvas.
+  // The Files tree lists the layers under the capture (named by its date, with its year once that has passed), the proposals by title, the one shown marked; no picker, no card over the canvas.
   const tree = window.locator('.plan-files');
   const layer = (file: string) => tree.locator(`[role="treeitem"][data-id="f:active/0001-saved-payment-methods/diagrams/${file}"]`);
-  await expect(tree.locator('[role="treeitem"][data-id*="/diagrams/checkout-"]')).toHaveText(['checkout-capture.puml Sep 14', 'checkout-alternative.puml Proposal', 'checkout-proposal.puml Proposal']);
+  await expect(tree.locator('[role="treeitem"][data-id*="/diagrams/checkout-"]')).toHaveText([/^checkout-capture\.puml Sep 14(, 2026)?$/, 'checkout-alternative.puml Proposal', 'checkout-proposal.puml Proposal']);
   await expect(layer('checkout-capture.puml')).toHaveAttribute('aria-expanded', 'true');
   await expect(layer('checkout-proposal.puml')).toHaveAttribute('aria-selected', 'true');
   await expect(window.getByRole('menu', { name: 'Choose a diagram' })).toHaveCount(0);
@@ -67,9 +67,9 @@ test('a capture, its later captures and its proposals are one diagram with layer
   await cameraSettled(window);
   const settled = await placement();
   // [ steps to the version before in the model's history (the capture, then the proposals over it), the marker
-  // following; ] steps to the next, and stays at the last.
+  // following, and stays at the first; ] steps to the next, and stays at the last.
   const title = window.locator('.diagrams .diagram-title');
-  for (const [key, shown] of [['[', 'Checkout · alternative: methods on the customer'], ['[', 'Checkout · captured TypeScript'], [']', 'Checkout · alternative: methods on the customer'], [']', 'Checkout · proposed payment methods'], [']', 'Checkout · proposed payment methods'], ['[', 'Checkout · alternative: methods on the customer']] as const) {
+  for (const [key, shown] of [['[', 'Checkout · alternative: methods on the customer'], ['[', 'Checkout · captured TypeScript'], ['[', 'Checkout · captured TypeScript'], [']', 'Checkout · alternative: methods on the customer'], [']', 'Checkout · proposed payment methods'], [']', 'Checkout · proposed payment methods'], ['[', 'Checkout · alternative: methods on the customer']] as const) {
     await window.keyboard.press(key);
     await expect(title).toHaveText(shown);
     // At once, in the same panel: no loading state, and the selection kept.
@@ -77,7 +77,8 @@ test('a capture, its later captures and its proposals are one diagram with layer
     expect((await placement()).samePanel).toBe(true);
     await expect(node(window, 'CheckoutService')).toHaveAttribute('aria-pressed', 'true');
     // Each version is laid out for what it holds, its boxes gliding to their places. The proposals share
-    // a camera (the capture has its own), and back at the first one the element is where it was.
+    // a camera, and back at the first one the element is where it was. (For now the capture opens on a
+    // camera of its own, which the viewer's notes say a switch should keep: not checked here until it does.)
     if (shown !== 'Checkout · captured TypeScript') await expect.poll(async () => (await placement()).camera).toBe(settled.camera);
     if (shown === 'Checkout · proposed payment methods') await expect.poll(placement).toEqual(settled);
   }

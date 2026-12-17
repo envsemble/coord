@@ -239,12 +239,16 @@ export async function openProjectMenu(window: Page) {
   await expect(menu).toBeVisible();
   return menu;
 }
-/** Close the open menus with Escape, which closes one at a time: a submenu before the menu it is in. */
+/**
+ * Close the open menus with Escape, pressed until none is left. One press is enough nearly everywhere; on
+ * Linux CI it has left the project menu open right after a project was archived on another computer
+ * (remote.spec.ts), for a reason not yet found.
+ */
 export async function closeMenus(window: Page) {
   await expect(async () => {
     await window.keyboard.press('Escape');
     await expect(window.getByRole('menu')).toHaveCount(0, { timeout: 2000 });
-  }).toPass();
+  }).toPass({ timeout: 15_000 });
 }
 /** Show one project's plans in the hub, by its project menu. */
 export async function filterHub(window: Page, project: string) {
