@@ -33,8 +33,8 @@ export type RoadmapShow = 'all' | 'open' | 'closed';
 export interface RoadmapNode {
   key: string;
   kind: 'work' | 'elsewhere' | 'missing';
-  /** The work ID it stands for. */
-  workId: string;
+  /** The work ID it stands for, and the project of its work (null for the other end of a handoff, which its link names). */
+  workId: string; projectId: string | null;
   work: Work | null;
   link: HandoffLink | null;
   /** When its work started and last moved (epoch ms); null for a node of no work of this project, and for work not started. */
@@ -122,11 +122,23 @@ interface Draft extends RoadmapNode {
 /** The graph of the work shown: its nodes by key, and its edges. */
 interface Graph { drafts: Map<string, Draft>; edges: RoadmapEdge[] }
 
-/** The nodes and edges of the work shown, and the counts for the filter. */
-function graph(work: readonly Work[], projectId: string, show: RoadmapShow, now: number): Graph & { counts: Roadmap['counts'] } {
-  const known = new Map(work.map(item => [item.id, item]));
+/** The work of one project of a roadmap. */
+export interface RoadmapSource { projectId: string; work: readonly Work[] }
+/** A work item's node's key: its ID, after its project's ID on a roadmap of several projects. */
+export const workKey = (projectId: string | null | undefined, workId: string) => projectId ? projectId + '/' + workId : workId;
+
+/**
+ * The nodes and edges of the work shown, and the counts for the filter. A node's key is its work's ID;
+ * on a roadmap of several projects (`several`), its project's ID and its work's (`project/work-0001`),
+ * so their work stays apart, and a handoff between two of them is a line between their nodes.
+ */
+function graph(sources: readonly RoadmapSource[], several: boolean, show: RoadmapShow, now: number): Graph & { counts: Roadmap['counts'] } {
+  const keyOf = (projectId: string, workId: string) => workKey(several ? projectId : null, workId);
+  const loaded = new Set(sources.map(source => source.projectId));
+  const work = sources.flatMap(source => source.work.map(item => ({ item, projectId: source.projectId, key: keyOf(source.projectId, item.id) })));
+  const known = new Map(work.map(entry => [entry.key, entry]));
   const isClosed = (item: Work) => item.location === 'archived';
-  const counts = { all: work.length, open: work.filter(item => !isClosed(item)).length, closed: work.filter(isClosed).length };
+  const counts = { all: work.length, open: work.filter(entry => !isClosed(entry.item)).length, closed: work.filter(entry => isClosed(entry.item)).length };
   const shown = (item: Work) => show === 'all' || (show === 'closed') === isClosed(item);
 
   const drafts = new Map<string, Draft>();
@@ -141,44 +153,48 @@ function graph(work: readonly Work[], projectId: string, show: RoadmapShow, now:
     drafts.get(to)!.preds.push(from);
   };
 
-  // This project's work: each item it shows, placed at when its work started (never later than now).
-  for (const item of work) {
+  // The projects' work: each item shown, placed at when its work started (never later than now).
+  for (const { item, projectId, key } of work) {
     if (!shown(item)) continue;
     const when = workedOn(item);
-    add({ key: item.id, kind: 'work', workId: item.id, work: item, link: null, start: Math.min(when?.start ?? now, now), end: Math.min(when?.end ?? now, now), closed: isClosed(item), anchor: null });
+    add({ key, kind: 'work', workId: item.id, projectId, work: item, link: null, start: Math.min(when?.start ?? now, now), end: Math.min(when?.end ?? now, now), closed: isClosed(item), anchor: null });
   }
-  // A work item's parts in their order; a part the project does not have is drawn after the part before it.
-  for (const item of work) {
+  // A work item's parts in their order; a part its project does not have is drawn after the part before it.
+  for (const { item, projectId } of work) {
     if (!item.parts?.length) continue;
     let previous: string | null = null;
     for (const id of [item.id, ...item.parts]) {
-      const part = known.get(id);
-      if (part && !drafts.has(id)) { previous = null; continue; }
+      const key = keyOf(projectId, id), part = known.get(key);
+      if (part && !drafts.has(key)) { previous = null; continue; }
       if (!part) {
         if (previous === null) continue;
-        add({ key: 'missing:' + id, kind: 'missing', workId: id, work: null, link: null, start: null, end: null, closed: false, anchor: { key: previous, side: 1 } });
-        join(previous, 'missing:' + id, 'part');
-        previous = 'missing:' + id;
+        add({ key: 'missing:' + key, kind: 'missing', workId: id, projectId, work: null, link: null, start: null, end: null, closed: false, anchor: { key: previous, side: 1 } });
+        join(previous, 'missing:' + key, 'part');
+        previous = 'missing:' + key;
         continue;
       }
-      if (previous) join(previous, id, 'part');
-      previous = id;
+      if (previous) join(previous, key, 'part');
+      previous = key;
     }
   }
-  // Handoffs: from the work continued to the work continuing it. Within the project each is found on
-  // the continuing work; a handoff with another project's work, on this project's end of it.
+  // Handoffs: from the work continued to the work continuing it. Between the projects shown each is
+  // found on either end; a handoff with the work of a project not shown, on the end that is.
   const elsewhere = (link: HandoffLink, anchor: string, side: -1 | 1) => {
     const key = 'elsewhere:' + (link.projectId ?? link.project) + ':' + link.workId;
-    if (!drafts.has(key)) add({ key, kind: 'elsewhere', workId: link.workId, work: null, link, start: null, end: null, closed: link.state === 'closed', anchor: { key: anchor, side } });
+    if (!drafts.has(key)) add({ key, kind: 'elsewhere', workId: link.workId, projectId: null, work: null, link, start: null, end: null, closed: link.state === 'closed', anchor: { key: anchor, side } });
     return key;
   };
-  for (const item of work) {
-    if (!drafts.has(item.id)) continue;
+  const within = (link: HandoffLink) => link.projectId !== null && loaded.has(link.projectId);
+  for (const { item, key } of work) {
+    if (!drafts.has(key)) continue;
     for (const link of item.continues ?? []) {
-      if (link.projectId !== projectId) join(elsewhere(link, item.id, -1), item.id, 'handoff');
-      else if (drafts.has(link.workId)) join(link.workId, item.id, 'handoff');
+      if (!within(link)) join(elsewhere(link, key, -1), key, 'handoff');
+      else if (drafts.has(keyOf(link.projectId!, link.workId))) join(keyOf(link.projectId!, link.workId), key, 'handoff');
     }
-    for (const link of item.continuedIn ?? []) if (link.projectId !== projectId) join(item.id, elsewhere(link, item.id, 1), 'handoff');
+    for (const link of item.continuedIn ?? []) {
+      if (!within(link)) join(key, elsewhere(link, key, 1), 'handoff');
+      else if (drafts.has(keyOf(link.projectId!, link.workId))) join(key, keyOf(link.projectId!, link.workId), 'handoff');
+    }
   }
   return { drafts, edges, counts };
 }
@@ -383,8 +399,17 @@ export function yTime({ line }: Pick<Roadmap, 'line'>, y: number): number {
 
 /** The roadmap of a project's work (`work`, its snapshot's), the project being `projectId`. */
 export function roadmap(work: readonly Work[], projectId: string, options: RoadmapOptions = {}): Roadmap {
+  return layout([{ projectId, work }], false, options);
+}
+
+/** The roadmap of several projects' work together, on one time line, its nodes keyed by project (workKey). */
+export function roadmapOf(sources: readonly RoadmapSource[], options: RoadmapOptions = {}): Roadmap {
+  return layout(sources, true, options);
+}
+
+function layout(sources: readonly RoadmapSource[], several: boolean, options: RoadmapOptions): Roadmap {
   const { show = 'all', now = Date.now(), dayHeight = 1, nodeHeight = 7, gap = 1, week = 0, lanes: laneLimit = Infinity } = options;
-  const built = graph(work, projectId, show, now);
+  const built = graph(sources, several, show, now);
   const nodes = order(built);
   const placed = place(nodes, built.drafts, now, { dayHeight, nodeHeight, gap, week, laneLimit });
   const line = dates(nodes, placed.line, now, { nodeHeight, gap, week }, placed.later);

@@ -10,6 +10,12 @@ import { useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
 import { clampCamera, leftAt, openingCamera, padding, revealCamera, widthAt, zoomAbout, zoomLimits, type Camera, type Size } from './camera';
 
 const wheelZoom = 0.0015, panEasing = 50, dragEasing = 28, zoomEasing = 90;
+/**
+ * A flick: a drag let go while moving keeps going, slowing as a touch screen's scroll does (its speed
+ * falls by e every `coastTime` ms), from the speed of its last `flickWindow` ms, if it moved in the last
+ * `flickRest` ms and faster than `flickSpeed` px/ms.
+ */
+const coastTime = 325, flickWindow = 100, flickRest = 50, flickSpeed = 0.2;
 /** How far a press moves before it is a drag rather than a click. */
 const dragThreshold = 4;
 /** The grid's dots, as the diagram canvas draws them: how far its layer reaches past the canvas, and its sizes per doubling of the zoom. */
@@ -61,6 +67,7 @@ export function useRoadmapCamera({ canvas, surface, world, grid, content, dates,
     let current: Camera = { y: 0, scale: 1 }, target = current;
     let size: Size = { width: 1, height: 1 }, view: Size = { width: 1, height: 1 };
     let frame: number | null = null, time = 0, easing = panEasing, reduced = false, fitted = false, gridLevel = 0;
+    let glide: number | null = null;
 
     const paint = () => {
       const left = leftAt(current.scale, datesRef.current);
@@ -92,7 +99,9 @@ export function useRoadmapCamera({ canvas, surface, world, grid, content, dates,
       paintRef.current(current, left);
     };
     const settle = () => { if (world.current) world.current.style.willChange = ''; };
+    const halt = () => { if (glide !== null) cancelAnimationFrame(glide); glide = null; };
     const stop = () => {
+      halt();
       if (frame !== null) cancelAnimationFrame(frame);
       frame = null;
       target = current;
@@ -126,11 +135,26 @@ export function useRoadmapCamera({ canvas, surface, world, grid, content, dates,
       }
     };
     const zoomTo = (scale: number, at = view.height / 2, duration = zoomEasing) => {
+      halt();
       const { min, max } = zoomLimits(size, view);
       move(zoomAbout(target, Math.min(max, Math.max(min, scale)), at), duration);
     };
     const pan = (dy: number, duration = panEasing) => move({ ...target, y: target.y + dy }, duration);
     const fit = () => { zoomTo(zoomLimits(size, view).min); fitted = true; };
+    /** Keeps moving at a flick's speed (px/ms), slowing, until it stops or the roadmap's end holds it. */
+    const coast = (speed: number) => {
+      halt();
+      if (reduced) return;
+      let last = performance.now();
+      const tick = (now: number) => {
+        const elapsed = Math.max(0, Math.min(now - last, 64)), before = target.y;
+        last = now;
+        pan(speed * elapsed, dragEasing);
+        speed *= Math.exp(-elapsed / coastTime);
+        glide = Math.abs(speed) < 0.02 || (elapsed > 0 && target.y === before) ? null : requestAnimationFrame(tick);
+      };
+      glide = requestAnimationFrame(tick);
+    };
 
     /** Follows the canvas' size and the roadmap's; opens at the newest end when asked to. */
     const measure = (next: Size, open: number | null) => {
@@ -162,15 +186,17 @@ export function useRoadmapCamera({ canvas, surface, world, grid, content, dates,
       listen('wheel', event => {
         if (event.ctrlKey || event.metaKey) return;
         event.preventDefault();
+        halt();
         const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? view.height : 1;
         if (event.deltaY) zoomTo(target.scale * Math.exp(-event.deltaY * unit * wheelZoom), heightOf(event));
       }, { passive: false });
 
       // A press pans once it moves; until then it is the node's (or the canvas'), so a click opens the node.
       const pointers = new Map<number, number>();
-      let drag: { id: number; start: number; last: number; moved: boolean } | null = null;
+      let drag: { id: number; start: number; last: number; moved: boolean; moves: { at: number; time: number }[] } | null = null;
       let pinch: { middle: number; distance: number } | null = null;
-      let swallow = false;
+      // A press that caught a flick only catches it: its click opens nothing.
+      let swallow = false, caught = false;
       const pinchOf = (): { middle: number; distance: number } | null => {
         const heights = [...pointers.values()];
         return heights.length < 2 ? null : { middle: (heights[0] + heights[1]) / 2, distance: Math.abs(heights[1] - heights[0]) };
@@ -178,7 +204,9 @@ export function useRoadmapCamera({ canvas, surface, world, grid, content, dates,
       listen('pointerdown', event => {
         if (event.button !== 0 || (event.target as Element).closest('.roadmap-zoom')) return;
         pointers.set(event.pointerId, heightOf(event));
-        if (pointers.size === 1) drag = { id: event.pointerId, start: heightOf(event), last: heightOf(event), moved: false };
+        // A press catches the roadmap where a flick left it moving.
+        if (glide !== null) { stop(); caught = true; }
+        if (pointers.size === 1) drag = { id: event.pointerId, start: heightOf(event), last: heightOf(event), moved: false, moves: [] };
         else { pinch = pinchOf(); stop(); }
       });
       listen('pointermove', event => {
@@ -201,10 +229,18 @@ export function useRoadmapCamera({ canvas, surface, world, grid, content, dates,
         }
         if (drag.moved) pan(at - drag.last, dragEasing);
         drag.last = at;
+        drag.moves = [...drag.moves.filter(item => event.timeStamp - item.time < flickWindow), { at, time: event.timeStamp }];
       });
       const end = (event: PointerEvent) => {
         if (!pointers.delete(event.pointerId)) return;
-        if (drag?.moved || pinch) {
+        // Let go while moving: it coasts on.
+        if (event.type === 'pointerup' && drag?.moved && drag.id === event.pointerId && !pinch) {
+          const moves = drag.moves.filter(item => event.timeStamp - item.time < flickWindow), first = moves[0], last = moves.at(-1);
+          const speed = first && last && last.time > first.time && event.timeStamp - last.time < flickRest ? (last.at - first.at) / (last.time - first.time) : 0;
+          if (Math.abs(speed) > flickSpeed) coast(speed);
+        }
+        if (drag?.moved || pinch || caught) {
+          caught = false;
           swallow = true;
           setTimeout(() => { swallow = false; });
         }
@@ -242,7 +278,8 @@ export function useRoadmapCamera({ canvas, surface, world, grid, content, dates,
         zoomBy: (factor: number) => zoomTo(target.scale * factor),
         reset: () => zoomTo(1),
         fit,
-        reveal: (top: number, bottom: number) => move(revealCamera(target, top, bottom, size, view), zoomEasing),
+        // A flick still coasting stops: it would carry what is shown out of view again.
+        reveal: (top: number, bottom: number) => { halt(); move(revealCamera(target, top, bottom, size, view), zoomEasing); },
         repaint: paint,
       } satisfies RoadmapCamera,
     };

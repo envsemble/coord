@@ -259,6 +259,9 @@ test('a project\'s statistics put time on the days it was worked, by model and e
       efforts: [{ agent: null, model: 'claude-opus', effort: 'high', agentMs: 4 * 3_600_000, tokens: 100 }],
     } }));
     const statistics = await projectStatistics(database, [{ projectRowId: shop.id, root }], { from: local(12, 0).toISOString(), to: local(15, 0).toISOString(), unit: 'day' });
+    // Asked as all plans', a project alone names its work's project: not the project's own statistics, kept for the same period.
+    const alone = await projectStatistics(database, [{ projectRowId: shop.id, root, projectId: 'shop' }], { from: local(12, 0).toISOString(), to: local(15, 0).toISOString(), unit: 'day' });
+    assert.deepEqual([statistics.buckets[1].work[0].project, alone.buckets[1].work[0].project], [undefined, 'shop']);
     const hours = (ms: number) => ms / 3_600_000;
     assert.deepEqual(statistics.buckets.map(bucket => [bucket.start, hours(bucket.agents.reduce((total, entry) => total + entry.agentMs, 0)), bucket.completed.map(plan => plan.id)]), [
       [local(12, 0).toISOString(), 0, []], [local(13, 0).toISOString(), 2, []], [local(14, 0).toISOString(), 2, ['work-0001']],
@@ -277,8 +280,10 @@ test('a project\'s statistics put time on the days it was worked, by model and e
     insertReport(database, app.id, 'work-0001', createReport({ model: 'claude-opus', session: 's2', at: local(13, 12), stage: 'implementation', measured: {
       since: local(13, 11).toISOString(), agentMs: 3_600_000, models: [], intervals: [{ agent: null, start: local(13, 11).toISOString(), end: local(13, 12).toISOString() }],
     } }));
-    const all = await projectStatistics(database, [{ projectRowId: shop.id, root }, { projectRowId: app.id, root: appRoot }], { from: local(12, 0).toISOString(), to: local(15, 0).toISOString(), unit: 'day' });
+    const all = await projectStatistics(database, [{ projectRowId: shop.id, root, projectId: 'shop' }, { projectRowId: app.id, root: appRoot, projectId: 'app' }], { from: local(12, 0).toISOString(), to: local(15, 0).toISOString(), unit: 'day' });
     assert.deepEqual([hours(all.current.agentMs), all.current.plansCompleted, all.buckets.map(bucket => hours(bucket.agents.reduce((total, entry) => total + entry.agentMs, 0)))], [5, 1, [0, 3, 2]]);
+    // Each work item names its project: both have a work-0001.
+    assert.deepEqual(all.buckets[1].work.map(entry => entry.project + ' ' + entry.id).sort(), ['app work-0001', 'shop work-0001']);
   } finally { database.close(); }
 });
 

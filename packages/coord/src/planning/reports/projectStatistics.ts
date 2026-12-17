@@ -12,8 +12,9 @@ import { mergeSpans, sessionGap, storedReports, type WorkReport } from './report
 
 export interface PeriodFigures { agentMs: number; activeMs: number; plansCompleted: number; medianImplementingMs: number | null; waitedMs: number }
 /** A project the statistics cover: its row and its planning folder. */
-export interface StatisticsSource { projectRowId: number; root: string }
-export interface StatisticsBucket { start: string; agents: { model: string | null; effort: string | null; agentMs: number }[]; activeMs: number; tokens: number; models: { model: string | null; tokens: number }[]; work: { id: string; agentMs: number; tokens: number }[]; completed: { id: string; title: string }[] }
+/** A project to count: its row, its folder, and its ID, which statistics of several projects name each work item's project by. */
+export interface StatisticsSource { projectRowId: number; root: string; projectId?: string }
+export interface StatisticsBucket { start: string; agents: { model: string | null; effort: string | null; agentMs: number }[]; activeMs: number; tokens: number; models: { model: string | null; tokens: number }[]; work: { id: string; project?: string; agentMs: number; tokens: number }[]; completed: { id: string; title: string }[] }
 export interface ProjectStatisticsEntry {
   from: string | null; to: string; unit: 'day' | 'week';
   current: PeriodFigures; previous: PeriodFigures | null;
@@ -108,7 +109,8 @@ const cache = new Map<string, Promise<ProjectStatisticsEntry>>();
 export function projectStatistics(database: HomeDatabase, sources: StatisticsSource[], period: { from: string | null; to: string | null; unit: 'day' | 'week' }, now = Date.now()): Promise<ProjectStatisticsEntry> {
   const ids = sources.map(source => source.projectRowId);
   const waits = database.db.prepare(`SELECT count(*) AS n, ifnull(max(id), 0) AS last, ifnull(max(ended_at), '') AS ended FROM session_wait WHERE project_id IN (${ids.map(() => '?').join(', ') || 'NULL'})`).get(...ids) as { n: number; last: number; ended: string };
-  const key = [ids.join(','), period.from, period.to ?? Math.floor(now / 60_000), period.unit, database.reportsMark(), waits.n, waits.last, waits.ended].join('|');
+  // The projects' IDs too: given them, the work is named by project (all plans'), not otherwise (a project's).
+  const key = [sources.map(source => source.projectRowId + ':' + (source.projectId ?? '')).join(','), period.from, period.to ?? Math.floor(now / 60_000), period.unit, database.reportsMark(), waits.n, waits.last, waits.ended].join('|');
   const cached = cache.get(key);
   if (cached) return cached;
   if (cache.size >= 20) cache.delete(cache.keys().next().value!);
@@ -131,6 +133,7 @@ async function compute(database: HomeDatabase, sources: StatisticsSource[], peri
     for (const item of [...summary.active, ...summary.closed]) work.push({ ...item, key: source.projectRowId + '\0' + item.id, source });
   }
   const { pieces, spends } = piecesOf(reports);
+  const projectOf = new Map(sources.map(source => [String(source.projectRowId), source.projectId]));
   const to = period.to ? Date.parse(period.to) : now;
   const firstPlan = Math.min(...work.map(item => localDay(item.completed) ?? Infinity));
   const first = Math.min(...pieces.map(piece => piece.start), ...spends.map(spend => spend.at), firstPlan);
@@ -159,8 +162,15 @@ async function compute(database: HomeDatabase, sources: StatisticsSource[], peri
     const end = Math.min(nextBucket(start, period.unit), to), begin = Math.max(start, from);
     const byLevel = new Map<string, { model: string | null; effort: string | null; agentMs: number }>();
     // Each work item's share of the bucket, by its ID (its project's row before it, for all plans').
-    const byWork = new Map<string, { id: string; agentMs: number; tokens: number }>();
-    const workEntry = (key: string) => { let entry = byWork.get(key); if (!entry) byWork.set(key, entry = { id: key.slice(key.indexOf('\0') + 1), agentMs: 0, tokens: 0 }); return entry; };
+    const byWork = new Map<string, { id: string; project?: string; agentMs: number; tokens: number }>();
+    const workEntry = (key: string) => {
+      let entry = byWork.get(key);
+      if (!entry) {
+        const split = key.indexOf('\0'), project = projectOf.get(key.slice(0, split));
+        byWork.set(key, entry = { id: key.slice(split + 1), ...(project ? { project } : {}), agentMs: 0, tokens: 0 });
+      }
+      return entry;
+    };
     let tokens = 0;
     const byModel = new Map<string | null, number>();
     for (const spend of spends) if (spend.at >= begin && spend.at < end) { tokens += spend.tokens; workEntry(spend.workId).tokens += spend.tokens; byModel.set(spend.model, (byModel.get(spend.model) ?? 0) + spend.tokens); }

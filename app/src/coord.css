@@ -540,6 +540,8 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .seen-mark { flex: none; margin-block: -0.1875rem; }
 .hub-row-mark { display: inline-flex; flex: none; }
 .work-node-head > .seen-mark { margin-block: 0; margin-inline-start: auto; }
+/* On the roadmap of every project, a node's project, at its corner. */
+.roadmap-node .work-node-head > .project-avatar { margin-inline-start: auto; }
 .prose :is(h1, h2, h3, h4, h5, h6)[data-changed], .ledger-step[data-finished] { position: relative; }
 .section-change-mark::before, .ledger-step[data-finished]::before, .plan-changes-mark {
   content: ''; inline-size: 0.1875rem; border-radius: var(--env-radius-full); background: var(--env-color-border-neutral-strong);
@@ -1118,6 +1120,8 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .roadmap[data-far] .roadmap-node .work-node[data-quiet] { --env-card-container: color-mix(in srgb, var(--env-color-fg-default) 9%, var(--env-color-bg-page)); }
 .roadmap[data-far] .roadmap-node[data-tone='attention'] .work-node:not([data-quiet]) { --env-card-container: color-mix(in srgb, var(--env-color-fg-warning) 38%, var(--env-color-bg-page)); }
 .roadmap[data-far] .roadmap-node[data-tone='danger'] .work-node:not([data-quiet]) { --env-card-container: color-mix(in srgb, var(--env-color-fg-danger) 38%, var(--env-color-bg-page)); }
+/* A node pointed at, or its row in the statistics: the other nodes step back. */
+.roadmap[data-lit] .roadmap-node:not([data-lit]) { opacity: 0.35; }
 @media (forced-colors: active) { .roadmap-grid { display: none; } }
 .roadmap-edges { position: absolute; inset-block-start: 0; inset-inline-start: 0; overflow: visible; pointer-events: none; }
 /* Handoffs are dashed hairlines in the outline colour, so a long one running along a channel reads as
@@ -1133,7 +1137,7 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .roadmap-edges marker[data-look='part'] path { fill: var(--env-color-fg-muted); }
 .roadmap-edges marker[data-look='lit'] path { fill: var(--env-color-fg-default); }
 .roadmap-nodes { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
-.roadmap-node { position: absolute; display: flex; }
+.roadmap-node { position: absolute; display: flex; transition: opacity var(--env-motion-duration-fast) var(--env-motion-ease); }
 .roadmap-node > * { flex: 1; min-inline-size: 0; }
 .roadmap-node :is(.work-node-missing, .work-node-elsewhere):focus-visible { outline: 2px solid var(--env-color-border-focus); outline-offset: 2px; }
 /* Its number starts its facts' line, under its status icon, so its title has the node's width. */
@@ -1144,16 +1148,18 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .work-node-elsewhere .project-avatar { flex: none; }
 .work-node-elsewhere .work-node-facts { padding-inline-start: calc(1.25rem + var(--env-space-2)); }
 
-/* A project's statistics beside its roadmap: the statistics at the left, scrolling on their own, of the
-   time the roadmap shows (RoadmapSideStatistics); then, from the canvas' top to its bottom, the tokens
+/* A project's statistics beside its roadmap: the statistics at the left, of the time the roadmap shows
+   (RoadmapSideStatistics), centred in all the room the chart and the roadmap leave (more as the
+   roadmap zooms out), scrolling on their own where they are taller; then, from the canvas' top to its bottom, the tokens
    used each day as an area down the roadmap's time line (RoadmapStatistics), its baseline against the
    roadmap and busier days reaching out to the left, as wide as with the roadmap at 100%; then the
    roadmap, which narrows as it zooms out, the two kept at the right. All on the page's fill with
    nothing between. The wheel and a drag over the chart move the roadmap. */
 .roadmap-page .statistics-split { display: flex; flex: 1; flex-direction: row; min-block-size: 0; }
-.roadmap-page .statistics-side { display: block; flex: none; min-block-size: 0; overflow: hidden auto; overscroll-behavior: contain; }
-.roadmap-page .statistics-roadmap { display: flex; flex: 1; flex-direction: column; min-inline-size: 0; min-block-size: 0; }
-.roadmap-page .roadmap-split { position: relative; display: flex; flex: 1; flex-direction: row; justify-content: flex-end; min-block-size: 0; overflow: hidden; background-color: var(--env-color-bg-page); touch-action: none; overscroll-behavior: none; user-select: none; }
+.roadmap-page .statistics-side { display: flex; flex: 1; min-inline-size: 0; min-block-size: 0; overflow: hidden auto; overscroll-behavior: contain; }
+.roadmap-page .statistics-roadmap { display: flex; flex: none; flex-direction: column; min-inline-size: 0; min-block-size: 0; }
+.roadmap-page .statistics-roadmap:has(> .page-empty) { flex: 1; }
+.roadmap-page .roadmap-split { position: relative; display: flex; flex: 1; flex-direction: row; min-block-size: 0; overflow: hidden; background-color: var(--env-color-bg-page); touch-action: none; overscroll-behavior: none; user-select: none; }
 .roadmap-split.is-dragging, .roadmap-split.is-dragging * { cursor: grabbing; }
 .roadmap-page .roadmap-beside { position: relative; display: block; flex: none; min-inline-size: 14rem; min-block-size: 0; }
 .roadmap-page .roadmap-split > .roadmap { flex: none; }
@@ -1173,7 +1179,7 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 /* The statistics, in type alone: the time in view as their heading, beside the period; its three figures
    large, each over its name; then the work and the models as rows of a name and its tokens, aligned
    figures at the end; the project's totals last, quieter. A work row fills under the pointer. */
-.side-statistics { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--env-space-7); max-inline-size: 36rem; padding: var(--env-space-5) var(--env-space-6) var(--env-space-7); }
+.side-statistics { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--env-space-7); inline-size: 100%; max-inline-size: 36rem; margin: auto; padding: var(--env-space-5) var(--env-space-6) var(--env-space-7); }
 .side-statistics-span { margin: 0; font: var(--env-type-title); }
 .side-statistics-days { color: var(--env-color-fg-muted); font-weight: var(--env-font-weight-regular); }
 .side-statistics-figures { display: flex; flex-wrap: wrap; align-items: last baseline; gap: var(--env-space-4) var(--env-space-6); margin: 0; }
@@ -1186,9 +1192,14 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .side-statistics-section :is(h3, p) { margin: 0; }
 .side-statistics-rows { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0 calc(-1 * var(--env-space-2)); padding: 0; list-style: none; }
 .side-statistics-rows > li { position: relative; display: flex; gap: var(--env-space-4); align-items: baseline; padding: var(--env-space-1) var(--env-space-2); border-radius: var(--env-radius-sm); }
+/* A row pointed at has the rows' hover fill; while it is, or its node is on the roadmap, the other rows step back. */
 .side-statistics-rows > li:has([data-row-target]:hover) { background: var(--env-color-bg-neutral-subtle-hover); }
+.side-statistics-rows > li { transition: opacity var(--env-motion-duration-fast) var(--env-motion-ease); }
+.side-statistics-rows:has(> li[data-lit], > li > [data-row-target]:hover) > li:not([data-lit], :has([data-row-target]:hover)) { opacity: 0.35; }
 .side-statistics-name { flex: 1; min-inline-size: 0; overflow: hidden; color: var(--env-color-fg-default); text-overflow: ellipsis; white-space: nowrap; }
 .side-statistics-name[data-row-target]::after { position: absolute; inset: 0; content: ''; }
+/* Of several projects' work, a work item's project before its title. */
+.side-statistics-name .project-avatar { display: inline-grid; vertical-align: middle; margin-inline-end: var(--env-space-2); }
 .side-statistics-figure { flex: none; color: var(--env-color-fg-muted); font-variant-numeric: tabular-nums; }
 .side-statistics-more, .side-statistics-none { color: var(--env-color-fg-muted); }
 .side-statistics-total p { display: flex; flex-wrap: wrap; gap: 0 var(--env-space-4); color: var(--env-color-fg-muted); font-variant-numeric: tabular-nums; }

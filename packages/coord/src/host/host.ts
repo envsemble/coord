@@ -767,8 +767,9 @@ export class Host {
       }
       case 'projects.statistics': {
         const { projectIds, from, to, unit } = p as Methods['projects.statistics']['params'];
-        const rows = await Promise.all([...new Set(projectIds)].map(projectId => this.projectRowOf(projectId)));
-        return projectStatistics(this.database, rows.map(row => ({ projectRowId: row.id, root: row.folder })), { from, to, unit }) as never;
+        const ids = [...new Set(projectIds)];
+        const rows = await Promise.all(ids.map(projectId => this.projectRowOf(projectId)));
+        return projectStatistics(this.database, rows.map((row, index) => ({ projectRowId: row.id, root: row.folder, projectId: ids[index] })), { from, to, unit }) as never;
       }
       case 'work.timeline': {
         const { projectId, work } = p as Methods['work.timeline']['params'];

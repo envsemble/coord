@@ -8,7 +8,7 @@ import { Alert, Button, Disclosure, IconButton, Popover, SegmentedControl, Table
 import { Loading } from '../ui/Loading';
 import { EmptyState } from '../ui/EmptyState';
 import { InfoIcon, StatisticsIcon } from '../ui/icons';
-import type { ProjectStatistics } from '../types';
+import type { Place, Project, ProjectStatistics } from '../types';
 import { api } from '../api';
 import { absoluteDate, compactNumber, duration, plural, shortDate } from '../ui/format';
 import { useWindow } from '../window/windowContext';
@@ -20,6 +20,7 @@ import { KeyFigures, ModelKey, StatsCard } from '../ui/statistics';
 import { useSplit } from './useSplit';
 
 const RoadmapPage = lazy(() => import('../roadmap/RoadmapPage').then(module => ({ default: module.RoadmapPage })));
+const AllRoadmapPage = lazy(() => import('../roadmap/RoadmapPage').then(module => ({ default: module.AllRoadmapPage })));
 
 type Figures = ProjectStatistics['current'];
 /** The headline figures of the period, each with its change against the period before. */
@@ -164,8 +165,10 @@ export function ProjectStatisticsPage({ trail }: { trail: ReactNode }) {
 
 /**
  * All plans' statistics: every active project together, on the same page as a project's, from the
- * hub's Statistics. `revision` changes with the project list, to read them again.
+ * hub's Statistics: beside one roadmap of all their work where the window holds both. `revision`
+ * changes with the project list, to read them again.
  */
-export function AllStatisticsPage({ trail, revision }: { trail: ReactNode; revision: unknown }) {
+export function AllStatisticsPage({ trail, revision, projects, go }: { trail: ReactNode; revision: unknown; projects: readonly Project[] | null; go(place: Place): void }) {
+  if (useSplit()) return <Suspense fallback={<Loading label="Reading the roadmap" />}><AllRoadmapPage projects={projects} revision={revision} go={go} trail={trail} /></Suspense>;
   return <StatisticsView read={(from, unit) => api.allStatistics(from, null, unit)} revision={revision} trail={trail} scope="any project" all />;
 }

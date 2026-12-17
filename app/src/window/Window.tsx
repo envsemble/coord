@@ -510,9 +510,9 @@ export function CoordWindow({ info, initialUi }: { info: WindowInfo; initialUi: 
     if ('place' in destination) go(destination.place);
     else void openPath(destination.projectId, destination.path, destination.anchor);
   }, [go, openPath]);
-  // A diagram, a slate or a project's statistics beside its roadmap fill the body.
+  // A diagram, a slate or statistics beside a roadmap fill the body.
   const split = useSplit();
-  const fills = (isPage(place) && (place.page === 'roadmap' || place.page === 'statistics') && place.projectId !== null && split) || (Boolean(readSnapshot) && (projectPlace?.target.kind === 'diagram' || (projectPlace?.target.kind === 'file' && slateAt(projectPlace.target.path, readSnapshot!) !== null)));
+  const fills = (isPage(place) && ((place.page === 'roadmap' && place.projectId !== null) || place.page === 'statistics') && split) || (Boolean(readSnapshot) && (projectPlace?.target.kind === 'diagram' || (projectPlace?.target.kind === 'file' && slateAt(projectPlace.target.path, readSnapshot!) !== null)));
   /** The project the search lists the documents and diagrams of: the one a plan, diagram or file of shows. */
   const searchScope = useMemo(() => projectPlace && reading && readSnapshot ? { projectId: reading, snapshot: readSnapshot } : null, [Boolean(projectPlace), reading, readSnapshot]);
 
@@ -521,7 +521,7 @@ export function CoordWindow({ info, initialUi }: { info: WindowInfo; initialUi: 
     computer={info.computer.name} local={info.computer.hostId === null} actions={projectActions} newProject={() => setCreatingProject(true)} />;
   else if (isPage(placed) && placed.page === 'settings') content = null;
   // All plans' statistics: every active project together.
-  else if (isPage(placed) && !placed.projectId) content = <Suspense fallback={loadingPage}><AllStatisticsPage revision={statisticsMark} trail={<Breadcrumbs className="breadcrumb" wrap={false} items={[{ label: 'Plans', onClick: () => go(hubPlace()) }, { label: 'Statistics' }]} />} /></Suspense>;
+  else if (isPage(placed) && !placed.projectId) content = <Suspense fallback={loadingPage}><AllStatisticsPage revision={statisticsMark} projects={projects} go={go} trail={<Breadcrumbs className="breadcrumb" wrap={false} items={[{ label: 'Plans', onClick: () => go(hubPlace()) }, { label: 'Statistics' }]} />} /></Suspense>;
   else content = <ProjectContent place={placed} folder={readFolder} project={owner} scope={scope} read={read}
     pageTrail={<Breadcrumbs className="breadcrumb" wrap={false} items={[{ label: 'Plans', onClick: () => go(hubPlace()) }, { label: projectOf(reading) ? <><ProjectAvatar project={projectOf(reading)!} />{projectOf(reading)!.name}</> : 'Project', onClick: projectOf(reading)?.state === 'archived' ? undefined : () => go(hubPlace(reading)) }, { label: pageTitle }]} />} />;
 

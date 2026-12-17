@@ -263,7 +263,7 @@ test('the mouse buttons close an open menu without going back, and one press goe
   await expect(shows(window)).toHaveText(diagram);
 });
 
-test("a project's statistics stand beside its roadmap and follow it; the arrow keys follow a handoff down its lane, and a node opens its work item", async () => {
+test("a project's statistics stand beside its roadmap and follow it; the arrow keys follow a handoff down its lane, and a node opens its work item; all plans' stand beside every project's work", async () => {
   launched = await launchProject();
   const { window } = launched;
   await openProjectStatistics(window, 'Northwind');
@@ -283,4 +283,11 @@ test("a project's statistics stand beside its roadmap and follow it; the arrow k
   await window.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(side.getByRole('heading', { level: 1, name: 'Statistics', exact: true })).toBeVisible();
   await expect(window.locator('.roadmap-chart')).toBeVisible();
+
+  // All plans' statistics stand beside one roadmap of every project's work; a node opens its work in its project.
+  await goHome(window);
+  await window.locator('.hub').getByRole('button', { name: 'Statistics', exact: true }).click();
+  await window.getByRole('list', { name: /^Work of every project/ }).getByRole('link', { name: /^Northwind #0001-1 Saved payment methods/ }).focus();
+  await window.keyboard.press('Enter');
+  await expect(window.locator('.work-page h1')).toHaveText('Saved payment methods');
 });

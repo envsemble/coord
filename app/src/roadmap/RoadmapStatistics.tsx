@@ -7,13 +7,13 @@
 // is drawn once on the time line at 100% and follows the camera as the roadmap's dates do (the canvas
 // calls `paint` each frame): it moves and stretches down with the roadmap, never across.
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
-import { api } from '../api';
 import { compactNumber, duration, shortDate } from '../ui/format';
 import { ModelName } from '../ui/ModelName';
 import { ModelSwatch } from '../ui/statistics';
 import type { ProjectStatistics } from '../types';
 import { timeY, yTime, type Roadmap } from './roadmap';
 import type { Camera } from './camera';
+import type { StatisticsReader } from '../statistics/RoadmapSideStatistics';
 
 /** A day of the project's statistics. */
 export interface Day { start: number; end: number; tokens: number; agentMs: number; models: { model: string | null; tokens: number }[] }
@@ -23,24 +23,25 @@ export interface RoadmapChart { paint(camera: Camera): void }
 const day = 86_400_000;
 const iso = (time: number) => new Date(time).toISOString();
 
-/** The project's days, read again when its records change; null until read. */
-export function useDays(projectId: string, revision: unknown): Day[] | null {
+/** The days of the projects the host's statistics are of (`reader`), read again when their records change; null until read. */
+export function useDays(reader: StatisticsReader, revision: unknown): Day[] | null {
   const [days, setDays] = useState<{ key: string; days: Day[] } | null>(null);
+  const { key, read } = reader;
   useEffect(() => {
     let current = true;
-    api.projectStatistics(projectId, null, null, 'day').then((statistics: ProjectStatistics) => {
+    read(null, null, 'day').then((statistics: ProjectStatistics) => {
       if (!current) return;
-      setDays({ key: projectId, days: statistics.buckets.map((bucket, index, all) => {
+      setDays({ key, days: statistics.buckets.map((bucket, index, all) => {
         const start = Date.parse(bucket.start);
         return {
           start, end: index + 1 < all.length ? Date.parse(all[index + 1].start) : Math.max(start + day, Date.parse(statistics.to)),
           tokens: bucket.tokens ?? 0, agentMs: bucket.agents.reduce((total, entry) => total + entry.agentMs, 0), models: bucket.models ?? [],
         };
       }) });
-    }, () => { if (current) setDays({ key: projectId, days: [] }); });
+    }, () => { if (current) setDays({ key, days: [] }); });
     return () => { current = false; };
-  }, [projectId, revision]);
-  return days?.key === projectId ? days.days : null;
+  }, [key, revision]);
+  return days?.key === key ? days.days : null;
 }
 
 /** A smooth path through points down the page (x as a function of y), which never overshoots between them (monotone, as d3's curveMonotoneY). */
@@ -145,8 +146,9 @@ export function RoadmapStatistics({ map, inset, days, now, colour, ref }: { map:
         <strong>{shortDate(iso(pointed.day.start))}</strong>
         {pointed.day.tokens || pointed.day.agentMs ? <>
           <span>{compactNumber(pointed.day.tokens)} <span className="muted">tokens</span></span>
-          {pointed.day.models.length > 1 && pointed.day.models.map(entry => <span key={entry.model ?? ''} className="roadmap-chart-tip-model">
-            <ModelSwatch colour={colour(entry.model)} /><ModelName model={entry.model} plain /><span className="muted">{compactNumber(entry.tokens)}</span>
+          {/* Each model that worked; one alone needs no figure of its own: the day's says it. */}
+          {pointed.day.models.map(entry => <span key={entry.model ?? ''} className="roadmap-chart-tip-model">
+            <ModelSwatch colour={colour(entry.model)} /><ModelName model={entry.model} plain />{pointed.day.models.length > 1 && <span className="muted">{compactNumber(entry.tokens)}</span>}
           </span>)}
           <span>{duration(pointed.day.agentMs)} <span className="muted">agent time</span></span>
         </> : <span className="muted">No agent worked</span>}
