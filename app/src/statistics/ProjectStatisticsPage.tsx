@@ -4,7 +4,7 @@
 // the plans completed marked) and its models and effort. From the host's project.statistics; all
 // plans' statistics (every active project together) are the same page, from its projects.statistics.
 import { useEffect, useState, type ReactNode } from 'react';
-import { Alert, Button, Disclosure, IconButton, Popover, SegmentedControl, Table, Text } from '@envsemble/envui';
+import { Alert, Button, Disclosure, IconButton, Popover, SegmentedControl, Table, Text, VisuallyHidden } from '@envsemble/envui';
 import { Loading } from '../ui/Loading';
 import { EmptyState } from '../ui/EmptyState';
 import { InfoIcon, StatisticsIcon } from '../ui/icons';
@@ -17,6 +17,9 @@ import { roughDuration } from '../plan/sessions';
 import { change, modelKey, periods, periodStart, workBars, type PeriodId } from './statisticsPeriods';
 import { modelPalette, orderModels } from '../ui/modelColours';
 import { KeyFigures, ModelKey, StatsCard } from '../ui/statistics';
+import { ProjectViewSwitch, RoadmapChooser, ViewSwitch } from './StatisticsViews';
+import type { Place } from '../navigation/targets';
+import type { Project } from '../types';
 
 type Figures = ProjectStatistics['current'];
 /** The headline figures of the period, each with its change against the period before. */
@@ -110,9 +113,11 @@ function ModelsAndEffort({ statistics }: { statistics: ProjectStatistics }) {
 }
 
 /** The page's breadcrumb, heading and period, and the figures for the period the host gives (`read`). */
-function StatisticsView({ read, revision, trail, scope, all }: {
-  read(from: string | null, unit: 'day' | 'week'): Promise<ProjectStatistics>; revision: unknown; trail: ReactNode; scope: string;
-  all: boolean;
+function StatisticsView({ read, revision, trail, views, scope, all }: {
+  read(from: string | null, unit: 'day' | 'week'): Promise<ProjectStatistics>; revision: unknown; trail: ReactNode;
+  /** The switch to the roadmap, at the end of the trail's row. */
+  views: ReactNode;
+  scope: string; all: boolean;
 }) {
   const [periodId, setPeriodId] = useState<PeriodId>('month');
   const period = periods.find(item => item.id === periodId)!;
@@ -127,7 +132,7 @@ function StatisticsView({ read, revision, trail, scope, all }: {
   const shown = result?.key === key ? result : null;
   const statistics = shown?.statistics ?? null;
   // The breadcrumb over the title, how the numbers are counted beside it, the period as its action.
-  return <Page title="Statistics" className="statistics-page" breadcrumbs={trail} controlSize="sm"
+  return <Page title="Statistics" className="statistics-page" breadcrumbs={trail} trailEnd={views} controlSize="sm"
     actions={<SegmentedControl aria-label="Period" size="sm" value={periodId} onValueChange={value => setPeriodId(value as PeriodId)} items={periods.map(item => ({ value: item.id, label: item.label }))} />}
     meta={<Popover aria-label="About statistics" title="About these numbers" width="lg" trigger={<IconButton variant="ghost" icon={<InfoIcon />} aria-label="About these numbers" />}>
       <div className="info-body">
@@ -150,17 +155,25 @@ function StatisticsView({ read, revision, trail, scope, all }: {
 
 /**
  * A project's statistics, a page of their own from the hub filtered to the project, under its
- * breadcrumb (`trail`: Plans, the project).
+ * breadcrumb (`trail`: Plans, the project); its roadmap is the page's other view.
  */
 export function ProjectStatisticsPage({ trail }: { trail: ReactNode }) {
-  const { projectId, revision } = useWindow();
-  return <StatisticsView read={(from, unit) => api.projectStatistics(projectId, from, null, unit)} revision={revision} trail={trail} scope="this project" all={false} />;
+  const { projectId, revision, go } = useWindow();
+  return <StatisticsView read={(from, unit) => api.projectStatistics(projectId, from, null, unit)} revision={revision} trail={trail} scope="this project" all={false}
+    views={<ProjectViewSwitch projectId={projectId} value="statistics" go={go} />} />;
 }
 
 /**
  * All plans' statistics: every active project together, on the same page as a project's, from the
- * hub's Statistics. `revision` changes with the project list, to read them again.
+ * hub's Statistics. `revision` changes with the project list, to read them again. Its roadmap view
+ * asks for the project (of `projects`, the active ones) whose roadmap to show.
  */
-export function AllStatisticsPage({ trail, revision }: { trail: ReactNode; revision: unknown }) {
-  return <StatisticsView read={(from, unit) => api.allStatistics(from, null, unit)} revision={revision} trail={trail} scope="any project" all />;
+export function AllStatisticsPage({ trail, revision, projects, go }: { trail: ReactNode; revision: unknown; projects: Project[]; go(place: Place): void }) {
+  const [view, setView] = useState<'statistics' | 'roadmap'>('statistics');
+  const views = <ViewSwitch value={view} onChange={setView} />;
+  if (view === 'roadmap') return <Page className="statistics-page" breadcrumbs={trail} trailEnd={views}>
+    <VisuallyHidden render={<h1 />}>Roadmap</VisuallyHidden>
+    <RoadmapChooser projects={projects} go={go} />
+  </Page>;
+  return <StatisticsView read={(from, unit) => api.allStatistics(from, null, unit)} revision={revision} trail={trail} views={views} scope="any project" all />;
 }

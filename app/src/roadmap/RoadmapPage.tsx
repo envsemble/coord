@@ -38,6 +38,7 @@ import { Page } from '../ui/Page';
 import { ProjectAvatar } from '../projects/ProjectMenu';
 import { shortDate, workNumber } from '../ui/format';
 import { workTarget } from '../navigation/targets';
+import { ProjectViewSwitch } from '../statistics/StatisticsViews';
 import { useWindow } from '../window/windowContext';
 import type { Snapshot } from '../types';
 
@@ -316,11 +317,11 @@ function useRoadmapVisit(projectId: string, work: Snapshot['work']): ReadonlySet
 }
 
 /**
- * A project's roadmap, from the hub filtered to the project, under its breadcrumb (`trail`: Plans,
+ * A project's roadmap, the other view of its statistics, under its breadcrumb (`trail`: Plans,
  * the project). It shows all the project's work by default, so its history shows; Open and Closed narrow it.
  */
 export function RoadmapPage({ trail }: { trail: ReactNode }) {
-  const { projectId, projectName, snapshot } = useWindow();
+  const { projectId, projectName, snapshot, go } = useWindow();
   const [show, setShow] = useState<RoadmapShow>('all');
   const fresh = useRoadmapVisit(projectId, snapshot.work);
   const { rem, width } = useViewport();
@@ -332,6 +333,7 @@ export function RoadmapPage({ trail }: { trail: ReactNode }) {
   const map = useMemo(() => roadmap(snapshot.work, projectId, { show, dayHeight: m.day, nodeHeight: m.height, gap: m.gap, week: m.week, lanes }), [snapshot.work, projectId, show, m, lanes]);
   // No header of its own: the canvas starts under the trail, and the trail's row ends in its controls.
   const controls = <>
+    <ProjectViewSwitch projectId={projectId} value="roadmap" go={go} />
     {snapshot.work.length > 0 && <SegmentedControl aria-label="Work shown" size="sm" value={show} onValueChange={value => setShow(value as RoadmapShow)}
       items={(['open', 'closed', 'all'] as const).map(value => ({ value, label: showLabels[value], count: map.counts[value] }))} />}
     <Popover aria-label="How to read the roadmap" title="How to read the roadmap" width="lg" trigger={<Button variant="ghost" size="sm">Guide</Button>}>

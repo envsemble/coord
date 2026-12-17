@@ -37,6 +37,10 @@ test('each project has its statistics, from the hub filtered to it, under a brea
   await expect(window.locator('.window-page .breadcrumb')).toHaveText(/^Plans.*Statistics$/);
   await window.getByRole('radiogroup', { name: 'Period' }).getByRole('radio', { name: 'All time' }).click();
   await expect(window.locator('.statistics-page .stat').first()).toContainText('Agent time');
+  // Their roadmap view asks for the project, a roadmap being one project's.
+  await window.getByRole('radiogroup', { name: 'View' }).getByRole('radio', { name: 'Roadmap' }).click();
+  await window.locator('.statistics-page').getByRole('button', { name: 'Harbor', exact: true }).click();
+  await expect(window.locator('.window-page .breadcrumb')).toHaveText(/^Plans.*Harbor.*Roadmap$/);
 
   // A wheel over a table scrolls the page.
   await app.evaluate(({ BrowserWindow }) => { const win = BrowserWindow.getAllWindows()[0]; win.unmaximize(); win.setContentSize(1200, 520); });

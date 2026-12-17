@@ -263,11 +263,13 @@ test('the mouse buttons close an open menu without going back, and one press goe
   await expect(shows(window)).toHaveText(diagram);
 });
 
-test("a project's roadmap opens from its hub; the arrow keys follow a handoff down its lane, and a node opens its work item", async () => {
+test("a project's roadmap is a view of its statistics; the arrow keys follow a handoff down its lane, and a node opens its work item", async () => {
   launched = await launchProject();
   const { window } = launched;
   await filterHub(window, 'Northwind');
-  await window.locator('.hub').getByRole('button', { name: 'Roadmap', exact: true }).click();
+  await window.locator('.hub').getByRole('button', { name: 'Statistics', exact: true }).click();
+  const views = window.getByRole('radiogroup', { name: 'View' });
+  await views.getByRole('radio', { name: 'Roadmap' }).click();
   await expect(window.locator('.roadmap-page h1')).toHaveText('Roadmap');
   await expect(window.locator('.window-page .breadcrumb')).toHaveText(/^Plans.*Northwind.*Roadmap$/);
   // #0001 continues #0004, though it was made before it: it comes below it, in its lane.
@@ -279,4 +281,6 @@ test("a project's roadmap opens from its hub; the arrow keys follow a handoff do
   await expect(window.locator('.work-page h1')).toHaveText('Saved payment methods');
   await window.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(window.locator('.roadmap-page h1')).toHaveText('Roadmap');
+  await views.getByRole('radio', { name: 'Statistics' }).click();
+  await expect(window.locator('.statistics-page h1')).toHaveText('Statistics');
 });

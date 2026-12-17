@@ -42,7 +42,7 @@ Coord also refuses `--no-sandbox` and `ELECTRON_DISABLE_SANDBOX` given any other
 A window has one row at the top, its title bar, from the left:
 
 - the Coord mark, then the **back** and **forward** arrows;
-- **Plans**, a button that opens the hub with every plan (the hub leads on to each project's plans, the statistics and each project's roadmap);
+- **Plans**, a button that opens the hub with every plan (the hub leads on to each project's plans and the statistics, with each project's roadmap);
 - **Settings**, a button that opens [Settings](#settings) (Ctrl+,);
 - the **computer menu**, the name of the computer the window works on: this computer and the paired ones (choosing one shows its plans in this window), and **Remote access…**, which opens **Settings › Remote access** (see [Remote computers](#remote-computers));
 - **Update**, beside the computer, while a newer Coord is on offer, downloading or ready (see [Updates](#updates));
@@ -73,7 +73,7 @@ The window's other commands (New Window, zoom, full screen) keep their shortcuts
 
 The hub lists every plan of the computer's active projects, grouped by whose turn its agents say it is, in this order: **Your turn** (what you are to do: merge a PR, try something, answer questions), **Working** (agents planning or implementing it), **Waiting** (on a PR's checks or reviews or something else, or blocked), **Later** (ready to start, drafts nobody is on, and work under way that says nothing, marked **No state**) and, when asked for, **Closed**. Every group lists the latest change first; only groups with plans show. Coord never guesses a status from what sessions do: agents declare it, and the session start points them at what no longer adds up.
 
-Its heading line holds the title (**Plans**, or the project's name when filtered), **Statistics** (all plans', or the project's), **Roadmap** (the project's, or with every project shown a menu of them; see [Roadmap](#roadmap)), **Search every project**, the title bar's search in the same style, which opens the search and never filters the list, the project menu (**All projects**, or one active project; see [Projects](#projects)) and the state filter (**Open**, **Closed** or **All**, each with its count). The project chosen is part of the place, so back and forward and a plan's breadcrumb set it.
+Its heading line holds the title (**Plans**, or the project's name when filtered), **Statistics** (all plans', or the project's, with the roadmap as their other view; see [Roadmap](#roadmap)), **Search every project**, the title bar's search in the same style, which opens the search and never filters the list, the project menu (**All projects**, or one active project; see [Projects](#projects)) and the state filter (**Open**, **Closed** or **All**, each with its count). The project chosen is part of the place, so back and forward and a plan's breadcrumb set it.
 
 Every plan is a row; a click anywhere on it but on a link opens the plan. A row shows:
 
@@ -134,7 +134,7 @@ Projects are made and managed in the hub's **project menu**, beside the search. 
 
 ## Statistics
 
-Statistics open from the hub (all plans', or the project's when the hub shows one project) and from **Plans › Statistics**. The period is the **Last 4 weeks** (by day), the **Last 3 months** or **All time** (by week). [Progress and statistics](../docs/progress-and-statistics.md) explains what agents report and how Coord counts it.
+Statistics open from the hub (all plans', or the project's when the hub shows one project) and from **Plans › Statistics**. **Statistics** and **Roadmap**, at the end of the breadcrumb's row, switch between them and the roadmap. The period is the **Last 4 weeks** (by day), the **Last 3 months** or **All time** (by week). [Progress and statistics](../docs/progress-and-statistics.md) explains what agents report and how Coord counts it.
 
 - **The figures** of the period, each with its change against the period before: agent time (every agent's added up), plans completed, the median time to complete (from acceptance to completion) and the time work waited on you.
 - **Work over time:** agent time per day or week, stacked by model and effort (each in a colour of its own, the same wherever Coord shows it), with the time at least one agent worked as a line and the plans completed marked; a bar says on hover what it holds, and the same figures are in a table, folded.
@@ -142,7 +142,7 @@ Statistics open from the hub (all plans', or the project's when the hub shows on
 
 ## Roadmap
 
-A project's **roadmap** is all its work in the order it happened, as one picture. It opens from the hub's **Roadmap** when the hub shows the project (with every project shown, **Roadmap** asks which project's), under the breadcrumb Plans › the project › Roadmap, and comes back after a restart like any other place.
+A project's **roadmap** is all its work in the order it happened, as one picture. It is the other view of the project's statistics: **Roadmap**, at the end of the breadcrumb's row, switches to it, and **Statistics** back (all plans' statistics ask which project's roadmap to show). It shows under the breadcrumb Plans › the project › Roadmap and comes back after a restart like any other place.
 
 - **Time runs down the page**, the oldest work at the top, then **Today**, then the work not started yet. Each work item is a node: its status icon and title (up to two lines, the rest in its hint), then its number, status and steps. It stands at the week its work started: its first agent report, or, before any, when it was made ([Progress and statistics](../docs/progress-and-statistics.md#the-roadmap)). Time is told quietly at the side: each month's name and each week's date beside where it starts, and one line across the work for today. A week holds the work that started in it whole, so a busy week takes more room than a quiet one, and in a week the work stands in the order it started.
 - **Not started**, below Today, holds the work nobody has started yet (no report, no state, no step done), in the order it is to be done: it has no date to stand at.

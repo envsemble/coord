@@ -1143,4 +1143,3 @@ html { background: linear-gradient(var(--env-color-bg-default), var(--env-color-
 .work-node-elsewhere { --env-card-content: var(--env-color-fg-muted); border-radius: var(--env-radius-control); color: var(--env-color-fg-muted); padding: var(--env-space-2) var(--env-space-3); }
 .work-node-elsewhere .project-avatar { flex: none; }
 .work-node-elsewhere .work-node-facts { padding-inline-start: calc(1.25rem + var(--env-space-2)); }
-.hub-roadmap { flex: none; }
