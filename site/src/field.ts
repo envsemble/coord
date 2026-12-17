@@ -1,8 +1,8 @@
 // The hero's field, as numbers: a square grid of columns whose heights move as water does. Two kinds
-// of wave cross it, each lighting the columns its crest lifts. What drops into it (an agent's step, a
-// press) leaps up and sends a ring out: work, in green. The visitor's pointer draws the columns under
-// it up into a hill that follows it and falls back when it leaves: their turn, in amber. Both settle
-// by themselves. heroField.ts draws it; nothing here touches the page.
+// of wave cross it. A press drops into it, and the ring that runs out lights the columns its crest
+// lifts: the only colour the field ever has. The visitor's pointer draws the columns under it up into
+// a low dune that follows it and falls back when it leaves, unlit. Both settle by themselves.
+// heroField.ts draws it; nothing here touches the page.
 
 /** Cells along a side of the grid: enough for a window 5000 pixels wide at the largest cell. */
 export const fieldSize = 128;
@@ -15,15 +15,15 @@ const rest = 0.3, uneven = 0.36;
 
 /** How fast a wave travels (its speed squared, in cells a step; under 0.5, or it tears), how hard a column is pulled back to rest, and what each step keeps of its speed. */
 const wave = 0.016, spring = 0.0006, kept = 0.995;
-/** The hill under the pointer: its height and its radius in cells, how hard it draws the columns up, and how much of their speed it takes, so it rises as a damped spring does. */
-export const hill = 2.7;
-const reach = 1.7, draw = 0.03, drag = 0.1;
+/** The dune under the pointer: its height and its radius in cells, how hard it draws the columns up, and how much of their speed it takes, so it rises as a damped spring does. */
+export const hill = 1.7;
+const reach = 2.1, draw = 0.03, drag = 0.1;
 
 export interface Field {
   /** How far each column stands over its rest in the ripples of what dropped in, and how fast that moves. */
   ripple: Float32Array;
   rippleSpeed: Float32Array;
-  /** The same for what the pointer raised: its hill, and the waves that leaves. */
+  /** The same for what the pointer raised: its dune, and the waves that leaves. */
   raised: Float32Array;
   raisedSpeed: Float32Array;
   /** How much taller than the lowest each column stands at rest. */
@@ -32,7 +32,7 @@ export interface Field {
   inset: number;
   /** The swell's sines for this frame, a row and a column at a time. */
   swell: Float32Array;
-  /** What the shader reads, a pixel a column: its height in the first and last bytes (the last the finer), then how lit it is as work and as the visitor's turn. */
+  /** What the shader reads, a pixel a column: its height in the first and last bytes (the last the finer), and in the second how lit it is. */
   pixels: Uint8Array;
 }
 
@@ -81,7 +81,7 @@ function flow(height: Float32Array, speed: Float32Array, inset: number) {
 
 /**
  * The field one step later. `pointer` is where the visitor points (in cells), or null: the columns
- * under it are drawn up into a hill that follows it.
+ * under it are drawn up into a dune that follows it.
  */
 export function step(field: Field, pointer: { x: number; y: number } | null) {
   const { raised, raisedSpeed } = field;
@@ -94,11 +94,11 @@ export function step(field: Field, pointer: { x: number; y: number } | null) {
 
 /**
  * Write the field for the shader, and return its tallest column's height. A column is lit by how far a
- * crest lifts it, a faint one not at all. `time` (seconds) moves a slow swell under it all, so it is
- * never quite still.
+ * ring's crest lifts it, a faint one not at all; the dune is not lit. `time` (seconds) moves a slow swell
+ * under it all, so it is never quite still.
  */
 export function paint(field: Field, time: number) {
-  const { ripple, raised, raisedSpeed, ground, swell, pixels, inset } = field, size = fieldSize;
+  const { ripple, raised, ground, swell, pixels, inset } = field, size = fieldSize;
   // The swell is two waves crossing, sin(column + row + time) * sin(row - column - time). A sine of a sum
   // is made of its parts' sines and cosines, so those are worked out for each row and column, not each cell.
   for (let index = inset; index < size - inset; index++) {
@@ -120,8 +120,6 @@ export function paint(field: Field, time: number) {
     const fine = Math.round(level / maxHeight * 65535);
     pixels[cell * 4] = fine >> 8;
     pixels[cell * 4 + 1] = Math.min(255, Math.max(0, ripple[cell]! * 2.8 - 0.08) * 255);
-    // The hill is lit by its height, and what it leaves behind as it moves on or falls by how fast it still moves.
-    pixels[cell * 4 + 2] = Math.min(255, Math.max(0, raised[cell]! * 1.1 - 0.1, Math.abs(raisedSpeed[cell]!) * 22 - 0.08) * 255);
     pixels[cell * 4 + 3] = fine & 255;
   }
   return tallest;

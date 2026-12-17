@@ -1,6 +1,8 @@
 // The hero's field on the page: field.ts's columns drawn as the logo's cube, over and over, by one
-// fragment shader behind the heading. It runs only while it can be seen, at the screen's own pace, and
-// leaves the page as it was where there is no WebGL or the visitor asked for less motion (one still frame).
+// fragment shader behind the heading, in the page's grey. The pointer raises a low dune in it, and only a
+// press or a tap brings colour: a ring in the app's green. It runs only while it can be seen, at the
+// screen's own pace, and leaves the page as it was where there is no WebGL or the visitor asked for less
+// motion (one still frame).
 import { createField, drop, fieldSize, hill, maxHeight, paint, step, stepsPerSecond } from './field.ts';
 
 const vertex = 'attribute vec2 corner; void main() { gl_Position = vec4(corner, 0.0, 1.0); }';
@@ -14,7 +16,7 @@ precision highp float;
 uniform sampler2D field;
 uniform vec2 size, jitter[4];
 uniform vec4 quiet;
-uniform vec3 page, ink, work, turn;
+uniform vec3 page, ink, work;
 uniform float cell, top, rays, line, feather, header;
 const float cells = ${fieldSize.toFixed(1)};
 
@@ -47,10 +49,9 @@ vec3 look(vec2 at, float hush) {
     else { here.y -= 1.0; spot = vec2(spot.x - next, 1.0); face = 2.0; }
   }
 
-  // Lit as work or as the visitor's turn; near the text only a ghost of that, which the text stays clear over.
-  float glow = max(found.g, found.b);
-  glow = glow * glow * (3.0 - 2.0 * glow) * (1.0 - 0.9 * hush);
-  vec3 tint = mix(work, turn, found.b / (found.g + found.b + 0.001));
+  // Lit where a ring's crest lifts it; near the text only a ghost of that, which the text stays clear over.
+  float glow = found.g * found.g * (3.0 - 2.0 * found.g) * (1.0 - 0.9 * hush);
+  vec3 tint = work;
   // A taller column catches more light, though hardly any near the text.
   float lift = clamp(tall - 0.3, -0.2, 2.5) * (1.0 - 0.85 * hush);
   vec3 plain, lit;
@@ -71,7 +72,7 @@ vec3 look(vec2 at, float hush) {
     shade -= 0.34 * exp(-2.6 * (z - before));
     mark = max(stroke(tall - z, tall - before), stroke(1.0 - along, 0.0));
   }
-  // The lit colours are brightest on the tallest columns: a hill's top, a ring's crest.
+  // The lit colour is brightest on the tallest columns: a ring's crest.
   vec3 colour = mix(plain, lit * (0.84 + 0.16 * clamp(lift, 0.0, 1.0)), glow) * shade;
   return mix(colour, mix(ink, mix(tint, ink, 0.45), glow), min(1.0, mark * (1.0 + 2.2 * glow)) * (1.0 - 0.5 * hush));
 }
@@ -99,7 +100,7 @@ const jitters: Record<number, number[]> = {
   2: [0.25, 0.25, -0.25, -0.25, 0, 0, 0, 0],
   4: [0.125, 0.375, -0.375, 0.125, -0.125, -0.375, 0.375, -0.125],
 };
-const tokens = { ink: 'var(--env-color-fg-default)', work: 'var(--env-color-fg-success)', turn: 'var(--env-color-fg-warning)' };
+const tokens = { ink: 'var(--env-color-fg-default)', work: 'var(--env-color-fg-success)' };
 
 /**
  * Draw the field on `canvas`, behind `hero` (whose other children are the text it stays calm under),
@@ -131,7 +132,7 @@ export function startHeroField(canvas: HTMLCanvasElement, hero: HTMLElement): ()
   let pointing = false, pointX = 0, pointY = 0, tap = -1, tapX = 0, tapY = 0;
   let program: WebGLProgram | null = null, texture: WebGLTexture | null = null, corners: WebGLBuffer | null = null;
   let uniforms: Record<string, WebGLUniformLocation | null> = {};
-  let lost = false, seen = false, request = 0, last = 0, drawn = 0, owed = 0, clock = 0, nextDrop = 0.6, slow = 0, frames = 0, live = false;
+  let lost = false, seen = false, request = 0, last = 0, drawn = 0, owed = 0, clock = 0, slow = 0, frames = 0, live = false;
   // Whether this GPU was given fewer rays than its screen asks for, and the layout as last measured.
   let lowered = false, laid = '';
   // Places in the field, written afresh and never made anew in a frame: where something drops, and where the pointer is.
@@ -171,8 +172,8 @@ export function startHeroField(canvas: HTMLCanvasElement, hero: HTMLElement): ()
     gl.bindTexture(gl.TEXTURE_2D, texture);
     for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(gl.TEXTURE_2D, name, value);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, fieldSize, fieldSize, 0, gl.RGBA, gl.UNSIGNED_BYTE, field.pixels);
-    uniforms = Object.fromEntries(['size', 'jitter', 'quiet', 'page', 'ink', 'work', 'turn', 'cell', 'top', 'rays', 'line', 'feather', 'header'].map(name => [name, gl.getUniformLocation(program!, name)]));
-    // The page's own colours, as the browser computes them here: its fill, its text, and envUI's for work going well and for a warning.
+    uniforms = Object.fromEntries(['size', 'jitter', 'quiet', 'page', 'ink', 'work', 'cell', 'top', 'rays', 'line', 'feather', 'header'].map(name => [name, gl.getUniformLocation(program!, name)]));
+    // The page's own colours, as the browser computes them here: its fill, its text, and envUI's green for work going well.
     gl.uniform3fv(uniforms.page!, colour(getComputedStyle(document.body).backgroundColor));
     for (const [name, token] of Object.entries(tokens)) {
       canvas.style.color = token;
@@ -261,27 +262,11 @@ export function startHeroField(canvas: HTMLCanvasElement, hero: HTMLElement): ()
     else draw();
   };
 
-  /** One still frame, for a visitor who asked for less motion: the plain with one ring caught on its way out. */
+  /** One still frame, for a visitor who asked for less motion: the plain at rest. */
   const still = () => {
     for (const cells of [field.ripple, field.rippleSpeed, field.raised, field.raisedSpeed]) cells.fill(0);
     clock = 0;
-    nextDrop = 0.6;
-    const place = locate(left + width * 0.8, above + text.top, 0.3);
-    drop(field, place.x, place.y, 1.2);
-    // On a narrow page the ring is caught sooner, while it still fits.
-    for (let steps = Math.min(75, 2.4 * width / edge); steps > 0; steps--) step(field, null);
     draw();
-  };
-
-  /** Something drops in by itself now and then, away from the text: an agent at work. */
-  const work = () => {
-    for (let tries = 0; tries < 6; tries++) {
-      const x = Math.random() * width, y = (0.12 + 0.7 * Math.random()) * height, margin = 2 * edge;
-      if (x > text.left - margin && x < text.right + margin && y > text.top - margin && y < text.bottom + margin) continue;
-      const place = locate(left + x, above + y, 0.3);
-      drop(field, place.x, place.y, 0.4 + 0.35 * Math.random());
-      return;
-    }
   };
 
   /** A frame: the steps the time since the last one owes, however long that was, then the picture. */
@@ -290,15 +275,11 @@ export function startHeroField(canvas: HTMLCanvasElement, hero: HTMLElement): ()
     const elapsed = Math.min(0.1, (now - last) / 1000);
     last = now;
     const pageX = pointX + scrollLeft, pageY = pointY + scrollTop;
-    // The hill's top is under the pointer, so its foot is that far in front of it.
+    // The dune's top is under the pointer, so its foot is that far in front of it.
     const pointer = pointing && within(pageX, pageY) ? locate(pageX, pageY, 0.72 * hill, pointerAt) : null;
     for (owed += elapsed * stepsPerSecond; owed >= 1; owed--) {
       step(field, pointer);
       clock += 1 / stepsPerSecond;
-      if (clock >= nextDrop) {
-        nextDrop = clock + 2.6 + 3.4 * Math.random();
-        work();
-      }
     }
     // A screen faster than some 110 frames a second gets every second or third of them drawn: the field moves no faster for more.
     const since = now - drawn;
@@ -338,11 +319,11 @@ export function startHeroField(canvas: HTMLCanvasElement, hero: HTMLElement): ()
     const pageX = clientX + scrollLeft, pageY = clientY + scrollTop;
     if (!request || !within(pageX, pageY)) return;
     const place = locate(pageX, pageY, lift);
-    drop(field, place.x, place.y, 1.1);
+    drop(field, place.x, place.y, 0.9);
   };
 
   // The pointer is followed on the window, so the canvas takes no events and the page's buttons, links and
-  // text work as ever. A finger makes no hill: it drops a ring when it taps, and scrolls the page as ever.
+  // text work as ever. A finger makes no dune: it drops a ring when it taps, and scrolls the page as ever.
   addEventListener('pointermove', event => {
     if (event.pointerType === 'touch') return;
     pointing = true;

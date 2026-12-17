@@ -195,9 +195,9 @@ const screenshots: { key: string; prompt: string; label: string; text: ReactNode
   { key: 'statistics', prompt: 'Coord implement returns and refunds, all four parts', label: 'What the work took, beside the roadmap', focus: '0%',
     text: <>What the work took, beside the roadmap</>,
     alt: "A project's statistics beside its roadmap: the tokens, agent time and plans completed over twenty days, the work and the models that took the most, and tokens by day charted down the roadmap's dates, with one part of a work item picked out in the list, the chart and the roadmap." },
-  { key: 'slate', prompt: 'Show me both ways a customer could pick a saved card', label: 'A page of whatever you ask for', focus: '43%',
+  { key: 'research', prompt: 'Research interesting hero sections and make a page out of them', label: 'A page of whatever you ask for', focus: '24%',
     text: <>A page of whatever you ask for</>,
-    alt: 'A page an agent made to settle a choice: a list and tiles as two ways to pick a saved card, each shown with a button that chooses it, above the share of sandbox payments approved for each card brand.' },
+    alt: "A page an agent made for envUI's landing page: reference sites listed with their scores, then grouped by their idea, each with its screenshot, score and what to take from it." },
 ];
 const screenshotTime = 6000;
 
