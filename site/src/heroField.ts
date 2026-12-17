@@ -1,8 +1,8 @@
 // The hero's field on the page: field.ts's columns drawn as the logo's cube, over and over, by one
-// fragment shader behind the heading, in the page's grey. The pointer raises a low dune in it, and only a
-// press or a tap brings colour: a ring in the app's green. It runs only while it can be seen, at the
-// screen's own pace, and leaves the page as it was where there is no WebGL or the visitor asked for less
-// motion (one still frame).
+// fragment shader behind the heading, in the page's grey and never any other colour. The pointer raises a
+// low dune in it, and a press or a tap on the page (not on a button or a link) sends a ring out. It runs
+// only while it can be seen, at the screen's own pace, and leaves the page as it was where there is no
+// WebGL or the visitor asked for less motion (one still frame).
 import { createField, drop, fieldSize, dune, maxHeight, paint, step, stepsPerSecond } from './field.ts';
 
 const vertex = 'attribute vec2 corner; void main() { gl_Position = vec4(corner, 0.0, 1.0); }';
@@ -16,7 +16,7 @@ precision highp float;
 uniform sampler2D field;
 uniform vec2 size, jitter[4];
 uniform vec4 quiet;
-uniform vec3 page, ink, work;
+uniform vec3 page, ink;
 uniform float cell, top, rays, line, feather, header;
 const float cells = ${fieldSize.toFixed(1)};
 
@@ -49,17 +49,14 @@ vec3 look(vec2 at, float hush, float calm) {
     else { here.y -= 1.0; spot = vec2(spot.x - next, 1.0); face = 2.0; }
   }
 
-  // Lit where a ring's crest lifts it; near the text and the header only a ghost of that, which they stay clear over.
-  float glow = found.g * found.g * (3.0 - 2.0 * found.g) * (1.0 - 0.9 * hush);
   // A taller column catches more light, though hardly any under the text.
   float lift = clamp(tall - 0.3, -0.2, 2.5) * (1.0 - 0.8 * calm);
-  vec3 plain, lit;
+  vec3 plain;
   float shade = 1.0, mark = 0.0;
   if (face < 0.5) {
     float left = level(column(here - vec2(1.0, 0.0))), right = level(column(here + vec2(1.0, 0.0)));
     float back = level(column(here - vec2(0.0, 1.0))), front = level(column(here + vec2(0.0, 1.0)));
     plain = mix(page, ink, 0.05 + 0.05 * lift);
-    lit = work;
     shade -= 0.4 * max(max(shadow(spot.x, left - tall), shadow(1.0 - spot.x, right - tall)), max(shadow(spot.y, back - tall), shadow(1.0 - spot.y, front - tall)));
     mark = max(max(stroke(spot.x, tall - left), stroke(1.0 - spot.x, tall - right)), max(stroke(spot.y, tall - back), stroke(1.0 - spot.y, tall - front)));
   } else {
@@ -67,19 +64,16 @@ vec3 look(vec2 at, float hush, float calm) {
     // edge and the corner it shares with the column's other wall drawn.
     float along = face < 1.5 ? spot.y : spot.x;
     plain = face < 1.5 ? page * (0.74 + 0.03 * lift) : mix(page, ink, 0.02 + 0.03 * lift);
-    lit = face < 1.5 ? mix(page * 0.6, work, 0.26) : work * 0.68;
     shade -= 0.34 * exp(-2.6 * (z - before));
     mark = max(stroke(tall - z, tall - before), stroke(1.0 - along, 0.0));
   }
-  // The lit colour is brightest on the tallest columns: a ring's crest.
-  vec3 colour = mix(plain, lit * (0.84 + 0.16 * clamp(lift, 0.0, 1.0)), glow) * shade;
-  return mix(colour, mix(ink, mix(work, ink, 0.45), glow), min(1.0, mark * (1.0 + 2.2 * glow)) * (1.0 - 0.8 * hush));
+  return mix(plain * shade, ink, mark * (1.0 - 0.8 * hush));
 }
 
 void main() {
   vec2 at = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y);
-  // The field is the same grey everywhere. Only its brightest parts keep away from the text and from the
-  // header (which ends a little over halfway to the hero): its colour, and the lines along its edges.
+  // The field is the same grey everywhere. Only its brightest part, the lines along its edges, keeps away
+  // from the text and from the header (which ends a little over halfway to the hero).
   vec2 off = abs(at - quiet.xy) - quiet.zw;
   float calm = 1.0 - smoothstep(0.0, feather, length(max(off, 0.0)) + min(max(off.x, off.y), 0.0));
   float hush = max(calm, 1.0 - smoothstep(0.6 * header, 0.95 * header, at.y));
@@ -94,13 +88,15 @@ void main() {
   gl_FragColor = vec4(mix(page, colour / rays, there) + grain / 255.0, 1.0);
 }`;
 
+/** What on the page a press is meant for, when it lands on it: its links, buttons and the release switch. */
+const controls = 'a, button, input, select, textarea, label, summary, [role="radiogroup"]';
+
 /** Where each of a pixel's rays goes, for one, two and four of them. */
 const jitters: Record<number, number[]> = {
   1: [0, 0, 0, 0, 0, 0, 0, 0],
   2: [0.25, 0.25, -0.25, -0.25, 0, 0, 0, 0],
   4: [0.125, 0.375, -0.375, 0.125, -0.125, -0.375, 0.375, -0.125],
 };
-const tokens = { ink: 'var(--env-color-fg-default)', work: 'var(--env-color-fg-success)' };
 
 /**
  * Draw the field on `canvas`, behind `hero` (whose other children are the text it stays calm under),
@@ -172,13 +168,11 @@ export function startHeroField(canvas: HTMLCanvasElement, hero: HTMLElement): ()
     gl.bindTexture(gl.TEXTURE_2D, texture);
     for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(gl.TEXTURE_2D, name, value);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, fieldSize, fieldSize, 0, gl.RGBA, gl.UNSIGNED_BYTE, field.pixels);
-    uniforms = Object.fromEntries(['size', 'jitter', 'quiet', 'page', 'ink', 'work', 'cell', 'top', 'rays', 'line', 'feather', 'header'].map(name => [name, gl.getUniformLocation(program!, name)]));
-    // The page's own colours, as the browser computes them here: its fill, its text, and envUI's green for work going well.
+    uniforms = Object.fromEntries(['size', 'jitter', 'quiet', 'page', 'ink', 'cell', 'top', 'rays', 'line', 'feather', 'header'].map(name => [name, gl.getUniformLocation(program!, name)]));
+    // The page's own colours, as the browser computes them here: its fill and its text.
     gl.uniform3fv(uniforms.page!, colour(getComputedStyle(document.body).backgroundColor));
-    for (const [name, token] of Object.entries(tokens)) {
-      canvas.style.color = token;
-      gl.uniform3fv(uniforms[name]!, colour(getComputedStyle(canvas).color));
-    }
+    canvas.style.color = 'var(--env-color-fg-default)';
+    gl.uniform3fv(uniforms.ink!, colour(getComputedStyle(canvas).color));
     canvas.style.color = '';
     return true;
   };
@@ -324,6 +318,8 @@ export function startHeroField(canvas: HTMLCanvasElement, hero: HTMLElement): ()
 
   // The pointer is followed on the window, so the canvas takes no events and the page's buttons, links and
   // text work as ever. A finger makes no dune: it drops a ring when it taps, and scrolls the page as ever.
+  // A press or a tap that is for one of the page's controls is that control's alone, and drops nothing.
+  const forControl = (event: PointerEvent) => event.target instanceof Element && event.target.closest(controls) !== null;
   addEventListener('pointermove', event => {
     if (event.pointerType === 'touch') return;
     pointing = true;
@@ -331,6 +327,7 @@ export function startHeroField(canvas: HTMLCanvasElement, hero: HTMLElement): ()
     pointY = event.clientY;
   }, hold);
   addEventListener('pointerdown', event => {
+    if (forControl(event)) return;
     if (event.pointerType !== 'touch') { if (event.button === 0) ring(event.clientX, event.clientY, pointing ? 0.72 * dune : 0.3); return; }
     tap = event.pointerId;
     tapX = event.clientX;

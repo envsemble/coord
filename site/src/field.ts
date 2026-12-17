@@ -1,7 +1,6 @@
 // The hero's field, as numbers: a square grid of columns whose heights move as water does. Two kinds
-// of wave cross it. A press drops into it, and the ring that runs out lights the columns its crest
-// lifts: the only colour the field ever has. The visitor's pointer draws the columns under it up into
-// a low dune that follows it and falls back when it leaves, unlit. Both settle by themselves.
+// of wave cross it. A press drops into it and a ring runs out. The visitor's pointer draws the columns
+// under it up into a low dune that follows it and falls back when it leaves. Both settle by themselves.
 // heroField.ts draws it; nothing here touches the page.
 
 /** Cells along a side of the grid: enough for a window 5000 pixels wide at the largest cell. */
@@ -32,7 +31,7 @@ export interface Field {
   inset: number;
   /** The swell's sines for this frame, a row and a column at a time. */
   swell: Float32Array;
-  /** What the shader reads, a pixel a column: its height in the first and last bytes (the last the finer), and in the second how lit it is; the third is unused. */
+  /** What the shader reads, a pixel a column: its height in the first and last bytes (the last the finer); the two between are unused. */
   pixels: Uint8Array;
 }
 
@@ -93,9 +92,8 @@ export function step(field: Field, pointer: { x: number; y: number } | null) {
 }
 
 /**
- * Write the field for the shader, and return its tallest column's height. A column is lit by how far a
- * ring's crest lifts it, a faint one not at all; the dune is not lit. `time` (seconds) moves a slow swell
- * under it all, so it is never quite still.
+ * Write the field for the shader, and return its tallest column's height. `time` (seconds) moves a slow
+ * swell under it all, so it is never quite still.
  */
 export function paint(field: Field, time: number) {
   const { ripple, raised, ground, swell, pixels, inset } = field, size = fieldSize;
@@ -119,7 +117,6 @@ export function paint(field: Field, time: number) {
     if (level > tallest) tallest = level;
     const fine = Math.round(level / maxHeight * 65535);
     pixels[cell * 4] = fine >> 8;
-    pixels[cell * 4 + 1] = Math.min(255, Math.max(0, ripple[cell]! * 2.8 - 0.08) * 255);
     pixels[cell * 4 + 3] = fine & 255;
   }
   return tallest;
