@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { neighbour, roadmap, type RoadmapNode } from './roadmap.ts';
+import { neighbour, roadmap, roadmapOf, timeY, yTime, type RoadmapNode } from './roadmap.ts';
 import { routes, type Box } from './routes.ts';
 import { clampCamera, openingCamera, padding, zoomAbout, zoomLimits } from './camera.ts';
 import type { Work } from '../types.ts';
@@ -75,13 +75,15 @@ test('unconnected work is placed by its time in the first free lane, and the lay
   assert.deepEqual(one.nodes.map(node => node.lane), [0, 0, 0, 0]);
   assert.ok(one.nodes.every((node, index) => index === 0 || node.y >= one.nodes[index - 1].y + 8));
   inTheirWeeks(one);
+  // Its time line, read both ways, puts each week's Monday at its date, even where time stretched.
+  for (const week of one.weeks) assert.ok(Math.abs(timeY(one, week.at) - week.y) < 1e-9 && Math.abs(yTime(one, week.y) - week.at) < 1);
   // The time line starts on a Monday (2 November 2026) and runs past today.
   assert.equal(new Date(map.origin).getDay(), 1);
   assert.ok(map.height > map.today);
   assert.deepEqual(map.counts, { all: 4, open: 4, closed: 0 });
 });
 
-test('a handoff with another project\'s work shows that work as a node of its own; open work alone drops the closed and their edges', () => {
+test('a handoff with another project\'s work shows that work as a node of its own, or joins the two when both are shown; open work alone drops the closed and their edges', () => {
   const elsewhere = link('work-0038', { projectId: 'f-envui', project: 'envui', projectName: 'envUI', state: 'closed', outcome: 'complete' });
   const items = [
     work('work-0001', 10, { continues: [elsewhere], continuedIn: [link('work-0002'), link('work-0009', { projectId: 'f-site', project: 'site', projectName: 'Site' })] }),
@@ -101,6 +103,10 @@ test('a handoff with another project\'s work shows that work as a node of its ow
   assert.deepEqual(open.nodes.map(node => node.key), ['elsewhere:f-envui:work-0038', 'work-0001', 'elsewhere:f-site:work-0009']);
   assert.equal(open.edges.length, 2);
   assert.deepEqual(open.counts, { all: 2, open: 1, closed: 1 });
+  // Shown with that project's work, each keeps its own work apart, and the handoff joins their nodes.
+  const both = roadmapOf([{ projectId: own, work: items }, { projectId: 'f-site', work: [work('work-0001', 11), work('work-0009', 13)] }], { now });
+  assert.deepEqual(both.nodes.map(node => node.key).sort(), ['elsewhere:f-envui:work-0038', 'f-own/work-0001', 'f-own/work-0002', 'f-site/work-0001', 'f-site/work-0009']);
+  assert.ok(both.edges.some(edge => edge.from === 'f-own/work-0001' && edge.to === 'f-site/work-0009' && edge.kind === 'handoff'));
 });
 
 test('the keys move up and down a lane, to the nearest node of the lanes left and right, and to the first and last', () => {

@@ -3,12 +3,12 @@
 // over time (agent time stacked by model and effort, the time at least one agent worked as a line,
 // the plans completed marked) and its models and effort. From the host's project.statistics; all
 // plans' statistics (every active project together) are the same page, from its projects.statistics.
-import { useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Alert, Button, Disclosure, IconButton, Popover, SegmentedControl, Table, Text } from '@envsemble/envui';
 import { Loading } from '../ui/Loading';
 import { EmptyState } from '../ui/EmptyState';
 import { InfoIcon, StatisticsIcon } from '../ui/icons';
-import type { ProjectStatistics } from '../types';
+import type { Place, Project, ProjectStatistics } from '../types';
 import { api } from '../api';
 import { absoluteDate, compactNumber, duration, plural, shortDate } from '../ui/format';
 import { useWindow } from '../window/windowContext';
@@ -17,6 +17,10 @@ import { roughDuration } from '../plan/sessions';
 import { change, modelKey, periods, periodStart, workBars, type PeriodId } from './statisticsPeriods';
 import { modelPalette, orderModels } from '../ui/modelColours';
 import { KeyFigures, ModelKey, StatsCard } from '../ui/statistics';
+import { useSplit } from './useSplit';
+
+const RoadmapPage = lazy(() => import('../roadmap/RoadmapPage').then(module => ({ default: module.RoadmapPage })));
+const AllRoadmapPage = lazy(() => import('../roadmap/RoadmapPage').then(module => ({ default: module.AllRoadmapPage })));
 
 type Figures = ProjectStatistics['current'];
 /** The headline figures of the period, each with its change against the period before. */
@@ -149,18 +153,22 @@ function StatisticsView({ read, revision, trail, scope, all }: {
 }
 
 /**
- * A project's statistics, a page of their own from the hub filtered to the project, under its
- * breadcrumb (`trail`: Plans, the project).
+ * A project's statistics, from the hub filtered to the project, under its breadcrumb (`trail`: Plans,
+ * the project): beside its roadmap, of the time it shows, where the window holds both; else a page of
+ * their own, by period.
  */
 export function ProjectStatisticsPage({ trail }: { trail: ReactNode }) {
   const { projectId, revision } = useWindow();
+  if (useSplit()) return <Suspense fallback={<Loading label="Reading the roadmap" />}><RoadmapPage trail={trail} /></Suspense>;
   return <StatisticsView read={(from, unit) => api.projectStatistics(projectId, from, null, unit)} revision={revision} trail={trail} scope="this project" all={false} />;
 }
 
 /**
  * All plans' statistics: every active project together, on the same page as a project's, from the
- * hub's Statistics. `revision` changes with the project list, to read them again.
+ * hub's Statistics: beside one roadmap of all their work where the window holds both. `revision`
+ * changes with the project list, to read them again.
  */
-export function AllStatisticsPage({ trail, revision }: { trail: ReactNode; revision: unknown }) {
+export function AllStatisticsPage({ trail, revision, projects, go }: { trail: ReactNode; revision: unknown; projects: readonly Project[] | null; go(place: Place): void }) {
+  if (useSplit()) return <Suspense fallback={<Loading label="Reading the roadmap" />}><AllRoadmapPage projects={projects} revision={revision} go={go} trail={trail} /></Suspense>;
   return <StatisticsView read={(from, unit) => api.allStatistics(from, null, unit)} revision={revision} trail={trail} scope="any project" all />;
 }

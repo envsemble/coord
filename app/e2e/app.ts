@@ -301,7 +301,7 @@ export async function openProjectStatistics(window: Page, name = 'Northwind') {
   if (!await window.locator('.hub').count()) await goHome(window);
   if (!await projectButton(window, name).count()) await filterHub(window, name);
   await window.locator('.hub').getByRole('button', { name: 'Statistics', exact: true }).click();
-  await expect(window.locator('.statistics-page h1')).toHaveText('Statistics');
+  await expect(window.getByRole('heading', { level: 1, name: 'Statistics', exact: true })).toBeVisible();
   await expect(window.locator('.window-page .breadcrumb')).toHaveText(new RegExp('^Plans.*' + name + '.*Statistics$'));
 }
 
