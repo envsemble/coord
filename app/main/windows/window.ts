@@ -135,6 +135,9 @@ export class CoordWindow {
       if (pressStarts.has(input.type) && !input.modifiers?.includes('isautorepeat')) this.lastActivation = performance.now();
     });
     this.win.webContents.on('unresponsive', () => context.log.warn('Window unresponsive', { computer: this.computer }));
+    // Ctrl and the wheel zoom the window as Ctrl+Plus and Ctrl+Minus do, as in a browser. A canvas
+    // that zooms itself (the roadmap) takes the wheel first and so keeps it.
+    this.win.webContents.on('zoom-changed', (_event, direction) => this.zoom(direction));
     // The mouse's back and forward buttons over the title bar's empty space reach only the window
     // (Windows and Linux); the page, which also gets them elsewhere, ignores the repeat.
     this.win.on('app-command', (_event, command) => {
