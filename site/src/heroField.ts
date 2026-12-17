@@ -106,16 +106,18 @@ const tokens = { ink: 'var(--env-color-fg-default)', work: 'var(--env-color-fg-s
  * until the returned function is called. Without WebGL it does nothing, and the canvas stays hidden.
  */
 export function startHeroField(canvas: HTMLCanvasElement, hero: HTMLElement): () => void {
-  // A background is not worth a laptop's second GPU, nor a processor drawing in a GPU's place.
-  const context = canvas.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: true });
   const swatch = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-  // The shader needs more precision than a GPU without highp floats has.
-  if (!context || !swatch || !context.getShaderPrecisionFormat(context.FRAGMENT_SHADER, context.HIGH_FLOAT)?.precision) return () => {};
+  if (!swatch) return () => {};
   // A browser that hides a canvas's pixels from the page (against fingerprinting) hands back other colours
   // than the page's, and the field would be drawn in those. A shade or two off is such a browser's noise, and harmless.
   swatch.fillStyle = 'rgb(40 120 200)';
   swatch.fillRect(0, 0, 1, 1);
   if (swatch.getImageData(0, 0, 1, 1).data.slice(0, 3).some((part, index) => Math.abs(part - [40, 120, 200][index]!) > 4)) return () => {};
+  swatch.clearRect(0, 0, 1, 1);
+  // A background is not worth a laptop's second GPU, nor a processor drawing in a GPU's place.
+  const context = canvas.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: true });
+  // The shader needs more precision than a GPU without highp floats has.
+  if (!context || !context.getShaderPrecisionFormat(context.FRAGMENT_SHADER, context.HIGH_FLOAT)?.precision) return () => {};
   const gl = context, field = createField(), listening = new AbortController(), reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const hold = { signal: listening.signal, passive: true };
 
@@ -130,8 +132,8 @@ export function startHeroField(canvas: HTMLCanvasElement, hero: HTMLElement): ()
   let program: WebGLProgram | null = null, texture: WebGLTexture | null = null, corners: WebGLBuffer | null = null;
   let uniforms: Record<string, WebGLUniformLocation | null> = {};
   let lost = false, seen = false, request = 0, last = 0, drawn = 0, owed = 0, clock = 0, nextDrop = 0.6, slow = 0, frames = 0, live = false;
-  // Whether this GPU was given fewer rays than its screen asks for, the layout as last measured, and a measuring that is due.
-  let lowered = false, laid = '', due = 0;
+  // Whether this GPU was given fewer rays than its screen asks for, and the layout as last measured.
+  let lowered = false, laid = '';
   // Places in the field, written afresh and never made anew in a frame: where something drops, and where the pointer is.
   const dropAt = { x: 0, y: 0 }, pointerAt = { x: 0, y: 0 };
 
@@ -220,7 +222,8 @@ export function startHeroField(canvas: HTMLCanvasElement, hero: HTMLElement): ()
 
   /**
    * Read the layout: the canvas reaches from the page's top to a little under the hero's text, across the page.
-   * Nothing is drawn again for a layout that has not changed, unless `anew` (a context that came back).
+   * Nothing is drawn again for a layout that has not changed (several things report one change), unless
+   * `anew` (a context that came back).
    */
   const measure = (anew = false) => {
     const box = canvas.getBoundingClientRect();
@@ -242,7 +245,7 @@ export function startHeroField(canvas: HTMLCanvasElement, hero: HTMLElement): ()
     height = canvas.clientHeight;
     dense = Math.min(devicePixelRatio, 2);
     // A denser screen has more pixels to a cell, and needs fewer rays to each.
-    rays = lowered ? Math.min(rays, dense > 1.4 ? 2 : 4) : dense > 1.4 ? 2 : 4;
+    rays = dense > 1.4 ? lowered ? 1 : 2 : lowered ? 2 : 4;
     // A cell grows with the window, and further where the grid would otherwise end inside a very wide one.
     const across = height / 2 + width / 3.46;
     edge = Math.max(Math.min(34, Math.max(24, width / 50)), across / (fieldSize / 2 - 6));
@@ -256,13 +259,6 @@ export function startHeroField(canvas: HTMLCanvasElement, hero: HTMLElement): ()
     // Sizing a canvas clears it, so it is drawn again at once.
     if (reduced.matches) still();
     else draw();
-  };
-  /** Measure before the next frame, once, however many things changed size. */
-  const remeasure = () => {
-    due ||= requestAnimationFrame(() => {
-      due = 0;
-      measure();
-    });
   };
 
   /** One still frame, for a visitor who asked for less motion: the plain with one ring caught on its way out. */
@@ -304,10 +300,14 @@ export function startHeroField(canvas: HTMLCanvasElement, hero: HTMLElement): ()
         work();
       }
     }
-    // A GPU that cannot keep up (most of thirty frames in a row under some 45 a second, so not one hitch)
+    // A screen faster than some 110 frames a second gets every second or third of them drawn: the field moves no faster for more.
+    const since = now - drawn;
+    if (since < 9) return;
+    drawn = now;
+    // A GPU that cannot keep up (most of thirty draws in a row under some 45 a second, so not one hitch)
     // gets fewer rays, then fewer pixels, and is not asked for more again. A browser that holds its frames
     // to thirty a second by itself (a phone saving power) looks the same from here, and gets the same.
-    if (elapsed > 0.022) slow++;
+    if (since > 22) slow++;
     if (++frames === 30) {
       const spare = rays > (dense > 1.4 ? 1 : 2);
       if (slow > 20 && (spare || scale > 0.6)) {
@@ -317,9 +317,6 @@ export function startHeroField(canvas: HTMLCanvasElement, hero: HTMLElement): ()
       }
       frames = slow = 0;
     }
-    // A screen faster than some 100 frames a second gets every second or third of them: the field moves no faster for more.
-    if (now - drawn < 10) return;
-    drawn = now;
     draw();
   };
 
@@ -368,7 +365,7 @@ export function startHeroField(canvas: HTMLCanvasElement, hero: HTMLElement): ()
   addEventListener('blur', () => { pointing = false; }, hold);
   addEventListener('scroll', () => { scrollLeft = scrollX; scrollTop = scrollY; }, hold);
   // A zoom or another screen changes the pixels without changing any element's size.
-  addEventListener('resize', remeasure, hold);
+  addEventListener('resize', () => measure(), hold);
   document.addEventListener('visibilitychange', pace, hold);
   reduced.addEventListener('change', () => {
     pointing = false;
@@ -392,7 +389,7 @@ export function startHeroField(canvas: HTMLCanvasElement, hero: HTMLElement): ()
   if (!setup()) program = null;
   measure();
   // The hero, the page around the canvas, and the text's parts, which can widen without the hero growing.
-  const resized = new ResizeObserver(remeasure);
+  const resized = new ResizeObserver(() => measure());
   for (const part of [hero, canvas.offsetParent, ...hero.children]) if (part && part !== canvas) resized.observe(part);
   const watched = new IntersectionObserver(entries => {
     seen = entries[entries.length - 1]!.isIntersecting;
@@ -404,7 +401,6 @@ export function startHeroField(canvas: HTMLCanvasElement, hero: HTMLElement): ()
     listening.abort();
     resized.disconnect();
     watched.disconnect();
-    cancelAnimationFrame(due);
     cancelAnimationFrame(request);
     request = 0;
     delete canvas.dataset.live;
