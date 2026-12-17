@@ -40,10 +40,10 @@ test('a capture, its later captures and its proposals are one diagram with layer
   // A proposal opens with its changes beside it, which stay open across its family's proposals.
   await openDiagrams(window, 'Checkout · proposed payment methods');
   await showFiles(window);
-  // The Files tree lists the layers under the capture, the proposals by title, the one shown marked; no picker, no card over the canvas.
+  // The Files tree lists the layers under the capture (named by its date), the proposals by title, the one shown marked; no picker, no card over the canvas.
   const tree = window.locator('.plan-files');
   const layer = (file: string) => tree.locator(`[role="treeitem"][data-id="f:active/0001-saved-payment-methods/diagrams/${file}"]`);
-  await expect(tree.locator('[role="treeitem"][data-id*="/diagrams/checkout-"]')).toHaveText(['checkout-capture.puml Captured', 'checkout-alternative.puml Proposal', 'checkout-proposal.puml Proposal']);
+  await expect(tree.locator('[role="treeitem"][data-id*="/diagrams/checkout-"]')).toHaveText(['checkout-capture.puml Sep 14', 'checkout-alternative.puml Proposal', 'checkout-proposal.puml Proposal']);
   await expect(layer('checkout-capture.puml')).toHaveAttribute('aria-expanded', 'true');
   await expect(layer('checkout-proposal.puml')).toHaveAttribute('aria-selected', 'true');
   await expect(window.getByRole('menu', { name: 'Choose a diagram' })).toHaveCount(0);
@@ -52,7 +52,7 @@ test('a capture, its later captures and its proposals are one diagram with layer
   // An element every layer has, selected.
   await node(window, 'CheckoutService').click();
   await expect(node(window, 'CheckoutService')).toHaveAttribute('aria-pressed', 'true');
-  // What a switch must keep: the mounted panel, the camera, the selection and where the element is drawn.
+  // What a switch must keep: the mounted panel and the selection, and between proposals the camera.
   await window.evaluate(() => { (globalThis as { shownPanel?: Element | null }).shownPanel = document.querySelector('.diagrams .coord-panel'); });
   const placement = () => window.evaluate(() => {
     // The box itself: a changed element also draws a ring around it.
@@ -60,24 +60,30 @@ test('a capture, its later captures and its proposals are one diagram with layer
     return {
       samePanel: (globalThis as { shownPanel?: Element | null }).shownPanel === document.querySelector('.diagrams .coord-panel'),
       camera: document.querySelector('.diagrams #world')!.getAttribute('style'),
-      node: [box.x, box.y, box.width, box.height].map(Math.round),
+      // Where the box starts; how tall it is follows the rows that version gives it.
+      node: [box.x, box.y].map(Math.round),
     };
   });
   await cameraSettled(window);
   const settled = await placement();
-  // ] steps to the next layer, the marker following; [ steps back, and from the first to the last.
+  // [ steps to the version before in the model's history (the capture, then the proposals over it), the marker
+  // following; ] steps to the next, and stays at the last.
   const title = window.locator('.diagrams .diagram-title');
-  for (const [key, shown] of [[']', 'Checkout · captured TypeScript'], [']', 'Checkout · alternative: methods on the customer'], [']', 'Checkout · proposed payment methods'], ['[', 'Checkout · alternative: methods on the customer']] as const) {
+  for (const [key, shown] of [['[', 'Checkout · alternative: methods on the customer'], ['[', 'Checkout · captured TypeScript'], [']', 'Checkout · alternative: methods on the customer'], [']', 'Checkout · proposed payment methods'], [']', 'Checkout · proposed payment methods'], ['[', 'Checkout · alternative: methods on the customer']] as const) {
     await window.keyboard.press(key);
     await expect(title).toHaveText(shown);
-    // At once, in the same panel: no loading state, and the camera and the element where they were.
+    // At once, in the same panel: no loading state, and the selection kept.
     await expect(window.locator('.diagrams-state')).toHaveCount(0);
-    expect(await placement()).toEqual(settled);
+    expect((await placement()).samePanel).toBe(true);
     await expect(node(window, 'CheckoutService')).toHaveAttribute('aria-pressed', 'true');
+    // Each version is laid out for what it holds, its boxes gliding to their places. The proposals share
+    // a camera (the capture has its own), and back at the first one the element is where it was.
+    if (shown !== 'Checkout · captured TypeScript') await expect.poll(async () => (await placement()).camera).toBe(settled.camera);
+    if (shown === 'Checkout · proposed payment methods') await expect.poll(placement).toEqual(settled);
   }
   await expect(layer('checkout-alternative.puml')).toHaveAttribute('aria-selected', 'true');
   // A proposal sums up its changes on the band, and fades what stays; the capture has none.
-  const changesShown = window.getByRole('button', { name: /^Changes: / });
+  const changesShown = window.getByRole('button', { name: /^Changes since the capture of / });
   await expect(changesShown).toBeVisible();
   await layer('checkout-capture.puml').click();
   await expect(title).toHaveText('Checkout · captured TypeScript');
@@ -95,8 +101,8 @@ test('a proposal sums up its changes on the band; listed in a popover, a change 
   const { window, app } = launched;
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
   await openDiagrams(window, 'Checkout · proposed payment methods');
-  // The band says the changes in brief (+11 ~4); nothing covers the diagram until they are asked for, in a popover titled with how many.
-  const changes = window.getByRole('button', { name: /^Changes: 11 new, 4 changed/ });
+  // The band says the changes in brief (+11 ~4) and what they are counted against; nothing covers the diagram until they are asked for, in a popover titled with how many.
+  const changes = window.getByRole('button', { name: /^Changes since the capture of Sep 14, 2026: 11 new, 4 changed/ });
   const overview = window.getByRole('dialog', { name: 'Changes in this proposal' });
   await expect(changes).toContainText('+11');
   await expect(overview).toHaveCount(0);
@@ -188,8 +194,9 @@ test('a class diagram opens from its link with its scenarios as its guide; a lin
   // No full view, search, attributes toggle or details toggle; attributes show.
   for (const name of [/full ?screen|full view/i, /^Fields$/, /^Search/, /details$/]) await expect(window.locator('.diagrams').getByRole('button', { name })).toHaveCount(0);
   await expect(node(window, 'Warehouse').locator('.attributes text').first()).toBeVisible();
-  // No stereotype is drawn.
-  await expect(window.locator('.diagrams .diagram-base')).not.toContainText('«');
+  // A box says its kind above its name when it is not a plain class.
+  await expect(node(window, 'Shipment')).toContainText('«abstract»');
+  await expect(node(window, 'Warehouse')).not.toContainText('«');
   // Its examples guide the model.
   const understand = window.getByRole('button', { name: 'Model guide' });
   await understand.click();

@@ -239,10 +239,12 @@ export async function openProjectMenu(window: Page) {
   await expect(menu).toBeVisible();
   return menu;
 }
-/** Close the open menus with Escape. */
+/** Close the open menus with Escape, which closes one at a time: a submenu before the menu it is in. */
 export async function closeMenus(window: Page) {
-  await window.keyboard.press('Escape');
-  await expect(window.getByRole('menu')).toHaveCount(0);
+  await expect(async () => {
+    await window.keyboard.press('Escape');
+    await expect(window.getByRole('menu')).toHaveCount(0, { timeout: 2000 });
+  }).toPass();
 }
 /** Show one project's plans in the hub, by its project menu. */
 export async function filterHub(window: Page, project: string) {
