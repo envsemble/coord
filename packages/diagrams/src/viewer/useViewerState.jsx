@@ -15,7 +15,7 @@ import { useChangeReview } from "../review/useChangeReview";
 /**
  * What both viewers keep about the reader's look at a diagram: the view, the
  * selected and hovered elements, a request to frame some, a proposal's
- * review, and the side panel (a proposal's changes, or the scenarios that
+ * review, and the side panel (the scenarios that
  * exemplify the model), which opens only from its own button.
  *
  * `identity` changes when another model is shown; another layer of the same
@@ -62,16 +62,8 @@ export function useViewerState({
     },
     [index, model, views, viewKey, select],
   );
-  const changes = useChangeReview({
-    review,
-    model,
-    views,
-    selected,
-    choose,
-    hover,
-  });
-  // The panel (the scenarios) shows while the layer shown has them; a
-  // proposal's changes are the band's, in a popover.
+  const changes = useChangeReview({ review });
+  // The panel (the scenarios) shows while the layer shown has them.
   const panel = side === "scenarios" && scenarios ? "scenarios" : null;
   const togglePanel = useCallback(
     (kind) => setSide(panel === kind ? null : kind),

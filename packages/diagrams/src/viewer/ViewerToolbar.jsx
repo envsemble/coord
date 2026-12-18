@@ -1,6 +1,11 @@
 import { forwardRef } from "react";
 import { Button, Text, ThemeToggle, Toolbar } from "@envsemble/envui";
-import { ExportMenu, downloadData, downloadURL } from "../ui/ExportMenu";
+import {
+  ExportMenu,
+  downloadData,
+  downloadPNG,
+  downloadURL,
+} from "../ui/ExportMenu";
 import { Bar, BarSurface } from "../ui/Bar";
 import { ViewMenu } from "../ui/ViewMenu";
 import { ViewSwitcher } from "../ui/ViewSwitcher";
@@ -8,11 +13,24 @@ import { CoordMark } from "../ui/CoordMark";
 import { ProvenanceLabel } from "./ProvenanceBadge";
 import { describeProvenance } from "./provenance";
 import { AboutIcon, ArchiveIcon, CodeIcon, ImageIcon } from "../ui/icons";
+import { svgToPNG } from "../canvas/diagramImage";
 
 /** The standalone viewer's downloads, for its export menu. */
 export function exportChoices({ exports, viewKey, theme, diagramURL }) {
   const sourceFile = `${exports.slug}.puml`;
   return [
+    {
+      key: "png-download",
+      label: "PNG image",
+      description: `This view, ${theme} theme, high resolution`,
+      icon: <ImageIcon />,
+      onSelect: () =>
+        diagramURL &&
+        downloadPNG(
+          svgToPNG(diagramURL),
+          `${exports.slug}-${viewKey}-${theme}.png`,
+        ),
+    },
     {
       key: "svg-download",
       label: "SVG image",
@@ -59,7 +77,6 @@ export const ViewerToolbar = forwardRef(function ViewerToolbar(
     diagramURL,
     scenariosOpen,
     aboutOpen,
-    reviewControls,
     provenance,
     hasScenarios = false,
     viewOptions = [],
@@ -73,10 +90,7 @@ export const ViewerToolbar = forwardRef(function ViewerToolbar(
 ) {
   const origin = describeProvenance(provenance);
   const hasTools =
-    views.length > 1 ||
-    !!reviewControls ||
-    hasScenarios ||
-    viewOptions.some(Boolean);
+    views.length > 1 || hasScenarios || viewOptions.some(Boolean);
   return (
     <header className="coord-overlay-top viewer-toolbar" ref={ref}>
       <div className="coord-overlay-start">
@@ -105,7 +119,6 @@ export const ViewerToolbar = forwardRef(function ViewerToolbar(
                 compact={density > 0}
               />
             )}
-            {reviewControls}
             {hasScenarios && (
               <Toolbar.Item
                 render={

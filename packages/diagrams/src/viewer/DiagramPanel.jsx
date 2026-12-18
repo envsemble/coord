@@ -11,6 +11,14 @@ import { CameraControls } from "./CameraControls";
 import { HistoryScrubber } from "./HistoryScrubber";
 import { Bar, BarSurface } from "../ui/Bar";
 import { ViewMenu } from "../ui/ViewMenu";
+import { ExportMenu, downloadData, downloadPNG } from "../ui/ExportMenu";
+import { ImageIcon } from "../ui/icons";
+import { diagramMarkup } from "../canvas/diagramMarkup";
+import {
+  resolvedColours,
+  svgMarkupToPNG,
+  themedSVG,
+} from "../canvas/diagramImage";
 import { createZoomStore } from "./zoomStore";
 import { useViewerState } from "./useViewerState";
 import { SidePanel } from "./SidePanel";
@@ -252,10 +260,30 @@ function DiagramPanelContent({
   );
   const showViews = views.length > 1;
   const showVersions = versions?.items?.length > 1;
-  const toolsBefore =
-    !!leading || showViews || !!changes || !!plain || !!scenarios || !!overview;
-  const hasTools =
-    !!leading || showViews || showVersions || !!plain || !!scenarios;
+  // What is shown, in this theme, without hover or selection, as the
+  // standalone viewer's image exports draw it.
+  const image = () =>
+    themedSVG(
+      diagramMarkup(diagram),
+      resolvedColours(viewerRef.current || document.documentElement),
+    ).image;
+  const fileName = `${payload.exports?.slug || "diagram"}-${folded ? "overview" : view.key}-${theme}`;
+  const exportChoices = [
+    {
+      key: "png-download",
+      label: "PNG image",
+      description: `This view, ${theme} theme, high resolution`,
+      icon: <ImageIcon />,
+      onSelect: () => downloadPNG(svgMarkupToPNG(image()), `${fileName}.png`),
+    },
+    {
+      key: "svg-download",
+      label: "SVG image",
+      description: `This view, ${theme} theme`,
+      icon: <ImageIcon />,
+      onSelect: () => downloadData(image(), `${fileName}.svg`, "image/svg+xml"),
+    },
+  ];
   return (
     <Theme theme={theme} className="coord-panel" data-theme={theme}>
       <div
@@ -266,79 +294,76 @@ function DiagramPanelContent({
           <div className="coord-overlay-start">
             {sections && <Sections>{sections}</Sections>}
           </div>
-          {hasTools && (
-            <div className="coord-overlay-end">
-              <Bar label="Diagram tools" className="coord-bar-tools">
-                {leading && <div className="bar-leading">{leading}</div>}
-                {showViews && (
-                  <ViewSwitcher
-                    items={views}
-                    compact={density > 0}
-                    value={view.key}
-                    onChange={state.changeView}
-                  />
-                )}
-                {changes?.controls()}
-                {scenarios && (
-                  <Toolbar.Item
-                    render={
-                      <Button
-                        variant="ghost"
-                        aria-pressed={panel === "scenarios"}
-                        aria-controls="side-panel"
-                        onClick={() => state.togglePanel("scenarios")}
-                      >
-                        Model guide
-                      </Button>
-                    }
-                  />
-                )}
-                {overview && (
-                  <Toolbar.Item
-                    render={
-                      <Button
-                        variant="ghost"
-                        aria-pressed={foldShown}
-                        onClick={() => setFoldShown((shown) => !shown)}
-                      >
-                        Overview
-                      </Button>
-                    }
-                  />
-                )}
-                <ViewMenu
-                  items={[
-                    plain && {
-                      key: "changes",
-                      label: "Show changes",
-                      checked: changesShown,
-                      onChange: setChangesShown,
-                    },
-                    changes && {
-                      key: "fade",
-                      label: "Fade what stays the same",
-                      checked: changes.fade,
-                      onChange: changes.setFade,
-                    },
-                  ]}
+          <div className="coord-overlay-end">
+            <Bar label="Diagram tools" className="coord-bar-tools">
+              {leading && <div className="bar-leading">{leading}</div>}
+              {showViews && (
+                <ViewSwitcher
+                  items={views}
+                  compact={density > 0}
+                  value={view.key}
+                  onChange={state.changeView}
                 />
-                {/* Last, so it keeps its place as the tools before it come
-                    and go from one version to the next, and set apart
-                    from them, so a pressed tool does not read as a
-                    version. */}
-                {showVersions && toolsBefore && <Toolbar.Separator />}
-                {showVersions && (
-                  <ViewSwitcher
-                    label="Version"
-                    items={versions.items}
-                    compact={density > 0 || versions.items.length > 4}
-                    value={versions.value}
-                    onChange={versions.onChange}
-                  />
-                )}
-              </Bar>
-            </div>
-          )}
+              )}
+              {scenarios && (
+                <Toolbar.Item
+                  render={
+                    <Button
+                      variant="ghost"
+                      aria-pressed={panel === "scenarios"}
+                      aria-controls="side-panel"
+                      onClick={() => state.togglePanel("scenarios")}
+                    >
+                      Model guide
+                    </Button>
+                  }
+                />
+              )}
+              {overview && (
+                <Toolbar.Item
+                  render={
+                    <Button
+                      variant="ghost"
+                      aria-pressed={foldShown}
+                      onClick={() => setFoldShown((shown) => !shown)}
+                    >
+                      Overview
+                    </Button>
+                  }
+                />
+              )}
+              <ViewMenu
+                items={[
+                  plain && {
+                    key: "changes",
+                    label: "Show changes",
+                    checked: changesShown,
+                    onChange: setChangesShown,
+                  },
+                  changes && {
+                    key: "fade",
+                    label: "Fade what stays the same",
+                    checked: changes.fade,
+                    onChange: changes.setFade,
+                  },
+                ]}
+              />
+              <ExportMenu items={exportChoices} inWords />
+              {/* Last, so it keeps its place as the tools before it come
+                  and go from one version to the next, and set apart from
+                  them, so a pressed tool does not read as a version. */}
+              {showVersions && <Toolbar.Separator />}
+              {showVersions && (
+                <ViewSwitcher
+                  label="Version"
+                  items={versions.items}
+                  compact={density > 0 || versions.items.length > 4}
+                  value={versions.value}
+                  onChange={versions.onChange}
+                />
+              )}
+            </Bar>
+          </div>
         </div>
         {history?.items?.length > 1 && (
           <div className="coord-overlay-history">

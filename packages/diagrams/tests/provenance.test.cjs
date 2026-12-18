@@ -154,7 +154,7 @@ test("embedded panel floats its controls, below the host's sections, and leaves 
   assert(/class="[^"]*\bcoord-overlay-sections\b/.test(banded));
 });
 
-test("proposals open in their change view with a readable list of changes", async () => {
+test("proposals open in their change view, their changes marked on the canvas", async () => {
   const { DiagramPanel } = react;
   const { diagram } = coord.parseDiagram(
     `@startuml
@@ -189,29 +189,9 @@ Course "1" -- "0..*" Term : runs in
   assert(!html.includes(">Baseline<"));
   assert(!html.includes('aria-label="Comparison"'));
   assert(!html.includes("Semantic changes"));
-  assert(/aria-label="Changes[^"]*: /.test(html));
   assert(!html.includes("Agent proposal"), "the host names the origin");
   // The change view marks what changed on the canvas.
   assert(html.includes('data-change="added"'));
   assert(html.includes(">New<") && html.includes(">Changed<"));
   assert(!ISO.test(html), "raw ISO timestamps stay out of the UI");
-  const { ChangesOverview } = components("src/review/ChangesOverview.jsx");
-  const { rollupChanges } = components("src/review/changes.js");
-  const rollup = rollupChanges(
-    payload.comparison,
-    payload.comparison.changeView.model,
-  );
-  const list = renderToStaticMarkup(
-    createElement(ChangesOverview, {
-      rollup,
-      baselineDate: "Oct 8, 2026",
-      profile: "code",
-      onSelect() {},
-    }),
-  );
-  assert(list.includes(">New<") && list.includes(">Changed<"));
-  assert(list.includes(">Term<"));
-  assert(list.includes(">Student<"));
-  assert(list.includes("Compared with the code captured Oct 8, 2026."));
-  assert(!ISO.test(list), "raw ISO timestamps stay out of the UI");
 });
