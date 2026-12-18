@@ -14,7 +14,7 @@ export function useSVGExport(svgSource, theme, scope, fade = false) {
   useEffect(() => {
     const { drawing, image } = themedSVG(
       svgSource,
-      resolvedColours(scope?.current || document.documentElement),
+      resolvedColours(scope?.current || document.documentElement, svgSource),
       fade,
     );
     // A transparent drawing layer lets the world grid show through. The

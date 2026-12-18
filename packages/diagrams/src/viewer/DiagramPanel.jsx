@@ -11,7 +11,12 @@ import { CameraControls } from "./CameraControls";
 import { HistoryScrubber } from "./HistoryScrubber";
 import { Bar, BarSurface } from "../ui/Bar";
 import { ViewMenu } from "../ui/ViewMenu";
-import { ExportMenu, downloadData, downloadPNG } from "../ui/ExportMenu";
+import {
+  ExportMenu,
+  downloadData,
+  downloadPNG,
+  exportScope,
+} from "../ui/ExportMenu";
 import { ImageIcon } from "../ui/icons";
 import { diagramMarkup } from "../canvas/diagramMarkup";
 import {
@@ -260,19 +265,23 @@ function DiagramPanelContent({
   );
   const showViews = views.length > 1;
   const showVersions = versions?.items?.length > 1;
-  // What is shown, in this theme, without hover or selection, as the
-  // standalone viewer's image exports draw it.
-  const image = () =>
-    themedSVG(
-      diagramMarkup(diagram),
-      resolvedColours(viewerRef.current || document.documentElement),
+  // The whole diagram shown (unfolded, wherever the camera is), in this
+  // theme, without hover or selection, as the standalone viewer's image
+  // exports draw it.
+  const image = () => {
+    const markup = diagramMarkup(view.diagram);
+    return themedSVG(
+      markup,
+      resolvedColours(viewerRef.current || document.documentElement, markup),
     ).image;
-  const fileName = `${payload.exports?.slug || "diagram"}-${folded ? "overview" : view.key}-${theme}`;
+  };
+  const fileName = `${payload.exports?.slug || "diagram"}-${view.key}-${theme}`;
+  const scope = exportScope(views, view.key);
   const exportChoices = [
     {
       key: "png-download",
       label: "PNG image",
-      description: `This view, ${theme} theme, high resolution`,
+      description: `${scope}, ${theme} theme, high resolution`,
       icon: <ImageIcon />,
       onSelect: () =>
         downloadPNG(() => svgMarkupToPNG(image()), `${fileName}.png`),
@@ -280,7 +289,7 @@ function DiagramPanelContent({
     {
       key: "svg-download",
       label: "SVG image",
-      description: `This view, ${theme} theme`,
+      description: `${scope}, ${theme} theme`,
       icon: <ImageIcon />,
       onSelect: () => downloadData(image(), `${fileName}.svg`, "image/svg+xml"),
     },

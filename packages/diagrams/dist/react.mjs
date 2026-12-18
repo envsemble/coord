@@ -3028,28 +3028,16 @@ var DiagramCanvas = memo2(
 import { useEffect as useEffect2, useState as useState3 } from "react";
 
 // src/canvas/diagramImage.js
-var THEME_VARS = [
-  "--canvas",
-  "--surface",
-  "--text",
-  "--diagram-border",
-  "--diagram-divider",
-  "--diagram-edge",
-  "--diagram-inheritance",
-  "--diagram-label",
-  "--diagram-muted",
-  "--diagram-attribute",
-  "--change-added",
-  "--change-modified",
-  "--change-removed"
-];
-function resolvedColours(element) {
+function resolvedColours(element, svgSource) {
+  const names = /* @__PURE__ */ new Set(["--canvas"]);
+  for (const [, name] of svgSource.matchAll(/var\((--[\w-]+)/g))
+    names.add(name);
   const declared = getComputedStyle(element);
   const probe = document.createElement("span");
   probe.hidden = true;
   element.appendChild(probe);
   const colours = /* @__PURE__ */ new Map();
-  for (const name of THEME_VARS) {
+  for (const name of names) {
     if (!declared.getPropertyValue(name).trim()) continue;
     probe.style.color = `var(${name})`;
     colours.set(name, getComputedStyle(probe).color);
@@ -3138,7 +3126,7 @@ function useSVGExport(svgSource, theme, scope, fade = false) {
   useEffect2(() => {
     const { drawing, image } = themedSVG(
       svgSource,
-      resolvedColours(scope?.current || document.documentElement),
+      resolvedColours(scope?.current || document.documentElement, svgSource),
       fade
     );
     const backgroundURL = svgURL(drawing);
@@ -3224,6 +3212,10 @@ function downloadData(data, filename, type = "text/plain;charset=utf-8") {
   const href = URL.createObjectURL(new Blob([data], { type }));
   downloadURL(href, filename);
   setTimeout(() => URL.revokeObjectURL(href), 1e4);
+}
+function exportScope(views, viewKey) {
+  const view = views?.length > 1 && views.find((v) => v.key === viewKey);
+  return view ? `All of ${view.label}` : "The whole diagram";
 }
 async function downloadPNG(draw, filename) {
   try {
@@ -3524,13 +3516,14 @@ function ProvenanceBadge({ document: document2, className = "" }) {
 
 // src/viewer/ViewerToolbar.jsx
 import { jsx as jsx13, jsxs as jsxs9 } from "react/jsx-runtime";
-function exportChoices({ exports, viewKey, theme, diagramURL }) {
+function exportChoices({ exports, views, viewKey, theme, diagramURL }) {
   const sourceFile = `${exports.slug}.puml`;
+  const scope = exportScope(views, viewKey);
   return [
     {
       key: "png-download",
       label: "PNG image",
-      description: `This view, ${theme} theme, high resolution`,
+      description: `${scope}, ${theme} theme, high resolution`,
       icon: /* @__PURE__ */ jsx13(IconImage, {}),
       onSelect: () => diagramURL && downloadPNG(
         () => svgToPNG(diagramURL),
@@ -3540,7 +3533,7 @@ function exportChoices({ exports, viewKey, theme, diagramURL }) {
     {
       key: "svg-download",
       label: "SVG image",
-      description: `This view, ${theme} theme`,
+      description: `${scope}, ${theme} theme`,
       icon: /* @__PURE__ */ jsx13(IconImage, {}),
       onSelect: () => diagramURL && downloadURL(diagramURL, `${exports.slug}-${viewKey}-${theme}.svg`)
     },
@@ -3626,6 +3619,7 @@ var ViewerToolbar = forwardRef2(function ViewerToolbar2({
           {
             items: exportChoices({
               exports,
+              views,
               viewKey,
               theme,
               diagramURL
@@ -4785,23 +4779,27 @@ function DiagramPanelContent({
   );
   const showViews = views.length > 1;
   const showVersions = versions?.items?.length > 1;
-  const image = () => themedSVG(
-    diagramMarkup(diagram),
-    resolvedColours(viewerRef.current || document.documentElement)
-  ).image;
-  const fileName = `${payload.exports?.slug || "diagram"}-${folded ? "overview" : view.key}-${theme}`;
+  const image = () => {
+    const markup = diagramMarkup(view.diagram);
+    return themedSVG(
+      markup,
+      resolvedColours(viewerRef.current || document.documentElement, markup)
+    ).image;
+  };
+  const fileName = `${payload.exports?.slug || "diagram"}-${view.key}-${theme}`;
+  const scope = exportScope(views, view.key);
   const exportChoices2 = [
     {
       key: "png-download",
       label: "PNG image",
-      description: `This view, ${theme} theme, high resolution`,
+      description: `${scope}, ${theme} theme, high resolution`,
       icon: /* @__PURE__ */ jsx24(IconImage, {}),
       onSelect: () => downloadPNG(() => svgMarkupToPNG(image()), `${fileName}.png`)
     },
     {
       key: "svg-download",
       label: "SVG image",
-      description: `This view, ${theme} theme`,
+      description: `${scope}, ${theme} theme`,
       icon: /* @__PURE__ */ jsx24(IconImage, {}),
       onSelect: () => downloadData(image(), `${fileName}.svg`, "image/svg+xml")
     }

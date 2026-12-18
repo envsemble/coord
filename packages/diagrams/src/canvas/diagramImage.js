@@ -1,29 +1,18 @@
-const THEME_VARS = [
-  "--canvas",
-  "--surface",
-  "--text",
-  "--diagram-border",
-  "--diagram-divider",
-  "--diagram-edge",
-  "--diagram-inheritance",
-  "--diagram-label",
-  "--diagram-muted",
-  "--diagram-attribute",
-  "--change-added",
-  "--change-modified",
-  "--change-removed",
-];
-
-// Each theme colour as `element` resolves it, its theme's light-dark() choice
-// and any color-mix() included, so the image and the downloaded file need no
-// stylesheet. Unset colours are left out, for the SVG's own fallbacks.
-export function resolvedColours(element) {
+// Each theme colour `svgSource` uses (its var(--…) references, and the
+// canvas for the background) as `element` resolves it, its theme's
+// light-dark() choice and any color-mix() included, so the image and the
+// downloaded file need no stylesheet. Unset colours are left out, for the
+// SVG's own fallbacks.
+export function resolvedColours(element, svgSource) {
+  const names = new Set(["--canvas"]);
+  for (const [, name] of svgSource.matchAll(/var\((--[\w-]+)/g))
+    names.add(name);
   const declared = getComputedStyle(element);
   const probe = document.createElement("span");
   probe.hidden = true;
   element.appendChild(probe);
   const colours = new Map();
-  for (const name of THEME_VARS) {
+  for (const name of names) {
     if (!declared.getPropertyValue(name).trim()) continue;
     probe.style.color = `var(${name})`;
     colours.set(name, getComputedStyle(probe).color);

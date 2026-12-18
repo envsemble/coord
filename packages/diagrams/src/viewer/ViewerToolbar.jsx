@@ -5,6 +5,7 @@ import {
   downloadData,
   downloadPNG,
   downloadURL,
+  exportScope,
 } from "../ui/ExportMenu";
 import { Bar, BarSurface } from "../ui/Bar";
 import { ViewMenu } from "../ui/ViewMenu";
@@ -16,13 +17,14 @@ import { AboutIcon, ArchiveIcon, CodeIcon, ImageIcon } from "../ui/icons";
 import { svgToPNG } from "../canvas/diagramImage";
 
 /** The standalone viewer's downloads, for its export menu. */
-export function exportChoices({ exports, viewKey, theme, diagramURL }) {
+export function exportChoices({ exports, views, viewKey, theme, diagramURL }) {
   const sourceFile = `${exports.slug}.puml`;
+  const scope = exportScope(views, viewKey);
   return [
     {
       key: "png-download",
       label: "PNG image",
-      description: `This view, ${theme} theme, high resolution`,
+      description: `${scope}, ${theme} theme, high resolution`,
       icon: <ImageIcon />,
       onSelect: () =>
         diagramURL &&
@@ -34,7 +36,7 @@ export function exportChoices({ exports, viewKey, theme, diagramURL }) {
     {
       key: "svg-download",
       label: "SVG image",
-      description: `This view, ${theme} theme`,
+      description: `${scope}, ${theme} theme`,
       icon: <ImageIcon />,
       onSelect: () =>
         diagramURL &&
@@ -144,6 +146,7 @@ export const ViewerToolbar = forwardRef(function ViewerToolbar(
           <ExportMenu
             items={exportChoices({
               exports,
+              views,
               viewKey,
               theme,
               diagramURL,
