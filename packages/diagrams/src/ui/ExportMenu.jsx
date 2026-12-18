@@ -24,10 +24,10 @@ export function downloadData(
   setTimeout(() => URL.revokeObjectURL(href), 10_000);
 }
 
-/** Downloads the PNG `png` (a promise of its Blob) once it is drawn. */
-export async function downloadPNG(png, filename) {
+/** Downloads the PNG `draw` makes (a promise of its Blob) once it is drawn. */
+export async function downloadPNG(draw, filename) {
   try {
-    downloadData(await png, filename, "image/png");
+    downloadData(await draw(), filename, "image/png");
   } catch (error) {
     console.error("The PNG could not be exported.", error);
   }

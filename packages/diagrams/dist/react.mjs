@@ -3225,9 +3225,9 @@ function downloadData(data, filename, type = "text/plain;charset=utf-8") {
   downloadURL(href, filename);
   setTimeout(() => URL.revokeObjectURL(href), 1e4);
 }
-async function downloadPNG(png, filename) {
+async function downloadPNG(draw, filename) {
   try {
-    downloadData(await png, filename, "image/png");
+    downloadData(await draw(), filename, "image/png");
   } catch (error) {
     console.error("The PNG could not be exported.", error);
   }
@@ -3533,7 +3533,7 @@ function exportChoices({ exports, viewKey, theme, diagramURL }) {
       description: `This view, ${theme} theme, high resolution`,
       icon: /* @__PURE__ */ jsx13(IconImage, {}),
       onSelect: () => diagramURL && downloadPNG(
-        svgToPNG(diagramURL),
+        () => svgToPNG(diagramURL),
         `${exports.slug}-${viewKey}-${theme}.png`
       )
     },
@@ -4606,7 +4606,7 @@ function diagramMarkup(diagram) {
   const root = createRoot(host);
   try {
     flushSync2(() => root.render(/* @__PURE__ */ jsx23(UMLDiagram, { diagram })));
-    return host.innerHTML;
+    return new XMLSerializer().serializeToString(host.firstElementChild);
   } finally {
     root.unmount();
   }
@@ -4796,7 +4796,7 @@ function DiagramPanelContent({
       label: "PNG image",
       description: `This view, ${theme} theme, high resolution`,
       icon: /* @__PURE__ */ jsx24(IconImage, {}),
-      onSelect: () => downloadPNG(svgMarkupToPNG(image()), `${fileName}.png`)
+      onSelect: () => downloadPNG(() => svgMarkupToPNG(image()), `${fileName}.png`)
     },
     {
       key: "svg-download",

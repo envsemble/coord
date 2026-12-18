@@ -274,7 +274,8 @@ function DiagramPanelContent({
       label: "PNG image",
       description: `This view, ${theme} theme, high resolution`,
       icon: <ImageIcon />,
-      onSelect: () => downloadPNG(svgMarkupToPNG(image()), `${fileName}.png`),
+      onSelect: () =>
+        downloadPNG(() => svgMarkupToPNG(image()), `${fileName}.png`),
     },
     {
       key: "svg-download",

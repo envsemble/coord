@@ -27,7 +27,7 @@ export function exportChoices({ exports, viewKey, theme, diagramURL }) {
       onSelect: () =>
         diagramURL &&
         downloadPNG(
-          svgToPNG(diagramURL),
+          () => svgToPNG(diagramURL),
           `${exports.slug}-${viewKey}-${theme}.png`,
         ),
     },

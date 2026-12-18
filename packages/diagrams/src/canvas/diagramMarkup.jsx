@@ -12,7 +12,9 @@ export function diagramMarkup(diagram) {
   const root = createRoot(host);
   try {
     flushSync(() => root.render(<UMLDiagram diagram={diagram} />));
-    return host.innerHTML;
+    // As XML, which is how the export reads it back (HTML would write a
+    // non-breaking space as &nbsp;, which XML does not know).
+    return new XMLSerializer().serializeToString(host.firstElementChild);
   } finally {
     root.unmount();
   }
