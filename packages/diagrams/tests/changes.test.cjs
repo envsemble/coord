@@ -127,7 +127,7 @@ test("the change view keeps removed members in place and marks every change", as
 
 test("changes roll up per element: types with their members, then relations, without the model root", async () => {
   const payload = await preparedProposal();
-  const { rollupChanges, rowFor } = loadComponents("src/review/changes.js");
+  const { rollupChanges } = loadComponents("src/review/changes.js");
   const rollup = rollupChanges(
     payload.comparison,
     payload.comparison.changeView.model,
@@ -161,10 +161,9 @@ test("changes roll up per element: types with their members, then relations, wit
   const uses = rollup.rows.find((r) => r.name === "Checkout → Vault");
   assert.equal(uses.tag, "");
   assert.equal(uses.summary.text, "via vault");
-  assert.equal(rowFor(rollup, { kind: "node", id: CHECKOUT }), checkout);
 });
 
-test("the band sums up the changes, which list in a popover and step through; the report is gone", async () => {
+test("a proposal's changes show on the canvas alone: no summary or list on the band, no report", async () => {
   const payload = await preparedProposal();
   const { payload: standalone } = await prepared(true);
   const { DiagramPanel, DiagramViewer } = loadComponents();
@@ -172,10 +171,8 @@ test("the band sums up the changes, which list in a popover and step through; th
     renderToStaticMarkup(createElement(DiagramPanel, { payload })),
     renderToStaticMarkup(createElement(DiagramViewer, standalone)),
   ]) {
-    // In brief on the band, each kind's glyph and count; the words for assistive technology.
-    assert(/aria-label="Changes[^"]*: \d+ [a-z]/.test(html));
-    assert(html.includes('class="change-count"'));
-    // No docked panel: the list opens from the summary.
+    assert(!html.includes("change-count"));
+    assert(!/aria-label="Changes[^"]*:/.test(html));
     assert(!html.includes('id="side-panel"'));
     // Showing the changes and fading the rest are the View menu's.
     assert(html.includes(">View<"));
@@ -188,36 +185,6 @@ test("the band sums up the changes, which list in a popover and step through; th
     ])
       assert(!html.includes(removed), removed);
   }
-  const { ChangesOverview, ChangeNavigation } = loadComponents(
-    "src/review/ChangesOverview.jsx",
-  );
-  const { rollupChanges } = loadComponents("src/review/changes.js");
-  const rollup = rollupChanges(
-    payload.comparison,
-    payload.comparison.changeView.model,
-  );
-  const overview = renderToStaticMarkup(
-    createElement(ChangesOverview, {
-      rollup,
-      baselineDate: "Oct 8, 2026",
-      profile: "code",
-      active: rollup.rows[0].key,
-      onSelect() {},
-    }),
-  );
-  assert(overview.includes("Compared with the code captured Oct 8, 2026."));
-  assert(overview.includes(">New<") && overview.includes(">Removed<"));
-  assert.equal(
-    (overview.match(/<button[^>]*class="[^"]*\bchange-row\b/g) || []).length,
-    5,
-  );
-  assert(overview.includes('aria-current="true"'));
-  const navigation = renderToStaticMarkup(
-    createElement(ChangeNavigation, { position: 1, total: 5, onStep() {} }),
-  );
-  assert(navigation.includes("2 of 5"));
-  assert(navigation.includes('aria-label="Previous change"'));
-  assert(navigation.includes('aria-label="Next change"'));
 });
 
 test("the canvas marks changes in its own geometry, so exports and the backdrop keep them", async () => {
@@ -471,14 +438,4 @@ test("the View menu keeps its place for its options; an action alone is a button
   const alone = render([null, download]);
   assert(alone.includes(">Download source<") && !alone.includes(">View<"));
   assert(!render([null, false]).includes("<button"));
-});
-
-test("the Changes stepper says where you are only once a change is chosen", () => {
-  const { ChangeNavigation } = loadComponents("src/review/ChangesOverview.jsx");
-  const render = (position) =>
-    renderToStaticMarkup(
-      createElement(ChangeNavigation, { position, total: 15, onStep() {} }),
-    );
-  assert(!render(-1).includes(" of 15"));
-  assert(render(0).includes(" of 15"));
 });

@@ -1,5 +1,5 @@
-import { Menu, Toolbar } from "@envsemble/envui";
-import { DownloadIcon } from "./icons";
+import { Button, Menu, Toolbar } from "@envsemble/envui";
+import { DownloadIcon, ExpandIcon } from "./icons";
 
 /** Starts a download of a URL (such as a blob URL) under a file name. */
 export function downloadURL(href, filename) {
@@ -24,13 +24,43 @@ export function downloadData(
   setTimeout(() => URL.revokeObjectURL(href), 10_000);
 }
 
-/** The standalone viewer's downloads, a menu on its bar: `{ key, label, description, icon, onSelect }` items, each icon at the start of its row. */
-export function ExportMenu({ items }) {
+/** What an image export draws: the whole diagram, or the whole of the view shown when it has several. */
+export function exportScope(views, viewKey) {
+  const view = views?.length > 1 && views.find((v) => v.key === viewKey);
+  return view ? `${view.label}, in full` : "The whole diagram";
+}
+
+/** Downloads the PNG `draw` makes (a promise of its Blob) once it is drawn. */
+export async function downloadPNG(draw, filename) {
+  try {
+    downloadData(await draw(), filename, "image/png");
+  } catch (error) {
+    console.error("The PNG could not be exported.", error);
+  }
+}
+
+/**
+ * A diagram's downloads, a menu: `{ key, label, description, icon, onSelect }`
+ * items, each icon at the start of its row. Its trigger is the standalone
+ * viewer's download icon on its File bar, or, `inWords`, an Export button
+ * among the embedded panel's tools, as its View menu.
+ */
+export function ExportMenu({ items, inWords = false }) {
   return (
     <Menu.Root
       aria-label="Export"
       trigger={
-        <Toolbar.Button id="export" label="Export" icon={<DownloadIcon />} />
+        inWords ? (
+          <Toolbar.Item
+            render={
+              <Button variant="ghost" end={<ExpandIcon />}>
+                Export
+              </Button>
+            }
+          />
+        ) : (
+          <Toolbar.Button id="export" label="Export" icon={<DownloadIcon />} />
+        )
       }
     >
       {items.map((item) => (

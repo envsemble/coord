@@ -106,7 +106,6 @@ function ViewerContent({ plain = null, ...changeView }) {
       <ViewerToolbar
         ref={toolbarRef}
         density={density}
-        reviewControls={changes?.controls()}
         viewOptions={[
           plain && {
             key: "changes",

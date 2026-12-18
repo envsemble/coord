@@ -83,12 +83,10 @@ test('a capture, its later captures and its proposals are one diagram with layer
     if (shown === 'Checkout · proposed payment methods') await expect.poll(placement).toEqual(settled);
   }
   await expect(layer('checkout-alternative.puml')).toHaveAttribute('aria-selected', 'true');
-  // A proposal sums up its changes on the band, and fades what stays; the capture has none.
-  const changesShown = window.getByRole('button', { name: /^Changes since the capture of / });
-  await expect(changesShown).toBeVisible();
+  // A proposal fades what stays; the capture has nothing to fade.
+  await expect(window.locator('.diagrams .viewer.fade-unchanged')).toHaveCount(1);
   await layer('checkout-capture.puml').click();
   await expect(title).toHaveText('Checkout · captured TypeScript');
-  await expect(changesShown).toHaveCount(0);
   await expect(window.locator('.diagrams .viewer.fade-unchanged')).toHaveCount(0);
   await expect(window.getByRole('button', { name: 'Show changes' })).toHaveCount(0);
   // Each switch is a step: Back returns to the layer before.
@@ -97,45 +95,16 @@ test('a capture, its later captures and its proposals are one diagram with layer
   expect((await placement()).samePanel).toBe(true);
 });
 
-test('a proposal sums up its changes on the band; listed in a popover, a change chosen or stepped to is selected on the canvas, and the keyboard steps through them without losing focus or entering a folded list', async () => {
+test('a proposal marks its changes on the canvas alone, fading what stays, View › Show changes turns them off, and Export offers the diagram as an image', async () => {
   launched = await launchProject({ dataDirectory, folder });
   const { window, app } = launched;
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
   await openDiagrams(window, 'Checkout · proposed payment methods');
-  // The band says the changes in brief (+11 ~4) and what they are counted against; nothing covers the diagram until they are asked for, in a popover titled with how many.
-  const changes = window.getByRole('button', { name: /^Changes since the capture of Sep 14, 2026: 11 new, 4 changed/ });
-  const overview = window.getByRole('dialog', { name: 'Changes in this proposal' });
-  await expect(changes).toContainText('+11');
-  await expect(overview).toHaveCount(0);
-  await changes.click();
-  await expect(overview).toBeVisible();
-  await expect(overview.locator('.changes-popover-title')).toHaveText('15 changes');
-  // A change's row, and its name, the row's button.
-  const item = (name: string) => overview.locator('li.change-row-item', { has: window.locator('.change-row-name', { hasText: new RegExp(`^${name}$`) }) });
-  const row = (name: string) => item(name).locator('button.change-row');
-  await expect(overview).toContainText('Compared with the code captured Sep 14, 2026.');
-  // Changes are marked on the canvas, and what stays the same fades.
+  // Changes are marked on the canvas, and what stays the same fades; the band sums nothing up.
   await expect(window.locator('.diagrams .node[data-change="added"][data-name="SavedPaymentMethod"]').first()).toBeVisible();
   await expect(window.locator('.diagrams .viewer.fade-unchanged')).toHaveCount(1);
-  await expect(item('CheckoutService')).toContainText('vault');
-  // A change chosen is selected on the canvas, and the stepper says which it is.
-  await row('CheckoutService').click();
-  await expect(node(window, 'CheckoutService')).toHaveAttribute('aria-pressed', 'true');
-  const position = overview.locator('.change-position');
-  await expect(position).toContainText(/^\d+ of 15/);
-  const before = await position.textContent();
-  await overview.getByRole('button', { name: 'Next change' }).click();
-  await expect(position).not.toHaveText(before ?? '');
-  await expect(node(window, 'CheckoutService')).toHaveAttribute('aria-pressed', 'false');
-  // No element details open.
-  await expect(window.getByRole('complementary', { name: 'Model details' })).toHaveCount(0);
-  // Escape closes the list; the summary opens it again.
-  await window.keyboard.press('Escape');
-  await expect(overview).toHaveCount(0);
-  await changes.click();
-  await expect(overview).toBeVisible();
-  await window.keyboard.press('Escape');
-  // With its changes off (View › Show changes), the proposal shows plainly where it stood: no marks, no removed elements, no Changes.
+  await expect(window.getByRole('button', { name: /^Changes since the capture of / })).toHaveCount(0);
+  // With its changes off (View › Show changes), the proposal shows plainly where it stood: no marks, no removed elements.
   const added = node(window, 'SavedPaymentMethod').first();
   const place = await added.getAttribute('transform');
   const view = window.locator('.diagrams').getByRole('button', { name: 'View', exact: true });
@@ -144,8 +113,6 @@ test('a proposal sums up its changes on the band; listed in a popover, a change 
   await shown.click();
   await window.keyboard.press('Escape');
   await expect(window.locator('.diagrams [data-change]:not([data-change="unchanged"])')).toHaveCount(0);
-  await expect(changes).toHaveCount(0);
-  await expect(overview).toHaveCount(0);
   await expect(window.locator('.diagrams .viewer.fade-unchanged')).toHaveCount(0);
   await expect(added).toHaveAttribute('transform', place ?? '');
   await view.click();
@@ -153,28 +120,11 @@ test('a proposal sums up its changes on the band; listed in a popover, a change 
   await shown.click();
   await window.keyboard.press('Escape');
   await expect(window.locator('.diagrams .node[data-change="added"][data-name="SavedPaymentMethod"]').first()).toBeVisible();
-  await changes.click();
-  await expect(overview).toBeVisible();
-
-  // Down from the last new type reaches the folded relations' summary, not a hidden row inside.
-  await row('SavedPaymentMethod').focus();
-  await window.keyboard.press('ArrowDown');
-  await expect(overview.locator('.change-relations > summary').first()).toBeFocused();
-  await window.keyboard.press('ArrowDown');
-  await expect(row('AcquirerGateway')).toBeFocused();
-  await window.keyboard.press('End');
-  await expect(row('PaymentGateway')).toBeFocused();
-  // At the last change, Next stays focused and says it has nowhere to go.
-  await window.keyboard.press('Enter');
-  await expect(position).toContainText('15 of 15');
-  const next = overview.getByRole('button', { name: 'Next change' });
-  await next.focus();
-  await window.keyboard.press('Enter');
-  await expect(next).toBeFocused();
-  await expect(next).toHaveAttribute('aria-disabled', 'true');
-  await expect(position).toContainText('15 of 15');
-  // The position names the change it announces.
-  await expect(position).toContainText('PaymentGateway');
+  // Export offers the view as a PNG and an SVG image.
+  await window.locator('.diagrams').getByRole('button', { name: 'Export', exact: true }).click();
+  await expect(window.getByRole('menuitem', { name: /PNG image/ })).toBeVisible();
+  await expect(window.getByRole('menuitem', { name: /SVG image/ })).toBeVisible();
+  await window.keyboard.press('Escape');
 });
 
 test('a class diagram opens from its link with its scenarios as its guide; a link naming an element opens it at that element, selected, and Back returns to the plan', async () => {

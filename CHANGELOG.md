@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+**Diagrams**
+
+- **Export a diagram as an image:** **Export**, on the diagram's top row, saves the whole diagram, however it is zoomed, as a PNG, drawn at four times its size so it stays sharp when zoomed or printed, or as an SVG, in the theme shown. The offline viewer's export menu offers the PNG too.
+- **Dark diagrams keep their colours offline:** the offline viewer, and every image exported from it, drew boxes' header bands and links in their light colours in the dark theme, so names were unreadable; they now take the dark theme's.
+- **No changes list:** a proposal's changes are marked on the diagram alone; the count on its top row (**+11 ~4 −2**) and the popover that listed them are gone.
+
 ## 0.11.0 — Parts, slates, a roadmap and diagrams you can follow — 2026-12-17
 
 **The hub**

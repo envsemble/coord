@@ -799,18 +799,6 @@ export const cellText = (cell, names, key) =>
     ? readable(cell.value, TEXT_KEYS.has(key) ? undefined : names)
     : "none";
 
-/** The rollup entry for a canvas target, by its semantic identity. */
-export function rowFor(rollup, target, model) {
-  if (!rollup || !target) return null;
-  if (target.kind === "node")
-    return rollup.rows.find((r) => r.kind === "node" && r.id === target.id);
-  const edge = [...(model?.relations || []), ...(model?.generalizations || [])]
-    .filter(Boolean)
-    .find((e) => e.id === target.id);
-  const id = edge?.originalId || target.id;
-  return rollup.rows.find((r) => r.kind === "edge" && r.id === id) || null;
-}
-
 /** Classes whose members a code dependency's source declares with the target's type. */
 export function dependencyMembers(source, target) {
   if (!source || !target?.name) return [];
