@@ -3215,7 +3215,7 @@ function downloadData(data, filename, type = "text/plain;charset=utf-8") {
 }
 function exportScope(views, viewKey) {
   const view = views?.length > 1 && views.find((v) => v.key === viewKey);
-  return view ? `All of ${view.label}` : "The whole diagram";
+  return view ? `${view.label}, in full` : "The whole diagram";
 }
 async function downloadPNG(draw, filename) {
   try {

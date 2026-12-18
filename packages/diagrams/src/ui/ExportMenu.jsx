@@ -24,10 +24,10 @@ export function downloadData(
   setTimeout(() => URL.revokeObjectURL(href), 10_000);
 }
 
-/** What an image export draws: the whole diagram, or all of the view shown when it has several. */
+/** What an image export draws: the whole diagram, or the whole of the view shown when it has several. */
 export function exportScope(views, viewKey) {
   const view = views?.length > 1 && views.find((v) => v.key === viewKey);
-  return view ? `All of ${view.label}` : "The whole diagram";
+  return view ? `${view.label}, in full` : "The whole diagram";
 }
 
 /** Downloads the PNG `draw` makes (a promise of its Blob) once it is drawn. */
